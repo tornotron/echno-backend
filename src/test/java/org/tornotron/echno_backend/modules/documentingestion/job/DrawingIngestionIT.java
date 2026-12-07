@@ -49,7 +49,8 @@ import org.tornotron.echno_backend.common.multitenancy.UnscopedAccessGuard;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.documentingestion.review.ReviewAccess;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionStorageLayout;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
@@ -148,8 +149,11 @@ class DrawingIngestionIT extends AbstractIntegrationTest {
     @MockitoBean
     FileStorageService storage;
 
-    @MockitoBean(name = "orgSecurity")
-    OrganizationSecurityService orgSecurity;
+    @MockitoBean(name = "access")
+    AccessGuard access;
+
+    @MockitoBean
+    ReviewAccess reviewAccess;
 
     final Map<String, byte[]> objects = new HashMap<>();
     final List<ChatCompletionRequest> sent = new ArrayList<>();
@@ -178,7 +182,8 @@ class DrawingIngestionIT extends AbstractIntegrationTest {
         when(storage.objectExists(anyString())).thenAnswer(inv -> objects.containsKey(inv.<String>getArgument(0)));
         when(storage.generateDownloadUrl(anyString(), any())).thenAnswer(inv -> "https://store.example.test/"
                 + inv.getArgument(0));
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+        when(access.can(anyString(), anyString())).thenReturn(true);
+        when(reviewAccess.mayReview(any())).thenReturn(true);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("se", "n/a", "ROLE_USER"));
         TenantContext.setCurrentOrgId(ORG);
     }

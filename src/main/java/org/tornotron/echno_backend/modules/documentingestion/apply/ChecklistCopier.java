@@ -40,7 +40,7 @@ import org.tornotron.echno_backend.user.UserContextService;
  * as check points into the organization's checklist template for their trade, through the inspections
  * module's port. Accepting or applying a requirement never touches a template; only this does.
  *
- * <p>Asks what the template endpoints ask ({@code @inspectionSecurity.canDefineChecklists()}), refuses with
+ * <p>Asks what the template endpoints ask ({@link ChecklistTemplatePort#DEFINE_GUARD}), refuses with
  * a sentence when the inspections module is off for the organization, and writes provenance on each check
  * point it adds. A row copied once is not copied again. The template's existing check points are kept as
  * they are and the new ones go at the end, in a new revision; a trade with no template gets one.

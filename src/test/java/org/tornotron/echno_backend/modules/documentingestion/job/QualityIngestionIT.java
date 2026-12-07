@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -52,7 +53,8 @@ import org.tornotron.echno_backend.common.multitenancy.UnscopedAccessGuard;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.documentingestion.review.ReviewAccess;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionStorageLayout;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
@@ -94,7 +96,6 @@ import org.tornotron.echno_backend.modules.inspections.mapper.TradeMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistTemplatePortAdapter;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistTemplateService;
 import org.tornotron.echno_backend.modules.inspections.service.ElementTypeService;
-import org.tornotron.echno_backend.modules.inspections.service.InspectionSecurityService;
 import org.tornotron.echno_backend.modules.inspections.service.TradeService;
 import org.tornotron.echno_backend.organization.OrganizationRepository;
 import org.tornotron.echno_backend.project.Project;
@@ -182,11 +183,11 @@ class QualityIngestionIT extends AbstractIntegrationTest {
     @MockitoBean
     FileStorageService storage;
 
-    @MockitoBean(name = "orgSecurity")
-    OrganizationSecurityService orgSecurity;
+    @MockitoBean(name = "access")
+    AccessGuard access;
 
-    @MockitoBean(name = "inspectionSecurity")
-    InspectionSecurityService inspectionSecurity;
+    @MockitoBean
+    ReviewAccess reviewAccess;
 
     @MockitoBean
     ModuleRegistry modules;
@@ -239,8 +240,8 @@ class QualityIngestionIT extends AbstractIntegrationTest {
                 .map(b -> new FileStorageService.StoredObject(inv.getArgument(0), "application/json", b)));
         when(storage.objectExists(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.META_FILE))))
                 .thenReturn(true);
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
-        when(inspectionSecurity.canDefineChecklists()).thenReturn(true);
+        when(access.can(anyString(), anyString())).thenReturn(true);
+        when(reviewAccess.mayReview(any())).thenReturn(true);
         when(modules.isEnabledForOrg(eq(ChecklistTemplatePort.MODULE_ID), anyLong())).thenReturn(true);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("qa", "n/a", "ROLE_USER"));
         TenantContext.setCurrentOrgId(ORG);
@@ -397,12 +398,12 @@ class QualityIngestionIT extends AbstractIntegrationTest {
         assertThat(templateCount()).isZero();
 
         when(modules.isEnabledForOrg(eq(ChecklistTemplatePort.MODULE_ID), anyLong())).thenReturn(true);
-        when(inspectionSecurity.canDefineChecklists()).thenReturn(false);
+        when(access.can("inspection-checklists", "create")).thenReturn(false);
         assertThatThrownBy(() -> copier.copy(new CopyToTemplateRequest(ids, null)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(templateCount()).isZero();
 
-        when(inspectionSecurity.canDefineChecklists()).thenReturn(true);
+        when(access.can("inspection-checklists", "create")).thenReturn(true);
         CopyToTemplateResultDto noTrade = copier.copy(new CopyToTemplateRequest(ids, null));
         assertThat(noTrade.rows()).allSatisfy(r -> assertThat(r.outcome())
                 .isEqualTo(CopyToTemplateResultDto.Outcome.NO_TRADE));

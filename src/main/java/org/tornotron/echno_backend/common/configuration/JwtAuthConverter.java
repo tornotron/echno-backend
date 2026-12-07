@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.common.configuration;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.lang.NonNull;
@@ -9,9 +10,12 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.stereotype.Component;
+import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
+import org.tornotron.echno_backend.common.identity.TokenGroups;
+import org.tornotron.echno_backend.common.identity.link.EchnoJwtAuthentication;
+import org.tornotron.echno_backend.common.identity.link.MembershipAuthorities;
 
 import java.util.Collection;
 import java.util.List;
@@ -25,6 +29,9 @@ import java.util.stream.Stream;
 public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final JwtGrantedAuthoritiesConverter jwtGrantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
+    private final ObjectProvider<IdentityTokenMapper> mapper;
+    private final ObjectProvider<MembershipAuthorities> membershipAuthorities;
+    private final ObjectProvider<TokenGroups> tokenGroups;
 
     @Value("${jwt.auth.converter.resource-id}")
     private String resourceId;
@@ -32,18 +39,33 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
     @Value("${jwt.auth.converter.principle-attribute}")
     private String principleAttribute;
 
+    /**
+     * Providers because every web slice test loads this class, as a {@code Converter}, and authenticates
+     * directly. Nothing here is needed until a real token arrives, and production always has the first
+     * two. Only a provider that carries groups in its tokens has the third.
+     */
+    public JwtAuthConverter(ObjectProvider<IdentityTokenMapper> mapper,
+                            ObjectProvider<MembershipAuthorities> membershipAuthorities,
+                            ObjectProvider<TokenGroups> tokenGroups) {
+        this.mapper = mapper;
+        this.membershipAuthorities = membershipAuthorities;
+        this.tokenGroups = tokenGroups;
+    }
+
     @Override
     public AbstractAuthenticationToken convert(@NonNull Jwt jwt) {
         Collection<GrantedAuthority> standardAuthorities = jwtGrantedAuthoritiesConverter.convert(jwt);
         Collection<? extends GrantedAuthority> resourceRoles = extractResourceRoles(jwt);
         Collection<? extends GrantedAuthority> permissions = extractPermissions(jwt);
         Collection<? extends GrantedAuthority> groupAuthorities = extractGroupAuthorities(jwt);
+        MembershipAuthorities.Membership membership = membershipAuthorities.getObject().read(mapper.getObject().toPrincipal(jwt));
 
         Collection<GrantedAuthority> authorities = Stream.of(
                 standardAuthorities,
                 resourceRoles,
                 permissions,
-                groupAuthorities
+                groupAuthorities,
+                membership.authorities()
         )
                 .flatMap(Collection::stream)
                 .collect(Collectors.toSet());
@@ -54,22 +76,25 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
         log.debug("Standard authorities: {}", standardAuthorities);
         log.debug("Resource roles: {}", resourceRoles);
         log.debug("Extracted permissions: {}", permissions);
-        log.debug("Group authorities (memberships + org-scoped roles): {}", groupAuthorities);
+        log.debug("Group authorities still honoured from the token: {}", groupAuthorities);
+        log.debug("Authorities from Echno's tables: {}", membership.authorities());
         log.debug("Total authorities: {}", authorities);
 
-        return new JwtAuthenticationToken(
-                jwt,
-                authorities,
-                principal
-        );
+        return new EchnoJwtAuthentication(jwt, authorities, principal, membership.userId());
     }
 
+    /**
+     * The configured claim, falling back to {@code sub} when the token has no such claim. WorkOS
+     * tokens carry no {@code preferred_username}.
+     */
     private String getPrincipleClaimName(Jwt jwt) {
-        String claimName = JwtClaimNames.SUB;
-        if(principleAttribute != null) {
-            claimName = principleAttribute;
+        if (principleAttribute != null) {
+            String name = jwt.getClaimAsString(principleAttribute);
+            if (name != null && !name.isBlank()) {
+                return name;
+            }
         }
-        return jwt.getClaim(claimName);
+        return jwt.getClaimAsString(JwtClaimNames.SUB);
     }
 
     private Collection<? extends GrantedAuthority> extractResourceRoles(Jwt jwt) {
@@ -128,7 +153,8 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
     }
 
     /**
-     * Extracts organization-related authorities from the JWT "groups" claim.
+     * Extracts organization-related authorities from the groups in the token that still count, which
+     * is only a machine login's once Echno's tables are complete. See {@link TokenGroups}.
      *
      * Keycloak groups follow this structure:
      *   /org-{id}                → flat membership group   → authority: ORG_MEMBER_{id}
@@ -144,9 +170,9 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
      * Both are extracted in a single pass over the groups claim.
      */
     private Collection<? extends GrantedAuthority> extractGroupAuthorities(Jwt jwt) {
-        List<String> groups = jwt.getClaim("groups");
-        if (groups == null || groups.isEmpty()) {
-            log.debug("No 'groups' claim found in JWT");
+        TokenGroups source = tokenGroups.getIfAvailable();
+        List<String> groups = source == null ? List.of() : source.stillHonoured(jwt);
+        if (groups.isEmpty()) {
             return Set.of();
         }
 

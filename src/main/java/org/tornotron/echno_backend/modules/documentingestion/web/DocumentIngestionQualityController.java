@@ -42,7 +42,7 @@ public class DocumentIngestionQualityController {
     private final ChecklistCopier copier;
 
     @GetMapping("/packages/{packageId}/quality-requirements")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's inspection and test plan",
             description = "One row per quality requirement applied from the specification, each value as printed, with "
                     + "the page, box and quote behind it. A frequency or acceptance criterion the specification does not "
@@ -60,7 +60,7 @@ public class DocumentIngestionQualityController {
     }
 
     @GetMapping("/projects/{projectId}/quality-requirements")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a project's inspection and test plan",
             description = "The rows of every package on the project, with citations, as for the package list.")
     @ApiResponses({

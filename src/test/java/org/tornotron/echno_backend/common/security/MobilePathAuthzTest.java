@@ -27,6 +27,8 @@ import org.tornotron.echno_backend.modules.inspections.web.ReinspectionControlle
 
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -62,6 +64,10 @@ class MobilePathAuthzTest {
     @MockitoBean(name = "inspectionSecurity")
     private InspectionSecurityService inspectionSecurity;
 
+    // Named to match the @access bean the expense guards reference, now on the access matrix.
+    @MockitoBean(name = "access")
+    private org.tornotron.echno_backend.modules.access.guard.AccessGuard access;
+
     @MockitoBean
     private ExpenseService expenseService;
 
@@ -81,35 +87,33 @@ class MobilePathAuthzTest {
     @MockitoBean
     private RPTCache rptCache;
 
-    private static final String[] WRITE_ROLES = {"system-admin", "project-manager"};
-
-    // ---- inherited handler, membership and role guards ----
+    // ---- inherited handler and access guards ----
 
     @Test
-    void aMemberReadsExpensesOnTheMobilePath() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+    void aCallerWhoMayReadExpensesReadsThemOnTheMobilePath() throws Exception {
+        when(access.can("expenses", "read")).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/expenses/5").with(jwt())).andExpect(status().isOk());
     }
 
     @Test
-    void aNonMemberIsRefusedExpensesOnTheMobilePath() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(false);
+    void aCallerWhoMayNotReadExpensesIsRefusedOnTheMobilePath() throws Exception {
+        when(access.can("expenses", "read")).thenReturn(false);
 
         mockMvc.perform(get("/api/v1/expenses/5").with(jwt())).andExpect(status().isForbidden());
     }
 
     @Test
-    void aMemberWithoutAWriteRoleIsRefusedADeleteOnTheMobilePath() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(WRITE_ROLES)).thenReturn(false);
+    void aCallerWhoMayReadButNotDeleteIsRefusedADeleteOnTheMobilePath() throws Exception {
+        when(access.can("expenses", "read")).thenReturn(true);
+        when(access.can("expenses", "delete")).thenReturn(false);
 
         mockMvc.perform(delete("/api/v1/expenses/5").with(jwt())).andExpect(status().isForbidden());
     }
 
     @Test
-    void aProjectManagerDeletesOnTheMobilePath() throws Exception {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(WRITE_ROLES)).thenReturn(true);
+    void aCallerWhoMayDeleteDeletesOnTheMobilePath() throws Exception {
+        when(access.can("expenses", "delete")).thenReturn(true);
 
         mockMvc.perform(delete("/api/v1/expenses/5").with(jwt())).andExpect(status().isOk());
     }
@@ -125,7 +129,7 @@ class MobilePathAuthzTest {
     /** Both controllers are registered side by side, so the web path is untouched by the mobile one. */
     @Test
     void theWebPathStillAnswersBesideIt() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+        when(access.can("expenses", "read")).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/expenses/web/5").with(jwt())).andExpect(status().isOk());
     }
@@ -134,8 +138,8 @@ class MobilePathAuthzTest {
 
     @Test
     void anInheritedGuardIsEvaluatedAgainstThePathVariable() throws Exception {
-        when(inspectionSecurity.canSignOffNcr(NCR)).thenReturn(true);
-        when(inspectionSecurity.canSignOffNcr(OTHER_NCR)).thenReturn(false);
+        when(inspectionSecurity.maySignOffNcr(eq(NCR), anyBoolean(), anyBoolean())).thenReturn(true);
+        when(inspectionSecurity.maySignOffNcr(eq(OTHER_NCR), anyBoolean(), anyBoolean())).thenReturn(false);
 
         mockMvc.perform(post("/api/v1/ncrs/{id}/verify", NCR).with(jwt()))
                 .andExpect(status().isOk());
@@ -147,7 +151,7 @@ class MobilePathAuthzTest {
 
     @Test
     void aReaderGetsAReinspectionOnTheMobilePath() throws Exception {
-        when(inspectionSecurity.canRead()).thenReturn(true);
+        when(access.can("inspections", "read")).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/inspections/reinspections/{id}", NCR).with(jwt()))
                 .andExpect(status().isOk());
@@ -155,7 +159,7 @@ class MobilePathAuthzTest {
 
     @Test
     void aCallerWhoCannotReadIsRefusedAReinspectionOnTheMobilePath() throws Exception {
-        when(inspectionSecurity.canRead()).thenReturn(false);
+        when(access.can("inspections", "read")).thenReturn(false);
 
         mockMvc.perform(get("/api/v1/inspections/reinspections/{id}", NCR).with(jwt()))
                 .andExpect(status().isForbidden());
@@ -163,8 +167,8 @@ class MobilePathAuthzTest {
 
     @Test
     void anOverriddenGuardIsEvaluatedAgainstThePathVariable() throws Exception {
-        when(inspectionSecurity.canSignOffNcr(NCR)).thenReturn(true);
-        when(inspectionSecurity.canSignOffNcr(OTHER_NCR)).thenReturn(false);
+        when(inspectionSecurity.maySignOffNcr(eq(NCR), anyBoolean(), anyBoolean())).thenReturn(true);
+        when(inspectionSecurity.maySignOffNcr(eq(OTHER_NCR), anyBoolean(), anyBoolean())).thenReturn(false);
 
         mockMvc.perform(post("/api/v1/ncrs/{ncrId}/reinspections", NCR).with(jwt())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

@@ -41,9 +41,13 @@ public class ProjectFieldApplier implements IngestionApplier {
 
     public static final String TARGET_PROJECT = "PROJECT";
     public static final String TARGET_PROFILE = "TENDER_PROFILE";
-    /** The guard on {@code POST /api/v1/projects} and {@code PATCH /api/v1/projects/{id}}, both forms. */
+    /**
+     * The guards on {@code POST /api/v1/projects} and {@code PATCH /api/v1/projects/{id}}, both forms.
+     * Either opens the applier; the project service then asks for create on a new project and for edit
+     * on the package's project, as each endpoint does.
+     */
     public static final String PROJECT_WRITE_GUARD =
-            "@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager')";
+            "@access.can('projects', 'create') or @access.can('projects', 'edit')";
     /** The project form's limits, which the update path does not check on its own. */
     static final int NAME_MIN = 3;
     static final int NAME_MAX = 50;

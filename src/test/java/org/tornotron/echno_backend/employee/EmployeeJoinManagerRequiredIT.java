@@ -3,19 +3,21 @@ package org.tornotron.echno_backend.employee;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
 import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapperImpl;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapperImpl;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeJoinOrgDto;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
@@ -42,11 +44,15 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({EmployeeService.class, EmployeeHierarchyService.class, EmployeeMapperImpl.class,
+@Import({EmployeeService.class, EmployeeHierarchyService.class, MatrixRoleHolders.class, EmployeeMapperImpl.class,
         AttachmentMapperImpl.class, ShiftTimingMapperImpl.class,
         org.tornotron.echno_backend.common.service.OrganizationSecurityService.class,
         org.tornotron.echno_backend.user.UserContextService.class})
 class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
+
+    /** Nobody here edits every employee's record. */
+    @MockitoBean
+    protected TeamAccess teamAccess;
 
     @Autowired
     private EmployeeService employeeService;
@@ -58,7 +64,13 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
     private TestEntityManager em;
 
     @MockBean
-    private KeycloakGroupService keycloakGroupService;
+    private IdentityProvider identityProvider;
+
+    @MockBean
+    private org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments roleAssignments;
+
+    @MockBean
+    private org.tornotron.echno_backend.common.identity.task.IdentityTaskQueue identityTasks;
 
     @MockBean
     private FileStorageService fileStorageService;

@@ -1,7 +1,7 @@
 jwt:
   auth:
     converter:
-      resource-id: ${KEYCLOAK_BACKEND_CLIENT}
+      resource-id: ${KEYCLOAK_BACKEND_CLIENT:}
       principle-attribute: preferred_username
 
 digital-ocean:
@@ -198,12 +198,12 @@ finance:
 
 keycloak-initializer:
   initialize-on-startup: true
-  master-realm: ${KEYCLOAK_INITIALIZER_MASTER_REALM}
-  application-realm: ${KEYCLOAK_INITIALIZER_APPLICATION_REALM}
-  client-id: ${KEYCLOAK_INITIALIZER_CLIENT_ID}
-  username: ${KEYCLOAK_INITIALIZER_USERNAME}
-  password: ${KEYCLOAK_INITIALIZER_PASSWORD}
-  url: ${KEYCLOAK_INITIALIZER_URL}
+  master-realm: ${KEYCLOAK_INITIALIZER_MASTER_REALM:}
+  application-realm: ${KEYCLOAK_INITIALIZER_APPLICATION_REALM:}
+  client-id: ${KEYCLOAK_INITIALIZER_CLIENT_ID:}
+  username: ${KEYCLOAK_INITIALIZER_USERNAME:}
+  password: ${KEYCLOAK_INITIALIZER_PASSWORD:}
+  url: ${KEYCLOAK_INITIALIZER_URL:}
 
 
 # The bucket4j starter's own filter machinery, kept out. There is no filter block here and one
@@ -217,8 +217,7 @@ keycloak-initializer:
 #
 # Volumetric limiting lives at the edge, which is the only place a real client address exists;
 # echno-deployment tofu/envs/cloudflare carries the rules. Limiting by meaning lives in the
-# service, keyed on the authenticated principal and charged by outcome, as
-# InviteCodeRedemptionLimiter does for invite-code redemption (echno.invite-code below).
+# service, keyed on the authenticated principal and charged by outcome, through AttemptBuckets.
 #
 # This line stays because the starter's auto-configuration defaults to ON when the property is
 # absent, so deleting it would enable what it is here to keep out. PathMatchedRateLimitAbsenceTest
@@ -228,15 +227,15 @@ bucket4j:
 
 
 keycloak:
-  issuer-uri: ${SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI}
+  issuer-uri: ${SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI:}
   frontend:
-    client-id: ${KEYCLOAK_FRONTEND_CLIENT}
-    redirect-uri: ${KEYCLOAK_FRONTEND_REDIRECT_URI}
-    web-origin: ${KEYCLOAK_FRONTEND_WEB_ORIGIN},${KEYCLOAK_FRONTEND_WEB_ORIGIN_LOCALHOST:}
-  client-id: ${KEYCLOAK_BACKEND_CLIENT}
-  redirect-uri: ${KEYCLOAK_BACKEND_REDIRECT_URI},${KEYCLOAK_BACKEND_REDIRECT_URI_APIDOG}
-  web-origin: ${KEYCLOAK_BACKEND_WEB_ORIGIN}
-  secret: ${KEYCLOAK_BACKEND_SECRET}
+    client-id: ${KEYCLOAK_FRONTEND_CLIENT:}
+    redirect-uri: ${KEYCLOAK_FRONTEND_REDIRECT_URI:}
+    web-origin: ${KEYCLOAK_FRONTEND_WEB_ORIGIN:},${KEYCLOAK_FRONTEND_WEB_ORIGIN_LOCALHOST:}
+  client-id: ${KEYCLOAK_BACKEND_CLIENT:}
+  redirect-uri: ${KEYCLOAK_BACKEND_REDIRECT_URI:},${KEYCLOAK_BACKEND_REDIRECT_URI_APIDOG:}
+  web-origin: ${KEYCLOAK_BACKEND_WEB_ORIGIN:}
+  secret: ${KEYCLOAK_BACKEND_SECRET:}
   # Whether the realm's self-service registration page is enabled. Reconciled onto the realm on
   # every deploy. Default false keeps dedicated/per-client instances closed (an admin creates the
   # org); the public shared instance sets KEYCLOAK_REGISTRATION_ALLOWED=true so a signed-up user
@@ -260,22 +259,77 @@ keycloak:
     service-client-id: ${KEYCLOAK_INITIALIZER_SERVICE_CLIENT_ID:echno-initializer}
     service-client-secret: ${KEYCLOAK_INITIALIZER_CLIENT_SECRET:}
   admin:
-    userName: ${KEYCLOAK_BACKEND_ADMIN_USERNAME}
-    email: ${KEYCLOAK_BACKEND_ADMIN_EMAIL}
-    password: ${KEYCLOAK_BACKEND_ADMIN_PASSWORD}
-    firstName: ${KEYCLOAK_BACKEND_ADMIN_FIRST_NAME}
-    lastName: ${KEYCLOAK_BACKEND_ADMIN_LAST_NAME}
+    userName: ${KEYCLOAK_BACKEND_ADMIN_USERNAME:}
+    email: ${KEYCLOAK_BACKEND_ADMIN_EMAIL:}
+    password: ${KEYCLOAK_BACKEND_ADMIN_PASSWORD:}
+    firstName: ${KEYCLOAK_BACKEND_ADMIN_FIRST_NAME:}
+    lastName: ${KEYCLOAK_BACKEND_ADMIN_LAST_NAME:}
   service:
-    userName: ${KEYCLOAK_BACKEND_SERVICE_USERNAME}
-    email: ${KEYCLOAK_BACKEND_SERVICE_EMAIL}
-    password: ${KEYCLOAK_BACKEND_SERVICE_PASSWORD}
-    firstName: ${KEYCLOAK_BACKEND_SERVICE_FIRST_NAME}
-    lastName: ${KEYCLOAK_BACKEND_SERVICE_LAST_NAME}
+    userName: ${KEYCLOAK_BACKEND_SERVICE_USERNAME:}
+    email: ${KEYCLOAK_BACKEND_SERVICE_EMAIL:}
+    password: ${KEYCLOAK_BACKEND_SERVICE_PASSWORD:}
+    firstName: ${KEYCLOAK_BACKEND_SERVICE_FIRST_NAME:}
+    lastName: ${KEYCLOAK_BACKEND_SERVICE_LAST_NAME:}
   config:
     output-path: src/main/resources/config
 
 
 echno:
+  identity:
+    # Which identity provider adapter runs. Unset means keycloak, so an environment that has never
+    # heard of this setting keeps working. fake runs only under the test and local profiles. The
+    # KEYCLOAK_* placeholders in this file default to empty so another provider can start without
+    # them, and KeycloakSettingsValidator refuses to start on Keycloak with them blank.
+    provider: ${ECHNO_IDENTITY_PROVIDER:keycloak}
+    # Whether any signed-in person may start an organization. Unset means true under Keycloak, so the
+    # stagings keep self-service, and false under WorkOS, where only a platform administrator may.
+    self-service-organizations: ${ECHNO_SELF_SERVICE_ORGANIZATIONS:}
+    # Read only when the provider is workos. WorkOsSettingsValidator refuses to start on WorkOS with
+    # the client id, ECHNO_JWT_AUDIENCE or ECHNO_JWT_ACCEPTED_ISSUERS blank.
+    workos:
+      api-key: ${WORKOS_API_KEY:}
+      client-id: ${WORKOS_CLIENT_ID:}
+      api-url: ${WORKOS_API_URL:https://api.workos.com}
+  # Served at GET /api/v1/public/client-config before an app signs in. Each client id falls back to
+  # the provider's own public client. A minimum version set here makes an older app ask to update.
+  client-config:
+    web-client-id: ${ECHNO_WEB_CLIENT_ID:}
+    android-client-id: ${ECHNO_ANDROID_CLIENT_ID:}
+    ios-client-id: ${ECHNO_IOS_CLIENT_ID:}
+    minimum-android-version: ${ECHNO_MIN_APP_VERSION_ANDROID:}
+    minimum-ios-version: ${ECHNO_MIN_APP_VERSION_IOS:}
+  # The first organization of a stack where nobody can sign up, and the address its first System Admin
+  # is invited at. Read on every boot while all three are set; once that organization has an active
+  # System Admin they do nothing, and they can come out at the next deploy.
+  bootstrap:
+    organization-name: ${ECHNO_BOOTSTRAP_ORG_NAME:}
+    organization-email: ${ECHNO_BOOTSTRAP_ORG_EMAIL:}
+    admin-email: ${ECHNO_BOOTSTRAP_ADMIN_EMAIL:}
+  invitations:
+    # How long an invitation link lasts, 1 to 30 days (the identity provider's own limits).
+    expiry-days: ${ECHNO_INVITATION_EXPIRY_DAYS:7}
+  # Echno's own email. none, the default, creates no sender, and the identity provider sends its own
+  # sign-in email; both stagings and CI keep it. ses sends through Amazon SES with the AWS default
+  # credentials chain (the instance role in production, a profile or env variables locally); log
+  # records each message without its body and sends nothing. Under WorkOS with a sender set, the
+  # environment's invitation, password reset and email verification emails must be switched off in
+  # the WorkOS dashboard, or people get both. MailConfiguration refuses to start without a from address.
+  mail:
+    provider: ${ECHNO_MAIL_PROVIDER:none}
+    from: ${ECHNO_MAIL_FROM:}
+    reply-to: ${ECHNO_MAIL_REPLY_TO:}
+    product-name: ${ECHNO_MAIL_PRODUCT_NAME:Echno}
+    ses:
+      region: ${ECHNO_MAIL_SES_REGION:}
+      profile: ${ECHNO_MAIL_SES_PROFILE:}
+      configuration-set: ${ECHNO_MAIL_SES_CONFIGURATION_SET:}
+    sign-in:
+      # How often the identity provider's new requests are read and due emails are sent. A
+      # verification code is short lived, so this stays short.
+      poll-ms: ${ECHNO_MAIL_SIGN_IN_POLL_MS:10000}
+  cors:
+    # Falls back to the variable environments have always set.
+    allowed-origins: ${ECHNO_CORS_ALLOWED_ORIGINS:${keycloak.frontend.web-origin}}
   # Consented evidence export into the dataset bucket (#791). The sweep is off by default;
   # the on-demand endpoint works regardless. The bucket is separate from the attachment
   # bucket: MinIO on the IITM staging, Spaces in production.
@@ -410,29 +464,13 @@ echno:
       # which can differ from the internal URL the backend dials, so list every URL
       # the same realm may present.
       accepted-issuers: ${ECHNO_JWT_ACCEPTED_ISSUERS:}
-  invite-code:
-    redemption:
-      # How many times a code may be offered before the caller has to wait. An attempt is charged
-      # before the code is looked up and given back when the code turns out to be good, so an
-      # ordinary redemption spends nothing and this is a budget for wrong codes.
-      #
-      # The redemption endpoint resolves a bearer credential with no organization qualifier, and
-      # none is possible, because the person redeeming holds no membership yet. What keeps the
-      # credential worth anything is that its value has to be known, and that only holds while the
-      # number of values that may be offered is bounded.
-      #
-      # Two allowances. The per-caller one is keyed on the authenticated principal, which is a far
-      # better key than the socket address: behind the tunnel and the reverse proxy that address is
-      # the proxy. The deployment-wide one is the ceiling that does not move when someone brings
-      # more accounts, and it is set well above any believable volume of genuine wrong codes,
-      # because whoever burns it delays everyone else until it refills. Either set to 0 disables
-      # that allowance.
-      #
-      # On a multi-replica deployment these are per replica unless echno.cache.provider is redis,
-      # which is what puts the counts in the shared store.
-      attempts-per-caller: ${ECHNO_INVITE_CODE_ATTEMPTS_PER_CALLER:10}
-      attempts-per-deployment: ${ECHNO_INVITE_CODE_ATTEMPTS_PER_DEPLOYMENT:500}
-      window: ${ECHNO_INVITE_CODE_ATTEMPT_WINDOW:1h}
+      # The audience a token must carry under WorkOS, the value the environment's JWT template puts
+      # in aud (for example echno-api). Required under WorkOS and unused under Keycloak, which checks
+      # the backend client id instead.
+      audience: ${ECHNO_JWT_AUDIENCE:}
+  attempts:
+    # How long a spent attempt allowance takes to refill, for the attempt limiters in the service.
+    window: ${ECHNO_ATTEMPT_WINDOW:1h}
   document-number:
     # Site transfer, purchase order, indent and GRN numbers carry the year they were issued in,
     # and the counter behind them resets with it. The year is read in this zone rather than the
@@ -525,7 +563,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI}
+          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI:}
 
   jackson:
     date-format: yyyy-MM-dd

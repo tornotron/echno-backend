@@ -29,7 +29,6 @@ import org.tornotron.echno_backend.modules.documentingestion.dto.RaiseRiskReques
 import org.tornotron.echno_backend.modules.documentingestion.dto.RaisedRiskDto;
 import org.tornotron.echno_backend.modules.documentingestion.gate.DocumentIngestionGate;
 import org.tornotron.echno_backend.modules.documentingestion.service.ContractRegisterService;
-import org.tornotron.echno_backend.risk.RiskAccess;
 
 /**
  * The contract registers (design section 4.5): the accepted contract terms, the coverage of the 19
@@ -48,7 +47,7 @@ public class DocumentIngestionContractController {
     private final RiskRaiser riskRaiser;
 
     @GetMapping("/packages/{packageId}/contract-terms")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's accepted contract terms",
             description = "One row per term applied from the general conditions, special conditions or contract data, "
                     + "as printed, with its clause. Written only by applying accepted CONTRACT_TERM candidates; "
@@ -63,7 +62,7 @@ public class DocumentIngestionContractController {
     }
 
     @GetMapping("/packages/{packageId}/contract-terms/coverage")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "Show each of the 19 contract terms as found, not found or not read",
             description = "A term found lists every value read for it, with its clause and the part it came from; "
                     + "where the special conditions or the contract data restate a general conditions term, both are "
@@ -78,7 +77,7 @@ public class DocumentIngestionContractController {
     }
 
     @GetMapping("/packages/{packageId}/obligations")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List the obligations found in a package's conditions of contract",
             description = "The Contract Obligation Register: obligations with a stated deadline, accepted and applied, "
                     + "each as printed with its clause, responsible party, trigger, deadline, required document and "
@@ -95,7 +94,7 @@ public class DocumentIngestionContractController {
     }
 
     @PostMapping("/contract-terms/{termId}/risk")
-    @PreAuthorize(RiskAccess.MANAGE_GUARD)
+    @PreAuthorize("@access.can('compliance', 'create')")
     @Operation(summary = "Raise a project risk from a contract term",
             description = "Adds a risk to the package's project register through the register's import, with the "
                     + "import reference set from the term's candidate, so raising twice gives one risk; the second "
@@ -113,7 +112,7 @@ public class DocumentIngestionContractController {
     }
 
     @PostMapping("/obligations/{obligationId}/risk")
-    @PreAuthorize(RiskAccess.MANAGE_GUARD)
+    @PreAuthorize("@access.can('compliance', 'create')")
     @Operation(summary = "Raise a project risk from an obligation",
             description = "Adds a risk to the package's project register through the register's import, with the "
                     + "import reference set from the obligation's candidate, so raising twice gives one risk; the "

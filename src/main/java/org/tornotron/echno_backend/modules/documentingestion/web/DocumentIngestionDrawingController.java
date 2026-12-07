@@ -36,7 +36,7 @@ public class DocumentIngestionDrawingController {
     private final DrawingRegisterService register;
 
     @GetMapping("/packages/{packageId}/drawings")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's drawing register",
             description = "One row per drawing number and revision, applied from accepted DRAWING candidates, with the "
                     + "title-block values as printed. With currentOnly=true, only each number's current revision. A DWG "
@@ -54,7 +54,7 @@ public class DocumentIngestionDrawingController {
     }
 
     @GetMapping("/drawings/{drawingId}/revisions")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List every revision of a drawing's number, oldest first",
             description = "The revision chain the row belongs to, in revision order, with the current one marked. "
                     + "Older revisions are kept and link to the revision that replaced them.")
@@ -67,7 +67,7 @@ public class DocumentIngestionDrawingController {
     }
 
     @GetMapping("/documents/{documentId}/title-blocks/{page}/image")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "Get a short-lived link to a sheet's title-block crop",
             description = "The image the file reader cropped from the sheet's title block, which the review screen "
                     + "shows beside each DRAWING candidate (payload sheet_page, crop_image) and register row "

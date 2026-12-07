@@ -55,7 +55,8 @@ import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.documentingestion.review.ReviewAccess;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionStorageLayout;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
@@ -164,8 +165,11 @@ class QualificationIngestionIT extends AbstractIntegrationTest {
     @MockitoBean
     AttachmentService attachments;
 
-    @MockitoBean(name = "orgSecurity")
-    OrganizationSecurityService orgSecurity;
+    @MockitoBean(name = "access")
+    AccessGuard access;
+
+    @MockitoBean
+    ReviewAccess reviewAccess;
 
     final Map<String, byte[]> objects = new HashMap<>();
     final List<ChatCompletionRequest> sent = new ArrayList<>();
@@ -191,7 +195,8 @@ class QualificationIngestionIT extends AbstractIntegrationTest {
                 .map(b -> new FileStorageService.StoredObject(inv.getArgument(0), "application/json", b)));
         when(storage.objectExists(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.META_FILE))))
                 .thenReturn(true);
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+        when(access.can(anyString(), anyString())).thenReturn(true);
+        when(reviewAccess.mayReview(any())).thenReturn(true);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("pm", "n/a", "ROLE_USER"));
         TenantContext.setCurrentOrgId(ORG);
     }

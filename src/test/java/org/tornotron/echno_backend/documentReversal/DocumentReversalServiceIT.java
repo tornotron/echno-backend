@@ -1,5 +1,10 @@
 package org.tornotron.echno_backend.documentReversal;
 
+import org.tornotron.echno_backend.modules.access.matrix.AccessFixtures;
+import org.tornotron.echno_backend.modules.access.matrix.domain.AccessRole;
+import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.asset.AssetAccessStubs;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
@@ -132,6 +137,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
     private UserContextService userContext;
     private OrganizationSecurityService orgSecurity;
+    private CallerAccess callerAccess;
     private InventoryService inventoryService;
     private StatusTransitionRecorder recorder;
     private DocumentReversalService service;
@@ -156,6 +162,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
     void seed() {
         userContext = mock(UserContextService.class);
         orgSecurity = mock(OrganizationSecurityService.class);
+        callerAccess = mock(CallerAccess.class);
         inventoryService = new InventoryService(currentStockRepository, inventoryTransactionRepository,
                 materialRepository, storageLocationRepository);
         recorder = new StatusTransitionRecorder(statusTransitionRepository);
@@ -164,11 +171,11 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         service = new DocumentReversalService(reversalRepository, new DocumentReversalMapperImpl(),
                 new TenantEntityHelper(organizationRepository), userContext,
                 new CurrentEmployeeService(userContext, employeeRepository),
-                new SelfApprovalPolicy(orgSecurity), new UserNameDirectory(userRepository),
+                new SelfApprovalPolicy(callerAccess), new UserNameDirectory(userRepository),
                 siteTransferRepository, siteTransferItemRepository, purchaseOrderRepository,
                 purchaseOrderItemRepository, goodsReceivedNoteRepository, grnItemRepository, payableRepository,
                 inventoryTransactionRepository, inventoryService, statusTransitionRepository, recorder,
-                employeeRepository, notifications, siteTransferAssetLines());
+                employeeRepository, notifications, siteTransferAssetLines(), new MatrixRoleHolders(em));
 
         org = organization("Reversal Org", "reversal@example.test");
         otherOrg = organization("Other Org", "other@example.test");
@@ -213,7 +220,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         AssetService assetService = new AssetService(assetRepository, Mappers.getMapper(AssetMapper.class),
                 new TenantEntityHelper(organizationRepository), vendorRepository, storageLocationRepository,
                 projectRepository, assetMovementRepository, Mappers.getMapper(AssetMovementMapper.class),
-                userContext, mock(AttachmentService.class), siteTransferItemRepository);
+                userContext, mock(AttachmentService.class), siteTransferItemRepository, AssetAccessStubs.allowingEverything());
         return new SiteTransferAssetLines(assetRepository, assetService, assetMovementRepository,
                 siteTransferItemRepository);
     }
@@ -728,8 +735,15 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         em.persist(employee);
         project.getEmployees().add(employee);
         em.persist(project);
+        // The starting role the old role stands for, held across the organization, which is what
+        // decides who is told.
+        AccessRole starting = startingRoles.computeIfAbsent(owner.getId() + "/" + role.getGroupName(),
+                key -> new AccessFixtures(em).role(owner, role.getGroupName()));
+        new AccessFixtures(em).assign(owner, employee, starting, null);
         return employee;
     }
+
+    private final java.util.Map<String, AccessRole> startingRoles = new java.util.HashMap<>();
 
     private StorageLocation store(Organization owner, Project project, String name) {
         StorageLocation store = new StorageLocation();

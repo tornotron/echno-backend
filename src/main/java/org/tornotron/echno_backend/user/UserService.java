@@ -17,6 +17,13 @@ import org.tornotron.echno_backend.user.mapper.UserMapper;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.tornotron.echno_backend.common.identity.ExternalUserId;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.SelfRegistration;
+import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
@@ -44,7 +51,9 @@ public class UserService {
     private static final String ATTACHMENT_TYPE_CV = "USER_CV";
 
     private final UserRepository userRepository;
-    private final KeycloakUserProvisioningService keycloakUserProvisioningService;
+    private final IdentityProvider identityProvider;
+    private final IdentityLinks identityLinks;
+    private final UserIdentityLookup userIdentityLookup;
     private final AttachmentService attachmentService;
     private final FileStorageService fileStorageService;
     private final EmployeeMapper employeeMapper;
@@ -63,12 +72,16 @@ public class UserService {
      * Constructs a UserService with the given UserRepository.
      *
      * @param userRepository The repository for user data access.
-     * @param keycloakUserProvisioningService The service that provisions the Keycloak identity.
+     * @param identityProvider The identity provider accounts are created at.
+     * @param identityLinks    Records which account a new user is.
+     * @param userIdentityLookup Finds the user behind an account.
      * @param attachmentService The service for attachment operations.
      */
-    public UserService(UserRepository userRepository, KeycloakUserProvisioningService keycloakUserProvisioningService, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext) {
+    public UserService(UserRepository userRepository, IdentityProvider identityProvider, IdentityLinks identityLinks, UserIdentityLookup userIdentityLookup, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext) {
         this.userRepository = userRepository;
-        this.keycloakUserProvisioningService = keycloakUserProvisioningService;
+        this.identityProvider = identityProvider;
+        this.identityLinks = identityLinks;
+        this.userIdentityLookup = userIdentityLookup;
         this.attachmentService = attachmentService;
         this.fileStorageService = fileStorageService;
         this.employeeMapper = employeeMapper;
@@ -86,10 +99,15 @@ public class UserService {
     @Transactional
     public UserDto registerUser(UserRegistrationDto userRegistrationDto) {
         if (userRepository.existsUserByEmail(userRegistrationDto.getEmail())) {
-            throw KeycloakUserProvisioningService.emailTaken();
+            throw new DuplicateResourceException(
+                    "An account with this email already exists. Please sign in, or register with a different email.",
+                    "email");
         }
 
-        String keycloakId = keycloakUserProvisioningService.createUser(userRegistrationDto.getUserName(), userRegistrationDto.getEmail(), userRegistrationDto.getPassword());
+        SelfRegistration registration = identityProvider.capabilities().selfRegistration()
+                .orElseThrow(() -> new InvalidRequestException("Accounts here come from an invitation, not from registering"));
+
+        ExternalUserId account = registration.createAccount(userRegistrationDto.getUserName(), userRegistrationDto.getEmail(), userRegistrationDto.getPassword());
 
         try {
             User user = new User();
@@ -103,10 +121,12 @@ public class UserService {
             } catch (IllegalArgumentException | NullPointerException e) {
                 throw new IllegalArgumentException("'" + userRegistrationDto.getRole() + "' is not a valid user role");
             }
-            user.setKeycloakId(keycloakId);
-            return userMapper.toDto(userRepository.save(user));
+            user.setKeycloakId(account.value());
+            User saved = userRepository.save(user);
+            identityLinks.linkUser(account, saved.getId());
+            return userMapper.toDto(saved);
         } catch (Exception e) {
-            keycloakUserProvisioningService.deleteUser(keycloakId);
+            registration.deleteAccount(account);
             throw e;
         }
     }
@@ -129,14 +149,17 @@ public class UserService {
     }
 
     /**
-     * Retrieves all employees associated with a user by their Keycloak ID.
+     * Retrieves all employees associated with a user.
      *
-     * @param keycloakId The Keycloak ID of the user.
+     * @param userId The Echno id of the user, or null when the caller has none yet.
      * @return A list of employee DTOs.
      */
     @Transactional(readOnly = true)
-    public List<EmployeeDto> getEmployeesForUser(String keycloakId) {
-        return userRepository.findUserWithEmployeesByKeycloakId(keycloakId)
+    public List<EmployeeDto> getEmployeesForUser(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        return userRepository.findUserWithEmployeesById(userId)
                 .map(user -> user.getEmployees().stream()
                         .map(emp -> employeeMapper.toDto(emp))
                         .collect(Collectors.toList()))
@@ -144,17 +167,20 @@ public class UserService {
     }
 
     /**
-     * Retrieves the current user by their Keycloak ID with attachments eagerly loaded.
+     * Retrieves the current user with attachments eagerly loaded.
      *
-     * @param keycloakId The Keycloak ID of the user.
+     * @param userId The Echno id of the user, or null when the caller has none yet.
      * @return The user DTO.
-     * @throws ResourceNotFoundException if no user with the given Keycloak ID is found.
+     * @throws ResourceNotFoundException if the caller has no user.
      */
     @Transactional(readOnly = true)
-    public UserDto getCurrentUserDto(String keycloakId) {
-        return userRepository.findUserWithAttachmentsByKeycloakId(keycloakId)
+    public UserDto getCurrentUserDto(Long userId) {
+        if (userId == null) {
+            throw new ResourceNotFoundException("The signed-in account has no user yet");
+        }
+        return userRepository.findUserWithAttachmentsById(userId)
                 .map(user -> userMapper.toDto(user))
-                .orElseThrow(() -> new ResourceNotFoundException("User with Keycloak ID '" + keycloakId + "' was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User " + userId + " was not found"));
     }
 
     /**
@@ -187,7 +213,8 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public UserDto getAnUser(String sub) {
-        return userRepository.findUserByKeycloakId(sub)
+        return userIdentityLookup.userId(sub)
+                .flatMap(userRepository::findById)
                 .map(usr -> userMapper.toDto(usr))
                 .orElseThrow(() -> new ResourceNotFoundException("User with subject identifier '" + sub + "' was not found"));
     }

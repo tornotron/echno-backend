@@ -1,49 +1,34 @@
 package org.tornotron.echno_backend.common.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.tornotron.echno_backend.employee.TeamAccess;
 
 /**
- * Attendance authorization policy, kept in one place so the role model can be
- * retuned without touching the controllers. The controllers reference this bean
- * from {@code @PreAuthorize} (e.g. {@code @attendanceSecurity.canManageRecords()});
- * the actual role sets come from configuration and default to a sensible model:
+ * Attendance authorization policy for the services: whose record a write or a by-id read
+ * touches, which the guards cannot see. It asks the access matrix's {@code team} area, as the
+ * controllers' guards do, through {@link TeamAccess}:
  *
  * <ul>
- *   <li>{@code echno.security.attendance.config-roles} (default {@code system-admin,hr-admin})
- *       — who may create/update/deactivate attendance settings and shift timings.</li>
- *   <li>{@code echno.security.attendance.record-management-roles}
- *       (default {@code system-admin,hr-admin,project-manager}) — who may approve,
- *       mark-absent, delete, verify, process regularizations, and view another
- *       employee's or a whole project's records.</li>
+ *   <li>recording or viewing one employee's attendance is {@code team:create} or {@code team:read}
+ *       on that employee's record: every member holds both on their own record, and the system
+ *       admin, HR admin and project manager on everyone's;</li>
+ *   <li>managing records (deciding any approval, the whole pending queue) is {@code team:approve}
+ *       across the organization, which the same three roles hold.</li>
  * </ul>
  *
- * Override either per environment (comma-separated org-role tokens) in
- * {@code application.yml} or via env vars, no code change needed. Everything else
- * (recording your own attendance, reading a record, reading the settings) only
- * requires organization membership, enforced with {@code @orgSecurity.isMemberOfCurrentTenant()}.
+ * <p>Before the matrix these were the record-management roles,
+ * {@code echno.security.attendance.record-management-roles} (default and only value anywhere:
+ * system admin, HR admin, project manager), plus the employee themselves.
  */
 @Service("attendanceSecurity")
 public class AttendanceSecurityService {
 
     private final OrganizationSecurityService orgSecurity;
-    private final String[] configRoles;
-    private final String[] recordManagementRoles;
+    private final TeamAccess teamAccess;
 
-    public AttendanceSecurityService(
-            OrganizationSecurityService orgSecurity,
-            @Value("${echno.security.attendance.config-roles:system-admin,hr-admin}")
-            String[] configRoles,
-            @Value("${echno.security.attendance.record-management-roles:system-admin,hr-admin,project-manager}")
-            String[] recordManagementRoles) {
+    public AttendanceSecurityService(OrganizationSecurityService orgSecurity, TeamAccess teamAccess) {
         this.orgSecurity = orgSecurity;
-        this.configRoles = configRoles;
-        this.recordManagementRoles = recordManagementRoles;
-    }
-
-    /** Create/update/deactivate attendance settings and shift timings. */
-    public boolean canConfigureAttendance() {
-        return orgSecurity.hasAnyOrgRoleForCurrentTenant(configRoles);
+        this.teamAccess = teamAccess;
     }
 
     /**
@@ -51,12 +36,12 @@ public class AttendanceSecurityService {
      * process regularizations, and view another employee's or a project's records.
      */
     public boolean canManageRecords() {
-        return orgSecurity.hasAnyOrgRoleForCurrentTenant(recordManagementRoles);
+        return teamAccess.acrossOrganization("approve");
     }
 
     /** View one employee's records: the employee themselves, or a manager / HR. */
     public boolean canViewEmployeeRecords(Long employeeId) {
-        return orgSecurity.isSelfOrHasAnyOrgRole(employeeId, recordManagementRoles);
+        return onRecordOf("read", employeeId);
     }
 
     /**
@@ -92,7 +77,7 @@ public class AttendanceSecurityService {
      * membership and the services call this with the id the record actually names.
      */
     public boolean canRecordFor(Long employeeId) {
-        return orgSecurity.isSelfOrHasAnyOrgRole(employeeId, recordManagementRoles);
+        return onRecordOf("create", employeeId);
     }
 
     /**
@@ -131,5 +116,15 @@ public class AttendanceSecurityService {
     public boolean canDecideApproval(Long designatedApproverId) {
         return canManageRecords()
                 || (designatedApproverId != null && orgSecurity.isSelfInCurrentTenant(designatedApproverId));
+    }
+
+    /**
+     * The action on one employee's record. With no employee to name, only a grant over everyone's
+     * records answers, as only the role check answered before.
+     */
+    private boolean onRecordOf(String action, Long employeeId) {
+        return employeeId == null
+                ? teamAccess.acrossOrganization(action)
+                : teamAccess.allowsFor(action, employeeId);
     }
 }

@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
 class UserExperiencePatchTest {
 
     @Mock private UserRepository userRepository;
-    @Mock private KeycloakUserProvisioningService keycloakUserProvisioningService;
+    @Mock private IdentityProvider identityProvider;
     @Mock private AttachmentService attachmentService;
     @Mock private FileStorageService fileStorageService;
     @Mock private EmployeeMapper employeeMapper;

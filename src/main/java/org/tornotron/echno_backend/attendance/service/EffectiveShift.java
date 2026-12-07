@@ -17,8 +17,8 @@ import org.tornotron.echno_backend.employee.Employee;
  *
  * <p>When neither exists the request is refused with a message that says what is missing and who
  * can fix it. The shift is one of the administrative fields on the employee record, which only the
- * {@code system-admin} and {@code hr-admin} roles may set (see
- * {@code EmployeePatchFieldScope.PERSONNEL_ROLES}).
+ * holders of {@code team:edit} across the organization may set (the system admin and the HR admin in
+ * the starting roles; see {@code EmployeePatchFieldScope.PERSONNEL_ACTION}).
  */
 public final class EffectiveShift {
 

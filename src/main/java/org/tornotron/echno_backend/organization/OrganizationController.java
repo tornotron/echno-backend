@@ -69,20 +69,22 @@ public class OrganizationController {
      * @return A {@link ResponseEntity} with the created organization's simple DTO and HTTP status 201 (Created).
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated() and @organizationCreation.allows(authentication)")
     @Operation(
             summary = "Create an organization",
             description = "Creates an organization from a multipart request. The data part carries the "
                     + "organization details as JSON and the optional attachments part carries supporting "
                     + "files such as a logo. The caller becomes the organization's system admin. A "
                     + "user's first organization is part of signing up and needs no subscription; "
-                    + "each one after it counts against the CREATE_ORGANIZATION subscription feature."
+                    + "each one after it counts against the CREATE_ORGANIZATION subscription feature. "
+                    + "Where echno.identity.self-service-organizations is off, only a platform administrator "
+                    + "may create one."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Organization created"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The data part is not valid organization JSON, or a field failed validation"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "402", description = "Caller already has an organization and their plan does not cover another"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not authenticated")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not authenticated, or this stack lets only a platform administrator start an organization")
     })
     public ResponseEntity<OrganizationSimpleDto> createOrganization(
             @Parameter(schema = @Schema(implementation = OrganizationCreationDto.class))
@@ -142,14 +144,14 @@ public class OrganizationController {
      * @return A {@link ResponseEntity} containing the organization DTO and HTTP status 200 (OK).
      */
     @GetMapping("{id}")
-    @PreAuthorize("@orgSecurity.isMemberOrAdmin(#id)")
+    @PreAuthorize("@access.canIn(#id, 'org-profile', 'read')")
     @Operation(
             summary = "Get an organization by id",
             description = "Returns a single organization by its numeric id."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Organization found"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is neither a member of the organization nor a platform admin"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the organization's profile in the organization the path names"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
     })
     public ResponseEntity<?> readAnOrganization(@PathVariable Long id) {
@@ -203,14 +205,14 @@ public class OrganizationController {
      * @return A {@link ResponseEntity} with a success message and HTTP status 200 (OK).
      */
     @DeleteMapping("{id}")
-    @PreAuthorize("@orgSecurity.hasOrgRole(#id, 'system-admin')")
+    @PreAuthorize("@access.canIn(#id, 'org-admin', 'delete')")
     @Operation(
             summary = "Delete an organization",
             description = "Deletes the organization with the given id."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Organization deleted"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not a system admin of the organization"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration in the organization the path names"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
     })
     public ResponseEntity<ApiResponse> deleteOrganization(@PathVariable Long id) {

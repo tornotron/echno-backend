@@ -29,7 +29,6 @@ import org.tornotron.echno_backend.modules.documentingestion.repository.Obligati
 import org.tornotron.echno_backend.modules.documentingestion.repository.ProvenanceRepository;
 import org.tornotron.echno_backend.modules.documentingestion.repository.SourceRefRepository;
 import org.tornotron.echno_backend.risk.ProjectRiskService;
-import org.tornotron.echno_backend.risk.RiskAccess;
 import org.tornotron.echno_backend.risk.dto.RiskDto;
 import org.tornotron.echno_backend.risk.dto.RiskImportRequest;
 import org.tornotron.echno_backend.risk.dto.RiskRequest;
@@ -90,7 +89,7 @@ public class RiskRaiser {
     }
 
     public RaisedRiskDto raiseFromTerm(UUID termId, RaiseRiskRequest request) {
-        guard.require(RiskAccess.MANAGE_GUARD);
+        guard.require("@access.can('compliance', 'create')");
         Seed seed = retry.execute("DocumentIngestion.riskSeedTerm", () -> {
             ContractTermEntry row = terms.findByIdScoped(termId)
                     .orElseThrow(() -> new ResourceNotFoundException("No contract term " + termId));
@@ -112,7 +111,7 @@ public class RiskRaiser {
     }
 
     public RaisedRiskDto raiseFromObligation(UUID obligationId, RaiseRiskRequest request) {
-        guard.require(RiskAccess.MANAGE_GUARD);
+        guard.require("@access.can('compliance', 'create')");
         Seed seed = retry.execute("DocumentIngestion.riskSeedObligation", () -> {
             ObligationEntry row = obligations.findByIdScoped(obligationId)
                     .orElseThrow(() -> new ResourceNotFoundException("No obligation " + obligationId));

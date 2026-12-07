@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.indentItem;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,7 +11,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-public interface IndentItemRepository extends JpaRepository<IndentItem, Long> {
+public interface IndentItemRepository extends JpaRepository<IndentItem, Long>, JpaSpecificationExecutor<IndentItem> {
 
     Optional<IndentItem> findByIdAndOrganization_Id(Long id, Long organizationId);
 

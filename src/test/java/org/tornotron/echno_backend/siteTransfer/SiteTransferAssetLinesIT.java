@@ -1,5 +1,10 @@
 package org.tornotron.echno_backend.siteTransfer;
 
+import org.tornotron.echno_backend.modules.access.matrix.AccessFixtures;
+import org.tornotron.echno_backend.modules.access.matrix.domain.AccessRole;
+import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.asset.AssetAccessStubs;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
@@ -184,7 +189,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         assetService = new AssetService(assetRepository, Mappers.getMapper(AssetMapper.class), tenantEntityHelper,
                 vendorRepository, storageLocationRepository, projectRepository, assetMovementRepository,
                 Mappers.getMapper(AssetMovementMapper.class), userContext, mock(AttachmentService.class),
-                siteTransferItemRepository);
+                siteTransferItemRepository, AssetAccessStubs.allowingEverything());
         SiteTransferAssetLines assetLines = new SiteTransferAssetLines(assetRepository, assetService,
                 assetMovementRepository, siteTransferItemRepository);
 
@@ -207,14 +212,15 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
                 statusTransitionRepository, mock(StatusTransitionMapper.class), assetLines);
 
         OrganizationSecurityService orgSecurity = mock(OrganizationSecurityService.class);
+        CallerAccess callerAccess = mock(CallerAccess.class);
         NotificationService notifications = new NotificationService(notificationRepository, employeeRepository,
                 null, currentEmployee);
         reversals = new DocumentReversalService(reversalRepository, new DocumentReversalMapperImpl(),
-                tenantEntityHelper, userContext, currentEmployee, new SelfApprovalPolicy(orgSecurity),
+                tenantEntityHelper, userContext, currentEmployee, new SelfApprovalPolicy(callerAccess),
                 new UserNameDirectory(userRepository), siteTransferRepository, siteTransferItemRepository,
                 purchaseOrderRepository, purchaseOrderItemRepository, goodsReceivedNoteRepository, grnItemRepository,
                 payableRepository, inventoryTransactionRepository, inventoryService, statusTransitionRepository,
-                recorder, employeeRepository, notifications, assetLines);
+                recorder, employeeRepository, notifications, assetLines, new MatrixRoleHolders(em));
 
         org = organization("Asset Transfer Org", "asset-transfer@example.test");
         otherOrg = organization("Other Asset Org", "other-asset@example.test");
@@ -715,8 +721,15 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         em.persist(employee);
         project.getEmployees().add(employee);
         em.persist(project);
+        // The starting role the old role stands for, held across the organization, which is what
+        // decides who is told.
+        AccessRole starting = startingRoles.computeIfAbsent(owner.getId() + "/" + role.getGroupName(),
+                key -> new AccessFixtures(em).role(owner, role.getGroupName()));
+        new AccessFixtures(em).assign(owner, employee, starting, null);
         return employee;
     }
+
+    private final java.util.Map<String, AccessRole> startingRoles = new java.util.HashMap<>();
 
     private StorageLocation store(Organization owner, Project project, String name) {
         StorageLocation store = new StorageLocation();

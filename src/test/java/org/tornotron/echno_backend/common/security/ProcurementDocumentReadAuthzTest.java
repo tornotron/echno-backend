@@ -14,16 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
-import org.tornotron.echno_backend.goodsReceivedNote.GoodsReceivedNoteControllerWeb;
-import org.tornotron.echno_backend.goodsReceivedNote.GoodsReceivedNoteService;
-import org.tornotron.echno_backend.indent.IndentControllerWeb;
-import org.tornotron.echno_backend.indent.IndentService;
-import org.tornotron.echno_backend.materialConsumption.MaterialConsumptionControllerWeb;
-import org.tornotron.echno_backend.materialConsumption.MaterialConsumptionService;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderController;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderControllerWeb;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderService;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.siteTransfer.SiteTransferControllerWeb;
 import org.tornotron.echno_backend.siteTransfer.SiteTransferService;
 import org.tornotron.echno_backend.siteTransfer.dto.SiteTransferDto;
@@ -36,9 +27,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,19 +54,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * raising one, receiving a transfer posts stock into a project, and cancelling one takes it back
  * out. Those stay where they were.
  *
- * <p>One slice over six controllers rather than six slices, following
- * {@link ReadWriteGuardSymmetryTest}: Spring caches a context per distinct slice and the test JVM
- * is capped. {@code @orgSecurity} is mocked, and the stubs use exact role arguments, so what is
- * pinned is the role list each guard actually asks for.
+ * <p>The web indent controller has left this slice: its reads moved onto the access matrix, and
+ * {@code IndentAccessEquivalenceIT} holds every role to the indent reads it had. The purchase order
+ * controllers left it the same way, for {@code PurchaseOrderAccessEquivalenceIT}, and the goods
+ * receipt controller for {@code GoodsReceivedNoteAccessEquivalenceIT}, and the material consumption
+ * controller for {@code MaterialConsumptionAccessEquivalenceIT}.
+ *
+ * <p>Only the site transfer controller is left in the slice. {@code @access} is mocked, and the
+ * stubs name exact actions, so what is pinned is the action each guard actually asks for.
  */
-@WebMvcTest({
-        GoodsReceivedNoteControllerWeb.class,
-        PurchaseOrderControllerWeb.class,
-        PurchaseOrderController.class,
-        IndentControllerWeb.class,
-        SiteTransferControllerWeb.class,
-        MaterialConsumptionControllerWeb.class
-})
+@WebMvcTest(SiteTransferControllerWeb.class)
 @Import(ProcurementDocumentReadAuthzTest.TestSecurityConfig.class)
 class ProcurementDocumentReadAuthzTest {
 
@@ -85,23 +71,19 @@ class ProcurementDocumentReadAuthzTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private GoodsReceivedNoteService goodsReceivedNoteService;
-
-    @MockitoBean
-    private PurchaseOrderService purchaseOrderService;
-
-    @MockitoBean
-    private IndentService indentService;
-
-    @MockitoBean
     private SiteTransferService siteTransferService;
 
-    @MockitoBean
-    private MaterialConsumptionService materialConsumptionService;
+    // Named to match the @access bean the @PreAuthorize SpEL references.
+    @MockitoBean(name = "access")
+    private AccessGuard access;
 
-    // Named to match the @orgSecurity bean the @PreAuthorize SpEL references.
-    @MockitoBean(name = "orgSecurity")
-    private OrganizationSecurityService orgSecurity;
+    /** Stubs {@code @access} to allow exactly these area:action keys; every other check answers false. */
+    private void holds(String... permissions) {
+        for (String permission : permissions) {
+            String[] parts = permission.split(":");
+            when(access.can(parts[0], parts[1])).thenReturn(true);
+        }
+    }
 
     // Satisfies RPTExchangeFilter, a custom filter the web slice loads; unused here because
     // .with(jwt(...)) sets the authentication directly.
@@ -119,62 +101,10 @@ class ProcurementDocumentReadAuthzTest {
      * mock's default rather than an assertion the stub arranged.
      */
     private void aProjectManager() {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant("system-admin", "store-keeper", "project-manager"))
-                .thenReturn(true);
+        holds("site-transfers:read");
     }
 
     // ---- the reads a project manager gains ----
-
-    @Test
-    void aProjectManagerReadsGoodsReceivedNotes() throws Exception {
-        aProjectManager();
-        when(goodsReceivedNoteService.getAllGrns(anyInt(), anyInt())).thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/grns/web").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void aProjectManagerReadsPurchaseOrders() throws Exception {
-        aProjectManager();
-        when(purchaseOrderService.getAllPurchaseOrders(anyInt(), anyInt())).thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/purchase-orders/web").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
-    /**
-     * The mobile twin of the purchase order reads is on the same org-role guard as the web one, so
-     * it moves with it. The other four mobile controllers are on flat {@code resource:scope}
-     * authorities that nothing mints, refuse every caller, and are a separate repair.
-     */
-    @Test
-    void aProjectManagerReadsPurchaseOrdersOnTheMobileTwin() throws Exception {
-        aProjectManager();
-        when(purchaseOrderService.getAllPurchaseOrders(anyInt(), anyInt())).thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/purchase-orders").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void aProjectManagerReadsIndents() throws Exception {
-        aProjectManager();
-        when(indentService.getAllIndents(anyInt(), anyInt())).thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/indents/web").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
-    /** The summary listing is the same rows without their lines, so it moves with the listing. */
-    @Test
-    void aProjectManagerReadsTheIndentSummaryListing() throws Exception {
-        aProjectManager();
-        when(indentService.getAllIndentsSummary(anyInt(), anyInt())).thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/indents/web/summary").with(jwt()))
-                .andExpect(status().isOk());
-    }
 
     @Test
     void aProjectManagerReadsSiteTransfers() throws Exception {
@@ -195,16 +125,6 @@ class ProcurementDocumentReadAuthzTest {
                 .andExpect(status().isOk());
     }
 
-    @Test
-    void aProjectManagerReadsMaterialConsumptions() throws Exception {
-        aProjectManager();
-        when(materialConsumptionService.getAllMaterialConsumptions(anyInt(), anyInt()))
-                .thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/material-consumptions/web").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
     /**
      * The status trail names who moved a document and when. It goes with the document rather than
      * being held back: the ledger rows a project manager already reads carry {@code createdBy}, so
@@ -217,16 +137,6 @@ class ProcurementDocumentReadAuthzTest {
                 .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/v1/site-transfers/web/31/status-history").with(jwt()))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void aProjectManagerReadsAPurchaseOrderStatusTrail() throws Exception {
-        aProjectManager();
-        when(purchaseOrderService.getStatusHistory(anyLong(), anyInt(), anyInt()))
-                .thenReturn(Page.empty());
-
-        mockMvc.perform(get("/api/v1/purchase-orders/web/31/status-history").with(jwt()))
                 .andExpect(status().isOk());
     }
 
@@ -252,26 +162,9 @@ class ProcurementDocumentReadAuthzTest {
      * The write refusals below use the endpoints whose guard is reached without a request body.
      * {@code @PreAuthorize} is evaluated when the handler is invoked, which is after argument
      * binding, so a deliberately empty body on a validated endpoint answers 400 and proves nothing
-     * about the guard. {@link ProcurementDocumentGuardSplitTest} covers every write, body or not,
-     * by reading the annotation itself.
+     * about the guard. {@code StoresAccessEquivalenceIT} covers every write, body or not,
+     * by asking the matrix for each handler's action.
      */
-    @Test
-    void aProjectManagerCannotMoveAPurchaseOrdersStatus() throws Exception {
-        aProjectManager();
-
-        mockMvc.perform(patch("/api/v1/purchase-orders/web/31/status").with(jwt()).with(csrf())
-                        .param("status", "APPROVED"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void aProjectManagerCannotDeleteAnIndent() throws Exception {
-        aProjectManager();
-
-        mockMvc.perform(delete("/api/v1/indents/web/31").with(jwt()).with(csrf()))
-                .andExpect(status().isForbidden());
-    }
-
     @Test
     void aProjectManagerCannotReceiveASiteTransfer() throws Exception {
         aProjectManager();
@@ -293,12 +186,6 @@ class ProcurementDocumentReadAuthzTest {
     }
 
     // ---- and a caller holding neither role still reads nothing ----
-
-    @Test
-    void aCallerWithNoElevatedRoleStillReadsNoPurchaseOrders() throws Exception {
-        mockMvc.perform(get("/api/v1/purchase-orders/web").with(jwt()))
-                .andExpect(status().isForbidden());
-    }
 
     @Test
     void aCallerWithNoElevatedRoleStillReadsNoSiteTransfers() throws Exception {

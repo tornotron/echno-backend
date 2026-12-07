@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,6 +19,8 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapperImpl;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
@@ -55,6 +58,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.service.Contract
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingRecords;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
 import org.tornotron.echno_backend.organization.Organization;
+import org.tornotron.echno_backend.payable.PayableAccessStubs;
 import org.tornotron.echno_backend.payable.PayableService;
 import org.tornotron.echno_backend.payable.mapper.PayableMapperImpl;
 import org.tornotron.echno_backend.subcontract.SubContract;
@@ -76,8 +80,9 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({BillPaymentService.class, BillPaymentStore.class, PaymentAuthorizers.class, ContractBillService.class, ContractBillingService.class,
         BillingSupport.class, ContractBillingRecords.class, PayableService.class, PayableMapperImpl.class,
-        SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class,
-        ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class})
+        SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class,
+        ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,
+        PayableAccessStubs.AllowingEverything.class})
 class BillPaymentServiceIT extends ScheduleIntegrationSupport {
 
     private static final long CERTIFIER = 990_001L;
@@ -102,6 +107,9 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
 
     @MockitoBean(name = "orgSecurity")
     private OrganizationSecurityService orgSecurity;
+
+    @MockitoBean
+    private CallerAccess callerAccess;
 
     @MockitoBean
     private BillPaymentGateways gateways;
@@ -231,7 +239,7 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         BillDto bill = approvedBill();
         UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
         // The roles a mocked session holds: every one of them, system admin included.
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+        when(callerAccess.can(anyString(), anyString())).thenReturn(true);
         Long admin = userOf(employee(orgAId, "Org Admin", EmployeeStatus.active));
         as(admin);
         BillPaymentDto seen = only(payments.list(bill.id()));

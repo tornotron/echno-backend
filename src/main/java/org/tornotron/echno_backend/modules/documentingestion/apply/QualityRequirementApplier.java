@@ -14,7 +14,6 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.module.ModuleRegistry;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.domain.Candidate;
 import org.tornotron.echno_backend.modules.documentingestion.domain.CandidateKind;
 import org.tornotron.echno_backend.modules.documentingestion.domain.IngestPackage;
@@ -95,7 +94,7 @@ public class QualityRequirementApplier implements IngestionApplier {
     @Override
     @PreAuthorize("permitAll()")
     public String targetGuard() {
-        return DocumentIngestionModule.APPLY_GUARD;
+        return "@access.can('document-ingestion', 'apply')";
     }
 
     @Override

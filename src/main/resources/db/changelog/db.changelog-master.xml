@@ -478,6 +478,21 @@
     <!-- v4.0 - Risk register: project risks on the server instead of the browser (ClickUp 86d4609hd) -->
     <include file="db/changelog/v4.0/131-project-risk-register.xml"/>
 
+    <!-- v4.0 - Identity tables: a provider's accounts and organizations, and the startup task lock (#914) -->
+    <include file="db/changelog/v4.0/132-identity-tables.xml"/>
+
+    <!-- v4.0 - Users: a user under another provider has no Keycloak id (#914) -->
+    <include file="db/changelog/v4.0/133-users-keycloak-id-nullable.xml"/>
+
+    <!-- v4.0 - Accounts in a Keycloak group with no employee, whose token groups keep counting (#914) -->
+    <include file="db/changelog/v4.0/134-keycloak-group-only-member.xml"/>
+
+    <!-- v4.0 - Platform administrators recorded in Echno (#914) -->
+    <include file="db/changelog/v4.0/135-platform-admin.xml"/>
+
+    <!-- v4.0 - Identity provider calls that follow a commit, retried until they work (#914) -->
+    <include file="db/changelog/v4.0/136-identity-task.xml"/>
+
     <!-- v4.0 - Projects: completed by their tasks, or by hand by a system admin (ClickUp 14zdkkvzzwg) -->
     <include file="db/changelog/v4.0/137-project-completion-from-tasks.xml"/>
 
@@ -493,5 +508,17 @@
     <!-- stay in v4.0/ above so their DATABASECHANGELOG keys are kept.   -->
     <!-- ============================================================== -->
     <includeAll path="db/changelog/modules/" errorIfMissingOrEmpty="false"/>
+
+    <!-- v4.0 - Invitations by link (#914). After the modules: invitation_role refers to access_role. -->
+    <include file="db/changelog/v4.0/137-invitations.xml"/>
+
+    <!-- v4.0 - Employee details a person joining by invitation has not given yet (#914) -->
+    <include file="db/changelog/v4.0/138-employee-details-optional.xml"/>
+
+    <!-- v4.0 - Invite codes removed; invitations replace them (#914) -->
+    <include file="db/changelog/v4.0/139-drop-project-invite-code.xml"/>
+
+    <!-- v4.0 - Sign-in emails Echno sends itself, when a mail provider is set (#914) -->
+    <include file="db/changelog/v4.0/140-sign-in-email.xml"/>
 
 </databaseChangeLog>

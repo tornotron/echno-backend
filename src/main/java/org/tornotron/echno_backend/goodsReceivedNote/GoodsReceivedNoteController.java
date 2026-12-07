@@ -42,7 +42,7 @@ public class GoodsReceivedNoteController {
     }
 
     @PostMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper')")
+    @PreAuthorize("@access.can('goods-receipts', 'create')")
     @Operation(
             summary = "Create a goods received note",
             description = "Records a goods receipt from a vendor with its line items. The received "
@@ -55,7 +55,7 @@ public class GoodsReceivedNoteController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "GRN created and returned"),
             @ApiResponse(responseCode = "400", description = "Validation failed on the request body, or a line would take a material past the quantity its purchase order asked for and the over-receipt was not acknowledged"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to goods receipts"),
             @ApiResponse(responseCode = "404", description = "A referenced vendor, project, storage location or material was not found")
     })
     public ResponseEntity<GoodsReceivedNoteDto> createGrn(@Valid @RequestBody GoodsReceivedNoteCreationDto creationDto) {
@@ -64,14 +64,14 @@ public class GoodsReceivedNoteController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper','project-manager')")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
     @Operation(
             summary = "Get a goods received note by id",
             description = "Returns a single GRN with its header details and received line items."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "GRN found"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts"),
             @ApiResponse(responseCode = "404", description = "No GRN with the given id")
     })
     public ResponseEntity<GoodsReceivedNoteDto> getGrnById(@PathVariable Long id) {
@@ -80,14 +80,14 @@ public class GoodsReceivedNoteController {
     }
 
     @GetMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper','project-manager')")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
     @Operation(
             summary = "List all goods received notes",
             description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of GRNs"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
     public ResponseEntity<List<GoodsReceivedNoteDto>> getAllGrns() {
         return UnpagedResultCap.respond(
@@ -95,7 +95,7 @@ public class GoodsReceivedNoteController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper','project-manager')")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
     @Operation(
             summary = "List goods received notes (paginated)",
             description = "Returns a page of GRNs. The pageNo and pageSize parameters control the slice "
@@ -103,7 +103,7 @@ public class GoodsReceivedNoteController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of GRNs"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
     public ResponseEntity<Page<GoodsReceivedNoteDto>> getAllGrnsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
@@ -113,14 +113,14 @@ public class GoodsReceivedNoteController {
     }
 
     @GetMapping("/vendor/{vendorId}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper','project-manager')")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
     @Operation(
             summary = "List goods received notes for a vendor",
             description = "Returns, one page at a time, every GRN recorded against the given vendor."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of GRNs for the vendor"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
     public ResponseEntity<Page<GoodsReceivedNoteDto>> getGrnsByVendor(
             @PathVariable Long vendorId,
@@ -131,7 +131,7 @@ public class GoodsReceivedNoteController {
     }
 
     @PatchMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper')")
+    @PreAuthorize("@access.can('goods-receipts', 'edit')")
     @Operation(
             summary = "Update a goods received note",
             description = "Updates the editable header fields of an existing GRN (receipt date, receiver, "
@@ -141,7 +141,7 @@ public class GoodsReceivedNoteController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "GRN updated"),
             @ApiResponse(responseCode = "400", description = "Validation failed on the request body"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to goods receipts"),
             @ApiResponse(responseCode = "404", description = "No GRN with the given id")
     })
     public ResponseEntity<GoodsReceivedNoteDto> updateGrn(@Valid @RequestBody GoodsReceivedNoteUpdateDto updateDto) {
@@ -150,7 +150,7 @@ public class GoodsReceivedNoteController {
     }
 
     @GetMapping("/date-range")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','store-keeper','project-manager')")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
     @Operation(
             summary = "List goods received notes in a date range",
             description = "Returns GRNs whose received date falls between the startDate and endDate "
@@ -159,7 +159,7 @@ public class GoodsReceivedNoteController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of GRNs in the range"),
             @ApiResponse(responseCode = "400", description = "startDate or endDate is missing or not a valid ISO date-time"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
     public ResponseEntity<Page<GoodsReceivedNoteDto>> getGrnsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
