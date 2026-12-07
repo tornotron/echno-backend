@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.tornotron.echno_backend.common.enums.OrgRole;
+import org.tornotron.echno_backend.modules.access.matrix.service.DatabaseAccessFactsSource;
 
 /**
  * Fails the build on a seed that breaks a rule about the starting roles. The cells are data, so this
@@ -55,7 +56,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-vision.csv",
             "db/data/access/role-template-grants-invitations.csv",
             "db/data/access/role-template-grants-service-checks.csv",
-            "db/data/access/role-template-grants-detections.csv");
+            "db/data/access/role-template-grants-detections.csv",
+            "db/data/access/role-template-grants-starting-roles.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -173,12 +175,67 @@ class AccessRoleTemplateSeedTest {
     }
 
     @Test
-    void theRolesWithNoCounterpartHoldOnlyTheBaseline() {
-        for (String slug : List.of("management-director", "procurement-manager", "client-owner")) {
-            assertThat(KEYS_BY_SLUG.get(slug)).as(slug).isEmpty();
+    void theRolesWithNoCounterpartHaveNoOldRole() {
+        for (String slug : STARTING_ROLES.keySet()) {
             assertThat(LEGACY_BY_SLUG.get(slug)).as(slug).isEmpty();
         }
-        assertThat(LEGACY_BY_SLUG.get("finance-manager")).isEmpty();
+    }
+
+    /**
+     * The access table the product owner approved on 7 Dec 2026 for the four roles with no old
+     * counterpart, as grants on top of the baseline (access-031). Each key is held with scope all,
+     * except the client or owner's project read, which reaches only the projects they are on.
+     */
+    private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
+            "management-director", allOf("projects:create", "projects:edit",
+                    "inspections:read", "inspection-checklists:read", "ncrs:read",
+                    "material-consumption:read", "materials:read", "storage-locations:read",
+                    "purchase-orders:read", "purchase-orders:approve", "goods-receipts:read",
+                    "inventory:read", "inventory:read-ledger", "vendors:read", "finance:read", "payables:read",
+                    "document-reversals:approve", "team:read", "leave:read", "leave-regularisation:read",
+                    "documents:read-reports"),
+            "procurement-manager", allOf("material-consumption:read", "material-consumption:create",
+                    "materials:read", "materials:create", "materials:edit", "assets:create", "assets:edit",
+                    "storage-locations:read", "storage-locations:create", "storage-locations:edit",
+                    "purchase-orders:read", "purchase-orders:create", "purchase-orders:edit",
+                    "goods-receipts:read", "goods-receipts:create", "goods-receipts:edit",
+                    "inventory:read", "inventory:create", "inventory:edit", "inventory:read-ledger",
+                    "vendors:read", "vendors:create", "vendors:edit", "documents:read-reports"),
+            "finance-manager", allOf("progress-bills:authorize-payment", "purchase-orders:read",
+                    "goods-receipts:read", "inventory:read", "inventory:read-ledger",
+                    "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",
+                    "finance:delete", "finance:approve", "finance:configure",
+                    "payables:read", "payables:create", "payables:edit", "documents:read-reports"),
+            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS"));
+
+    private static Map<String, String> allOf(String... keys) {
+        Map<String, String> scopes = new HashMap<>();
+        for (String key : keys) {
+            scopes.put(key, "ALL");
+        }
+        return scopes;
+    }
+
+    @Test
+    void theRolesWithNoCounterpartHoldTheApprovedTable() {
+        STARTING_ROLES.forEach((slug, expected) ->
+                assertThat(SCOPE_BY_SLUG.get(slug)).as(slug).containsExactlyInAnyOrderEntriesOf(expected));
+    }
+
+    @Test
+    void theClientOrOwnerApprovesNothingAndReadsOnlyItsOwnProjects() {
+        assertThat(KEYS_BY_SLUG.get("client-owner")).noneMatch(key -> !key.endsWith(":read"));
+        assertThat(SCOPE_BY_SLUG.get("client-owner").values()).containsOnly("ASSIGNED_PROJECTS");
+        assertThat(DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE).containsExactly("client-owner");
+    }
+
+    @Test
+    void aStartingRoleGrantIsNeverAlsoABaselineGrant() {
+        // A staff role keeps the baseline, so a cell the baseline already covers adds no grant.
+        for (String slug : List.of("management-director", "procurement-manager", "finance-manager")) {
+            SCOPE_BY_SLUG.get(slug).forEach((key, scope) -> assertThat(SCOPE_BY_SLUG.get(BASELINE).get(key))
+                    .as(slug + " " + key).isNotEqualTo(scope));
+        }
     }
 
     @Test
@@ -186,7 +243,7 @@ class AccessRoleTemplateSeedTest {
         // The product owner's decision of 8 Nov: finance, or the person controlling the project,
         // authorizes a contractor bill payment. The second of those is a project's named authorizer,
         // which is a record, not a grant.
-        assertThat(KEYS_BY_SLUG.get("finance-manager")).containsExactly("progress-bills:authorize-payment");
+        assertThat(KEYS_BY_SLUG.get("finance-manager")).contains("progress-bills:authorize-payment");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             if (!slug.equals("finance-manager")) {
                 assertThat(keys).as(slug).doesNotContain("progress-bills:authorize-payment");
@@ -203,11 +260,16 @@ class AccessRoleTemplateSeedTest {
     @Test
     void onlyTheSystemAdminConfiguresFinanceAndHoldsPayables() {
         // Finance's system-admin-only writes and the web payables were the system admin's alone before
-        // the matrix, and stay so: the project manager keeps every other finance write.
-        assertThat(KEYS_BY_SLUG.get("system-admin"))
-                .contains("finance:configure", "payables:read", "payables:create", "payables:edit");
+        // the matrix, and stay so: the project manager keeps every other finance write. The finance
+        // manager holds the whole of finance (access-031) and the management director reads payables.
+        for (String slug : List.of("system-admin", "finance-manager")) {
+            assertThat(KEYS_BY_SLUG.get(slug)).as(slug)
+                    .contains("finance:configure", "payables:read", "payables:create", "payables:edit");
+        }
+        assertThat(KEYS_BY_SLUG.get("management-director")).contains("payables:read")
+                .doesNotContain("finance:configure", "payables:create", "payables:edit");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
-            if (!slug.equals("system-admin")) {
+            if (!List.of("system-admin", "finance-manager", "management-director").contains(slug)) {
                 assertThat(keys).as(slug).doesNotContain("finance:configure")
                         .noneMatch(key -> key.startsWith("payables:"));
             }
@@ -219,12 +281,14 @@ class AccessRoleTemplateSeedTest {
     @Test
     void onlyTheSystemAdminReadsAVendorsFinancials() {
         // Bank accounts, tax identifiers, payment terms and the spend summary were the system admin's
-        // alone before the matrix; the store keeper reads the rest of a vendor.
+        // alone before the matrix; the store keeper reads the rest of a vendor. The finance manager
+        // reads them too (access-031).
         assertThat(KEYS_BY_SLUG.get("system-admin")).contains("vendors:read-financials");
+        assertThat(KEYS_BY_SLUG.get("finance-manager")).contains("vendors:read-financials");
         assertThat(KEYS_BY_SLUG.get("store-keeper")).contains("vendors:read")
                 .doesNotContain("vendors:read-financials");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
-            if (!slug.equals("system-admin")) {
+            if (!slug.equals("system-admin") && !slug.equals("finance-manager")) {
                 assertThat(keys).as(slug).doesNotContain("vendors:read-financials");
             }
         });
@@ -234,7 +298,9 @@ class AccessRoleTemplateSeedTest {
     void onlyTheSystemAdminTheHrAdminAndTheProjectManagerReadTheReport() {
         // The organization's PDF report was those three roles' alone before the matrix, while every
         // member reads, files, renames and removes attachments.
-        Set<String> readers = Set.of("system-admin", "hr-admin", "project-manager");
+        // access-031 adds the management director, procurement manager and finance manager.
+        Set<String> readers = Set.of("system-admin", "hr-admin", "project-manager", "management-director",
+                "procurement-manager", "finance-manager");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             if (readers.contains(slug)) {
                 assertThat(keys).as(slug).contains("documents:read-reports");
@@ -285,7 +351,10 @@ class AccessRoleTemplateSeedTest {
                         "site-transfers:read", "site-transfers:create", "site-transfers:edit")
                 .doesNotContain("inventory:approve", "inventory:delete",
                         "materials:create", "materials:edit", "materials:delete", "site-transfers:delete");
-        Set<String> stores = Set.of("system-admin", "project-manager", "store-keeper");
+        // access-031's three staff roles hold the stores areas the approved table gives them, checked in
+        // theRolesWithNoCounterpartHoldTheApprovedTable.
+        Set<String> stores = Set.of("system-admin", "project-manager", "store-keeper", "management-director",
+                "procurement-manager", "finance-manager");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             if (!stores.contains(slug)) {
                 assertThat(keys).as(slug).noneMatch(key -> key.startsWith("inventory:")
@@ -308,10 +377,14 @@ class AccessRoleTemplateSeedTest {
             assertThat(KEYS_BY_SLUG.get(slug)).as(slug).contains("compliance:create", "compliance:edit",
                     "compliance:delete", "document-reversals:approve");
         }
+        // The management director approves a reversal too (access-031), and keeps no risk register write.
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             if (!pair.contains(slug)) {
                 assertThat(keys).as(slug).doesNotContain("compliance:create", "compliance:edit",
-                        "compliance:delete", "compliance:approve", "document-reversals:approve");
+                        "compliance:delete", "compliance:approve");
+            }
+            if (!pair.contains(slug) && !slug.equals("management-director")) {
+                assertThat(keys).as(slug).doesNotContain("document-reversals:approve");
             }
         });
     }
@@ -363,7 +436,7 @@ class AccessRoleTemplateSeedTest {
         // report's discipline.
         Map<String, Set<String>> holders = Map.ofEntries(
                 Map.entry("inspections:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
-                        "safety-officer", "site-engineer")),
+                        "safety-officer", "site-engineer", "management-director")),
                 Map.entry("inspections:create", Set.of("system-admin", "project-manager", "qa-qc-engineer",
                         "safety-officer")),
                 Map.entry("inspections:edit", Set.of("system-admin", "project-manager", "qa-qc-engineer",
@@ -375,11 +448,11 @@ class AccessRoleTemplateSeedTest {
                 // DetectionVisibility's detection-read-roles: the detection reviewer alone.
                 Map.entry("inspections:read-detections", Set.of("detection-reviewer")),
                 Map.entry("inspection-checklists:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
-                        "safety-officer", "site-engineer")),
+                        "safety-officer", "site-engineer", "management-director")),
                 Map.entry("inspection-checklists:create", Set.of("system-admin", "qa-qc-engineer")),
                 Map.entry("inspection-checklists:edit", Set.of("system-admin", "qa-qc-engineer")),
                 Map.entry("ncrs:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
-                        "safety-officer", "site-engineer")),
+                        "safety-officer", "site-engineer", "management-director")),
                 Map.entry("ncrs:create", Set.of("system-admin", "qa-qc-engineer", "safety-officer")),
                 Map.entry("ncrs:edit", Set.of("system-admin", "qa-qc-engineer", "safety-officer")),
                 Map.entry("ncrs:report-corrective-action", Set.of("system-admin", "site-engineer")),
@@ -449,7 +522,7 @@ class AccessRoleTemplateSeedTest {
                 .doesNotContain("team:edit", "team:delete", "team:read-reporting-lines");
         assertThat(SCOPE_BY_SLUG.get("project-manager").get("team:read")).isEqualTo("ALL");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
-            if (!List.of(BASELINE, "system-admin", "hr-admin", "project-manager").contains(slug)) {
+            if (!List.of(BASELINE, "system-admin", "hr-admin", "project-manager", "management-director").contains(slug)) {
                 assertThat(keys).as(slug).noneMatch(key -> key.startsWith("team:"));
             }
         });

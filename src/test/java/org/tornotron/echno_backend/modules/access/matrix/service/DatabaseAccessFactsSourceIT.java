@@ -81,6 +81,56 @@ class DatabaseAccessFactsSourceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void theClientOrOwnerHoldsNoBaseline() {
+        Organization org = fixtures.organization("Facts Org J");
+        Employee client = fixtures.employee(org, "facts-j-client");
+        Employee staff = fixtures.employee(org, "facts-j-staff");
+        AccessRole baseline = fixtures.newRole(org, "employee");
+        baseline.setBaseline(true);
+        baseline.grant(AccessPermission.of("chat:read"), AccessScope.ALL);
+        baseline.grant(AccessPermission.of("team:read"), AccessScope.OWN);
+        em.persist(baseline);
+        AccessRole owner = fixtures.newRole(org, "client-owner");
+        owner.grant(AccessPermission.of("projects:read"), AccessScope.ASSIGNED_PROJECTS);
+        em.persist(owner);
+        fixtures.assign(org, client, owner, null);
+        em.flush();
+        em.clear();
+
+        AccessFacts facts = source.loadHoldings(subject(org, client));
+
+        assertThat(facts.grants()).containsOnlyKeys("projects:read");
+        assertThat(facts.grants().get("projects:read")).containsExactly(AccessScope.ASSIGNED_PROJECTS);
+        assertThat(source.loadHoldings(subject(org, staff)).grants()).containsOnlyKeys("chat:read", "team:read");
+    }
+
+    @Test
+    void theClientOrOwnerOnOneProjectWithholdsTheBaselineNextToAStaffRole() {
+        Organization org = fixtures.organization("Facts Org K");
+        Employee person = fixtures.employee(org, "facts-k");
+        Project tower = fixtures.project(org, "Tower K");
+        AccessRole baseline = fixtures.newRole(org, "employee");
+        baseline.setBaseline(true);
+        baseline.grant(AccessPermission.of("chat:read"), AccessScope.ALL);
+        em.persist(baseline);
+        AccessRole owner = fixtures.newRole(org, "client-owner");
+        owner.grant(AccessPermission.of("projects:read"), AccessScope.ASSIGNED_PROJECTS);
+        em.persist(owner);
+        AccessRole finance = fixtures.newRole(org, "finance-manager");
+        finance.grant(AccessPermission.of("finance:read"), AccessScope.ALL);
+        em.persist(finance);
+        fixtures.assign(org, person, owner, tower.getId());
+        fixtures.assign(org, person, finance, null);
+        em.flush();
+        em.clear();
+
+        AccessFacts facts = source.loadHoldings(subject(org, person));
+
+        assertThat(facts.grants()).containsOnlyKeys("finance:read");
+        assertThat(facts.projectGrants().get(tower.getId())).containsOnlyKeys("projects:read");
+    }
+
+    @Test
     void aProjectAssignmentStaysOnItsProject() {
         Organization org = fixtures.organization("Facts Org B");
         Employee person = fixtures.employee(org, "facts-b");

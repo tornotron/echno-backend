@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.access.matrix.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -55,6 +56,23 @@ public class AccessFactsQueries {
                         + "WHERE r.baseline = true AND r.organization.id = :organizationId", GrantRow.class)
                 .setParameter("organizationId", organizationId)
                 .getResultList();
+    }
+
+    /**
+     * Whether the employee is assigned any role with one of these slugs, across the organization or
+     * on a project. Only the assignment's organization is named, so a role reached through a stray
+     * row still counts: the answer is used to withhold access, never to give it.
+     */
+    public boolean holdsAnyRole(Long organizationId, Long employeeId, Collection<String> slugs) {
+        return !em.createQuery("SELECT a.id FROM AccessEmployeeRole a JOIN a.role r "
+                        + "WHERE a.employeeId = :employeeId AND a.organization.id = :organizationId "
+                        + "AND r.slug IN :slugs", UUID.class)
+                .setParameter("employeeId", employeeId)
+                .setParameter("organizationId", organizationId)
+                .setParameter("slugs", slugs)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
     }
 
     /** The grants of the roles assigned to the employee, each with the assignment's project. */
