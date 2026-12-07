@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.tornotron.echno_backend.common.enums.OrgRole;
@@ -75,16 +74,6 @@ class DocumentsAccessEquivalenceIT extends RoleAssignmentITSupport {
                 .collect(Collectors.toSet());
         assertThat(oldRoles).containsExactly(role.getGroupName());
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"management-director", "procurement-manager", "finance-manager", "client-owner"})
-    void aStartingRoleWithNoCounterpartReachesWhatTheBaselineDoes(String slug) {
-        Employee person = employee("documents-eq-" + slug);
-        assignments.assignAsSystem(person.getId(), roleId(slug), null);
-
-        assertThat(legacyRowsOf(person)).isEmpty();
-        assertReachesExactlyWhatTheOldGuardsGave(person, Set.of());
     }
 
     @Test

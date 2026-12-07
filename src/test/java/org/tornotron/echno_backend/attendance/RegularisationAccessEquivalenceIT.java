@@ -113,8 +113,10 @@ class RegularisationAccessEquivalenceIT extends RoleAssignmentITSupport {
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
     }
 
+    // The starting roles left out here hold grants of their own in this area (access-031), or, for the
+    // client or owner, no baseline.
     @ParameterizedTest
-    @ValueSource(strings = {"management-director", "procurement-manager", "finance-manager", "client-owner"})
+    @ValueSource(strings = {"procurement-manager", "finance-manager"})
     void aStartingRoleWithNoCounterpartReachesWhatTheBaselineDoes(String slug) {
         Employee person = employee("reg-eq-" + slug);
         assignments.assignAsSystem(person.getId(), roleId(slug), null);
