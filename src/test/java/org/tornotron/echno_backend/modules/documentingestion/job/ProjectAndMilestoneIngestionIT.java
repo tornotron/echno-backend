@@ -1,11 +1,15 @@
 package org.tornotron.echno_backend.modules.documentingestion.job;
 
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.documentingestion.review.ReviewAccess;
+import org.tornotron.echno_backend.project.ProjectAccess;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionStorageLayout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
@@ -63,7 +67,6 @@ import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
@@ -198,8 +201,14 @@ class ProjectAndMilestoneIngestionIT extends AbstractIntegrationTest {
     @MockitoBean
     FileStorageService storage;
 
-    @MockitoBean(name = "orgSecurity")
-    OrganizationSecurityService orgSecurity;
+    @MockitoBean(name = "access")
+    AccessGuard access;
+
+    @MockitoBean
+    ReviewAccess reviewAccess;
+
+    @MockitoBean
+    ProjectAccess projectAccess;
 
     @MockitoBean
     ContractBoqPort contractBoq;
@@ -250,7 +259,8 @@ class ProjectAndMilestoneIngestionIT extends AbstractIntegrationTest {
                 .thenReturn(true);
         when(storage.objectExists(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.TABLES_FILE))))
                 .thenAnswer(inv -> objects.containsKey(inv.<String>getArgument(0)));
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+        when(access.can(anyString(), anyString())).thenReturn(true);
+        when(reviewAccess.mayReview(any())).thenReturn(true);
         when(projectMapper.toSimpleDto(any())).thenAnswer(inv -> {
             ProjectSimpleDto dto = new ProjectSimpleDto();
             dto.setId(inv.<Project>getArgument(0).getId());

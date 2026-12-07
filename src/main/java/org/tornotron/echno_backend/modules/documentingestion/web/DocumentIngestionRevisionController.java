@@ -38,7 +38,7 @@ public class DocumentIngestionRevisionController {
     private final ConflictService conflicts;
 
     @PutMapping("/documents/{documentId}/revision")
-    @PreAuthorize(DocumentIngestionModule.UPLOAD_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'upload')")
     @Operation(summary = "Mark a document as a revision of an earlier one",
             description = "Records that this file replaces an earlier file of the same package, such as a revised BOQ "
                     + "issued with a corrigendum. A chain that would loop is refused.")
@@ -53,7 +53,7 @@ public class DocumentIngestionRevisionController {
     }
 
     @PostMapping("/documents/{documentId}/revision-diff")
-    @PreAuthorize(DocumentIngestionModule.UPLOAD_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'upload')")
     @Operation(summary = "Compare a revised BOQ with the file it replaces",
             description = "Compares the BOQ rows read from this file with those of the file it replaces, by item code, "
                     + "with no AI service. Each changed description, unit, quantity or rate becomes a CHANGE candidate "
@@ -70,7 +70,9 @@ public class DocumentIngestionRevisionController {
     }
 
     @PostMapping("/candidates/{candidateId}/conflict")
-    @PreAuthorize(DocumentIngestionModule.REVIEW_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'review') "
+            + "or @access.can('document-ingestion', 'review-quality') "
+            + "or @access.can('document-ingestion', 'review-drawings')")
     @Operation(summary = "Choose on a change whose target was edited by hand",
             description = "A change is not applied over a record edited by hand since the value was applied; the apply "
                     + "step names the three values instead. APPLY_CHANGE writes the change on the next apply; KEEP_RECORD "

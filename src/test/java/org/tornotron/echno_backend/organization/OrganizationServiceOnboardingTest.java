@@ -11,10 +11,11 @@ import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.EmployeeService;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
+import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
 import org.tornotron.echno_backend.organization.dto.OrganizationCreationDto;
 import org.tornotron.echno_backend.organization.dto.OrganizationSimpleDto;
 import org.tornotron.echno_backend.organization.mapper.OrganizationMapper;
@@ -41,7 +42,7 @@ class OrganizationServiceOnboardingTest {
     @Mock private OrganizationRepository repository;
     @Mock private AttachmentService attachmentService;
     @Mock private FileStorageService fileStorageService;
-    @Mock private KeycloakGroupService keycloakGroupService;
+    @Mock private IdentityProvider identityProvider;
     @Mock private SubscriptionService subscriptionService;
     @Mock private UserContextService userContextService;
     @Mock private EmployeeService employeeService;
@@ -60,7 +61,7 @@ class OrganizationServiceOnboardingTest {
 
     private OrganizationService service() {
         return new OrganizationService(repository, attachmentService, fileStorageService,
-                keycloakGroupService, subscriptionService, userContextService, employeeService,
+                identityProvider, org.mockito.Mockito.mock(IdentityLinks.class), org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessStartingRoles.class), subscriptionService, userContextService, employeeService,
                 organizationMapper, orgSecurity, onboardingSeeder,
                 new PayloadValidator(Validation.buildDefaultValidatorFactory().getValidator()));
     }
@@ -97,7 +98,7 @@ class OrganizationServiceOnboardingTest {
 
         // The creator is granted the org's system-admin role (which adds them to the
         // '/org-42/system-admin' Keycloak subgroup under the hood).
-        verify(employeeService).assignOrgRole(CREATOR_EMPLOYEE_ID, OrgRole.SYSTEM_ADMIN);
+        verify(employeeService).assignOrgRoleAsSystem(CREATOR_EMPLOYEE_ID, OrgRole.SYSTEM_ADMIN);
         // The org's finance defaults are seeded for the newly created org id. Without an active
         // transaction in this unit test the seeding runs inline rather than after commit.
         verify(onboardingSeeder).seedFinanceDefaults(NEW_ORG_ID);

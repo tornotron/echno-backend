@@ -104,7 +104,6 @@ class EntityIdSchemeRatchetTest {
             "organization.Organization",
             "payable.Payable",
             "project.Project",
-            "projectInviteCode.ProjectInviteCode",
             "purchaseOrder.PurchaseOrder",
             "purchaseOrderItem.PurchaseOrderItem",
             "receipt.Receipt",

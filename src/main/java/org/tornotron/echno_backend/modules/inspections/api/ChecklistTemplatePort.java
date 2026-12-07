@@ -19,8 +19,12 @@ public interface ChecklistTemplatePort {
     /** The module that owns trades and checklist templates, for a registry check. */
     String MODULE_ID = InspectionsModule.ID;
 
-    /** The guard on {@code POST} and {@code PUT /api/v1/checklist-templates/web}. */
-    String DEFINE_GUARD = "@inspectionSecurity.canDefineChecklists()";
+    /**
+     * The guards on {@code POST} and {@code PUT /api/v1/checklist-templates/web} together: a copy may
+     * create a trade's template or add a revision to it, so it asks for both.
+     */
+    String DEFINE_GUARD = "@access.can('inspection-checklists', 'create') "
+            + "and @access.can('inspection-checklists', 'edit')";
 
     /**
      * The caller's organization's active trades, in their sort order. Read only, apart from topping up the

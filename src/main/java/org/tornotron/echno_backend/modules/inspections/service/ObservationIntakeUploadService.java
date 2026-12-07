@@ -137,7 +137,7 @@ public class ObservationIntakeUploadService {
     }
 
     private String currentSubject() {
-        String subject = userContextService.getCurrentKeycloakId();
+        String subject = userContextService.currentSubject();
         if (subject == null) {
             throw new InvalidRequestException("The caller has no token subject");
         }

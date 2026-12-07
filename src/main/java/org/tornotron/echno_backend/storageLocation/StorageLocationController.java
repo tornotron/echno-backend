@@ -28,8 +28,8 @@ import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
         description = "Physical places where inventory is held, such as a site store, a central warehouse "
                 + "or a godown. A location carries a name, type, optional project link and coordinates. "
                 + "Endpoints cover creating a location and listing or looking one up by id, project or "
-                + "type. Access follows the organization roles of the /web twin, endpoint for "
-                + "endpoint."
+                + "type. Each endpoint needs the storage-locations permission its /web twin needs: "
+                + "storage-locations:read for the reads and storage-locations:create to add a location."
 )
 public class StorageLocationController {
 
@@ -40,7 +40,7 @@ public class StorageLocationController {
     }
 
     @PostMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('storage-locations', 'create')")
     @Operation(
             summary = "Create a storage location",
             description = "Creates a storage location, such as \"Central Warehouse - Chennai\" or "
@@ -50,7 +50,7 @@ public class StorageLocationController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Storage location created"),
             @ApiResponse(responseCode = "400", description = "A field failed validation"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to storage locations"),
             @ApiResponse(responseCode = "409", description = "A storage location with the same name already exists in the organization")
     })
     public ResponseEntity<StorageLocationDto> createStorageLocation(
@@ -60,7 +60,7 @@ public class StorageLocationController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "Get a storage location by id",
             description = "Returns a single storage location, including its resolved project name and "
@@ -68,7 +68,7 @@ public class StorageLocationController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Storage location found"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read storage locations"),
             @ApiResponse(responseCode = "404", description = "No storage location with the given id")
     })
     public ResponseEntity<StorageLocationDto> getStorageLocationById(@PathVariable Long id) {
@@ -77,14 +77,14 @@ public class StorageLocationController {
     }
 
     @GetMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List all storage locations",
             description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Storage locations returned"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<List<StorageLocationDto>> getAllStorageLocations() {
         return UnpagedResultCap.respond(
@@ -92,7 +92,7 @@ public class StorageLocationController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations, paginated",
             description = "Returns a single page of storage locations. The pageNo and pageSize "
@@ -100,7 +100,7 @@ public class StorageLocationController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of storage locations returned"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<Page<StorageLocationDto>> getAllStorageLocationsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
@@ -109,7 +109,7 @@ public class StorageLocationController {
     }
 
     @GetMapping("/project/{projectId}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations for a project",
             description = "Returns the storage locations linked to the given project id, for example the "
@@ -117,7 +117,7 @@ public class StorageLocationController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Storage locations returned"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<Page<StorageLocationDto>> getStorageLocationsByProject(
             @PathVariable Long projectId,
@@ -128,7 +128,7 @@ public class StorageLocationController {
     }
 
     @GetMapping("/type/{locationType}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations by type",
             description = "Returns the storage locations of the given type, for example all WAREHOUSE "
@@ -137,7 +137,7 @@ public class StorageLocationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @ApiResponse(responseCode = "400", description = "locationType is not a recognized storage location type"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<Page<StorageLocationDto>> getStorageLocationsByType(
             @PathVariable StorageLocationType locationType,

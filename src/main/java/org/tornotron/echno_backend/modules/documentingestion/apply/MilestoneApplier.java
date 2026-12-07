@@ -24,7 +24,6 @@ import org.tornotron.echno_backend.subcontract.SubContract;
 import org.tornotron.echno_backend.subcontract.SubContractRepository;
 import org.tornotron.echno_backend.subcontract.SubContractService;
 import org.tornotron.echno_backend.subcontract.dto.ContractMilestoneDto;
-import org.tornotron.echno_backend.wbs.WbsAccess;
 import org.tornotron.echno_backend.wbs.WbsElementService;
 import org.tornotron.echno_backend.wbs.dto.WbsElementCreationDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementDto;
@@ -43,10 +42,10 @@ public class MilestoneApplier implements IngestionApplier {
     public static final String TARGET_WBS = "WBS_ELEMENT";
     public static final String TARGET_CONTRACT_MILESTONE = "CONTRACT_MILESTONE";
     /**
-     * The WBS create guard, which is also the sub-contract update guard that writes a contract's
-     * milestones; one string, so the applier asks what both endpoints ask.
+     * The WBS create guard and the sub-contract update guard that writes a contract's milestones; one
+     * string, so the applier asks what both endpoints ask.
      */
-    public static final String WRITE_GUARD = WbsAccess.MANAGE_GUARD;
+    public static final String WRITE_GUARD = "@access.can('wbs', 'create') and @access.can('construction', 'edit')";
     static final int TITLE_MAX = 255;
 
     private final IngestPackageRepository packages;

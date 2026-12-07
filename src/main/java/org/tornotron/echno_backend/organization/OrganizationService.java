@@ -20,7 +20,11 @@ import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
+import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.ExternalOrgId;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.modules.access.api.AccessStartingRoles;
 import org.tornotron.echno_backend.employee.EmployeeService;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeJoinOrgDto;
@@ -64,7 +68,9 @@ public class OrganizationService {
     private final OrganizationRepository repository;
     private final AttachmentService attachmentService;
     private final FileStorageService fileStorageService;
-    private final KeycloakGroupService keycloakGroupService;
+    private final IdentityProvider identityProvider;
+    private final IdentityLinks identityLinks;
+    private final AccessStartingRoles startingRoles;
     private final SubscriptionService subscriptionService;
     private final UserContextService userContextService;
     private final EmployeeService employeeService;
@@ -72,22 +78,27 @@ public class OrganizationService {
     private final org.tornotron.echno_backend.common.service.OrganizationSecurityService orgSecurity;
     private final OrganizationOnboardingSeeder onboardingSeeder;
     private final PayloadValidator payloadValidator;
+    private final OrganizationProvisioning provisioning;
 
     /**
      * Constructs an {@code OrganizationService} with the necessary dependencies.
      * @param repository The repository for accessing organization data.
      * @param attachmentService The service for managing attachments.
      * @param fileStorageService The service for file storage operations.
-     * @param keycloakGroupService The service for managing Keycloak groups.
+     * @param identityProvider The identity provider organizations are created at.
+     * @param identityLinks    Records which organization at the provider a new organization is.
+     * @param startingRoles    Gives a new organization its roles.
      * @param subscriptionService The service for handling subscription billing.
      * @param onboardingSeeder Seeds the per-organization finance defaults for a new organization.
      * @param payloadValidator Runs the create payload's own constraints.
      */
-    public OrganizationService(OrganizationRepository repository, AttachmentService attachmentService, FileStorageService fileStorageService, KeycloakGroupService keycloakGroupService, SubscriptionService subscriptionService, UserContextService userContextService, EmployeeService employeeService, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, org.tornotron.echno_backend.common.service.OrganizationSecurityService orgSecurity, OrganizationOnboardingSeeder onboardingSeeder, PayloadValidator payloadValidator) {
+    public OrganizationService(OrganizationRepository repository, AttachmentService attachmentService, FileStorageService fileStorageService, IdentityProvider identityProvider, IdentityLinks identityLinks, AccessStartingRoles startingRoles, SubscriptionService subscriptionService, UserContextService userContextService, EmployeeService employeeService, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, org.tornotron.echno_backend.common.service.OrganizationSecurityService orgSecurity, OrganizationOnboardingSeeder onboardingSeeder, PayloadValidator payloadValidator) {
         this.repository = repository;
         this.attachmentService = attachmentService;
         this.fileStorageService = fileStorageService;
-        this.keycloakGroupService = keycloakGroupService;
+        this.identityProvider = identityProvider;
+        this.identityLinks = identityLinks;
+        this.startingRoles = startingRoles;
         this.subscriptionService = subscriptionService;
         this.userContextService = userContextService;
         this.employeeService = employeeService;
@@ -95,6 +106,7 @@ public class OrganizationService {
         this.orgSecurity = orgSecurity;
         this.onboardingSeeder = onboardingSeeder;
         this.payloadValidator = payloadValidator;
+        this.provisioning = new OrganizationProvisioning(repository, startingRoles, onboardingSeeder);
     }
 
     /**
@@ -193,23 +205,14 @@ public class OrganizationService {
         // Read before the tenant context is switched to the new organization below: this is
         // the organization whose plan was just checked, and the one the creation is counted against.
         Long billedOrganizationId = billingOrganizationId(currentUser);
-        Organization organization = new Organization();
-        organization.setOrganizationName(organizationCreationDto.getOrganizationName());
-        organization.setOrganizationAddress(organizationCreationDto.getOrganizationAddress());
-        organization.setCreatedAt(LocalDateTime.now());
-        organization.setOrganizationEmail(organizationCreationDto.getOrganizationEmail());
-        organization.setOrganizationPhone(organizationCreationDto.getOrganizationPhone());
-        organization.setOrganizationWebsite(organizationCreationDto.getOrganizationWebsite());
-        organization.setOrganizationLogo(organizationCreationDto.getOrganizationLogo());
-        organization.setCreatorId(currentUser.getId().intValue());
-        organization.setIsActive(true);
-        Organization savedOrganization = repository.save(organization);
+        Organization savedOrganization = provisioning.provision(organizationCreationDto, currentUser.getId());
 
-        // Create Keycloak group BEFORE joining the organization
-        keycloakGroupService.createOrganizationGroup(
-                savedOrganization.getId().toString(),
+        // Create it at the identity provider BEFORE joining the organization
+        ExternalOrgId providerOrganization = identityProvider.createOrganization(
+                new EchnoOrgId(savedOrganization.getId()),
                 savedOrganization.getOrganizationName()
         );
+        identityLinks.linkOrganization(providerOrganization, savedOrganization.getId());
 
         EmployeeJoinOrgDto joinOrgDto = new EmployeeJoinOrgDto();
         EmployeeDto employeeDto = employeeService.joinOrganization(currentUser.getId(), savedOrganization.getId(), joinOrgDto);
@@ -221,17 +224,11 @@ public class OrganizationService {
         // they can administer their own org. It is critical: assignOrgRole rethrows on a Keycloak
         // failure, which rolls this creation back so the caller sees the error rather than an
         // org whose creator cannot manage it.
-        employeeService.assignOrgRole(employeeDto.getId(), OrgRole.SYSTEM_ADMIN);
+        employeeService.assignOrgRoleAsSystem(employeeDto.getId(), OrgRole.SYSTEM_ADMIN);
 
         if (attachments != null && !attachments.isEmpty()) {
             attachmentService.uploadAttachments(attachments, "ORGANIZATION", savedOrganization.getId(), ORGANIZATION_FOLDER);
         }
-
-        // Seed the org's finance defaults (chart of accounts, cost categories, finance settings)
-        // AFTER this creating transaction commits, so a seed failure is logged and skipped rather
-        // than rolling back the created org. Running them post-commit is also what lets each
-        // idempotent seeder see the committed org and run in its own transaction.
-        scheduleFinanceSeeding(savedOrganization.getId());
 
         // Count the creation against the CREATE_ORGANIZATION quota of the organization the
         // caller was acting in (the one whose plan was checked), after commit for the same
@@ -275,26 +272,12 @@ public class OrganizationService {
      * seed failure cannot roll back the newly created organization. Falls back to running inline when
      * there is no active transaction (the seeding is idempotent and independently guarded either way).
      */
-    private void scheduleFinanceSeeding(Long organizationId) {
-        afterCommit(() -> onboardingSeeder.seedFinanceDefaults(organizationId));
-    }
-
     /**
      * Defers work until the current transaction commits, or runs it inline when there is no
      * transaction to wait for (which is the case in unit tests and in any direct call).
      */
     private void afterCommit(Runnable action) {
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                    new org.springframework.transaction.support.TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            action.run();
-                        }
-                    });
-        } else {
-            action.run();
-        }
+        OrganizationProvisioning.afterCommit(action);
     }
 
     /**
@@ -494,7 +477,7 @@ public class OrganizationService {
     public DatasetConsentDto setDatasetConsent(Long id, boolean datasetConsent) {
         // Resolve who is making the statement before anything changes, so the record of the
         // change always names an actor: the local user where one exists, otherwise the
-        // authenticated Keycloak subject.
+        // authenticated subject.
         String actor = consentActor();
         Organization organization = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + id + " was not found"));
@@ -511,9 +494,9 @@ public class OrganizationService {
         if (userId != null) {
             return "user " + userId;
         }
-        String subject = userContextService.getCurrentKeycloakId();
+        String subject = userContextService.currentSubject();
         if (subject != null && !subject.isBlank()) {
-            return "keycloak subject " + subject;
+            return "subject " + subject;
         }
         throw new AccessDeniedException("Dataset consent can only be changed by an identified user");
     }
@@ -563,9 +546,9 @@ public class OrganizationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + id + " was not found"));
 
         try {
-            keycloakGroupService.deleteOrganizationGroup(id.toString());
+            identityProvider.deleteOrganization(new EchnoOrgId(id));
         } catch (Exception e) {
-            log.error("Failed to delete Keycloak group for organization {}: {}",
+            log.error("Failed to delete organization {} at the identity provider: {}",
                     id, e.getMessage());
         }
 

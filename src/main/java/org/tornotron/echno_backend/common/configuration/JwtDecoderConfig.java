@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.tornotron.echno_backend.common.identity.ConditionalOnKeycloak;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +20,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Builds the resource-server {@link JwtDecoder} so it does more than the default
+ * Builds the resource-server {@link JwtDecoder} under Keycloak. Each provider has its own decoder;
+ * WorkOS's is in its adapter and reuses the two validators below.
+ *
+ * <p>The decoder does more than the default
  * signature + expiry check. Spring's auto-configured decoder (built from
  * {@code jwk-set-uri} alone) accepts any token the realm signed, regardless of who
  * it was minted for; this adds:
@@ -35,6 +39,7 @@ import java.util.stream.Collectors;
  *       backend dials, so the property takes a list.</li>
  * </ul>
  */
+@ConditionalOnKeycloak
 @Configuration
 @Slf4j
 public class JwtDecoderConfig {
@@ -82,11 +87,11 @@ public class JwtDecoderConfig {
     }
 
     /** Fails a token whose {@code aud} claim does not contain the required audience. */
-    static class AudienceValidator implements OAuth2TokenValidator<Jwt> {
+    public static class AudienceValidator implements OAuth2TokenValidator<Jwt> {
 
         private final String requiredAudience;
 
-        AudienceValidator(String requiredAudience) {
+        public AudienceValidator(String requiredAudience) {
             this.requiredAudience = requiredAudience;
         }
 
@@ -103,11 +108,11 @@ public class JwtDecoderConfig {
     }
 
     /** Fails a token whose {@code iss} claim is not one of the accepted issuers. */
-    static class IssuerValidator implements OAuth2TokenValidator<Jwt> {
+    public static class IssuerValidator implements OAuth2TokenValidator<Jwt> {
 
         private final Set<String> acceptedIssuers;
 
-        IssuerValidator(Set<String> acceptedIssuers) {
+        public IssuerValidator(Set<String> acceptedIssuers) {
             this.acceptedIssuers = acceptedIssuers;
         }
 

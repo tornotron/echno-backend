@@ -34,8 +34,7 @@ import org.tornotron.echno_backend.issue.Issue;
 import org.tornotron.echno_backend.issue.IssueRepository;
 import org.tornotron.echno_backend.issue.IssueService;
 import org.tornotron.echno_backend.issue.mapper.IssueMapper;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
-import org.tornotron.echno_backend.user.KeycloakUserProvisioningService;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.leave.LeaveApprovalService;
 import org.tornotron.echno_backend.leave.LeaveBalanceRepository;
 import org.tornotron.echno_backend.leave.LeavePolicy;
@@ -55,6 +54,8 @@ import org.tornotron.echno_backend.organization.OrganizationService;
 import org.tornotron.echno_backend.organization.mapper.OrganizationMapper;
 import org.tornotron.echno_backend.project.Project;
 import org.tornotron.echno_backend.project.ProjectRepository;
+import org.tornotron.echno_backend.project.ProjectAccess;
+import org.tornotron.echno_backend.project.ProjectAccessStubs;
 import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.project.enums.ProjectCreationStatus;
 import org.tornotron.echno_backend.project.mapper.ProjectMapper;
@@ -182,6 +183,13 @@ class PartialUpdateNullBehaviourTest {
 
         @Mock private org.tornotron.echno_backend.project.ProjectCompletion projectCompletion;
 
+        @Mock private org.tornotron.echno_backend.task.TaskAccess taskAccess;
+
+        @org.junit.jupiter.api.BeforeEach
+        void everyTaskIsAllowed() {
+            org.tornotron.echno_backend.task.TaskAccessStubs.allowEverything(taskAccess);
+        }
+
         @InjectMocks private TaskService service;
 
         private Task task;
@@ -288,6 +296,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private StatusTransitionRecorder statusTransitionRecorder;
         @Mock private StatusTransitionRepository statusTransitionRepository;
         @Mock private StatusTransitionMapper statusTransitionMapper;
+        @Mock private ProjectAccess projectAccess;
 
         @InjectMocks private ProjectService service;
 
@@ -300,6 +309,7 @@ class PartialUpdateNullBehaviourTest {
             project.setProjectLatitude(12.9f);
             project.setProjectLongitude(80.2f);
             TenantContext.setCurrentOrgId(ORG_ID);
+            ProjectAccessStubs.allowEverything(projectAccess);
             try {
                 when(repository.findByIdAndOrganization_Id(any(), any())).thenReturn(Optional.of(project));
                 when(repository.save(any(Project.class))).thenAnswer(i -> i.getArgument(0));
@@ -348,7 +358,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private OrganizationRepository repository;
         @Mock private AttachmentService attachmentService;
         @Mock private FileStorageService fileStorageService;
-        @Mock private KeycloakGroupService keycloakGroupService;
+        @Mock private IdentityProvider identityProvider;
         @Mock private SubscriptionService subscriptionService;
         @Mock private UserContextService userContextService;
         @Mock private EmployeeService employeeService;
@@ -379,7 +389,7 @@ class PartialUpdateNullBehaviourTest {
     class UserSurface {
 
         @Mock private UserRepository userRepository;
-        @Mock private KeycloakUserProvisioningService keycloakUserProvisioningService;
+        @Mock private IdentityProvider identityProvider;
         @Mock private AttachmentService attachmentService;
         @Mock private FileStorageService fileStorageService;
         @Mock private EmployeeMapper employeeMapper;
@@ -438,11 +448,13 @@ class PartialUpdateNullBehaviourTest {
         @Mock private EmployeeRepository employeeRepository;
         @Mock private OrganizationRepository organizationRepository;
         @Mock private UserRepository userRepository;
-        @Mock private KeycloakGroupService keycloakGroupService;
+        @Mock private IdentityProvider identityProvider;
         @Mock private EmployeeMapper employeeMapper;
         @Mock private EmployeeHierarchyService employeeHierarchyService;
+        @Mock private org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments roleAssignments;
+        @Mock private org.tornotron.echno_backend.common.identity.task.IdentityTaskQueue identityTasks;
         @Mock private ShiftTimingRepository shiftTimingRepository;
-        @Mock private OrganizationSecurityService orgSecurity;
+        @Mock private org.tornotron.echno_backend.employee.TeamAccess teamAccess;
 
         @InjectMocks private EmployeeService service;
 
@@ -454,12 +466,10 @@ class PartialUpdateNullBehaviourTest {
             TenantContext.setCurrentOrgId(ORG_ID);
             try {
                 // This sweep is about what a null does to each field, not about who may send it,
-                // so it runs as a caller who may send every field. The two role names are stubbed
-                // exactly rather than through a matcher, so this cannot quietly answer true for
-                // whatever roles the field scope comes to name. What the scope refuses is
-                // EmployeePatchSelfScopeIT's subject.
-                when(orgSecurity.hasAnyOrgRoleForCurrentTenant("system-admin", "hr-admin"))
-                        .thenReturn(true);
+                // so it runs as a caller who may send every field. The action is stubbed exactly
+                // rather than through a matcher, so this cannot quietly answer true for whatever the
+                // field scope comes to ask. What the scope refuses is EmployeePatchSelfScopeIT's subject.
+                when(teamAccess.acrossOrganization("edit")).thenReturn(true);
                 when(employeeRepository.findByIdAndOrganizationId(any(), any()))
                         .thenReturn(Optional.of(employee));
                 when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));
@@ -543,7 +553,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private LeaveApprovalService approvalService;
         @Mock private LeaveRequestValidator leaveRequestValidator;
         @Mock private LeaveRequestMapper leaveRequestMapper;
-        @Mock private OrganizationSecurityService orgSecurity;
+        @Mock private org.tornotron.echno_backend.leave.LeaveAccess leaveAccess;
 
         @InjectMocks private LeaveRequestService service;
 
@@ -560,7 +570,7 @@ class PartialUpdateNullBehaviourTest {
                 when(requestRepository.findByIdAndOrganization_Id(any(), any()))
                         .thenReturn(Optional.of(request));
                 when(requestRepository.save(any(LeaveRequest.class))).thenAnswer(i -> i.getArgument(0));
-                when(orgSecurity.isSelfInCurrentTenant(any())).thenReturn(true);
+                when(leaveAccess.allowsFor(any(), any())).thenReturn(true);
                 when(leaveRequestValidator.charge(any(), any(), any(), any(), any()))
                         .thenReturn(new org.tornotron.echno_backend.leave.LeaveCharge(5.0, 5.0, 0,
                                 org.tornotron.echno_backend.leave.enums.WeekendHolidayTreatment.CHARGE_ALL_DAYS));

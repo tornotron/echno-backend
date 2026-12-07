@@ -58,7 +58,7 @@ public class NotificationControllerWeb {
     }
 
     @GetMapping
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.isMember()")
     @Operation(
             summary = "List your notifications",
             description = "Returns a page of the notifications addressed to the signed-in caller, newest "
@@ -75,7 +75,7 @@ public class NotificationControllerWeb {
     }
 
     @GetMapping("/unread")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.isMember()")
     @Operation(
             summary = "List your unread notifications",
             description = "Returns every notification addressed to the signed-in caller that has not yet "
@@ -90,7 +90,7 @@ public class NotificationControllerWeb {
     }
 
     @GetMapping("/unread-count")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.isMember()")
     @Operation(
             summary = "Count your unread notifications",
             description = "Returns the number of notifications addressed to the signed-in caller that "
@@ -106,7 +106,7 @@ public class NotificationControllerWeb {
     }
 
     @PatchMapping("/read")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.isMember()")
     @Operation(
             summary = "Mark one of your notifications as read",
             description = "Marks the given notification read and records the time it was read. Ownership "
@@ -126,7 +126,7 @@ public class NotificationControllerWeb {
     }
 
     @PostMapping("/mark-all-read")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.isMember()")
     @Operation(
             summary = "Mark all of your notifications as read",
             description = "Marks every unread notification addressed to the signed-in caller as read and "

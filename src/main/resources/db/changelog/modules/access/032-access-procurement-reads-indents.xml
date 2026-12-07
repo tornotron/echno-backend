@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The procurement manager reads material requests (indents:read), since a purchase order is raised
+        against the indent it fulfils. access-031 gave the role purchase-orders create and edit but no
+        read on indents, and the baseline holds none, so the role could not see the requests it buys for.
+        The product owner's decision of 7 Dec 2026.
+
+        A file of its own because access-031's checksum covers role-template-grants-starting-roles.csv.
+        The reconciler carries the grant to every organization's procurement manager on the next boot,
+        customized roles included (access-028).
+    -->
+
+    <changeSet id="access-032-procurement-reads-indents" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM access_role_template_grant
+                WHERE template_id = '13a356f4-d321-5da2-ba65-42c74538179b'
+                  AND permission_key = 'indents:read'
+            </sqlCheck>
+        </preConditions>
+        <loadData tableName="access_role_template_grant" file="db/data/access/role-template-grants-procurement-indents.csv" separator=",">
+            <column name="id" type="UUID"/>
+            <column name="template_id" type="UUID"/>
+            <column name="permission_key" type="STRING"/>
+            <column name="scope" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+</databaseChangeLog>

@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapperImpl;
 import org.tornotron.echno_backend.common.multitenancy.HibernateFilterConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
@@ -71,7 +75,14 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     private EntityManager em;
 
     @MockitoBean
-    private KeycloakUserProvisioningService keycloakUserProvisioningService;
+    private IdentityProvider identityProvider;
+
+    @MockitoBean
+    private IdentityLinks identityLinks;
+
+    // Resolves the signed-in subject to its user, as the user_identity table does in the application.
+    @MockitoBean
+    private UserIdentityLookup userIdentityLookup;
 
     @MockitoBean
     private AttachmentService attachmentService;
@@ -217,6 +228,7 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     }
 
     private void signInAs(User user) {
+        when(userIdentityLookup.userId(user.getKeycloakId())).thenReturn(Optional.of(user.getId()));
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
                 .subject(user.getKeycloakId())

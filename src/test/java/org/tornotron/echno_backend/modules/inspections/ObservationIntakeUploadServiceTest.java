@@ -67,7 +67,7 @@ class ObservationIntakeUploadServiceTest {
     @BeforeEach
     void setUp() {
         TenantContext.setCurrentOrgId(ORG);
-        lenient().when(userContextService.getCurrentKeycloakId()).thenReturn("drone-fleet");
+        lenient().when(userContextService.currentSubject()).thenReturn("drone-fleet");
         lenient().when(projectRepository.existsByIdAndOrganization_Id(PROJECT, ORG)).thenReturn(true);
     }
 

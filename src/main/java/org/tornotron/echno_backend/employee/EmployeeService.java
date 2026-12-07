@@ -17,8 +17,12 @@ import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.ExternalUserId;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
+import org.tornotron.echno_backend.common.identity.task.IdentityTaskQueue;
+import org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments;
 import org.tornotron.echno_backend.employee.dto.EmployeeCreationDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeLookupDto;
@@ -37,7 +41,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -51,6 +54,10 @@ import java.util.stream.Collectors;
 @Validated
 public class EmployeeService {
 
+    /** The statuses that keep a person's access, the same ones the access checks read. */
+    private static final Set<EmployeeStatus> HOLDS_ACCESS =
+            java.util.EnumSet.of(EmployeeStatus.active, EmployeeStatus.onLeave, EmployeeStatus.probation);
+
     /** Name order with the id as tie-break, so two people of the same name never swap pages. */
     private static final Sort BY_NAME =
             Sort.by(Sort.Direction.ASC, "employeeName").and(Sort.by(Sort.Direction.ASC, "id"));
@@ -58,11 +65,14 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
-    private final KeycloakGroupService keycloakGroupService;
+    private final IdentityProvider identityProvider;
+    private final UserIdentityLookup userIdentityLookup;
+    private final AccessRoleAssignments roleAssignments;
+    private final IdentityTaskQueue identityTasks;
     private final EmployeeMapper employeeMapper;
     private final EmployeeHierarchyService employeeHierarchyService;
     private final ShiftTimingRepository shiftTimingRepository;
-    private final OrganizationSecurityService orgSecurity;
+    private final TeamAccess teamAccess;
 
     /**
      * Constructs an EmployeeService with the necessary repositories.
@@ -70,21 +80,27 @@ public class EmployeeService {
      * @param employeeRepository     The repository for employee data access.
      * @param organizationRepository The repository for organization data access.
      * @param userRepository         The repository for user data access.
-     * @param keycloakGroupService   The service for managing Keycloak groups.
+     * @param identityProvider       The identity provider people are members at.
+     * @param userIdentityLookup     Finds a user's account at that provider.
+     * @param roleAssignments        The one writer of a person's roles.
+     * @param identityTasks          Provider calls that follow a commit.
      * @param employeeHierarchyService The service owning the reporting hierarchy.
-     * @param orgSecurity            Answers which org-scoped roles the caller holds, the same bean
-     *                               the guards on these endpoints ask. Used by the partial update
-     *                               to decide the field scope; see {@link EmployeePatchFieldScope}.
+     * @param teamAccess             Answers whether the caller may edit every employee's record, the
+     *                               team area the guards on these endpoints ask. Used by the partial
+     *                               update to decide the field scope; see {@link EmployeePatchFieldScope}.
      */
-    public EmployeeService(EmployeeRepository employeeRepository, OrganizationRepository organizationRepository, UserRepository userRepository, KeycloakGroupService keycloakGroupService, EmployeeMapper employeeMapper, EmployeeHierarchyService employeeHierarchyService, ShiftTimingRepository shiftTimingRepository, OrganizationSecurityService orgSecurity) {
+    public EmployeeService(EmployeeRepository employeeRepository, OrganizationRepository organizationRepository, UserRepository userRepository, IdentityProvider identityProvider, UserIdentityLookup userIdentityLookup, AccessRoleAssignments roleAssignments, IdentityTaskQueue identityTasks, EmployeeMapper employeeMapper, EmployeeHierarchyService employeeHierarchyService, ShiftTimingRepository shiftTimingRepository, TeamAccess teamAccess) {
         this.employeeRepository = employeeRepository;
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
-        this.keycloakGroupService = keycloakGroupService;
+        this.identityProvider = identityProvider;
+        this.userIdentityLookup = userIdentityLookup;
+        this.roleAssignments = roleAssignments;
+        this.identityTasks = identityTasks;
         this.employeeMapper = employeeMapper;
         this.employeeHierarchyService = employeeHierarchyService;
         this.shiftTimingRepository = shiftTimingRepository;
-        this.orgSecurity = orgSecurity;
+        this.teamAccess = teamAccess;
     }
 
     /**
@@ -179,17 +195,14 @@ public class EmployeeService {
 
         Employee savedEmployee = employeeRepository.save(employee);
 
-        // Add user to Keycloak group - if this fails, the transaction will rollback
+        // Add the member at the identity provider - if this fails, the transaction will rollback
         try {
-            keycloakGroupService.addUserToOrganization(
-                    user.getKeycloakId(),
-                    org.getId().toString()
-            );
+            identityProvider.addMember(accountOf(user), new EchnoOrgId(org.getId()));
         } catch (Exception e) {
-            log.error("Failed to add user {} to Keycloak group for organization {}: {}",
-                    user.getKeycloakId(), org.getId(), e.getMessage());
+            log.error("Failed to add user {} to organization {} at the identity provider: {}",
+                    user.getId(), org.getId(), e.getMessage());
             throw new RuntimeException(
-                    "Failed to add user " + userId + " to organization " + orgId + " in Keycloak: " + e.getMessage(), e);
+                    "Failed to add user " + userId + " to organization " + orgId + " at the identity provider: " + e.getMessage(), e);
         }
 
         return employeeMapper.toDto(savedEmployee);
@@ -201,14 +214,14 @@ public class EmployeeService {
      * <p>A newly created employee must have a reporting manager (decided on ClickUp 14zdkkvrf25,
      * backend #823). The one exception is the very first employee of an organization, who has
      * nobody to report to: when the organization has no active employee yet, a missing
-     * {@code managerId} is accepted and the fact is logged. Every create path (the direct create,
-     * {@link #joinOrganization} from both controllers, and invite-code redemption, which reaches
-     * {@code joinOrganization} in process) goes through here so they cannot drift apart. Updates
+     * {@code managerId} is accepted and the fact is logged. Every create path (organization
+     * creation and an accepted invitation, both reaching {@link #joinOrganization} in process)
+     * goes through here so they cannot drift apart. Updates
      * are untouched: the manager stays optional to change or clear afterwards.
      *
      * <p>The manager is looked up by the organization the employee is joining rather than by the
      * ambient tenant, so the same-organization rule holds even where the tenant context is not
-     * set, as it is not for a person redeeming an invite code. The employee being created has no
+     * set, as it is not for a person accepting an invitation. The employee being created has no
      * id yet, so it cannot name itself; self-reference on later reassignment is refused by
      * {@link EmployeeHierarchyService#validateManager}.
      *
@@ -379,7 +392,7 @@ public class EmployeeService {
     private void partialUpdateAnEmployee(Map<String, Object> updates, Employee employee) {
         EmployeePatchFieldScope.refuseFieldsTheCallerMayNotSet(
                 updates.keySet(),
-                orgSecurity.hasAnyOrgRoleForCurrentTenant(EmployeePatchFieldScope.PERSONNEL_ROLES));
+                teamAccess.acrossOrganization(EmployeePatchFieldScope.PERSONNEL_ACTION));
 
         updates.forEach((key, value) -> {
             switch (key) {
@@ -387,7 +400,12 @@ public class EmployeeService {
                     employee.setEmployeeId((String) value);
                     break;
                 case "status":
-                    employee.setStatus(value != null ? EmployeeStatus.valueOf((String) value) : null);
+                    EmployeeStatus status = value != null ? EmployeeStatus.valueOf((String) value) : null;
+                    if (!HOLDS_ACCESS.contains(status)) {
+                        roleAssignments.refuseIfLastAdministrator(employee.getId());
+                        endSessionsWhenTheyNoLongerHoldAccess(employee);
+                    }
+                    employee.setStatus(status);
                     break;
                 case "employeeName":
                     employee.setEmployeeName((String) value);
@@ -522,18 +540,15 @@ public class EmployeeService {
         Employee employee = employeeRepository.findByIdAndOrganizationId(id,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + id + " was not found in this organization"));
 
-        if (employee.getUser() != null && employee.getUser().getKeycloakId() != null) {
-            try {
-                keycloakGroupService.removeUserFromOrganization(
-                        employee.getUser().getKeycloakId(),
-                        employee.getOrganization().getId().toString()
-                );
-            } catch (Exception e) {
-                log.error("Failed to remove user {} from Keycloak group for organization {}: {}",
-                        employee.getUser().getKeycloakId(),
-                        employee.getOrganization().getId(),
-                        e.getMessage());
-            }
+        roleAssignments.refuseIfLastAdministrator(id);
+
+        // Echno's change is what ends access, on the next request. The provider follows it, and a
+        // failure there is retried and never leaves the person half removed.
+        if (employee.getUser() != null) {
+            userIdentityLookup.accountOf(employee.getUser()).ifPresent(account -> {
+                identityTasks.removeMember(account, new EchnoOrgId(employee.getOrganization().getId()));
+                identityTasks.endSessionsIfNoActiveEmployee(account, employee.getUser().getId());
+            });
         }
 
         employeeRepository.deleteById(id);
@@ -549,59 +564,70 @@ public class EmployeeService {
         return employeeHierarchyService.readAllTheManagersByOrganizationId(organizationId);
     }
 
+    /** Gives the employee the role, under the rules for a caller. See {@link AccessRoleAssignments}. */
     @Transactional
     public EmployeeDto assignOrgRole(Long employeeId, OrgRole role) {
-        Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " was not found in this organization"));
+        Employee employee = employeeInThisOrganization(employeeId);
+        roleAssignments.assignOrgRole(employeeId, role);
+        recordRoleAtTheProvider(employee, role, true);
+        return employeeMapper.toDto(employee);
+    }
 
-        employee.getOrgRoles().add(role);
-        Employee savedEmployee = employeeRepository.save(employee);
-
-        try {
-            keycloakGroupService.assignOrgRole(
-                    employee.getUser().getKeycloakId(),
-                    employee.getOrganization().getId().toString(),
-                    role
-            );
-        } catch (Exception e) {
-            log.error("Failed to assign role {} to employee {} in Keycloak: {}",
-                    role, employeeId, e.getMessage());
-            throw new RuntimeException(
-                    "Failed to assign role '" + role + "' to employee " + employeeId + " in Keycloak: " + e.getMessage(), e);
-        }
-
-        return employeeMapper.toDto(savedEmployee);
+    /**
+     * Gives the employee the role with nobody having asked: the first administrator of a new
+     * organization, who is its creator and has nobody to be given the role by.
+     */
+    @Transactional
+    public EmployeeDto assignOrgRoleAsSystem(Long employeeId, OrgRole role) {
+        Employee employee = employeeInThisOrganization(employeeId);
+        roleAssignments.assignOrgRoleAsSystem(employeeId, role);
+        recordRoleAtTheProvider(employee, role, true);
+        return employeeMapper.toDto(employee);
     }
 
     @Transactional
     public EmployeeDto removeOrgRole(Long employeeId, OrgRole role) {
-        Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " was not found in this organization"));
+        Employee employee = employeeInThisOrganization(employeeId);
+        roleAssignments.removeOrgRole(employeeId, role);
+        recordRoleAtTheProvider(employee, role, false);
+        return employeeMapper.toDto(employee);
+    }
 
-        employee.getOrgRoles().remove(role);
-        Employee savedEmployee = employeeRepository.save(employee);
-
-        try {
-            keycloakGroupService.removeOrgRole(
-                    employee.getUser().getKeycloakId(),
-                    employee.getOrganization().getId().toString(),
-                    role
-            );
-        } catch (Exception e) {
-            log.error("Failed to remove role {} from employee {} in Keycloak: {}",
-                    role, employeeId, e.getMessage());
-            throw new RuntimeException(
-                    "Failed to remove role '" + role + "' from employee " + employeeId + " in Keycloak: " + e.getMessage(), e);
+    /**
+     * The status change ends their access on the next request. Their sessions follow, so they stop
+     * getting new tokens. Membership at the provider stays, so reinstating them is only a status change.
+     */
+    private void endSessionsWhenTheyNoLongerHoldAccess(Employee employee) {
+        if (employee.getUser() != null) {
+            userIdentityLookup.accountOf(employee.getUser()).ifPresent(account ->
+                    identityTasks.endSessionsIfNoActiveEmployee(account, employee.getUser().getId()));
         }
+    }
 
-        return employeeMapper.toDto(savedEmployee);
+    private Employee employeeInThisOrganization(Long employeeId) {
+        return employeeRepository.findByIdAndOrganizationId(employeeId, TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " was not found in this organization"));
+    }
+
+    /** Follows the change at the provider once it commits. Nothing about the provider can undo it. */
+    private void recordRoleAtTheProvider(Employee employee, OrgRole role, boolean holdsIt) {
+        if (identityProvider.capabilities().orgRoleGroups().isEmpty()) {
+            return;
+        }
+        identityTasks.recordRole(accountOf(employee.getUser()),
+                new EchnoOrgId(employee.getOrganization().getId()), role, holdsIt);
+    }
+
+    private ExternalUserId accountOf(User user) {
+        return userIdentityLookup.accountOf(user).orElseThrow(
+                () -> new IllegalStateException("User " + user.getId() + " has no account at the identity provider"));
     }
 
     @Transactional(readOnly = true)
     public Set<OrgRole> getOrgRoles(Long employeeId) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " was not found in this organization"));
-        return employee.getOrgRoles();
+        return employeeMapper.orgRolesOf(employee);
     }
 
 }

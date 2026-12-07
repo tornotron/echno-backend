@@ -49,7 +49,7 @@ public class DocumentIngestionQualificationController {
     private final QualificationService qualification;
 
     @GetMapping("/company-profile")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "Get the company profile for bidding",
             description = "Turnover by financial year, similar projects with their values, years in business, the "
                     + "equipment list, the personnel list and the uploaded evidence files. Empty lists and a null id "
@@ -59,7 +59,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @PutMapping("/company-profile")
-    @PreAuthorize(DocumentIngestionModule.ADMIN_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'admin')")
     @Operation(summary = "Save the company profile",
             description = "Replaces every field with what is sent; evidence files are kept. Typed in by hand, never "
                     + "read from documents. A field left empty shows as UNKNOWN in the compliance matrix.")
@@ -72,7 +72,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @PostMapping("/company-profile/evidence/presign")
-    @PreAuthorize(DocumentIngestionModule.ADMIN_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'admin')")
     @Operation(summary = "Declare an evidence file and get a URL to PUT it to",
             description = "For a turnover certificate, a completion certificate, an equipment register or a staff "
                     + "list. The file goes straight to storage; register it once the upload is done.")
@@ -85,7 +85,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @PostMapping("/company-profile/evidence/{evidenceId}/register")
-    @PreAuthorize(DocumentIngestionModule.ADMIN_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'admin')")
     @Operation(summary = "Confirm an evidence upload")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Registered; shown beside the rows of its section"),
@@ -98,7 +98,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @DeleteMapping("/company-profile/evidence/{evidenceId}")
-    @PreAuthorize(DocumentIngestionModule.ADMIN_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'admin')")
     @Operation(summary = "Remove an evidence file")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Removed, with its stored file"),
@@ -110,7 +110,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @GetMapping("/company-profile/evidence/{evidenceId}/download")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "Get a short-lived link to an evidence file")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The link, valid for a few minutes"),
@@ -122,7 +122,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @GetMapping("/packages/{packageId}/qualification-requirements")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's qualification requirements",
             description = "Applied from accepted QUALIFICATION_REQUIREMENT candidates, as printed: turnover, similar "
                     + "projects, experience, equipment and personnel. Provenance for each field is under "
@@ -136,7 +136,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @PutMapping("/qualification-requirements/{requirementId}/status")
-    @PreAuthorize(DocumentIngestionModule.APPLY_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'apply')")
     @Operation(summary = "Set a person's status on an equipment or personnel requirement",
             description = "Equipment and personnel are text, so a system-admin or project-manager compares them with "
                     + "the profile and sets MATCH, GAP or UNKNOWN; null clears it. Who set it and when is kept. Refused "
@@ -152,7 +152,7 @@ public class DocumentIngestionQualificationController {
     }
 
     @GetMapping("/packages/{packageId}/compliance-matrix")
-    @PreAuthorize(DocumentIngestionModule.READ_GUARD)
+    @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "Get the Tender Compliance Matrix",
             description = "One row per qualification requirement: the tender's value, the company's value, a status "
                     + "(MATCH, GAP or UNKNOWN) and the evidence files of that profile section. Turnover, similar "

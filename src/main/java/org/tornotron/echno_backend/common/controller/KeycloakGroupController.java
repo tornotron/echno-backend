@@ -12,13 +12,18 @@ import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.response.ApiResponse;
-import org.tornotron.echno_backend.common.service.KeycloakGroupService;
+import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.ExternalUserId;
+import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.employee.EmployeeService;
 import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserRepository;
+import org.tornotron.echno_backend.common.identity.ConditionalOnKeycloak;
 
+@ConditionalOnKeycloak
 @Validated
 @RestController
 @RequestMapping("/api/v1/keycloakGroup/web")
@@ -30,19 +35,21 @@ import org.tornotron.echno_backend.user.UserRepository;
 )
 public class KeycloakGroupController {
 
-    private final KeycloakGroupService keycloakGroupService;
+    private final IdentityProvider identityProvider;
     private final UserRepository userRepository;
     private final EmployeeService employeeService;
     private final EmployeeRepository employeeRepository;
+    private final UserIdentityLookup userIdentityLookup;
 
-    public KeycloakGroupController(KeycloakGroupService keycloakGroupService, UserRepository userRepository, EmployeeService employeeService, EmployeeRepository employeeRepository) {
-        this.keycloakGroupService = keycloakGroupService;
+    public KeycloakGroupController(IdentityProvider identityProvider, UserRepository userRepository, EmployeeService employeeService, EmployeeRepository employeeRepository, UserIdentityLookup userIdentityLookup) {
+        this.identityProvider = identityProvider;
         this.userRepository = userRepository;
         this.employeeService = employeeService;
         this.employeeRepository = employeeRepository;
+        this.userIdentityLookup = userIdentityLookup;
     }
 
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('org-admin', 'create')")
     @PostMapping("/assign")
     @Operation(
             summary = "Add a user to the tenant's Keycloak organization",
@@ -51,7 +58,7 @@ public class KeycloakGroupController {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "User added to the Keycloak organization"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No user with the given id")
     })
     public ResponseEntity<ApiResponse> assignUserToKeycloakOrg(
@@ -61,15 +68,14 @@ public class KeycloakGroupController {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
-        if (user.getKeycloakId() == null) {
-            throw new IllegalStateException("User does not have a Keycloak ID");
-        }
+        ExternalUserId account = userIdentityLookup.accountOf(user)
+                .orElseThrow(() -> new IllegalStateException("User does not have a Keycloak ID"));
 
-        keycloakGroupService.addUserToOrganization(user.getKeycloakId(), TenantContext.getCurrentOrgId().toString());
+        identityProvider.addMember(account, new EchnoOrgId(TenantContext.getCurrentOrgId()));
         return ResponseEntity.status(HttpStatus.OK).body(new ApiResponse("User added to keycloak Org"));
     }
 
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('org-admin', 'create')")
     @PostMapping("/assignRole")
     @Operation(
             summary = "Assign an org role to an employee",
@@ -77,7 +83,7 @@ public class KeycloakGroupController {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Role assigned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id, or the employee has no Keycloak user")
     })
     public ResponseEntity<ApiResponse> assignOrgRole(
@@ -88,7 +94,7 @@ public class KeycloakGroupController {
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + employeeId + " in organization "));
 
         User user = employee.getUser();
-        if (user == null || user.getKeycloakId() == null) {
+        if (user == null || userIdentityLookup.accountOf(user).isEmpty()) {
             throw new IllegalStateException("Employee does not have a Keycloak user");
         }
 
@@ -96,7 +102,7 @@ public class KeycloakGroupController {
         return ResponseEntity.status(HttpStatus.OK).body(new ApiResponse("User assigned a role"));
     }
 
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('org-admin', 'create')")
     @PostMapping("/unassignRole")
     @Operation(
             summary = "Remove an org role from an employee",
@@ -104,7 +110,7 @@ public class KeycloakGroupController {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Role unassigned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id, or the employee has no Keycloak user")
     })
     public ResponseEntity<ApiResponse> unassignOrgRole(
@@ -115,7 +121,7 @@ public class KeycloakGroupController {
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + employeeId + " in organization"));
 
         User user = employee.getUser();
-        if (user == null || user.getKeycloakId() == null) {
+        if (user == null || userIdentityLookup.accountOf(user).isEmpty()) {
             throw new IllegalStateException("Employee does not have a Keycloak user");
         }
 

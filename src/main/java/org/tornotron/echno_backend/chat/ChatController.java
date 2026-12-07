@@ -55,7 +55,7 @@ public class ChatController {
     }
 
     @GetMapping("/rooms")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'read')")
     @Operation(summary = "List the caller's chat rooms",
             description = "Same as GET /api/v1/chat/rooms/web.")
     public ResponseEntity<List<ChatRoomDto>> readRooms() {
@@ -63,7 +63,7 @@ public class ChatController {
     }
 
     @GetMapping("/rooms/{id}")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'read')")
     @Operation(summary = "Get a chat room",
             description = "Same as GET /api/v1/chat/rooms/web/{id}.")
     public ResponseEntity<ChatRoomDto> readRoom(
@@ -72,7 +72,7 @@ public class ChatController {
     }
 
     @PostMapping("/rooms/direct")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'create')")
     @Operation(summary = "Open a direct room",
             description = "Same as POST /api/v1/chat/rooms/web/direct.")
     public ResponseEntity<ChatRoomDto> openDirectRoom(
@@ -81,7 +81,7 @@ public class ChatController {
     }
 
     @PostMapping("/rooms/{roomId}/read")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'read')")
     @Operation(summary = "Mark a room read",
             description = "Same as POST /api/v1/chat/rooms/web/{roomId}/read.")
     public ResponseEntity<Void> markRoomRead(
@@ -90,7 +90,7 @@ public class ChatController {
     }
 
     @GetMapping("/rooms/{roomId}/messages")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'read')")
     @Operation(summary = "List a room's messages, paginated",
             description = "Same as GET /api/v1/chat/rooms/web/{roomId}/messages.")
     public ResponseEntity<Page<ChatMessageDto>> readMessages(
@@ -100,7 +100,7 @@ public class ChatController {
     }
 
     @PostMapping(value = "/rooms/{roomId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'create')")
     @Operation(summary = "Send a message (text only)",
             description = "Same as POST /api/v1/chat/rooms/web/{roomId}/messages.")
     public ResponseEntity<ChatMessageDto> sendMessage(
@@ -110,7 +110,7 @@ public class ChatController {
     }
 
     @PostMapping(value = "/rooms/{roomId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'create')")
     @Operation(summary = "Send a message with attachments",
             description = "Same as POST /api/v1/chat/rooms/web/{roomId}/messages.")
     public ResponseEntity<ChatMessageDto> sendMessageWithAttachments(
@@ -121,7 +121,7 @@ public class ChatController {
     }
 
     @PatchMapping("/messages/{id}")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'edit')")
     @Operation(summary = "Edit a message",
             description = "Same as PATCH /api/v1/chat/messages/web/{id}.")
     public ResponseEntity<ChatMessageDto> editMessage(
@@ -131,7 +131,7 @@ public class ChatController {
     }
 
     @PostMapping("/messages/{id}/reactions")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'create')")
     @Operation(summary = "Toggle a reaction",
             description = "Same as POST /api/v1/chat/messages/web/{id}/reactions.")
     public ResponseEntity<ChatMessageDto> toggleReaction(
@@ -141,7 +141,7 @@ public class ChatController {
     }
 
     @DeleteMapping("/messages/{id}")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'delete')")
     @Operation(summary = "Delete a message",
             description = "Same as DELETE /api/v1/chat/messages/web/{id}.")
     public ResponseEntity<Void> deleteMessage(
@@ -150,7 +150,7 @@ public class ChatController {
     }
 
     @PostMapping("/rooms/{roomId}/archive")
-    @PreAuthorize("@orgSecurity.isMemberOfCurrentTenant()")
+    @PreAuthorize("@access.can('chat', 'create')")
     @Operation(summary = "Archive or unarchive a room",
             description = "Same as POST /api/v1/chat/rooms/web/{roomId}/archive.")
     public ResponseEntity<ChatRoomDto> archiveRoom(

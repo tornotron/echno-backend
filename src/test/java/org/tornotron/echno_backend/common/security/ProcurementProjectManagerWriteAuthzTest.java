@@ -17,22 +17,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
-import org.tornotron.echno_backend.indent.IndentControllerWeb;
-import org.tornotron.echno_backend.indent.IndentService;
-import org.tornotron.echno_backend.indentItem.IndentItemControllerWeb;
-import org.tornotron.echno_backend.indentItem.IndentItemService;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.material.MaterialControllerWeb;
 import org.tornotron.echno_backend.material.MaterialService;
 import org.tornotron.echno_backend.material.lowstock.LowStockService;
 import org.tornotron.echno_backend.material.summary.MaterialStockSummaryService;
 import org.tornotron.echno_backend.material.threshold.MaterialLocationThresholdService;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderController;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderControllerWeb;
-import org.tornotron.echno_backend.purchaseOrder.PurchaseOrderService;
-import org.tornotron.echno_backend.purchaseOrderItem.PurchaseOrderItemController;
-import org.tornotron.echno_backend.purchaseOrderItem.PurchaseOrderItemControllerWeb;
-import org.tornotron.echno_backend.purchaseOrderItem.PurchaseOrderItemService;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -56,20 +46,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>The mobile material and indent twins still carry {@code resource:scope} guards that the realm
  * cannot satisfy, for any role; aligning them with these guards is #1002, so they are not here.
  *
- * <p>One slice over seven controllers, as in {@link ProcurementDocumentReadAuthzTest}, because
- * Spring caches a context per distinct slice. {@code @orgSecurity} is mocked with exact role
- * arguments, so what is pinned is the role list each guard asks for. The services are mocks that
+ * <p>The indent and purchase order controllers moved onto the access matrix, where
+ * {@code IndentAccessEquivalenceIT} and {@code PurchaseOrderAccessEquivalenceIT} hold every role to
+ * the access it had, so only the material catalogue is left in this slice.
+ *
+ * <p>One slice, as in {@link ProcurementDocumentReadAuthzTest}, because
+ * Spring caches a context per distinct slice. {@code @access} is mocked with exact
+ * actions, so what is pinned is the action each guard asks for. The services are mocks that
  * answer null, which the controllers wrap without looking at, so a write that is let through answers
  * 2xx and a refused one 403.
  */
 @WebMvcTest({
-        MaterialControllerWeb.class,
-        IndentControllerWeb.class,
-        IndentItemControllerWeb.class,
-        PurchaseOrderControllerWeb.class,
-        PurchaseOrderController.class,
-        PurchaseOrderItemControllerWeb.class,
-        PurchaseOrderItemController.class
+        MaterialControllerWeb.class
 })
 @Import(ProcurementProjectManagerWriteAuthzTest.TestSecurityConfig.class)
 class ProcurementProjectManagerWriteAuthzTest {
@@ -81,14 +69,18 @@ class ProcurementProjectManagerWriteAuthzTest {
     @MockitoBean private MaterialLocationThresholdService thresholdService;
     @MockitoBean private LowStockService lowStockService;
     @MockitoBean private MaterialStockSummaryService stockSummaryService;
-    @MockitoBean private IndentService indentService;
-    @MockitoBean private IndentItemService indentItemService;
-    @MockitoBean private PurchaseOrderService purchaseOrderService;
-    @MockitoBean private PurchaseOrderItemService purchaseOrderItemService;
 
-    // Named to match the @orgSecurity bean the @PreAuthorize SpEL references.
-    @MockitoBean(name = "orgSecurity")
-    private OrganizationSecurityService orgSecurity;
+    // Named to match the @access bean the @PreAuthorize SpEL references.
+    @MockitoBean(name = "access")
+    private AccessGuard access;
+
+    /** Stubs {@code @access} to allow exactly these area:action keys; every other check answers false. */
+    private void holds(String... permissions) {
+        for (String permission : permissions) {
+            String[] parts = permission.split(":");
+            when(access.can(parts[0], parts[1])).thenReturn(true);
+        }
+    }
 
     // Satisfy RPTExchangeFilter, a custom filter the web slice loads; unused because
     // .with(jwt()) sets the authentication directly.
@@ -101,9 +93,7 @@ class ProcurementProjectManagerWriteAuthzTest {
      * so it answers false, which is what makes the refusals below the guard's own.
      */
     private void asProjectManager() {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant("system-admin", "project-manager")).thenReturn(true);
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant("system-admin", "store-keeper", "project-manager"))
-                .thenReturn(true);
+        holds("materials:read", "materials:create", "materials:edit", "materials:set-thresholds");
     }
 
     private MockHttpServletRequestBuilder call(String method, String path, String body) {
@@ -119,28 +109,7 @@ class ProcurementProjectManagerWriteAuthzTest {
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
             // Materials: the catalogue entries a purchase names.
             "POST  | /api/v1/materials/web | `{\"materialName\":\"OPC 53 Grade Cement\",\"unit\":\"bags\",\"createdBy\":5}`",
-            "PATCH | /api/v1/materials/web/7 | `{\"materialName\":\"OPC 53 Grade Cement\"}`",
-            // Indents, and their lines through both routes the web uses.
-            "POST  | /api/v1/indents/web | `{\"projectId\":4,\"createdByEmployeeId\":5,\"status\":\"PENDING\"}`",
-            "PATCH | /api/v1/indents/web/31 | `{\"remarks\":\"Needed before the slab pour\"}`",
-            "POST  | /api/v1/indents/web/31/items | `{\"materialId\":7,\"requestedQuantity\":40}`",
-            "PATCH | /api/v1/indents/web/31/items/84 | `{\"requestedQuantity\":45}`",
-            "POST  | /api/v1/indent-items/web | `{\"indentId\":31,\"materialId\":7,\"requestedQuantity\":40}`",
-            "PUT   | /api/v1/indent-items/web/84 | `{\"materialId\":7,\"requestedQuantity\":45}`",
-            "PUT   | /api/v1/indent-items/web/84/mark-converted?purchaseOrderNumber=PO-0042 | ``",
-            // Purchase orders and their lines, web and mobile twins.
-            "POST  | /api/v1/purchase-orders/web | `{\"vendorId\":3,\"projectId\":4,\"createdBy\":5}`",
-            "POST  | /api/v1/purchase-orders | `{\"vendorId\":3,\"projectId\":4,\"createdBy\":5}`",
-            "PATCH | /api/v1/purchase-orders/web | `{\"id\":31,\"remarks\":\"Deliver to the north gate\"}`",
-            "PATCH | /api/v1/purchase-orders | `{\"id\":31,\"remarks\":\"Deliver to the north gate\"}`",
-            "POST  | /api/v1/purchase-order-items/web | `{\"purchaseOrderId\":31,\"materialId\":7,\"orderedQuantity\":40,\"unitPrice\":385.00}`",
-            "POST  | /api/v1/purchase-order-items | `{\"purchaseOrderId\":31,\"materialId\":7,\"orderedQuantity\":40,\"unitPrice\":385.00}`",
-            "PATCH | /api/v1/purchase-order-items/web | `{\"id\":84,\"orderedQuantity\":45}`",
-            "PATCH | /api/v1/purchase-order-items | `{\"id\":84,\"orderedQuantity\":45}`",
-            // The line reads the edit screens make, which the role did not have before.
-            "GET   | /api/v1/indent-items/web/indent/31 | ``",
-            "GET   | /api/v1/purchase-order-items/web/purchase-order/31 | ``",
-            "GET   | /api/v1/purchase-order-items/purchase-order/31 | ``"
+            "PATCH | /api/v1/materials/web/7 | `{\"materialName\":\"OPC 53 Grade Cement\"}`"
     })
     void aProjectManagerManagesPurchases(String method, String path, String body) throws Exception {
         asProjectManager();
@@ -153,17 +122,7 @@ class ProcurementProjectManagerWriteAuthzTest {
     @CsvSource(delimiter = '|', value = {
             // Deletions stay with the administrator.
             "DELETE | /api/v1/materials/web/7",
-            "DELETE | /api/v1/materials/web/7/location-thresholds/2",
-            "DELETE | /api/v1/indents/web/31",
-            "DELETE | /api/v1/indents/web/31/items/84",
-            "DELETE | /api/v1/indent-items/web/84",
-            "DELETE | /api/v1/purchase-order-items/web/84",
-            "DELETE | /api/v1/purchase-order-items/84",
-            // So does every status change, approval included.
-            "PATCH  | /api/v1/purchase-orders/web/31/status?status=APPROVED",
-            "PATCH  | /api/v1/purchase-orders/31/status?status=APPROVED",
-            "PATCH  | /api/v1/purchase-orders/web/31/status?status=SENT_TO_VENDOR",
-            "PATCH  | /api/v1/purchase-orders/web/31/status?status=CANCELLED"
+            "DELETE | /api/v1/materials/web/7/location-thresholds/2"
     })
     void aProjectManagerStillCannot(String method, String path) throws Exception {
         asProjectManager();
@@ -174,10 +133,10 @@ class ProcurementProjectManagerWriteAuthzTest {
 
     /** Opening the writes to project managers is not opening them to every member. */
     @Test
-    void aMemberHoldingNeitherRoleStillCannotRaiseAPurchaseOrder() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+    void aMemberHoldingNeitherRoleStillCannotAddAMaterial() throws Exception {
+        holds();
 
-        mockMvc.perform(call("POST", "/api/v1/purchase-orders/web", "{\"vendorId\":3,\"projectId\":4,\"createdBy\":5}"))
+        mockMvc.perform(call("POST", "/api/v1/materials/web", "{\"materialName\":\"OPC 53 Grade Cement\",\"unit\":\"bags\",\"createdBy\":5}"))
                 .andExpect(status().isForbidden());
     }
 

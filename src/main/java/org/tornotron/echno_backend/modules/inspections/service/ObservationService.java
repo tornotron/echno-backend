@@ -1153,7 +1153,7 @@ public class ObservationService {
             case ObservationEvidence.INTAKE_UPLOAD_ENTITY_TYPE -> attachment.getEntityUuid() != null
                     && intakeUploads.findByIdScoped(attachment.getEntityUuid())
                             .filter(u -> u.getProjectId().equals(projectId))
-                            .filter(u -> u.getProducerSubject().equals(userContextService.getCurrentKeycloakId()))
+                            .filter(u -> u.getProducerSubject().equals(userContextService.currentSubject()))
                             .isPresent();
             case InspectionEvidence.ENTITY_TYPE -> projectId.equals(attachment.getProject() != null
                     ? attachment.getProject().getId()

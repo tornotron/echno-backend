@@ -26,14 +26,13 @@ import java.util.List;
 @Validated
 @Tag(
         name = "Storage Locations (Web)",
-        description = "Web-console counterpart of the storage location API, gated by organization role "
-                + "instead of a flat authority. Covers the same create, read and lookup operations as the "
-                + "mobile API plus partial update and delete, which the mobile API does not expose. Reads "
-                + "are open to the system-admin, project-manager and store-keeper roles in the caller's "
-                + "current tenant, because a project manager raises and approves stock adjustments and "
-                + "cannot pick a location to count without them, and every stores document names the "
-                + "location the material came from or went to. Creating, editing and deleting a location "
-                + "stays with system-admin."
+        description = "Web-console counterpart of the storage location API. Covers the same create, read "
+                + "and lookup operations as the mobile API plus partial update and delete, which the mobile "
+                + "API does not expose. Reads need storage-locations:read, and creating, editing and "
+                + "deleting a location need storage-locations:create, edit and delete. The starting roles "
+                + "give read to the system admin, project manager and store keeper, because a project "
+                + "manager counts stock at a location and every stores document names one, and the "
+                + "writes to the system admin alone."
 )
 public class StorageLocationControllerWeb {
 
@@ -44,7 +43,7 @@ public class StorageLocationControllerWeb {
     }
 
     @PostMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('storage-locations', 'create')")
     @Operation(
             summary = "Create a storage location",
             description = "Creates a storage location, such as \"Central Warehouse - Chennai\" or "
@@ -54,7 +53,7 @@ public class StorageLocationControllerWeb {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Storage location created"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A field failed validation"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to storage locations"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "A storage location with the same name already exists in the organization")
     })
     public ResponseEntity<StorageLocationDto> createStorageLocation(
@@ -64,7 +63,7 @@ public class StorageLocationControllerWeb {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "Get a storage location by id",
             description = "Returns a single storage location, including its resolved project name and "
@@ -72,7 +71,7 @@ public class StorageLocationControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage location found"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No storage location with the given id")
     })
     public ResponseEntity<StorageLocationDto> getStorageLocationById(@PathVariable Long id) {
@@ -81,14 +80,14 @@ public class StorageLocationControllerWeb {
     }
 
     @GetMapping
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List all storage locations",
             description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<List<StorageLocationDto>> getAllStorageLocations() {
         return UnpagedResultCap.respond(
@@ -96,7 +95,7 @@ public class StorageLocationControllerWeb {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations, paginated",
             description = "Returns a single page of storage locations. The pageNo and pageSize "
@@ -104,7 +103,7 @@ public class StorageLocationControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of storage locations returned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<Page<StorageLocationDto>> getAllStorageLocationsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
@@ -113,7 +112,7 @@ public class StorageLocationControllerWeb {
     }
 
     @GetMapping("/project/{projectId}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations for a project",
             description = "Returns the storage locations linked to the given project id, for example the "
@@ -121,7 +120,7 @@ public class StorageLocationControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<List<StorageLocationDto>> getStorageLocationsByProject(@PathVariable Long projectId) {
         List<StorageLocationDto> storageLocations = storageLocationService.getStorageLocationsByProject(projectId);
@@ -129,7 +128,7 @@ public class StorageLocationControllerWeb {
     }
 
     @GetMapping("/type/{locationType}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','project-manager','store-keeper')")
+    @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List storage locations by type",
             description = "Returns the storage locations of the given type, for example all WAREHOUSE "
@@ -138,7 +137,7 @@ public class StorageLocationControllerWeb {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "locationType is not a recognized storage location type"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
     public ResponseEntity<List<StorageLocationDto>> getStorageLocationsByType(
             @PathVariable StorageLocationType locationType) {
@@ -147,7 +146,7 @@ public class StorageLocationControllerWeb {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('storage-locations', 'edit')")
     @Operation(
             summary = "Update a storage location",
             description = "Applies a partial update to a storage location. Only the fields present in the "
@@ -157,7 +156,7 @@ public class StorageLocationControllerWeb {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage location updated"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A field failed validation"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to storage locations"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No storage location with the given id"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Another storage location already uses the requested name")
     })
@@ -169,14 +168,14 @@ public class StorageLocationControllerWeb {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin')")
+    @PreAuthorize("@access.can('storage-locations', 'delete')")
     @Operation(
             summary = "Delete a storage location",
             description = "Deletes the storage location with the given id."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage location deleted"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the required role in the current tenant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to storage locations"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No storage location with the given id")
     })
     public ResponseEntity<ApiResponse> deleteStorageLocation(@PathVariable Long id) {
