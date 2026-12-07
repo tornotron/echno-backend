@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.modules.access.matrix.service;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,6 +66,17 @@ public class AccessReconcileReport {
                 """, row -> {
             add(baseline, row.getString("permission_key"), row.getString("scope"));
         });
+        // Whoever holds a role that withholds the baseline, on any project or across the organization,
+        // is expected without it, as DatabaseAccessFactsSource loads them.
+        Set<Long> withoutBaseline = new HashSet<>();
+        jdbc.query("""
+                SELECT DISTINCT a.employee_id
+                FROM access_employee_role a
+                JOIN access_role r ON r.id = a.role_id
+                WHERE a.organization_id = ? AND r.slug = ANY (?)
+                """, row -> {
+            withoutBaseline.add(row.getLong("employee_id"));
+        }, organizationId, DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE.toArray(String[]::new));
         Map<Long, Map<String, Set<AccessScope>>> expected = new HashMap<>();
         // The template of each old role the person holds.
         jdbc.query("""
@@ -110,8 +122,10 @@ public class AccessReconcileReport {
         List<MemberDifference> differences = new ArrayList<>();
         users.forEach((employee, user) -> {
             Map<String, Set<AccessScope>> today = new HashMap<>();
-            baseline.forEach((key, scopes) -> today.computeIfAbsent(key, k -> EnumSet.noneOf(AccessScope.class))
-                    .addAll(scopes));
+            if (!withoutBaseline.contains(employee)) {
+                baseline.forEach((key, scopes) -> today.computeIfAbsent(key, k -> EnumSet.noneOf(AccessScope.class))
+                        .addAll(scopes));
+            }
             expected.getOrDefault(employee, Map.of()).forEach((key, scopes) ->
                     today.computeIfAbsent(key, k -> EnumSet.noneOf(AccessScope.class)).addAll(scopes));
             Map<String, Set<AccessScope>> held = source
