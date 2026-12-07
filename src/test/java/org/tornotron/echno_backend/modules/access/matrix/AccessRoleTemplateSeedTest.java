@@ -57,7 +57,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-invitations.csv",
             "db/data/access/role-template-grants-service-checks.csv",
             "db/data/access/role-template-grants-detections.csv",
-            "db/data/access/role-template-grants-starting-roles.csv");
+            "db/data/access/role-template-grants-starting-roles.csv",
+            "db/data/access/role-template-grants-procurement-indents.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -183,8 +184,9 @@ class AccessRoleTemplateSeedTest {
 
     /**
      * The access table the product owner approved on 7 Dec 2026 for the four roles with no old
-     * counterpart, as grants on top of the baseline (access-031). Each key is held with scope all,
-     * except the client or owner's project read, which reaches only the projects they are on.
+     * counterpart, as grants on top of the baseline (access-031), plus the procurement manager's indent
+     * read (access-032). Each key is held with scope all, except the client or owner's project read,
+     * which reaches only the projects they are on.
      */
     private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
             "management-director", allOf("projects:create", "projects:edit",
@@ -200,7 +202,8 @@ class AccessRoleTemplateSeedTest {
                     "purchase-orders:read", "purchase-orders:create", "purchase-orders:edit",
                     "goods-receipts:read", "goods-receipts:create", "goods-receipts:edit",
                     "inventory:read", "inventory:create", "inventory:edit", "inventory:read-ledger",
-                    "vendors:read", "vendors:create", "vendors:edit", "documents:read-reports"),
+                    "vendors:read", "vendors:create", "vendors:edit", "documents:read-reports",
+                    "indents:read"),
             "finance-manager", allOf("progress-bills:authorize-payment", "purchase-orders:read",
                     "goods-receipts:read", "inventory:read", "inventory:read-ledger",
                     "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",

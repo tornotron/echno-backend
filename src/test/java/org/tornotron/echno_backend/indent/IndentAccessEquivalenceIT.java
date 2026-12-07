@@ -97,14 +97,25 @@ class IndentAccessEquivalenceIT extends RoleAssignmentITSupport {
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
     }
 
+    // The procurement manager is left out: it reads indents (access-032), checked below.
     @ParameterizedTest
-    @ValueSource(strings = {"management-director", "procurement-manager", "finance-manager", "client-owner"})
+    @ValueSource(strings = {"management-director", "finance-manager", "client-owner"})
     void aStartingRoleWithNoCounterpartReachesWhatAnyMemberDid(String slug) {
         Employee person = employee("indent-eq-" + slug);
         assignments.assignAsSystem(person.getId(), roleId(slug), null);
 
         assertThat(legacyRowsOf(person)).isEmpty();
         assertReachesExactlyWhatTheOldGuardsGave(person, Set.of());
+    }
+
+    @Test
+    void theProcurementManagerReadsIndentsAsTheStoreKeeperDid() {
+        // It raises purchase orders against material requests, so it reads them and changes none.
+        Employee person = employee("indent-eq-procurement-manager");
+        assignments.assignAsSystem(person.getId(), roleId("procurement-manager"), null);
+
+        assertThat(legacyRowsOf(person)).isEmpty();
+        assertReachesExactlyWhatTheOldGuardsGave(person, Set.of("store-keeper"));
     }
 
     @Test
