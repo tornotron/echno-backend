@@ -27,6 +27,11 @@ import org.tornotron.echno_backend.modules.access.matrix.repository.AccessFactsQ
  * answer. An assignment on a project goes into that project's grants and never into the
  * organization-wide ones.
  *
+ * <p>A role made for people outside the staff, the client or owner, withholds the baseline: whoever
+ * holds it, on any project or across the organization, gets only what their roles and direct grants
+ * give, and none of the directory, chat, issues or team reads every employee starts with. Holding
+ * it next to a staff role withholds the baseline too; the staff role's own grants still count.
+ *
  * <p>Employees with status {@code active}, {@code onLeave} or {@code probation} hold their access.
  * Any other status, a status never set, and anyone who is not an employee of the organization at
  * all hold nothing.
@@ -36,6 +41,9 @@ public class DatabaseAccessFactsSource {
 
     static final Set<EmployeeStatus> HOLDING_ACCESS =
             EnumSet.of(EmployeeStatus.active, EmployeeStatus.onLeave, EmployeeStatus.probation);
+
+    /** The template slugs whose holders do not get the baseline role's grants. */
+    public static final Set<String> WITHHOLDING_THE_BASELINE = Set.of("client-owner");
 
     private final AccessFactsQueries queries;
 
@@ -62,7 +70,9 @@ public class DatabaseAccessFactsSource {
         Long employee = subject.employeeId();
         Map<String, Set<AccessScope>> grants = new LinkedHashMap<>();
         Map<Long, Map<String, Set<AccessScope>>> projectGrants = new HashMap<>();
-        merge(grants, projectGrants, queries.baselineGrants(org));
+        if (!queries.holdsAnyRole(org, employee, WITHHOLDING_THE_BASELINE)) {
+            merge(grants, projectGrants, queries.baselineGrants(org));
+        }
         merge(grants, projectGrants, queries.roleGrants(org, employee));
         merge(grants, projectGrants, queries.directGrants(org, employee));
         return new AccessFacts(true, grants, projectGrants,
