@@ -63,6 +63,7 @@ class WorkOsBootIT extends AbstractIntegrationTest {
         assertThat(context.getBean(IdentityTokenMapper.class)).isInstanceOf(WorkOsTokenMapper.class);
         assertThat(context.getBeansOfType(JwtDecoder.class)).hasSize(1);
         assertThat(context.getBean("workos")).isInstanceOf(WorkOsHealthIndicator.class);
+        assertThat(context.getBean(WorkOsSettings.class).organizationExternalIdPrefix()).isEmpty();
     }
 
     @Test

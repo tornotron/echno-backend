@@ -23,8 +23,10 @@ import java.util.stream.Stream;
 /**
  * The identity provider port on WorkOS User Management.
  *
- * <p>An organization is found by its {@code external_id}, which is the Echno organization id, so the
- * adapter keeps no mapping of its own and a retried create finds the first one. Every membership stays
+ * <p>An organization is found by its {@code external_id}, which is the Echno organization id behind an
+ * optional per-stack prefix ({@code echno.identity.workos.organization-external-id-prefix}), so the
+ * adapter keeps no mapping of its own and a retried create finds the first one. The prefix keeps two
+ * stacks that share one WorkOS environment from finding each other's organizations. Every membership stays
  * on WorkOS's default role: Echno holds the roles.
  *
  * <p>What WorkOS does that the port does not say:
@@ -56,9 +58,15 @@ public class WorkOsIdentityProvider implements IdentityProvider {
     private final Clock clock;
     private final RetryAfterInterceptor.Pause pause;
     private final IdentityCapabilities capabilities;
+    private final String externalIdPrefix;
 
     WorkOsIdentityProvider(WorkOsApi api, Clock clock, RetryAfterInterceptor.Pause pause) {
+        this(api, clock, pause, "");
+    }
+
+    WorkOsIdentityProvider(WorkOsApi api, Clock clock, RetryAfterInterceptor.Pause pause, String externalIdPrefix) {
         this.api = api;
+        this.externalIdPrefix = externalIdPrefix == null ? "" : externalIdPrefix;
         this.clock = clock;
         this.pause = pause;
         this.capabilities = new IdentityCapabilities(Optional.empty(), Optional.empty(),
@@ -185,8 +193,9 @@ public class WorkOsIdentityProvider implements IdentityProvider {
 
     // --- Helpers ---------------------------------------------------------------------------------
 
-    static String externalId(EchnoOrgId organization) {
-        return String.valueOf(organization.value());
+    /** The WorkOS {@code external_id} of an Echno organization on this stack. */
+    String externalId(EchnoOrgId organization) {
+        return externalIdPrefix + organization.value();
     }
 
     private String requireOrganization(EchnoOrgId organization) {
