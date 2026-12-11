@@ -44,7 +44,7 @@ class WorkOsIdentityProviderContractTest extends IdentityProviderContract {
 
     @Override
     protected boolean isMember(ExternalUserId user, EchnoOrgId organization) {
-        return stub.isActiveMember(user.value(), WorkOsIdentityProvider.externalId(organization));
+        return stub.isActiveMember(user.value(), provider.externalId(organization));
     }
 
     @Override

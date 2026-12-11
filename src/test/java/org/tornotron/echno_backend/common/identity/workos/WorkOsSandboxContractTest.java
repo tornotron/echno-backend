@@ -127,7 +127,7 @@ class WorkOsSandboxContractTest extends IdentityProviderContract {
 
     @Override
     protected boolean isMember(ExternalUserId user, EchnoOrgId organization) {
-        return api.organizationByExternalId(WorkOsIdentityProvider.externalId(organization))
+        return api.organizationByExternalId(provider.externalId(organization))
                 .map(org -> !api.memberships(user.value(), org.id(), "active").isEmpty())
                 .orElse(false);
     }

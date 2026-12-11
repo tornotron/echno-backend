@@ -290,6 +290,10 @@ echno:
       api-key: ${WORKOS_API_KEY:}
       client-id: ${WORKOS_CLIENT_ID:}
       api-url: ${WORKOS_API_URL:https://api.workos.com}
+      # Put in front of the Echno organization id to make the WorkOS organization's external_id. Leave it
+      # empty unless two stacks share one WorkOS environment; then give each its own, for example "k8s-".
+      # Changing it on a stack with organizations orphans them in WorkOS.
+      organization-external-id-prefix: ${WORKOS_ORGANIZATION_EXTERNAL_ID_PREFIX:}
   # Served at GET /api/v1/public/client-config before an app signs in. Each client id falls back to
   # the provider's own public client. A minimum version set here makes an older app ask to update.
   client-config:

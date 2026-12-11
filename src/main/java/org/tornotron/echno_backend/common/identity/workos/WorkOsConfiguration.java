@@ -49,8 +49,13 @@ public class WorkOsConfiguration {
     }
 
     @Bean
-    WorkOsIdentityProvider workOsIdentityProvider(WorkOsApi api) {
-        return new WorkOsIdentityProvider(api, Clock.systemUTC(), Thread::sleep);
+    WorkOsIdentityProvider workOsIdentityProvider(WorkOsApi api, WorkOsSettings settings) {
+        if (!settings.organizationExternalIdPrefix().isEmpty()) {
+            log.info("WorkOS organizations: external_id is the Echno id behind the prefix '{}'",
+                    settings.organizationExternalIdPrefix());
+        }
+        return new WorkOsIdentityProvider(api, Clock.systemUTC(), Thread::sleep,
+                settings.organizationExternalIdPrefix());
     }
 
     @Bean("workos")
