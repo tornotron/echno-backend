@@ -123,6 +123,16 @@ class WorkOsOrganizationExternalIdPrefixTest {
                 .hasMessageContaining("organization-external-id-prefix");
     }
 
+    @Test
+    void aPrefixEndingInADigitIsRefusedSoNoTwoStacksCanShareAnExternalId() {
+        // "k8s1" with organization 2 and "k8s" with organization 12 would both be "k8s12".
+        assertThatThrownBy(() -> new WorkOsSettings("k", "c", URI.create("https://api.workos.example"), "k8s1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not ending in a digit");
+        assertThat(new WorkOsSettings("k", "c", URI.create("https://api.workos.example"), "k8s")
+                .organizationExternalIdPrefix()).isEqualTo("k8s");
+    }
+
     private static WorkOsSettings bind(Map<String, String> properties) {
         return new Binder(new MapConfigurationPropertySource(properties))
                 .bind("echno.identity.workos", WorkOsSettings.class)

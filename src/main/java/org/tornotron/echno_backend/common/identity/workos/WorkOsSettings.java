@@ -24,15 +24,20 @@ import java.util.regex.Pattern;
 @ConfigurationProperties("echno.identity.workos")
 public record WorkOsSettings(String apiKey, String clientId, URI apiUrl, String organizationExternalIdPrefix) {
 
-    /** Letters, digits and {@code . _ : -}, so the prefix is safe in the lookup path and in a log line. */
-    private static final Pattern PREFIX = Pattern.compile("[A-Za-z0-9._:-]{0,32}");
+    /**
+     * Letters, digits and {@code . _ : -}, so the prefix is safe in the lookup path and in a log line, and
+     * not ending in a digit. The Echno id is all digits, so a prefix that ends in one would blur the
+     * boundary: {@code k8s1} with organization 2 and {@code k8s} with organization 12 would both be
+     * {@code k8s12}. Ending in a non-digit keeps every prefix and id pair distinct, the empty prefix included.
+     */
+    private static final Pattern PREFIX = Pattern.compile("|[A-Za-z0-9._:-]{0,31}[A-Za-z._:-]");
 
     @ConstructorBinding
     public WorkOsSettings {
         organizationExternalIdPrefix = organizationExternalIdPrefix == null ? "" : organizationExternalIdPrefix.trim();
         if (!PREFIX.matcher(organizationExternalIdPrefix).matches()) {
             throw new IllegalArgumentException("echno.identity.workos.organization-external-id-prefix may hold up to"
-                    + " 32 letters, digits, '.', '_', ':' or '-', not '" + organizationExternalIdPrefix + "'");
+                    + " 32 letters, digits, '.', '_', ':' or '-', not ending in a digit, not '" + organizationExternalIdPrefix + "'");
         }
     }
 
