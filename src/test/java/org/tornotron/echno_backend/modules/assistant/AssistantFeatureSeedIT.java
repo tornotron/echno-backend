@@ -28,8 +28,8 @@ class AssistantFeatureSeedIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aModuleThatShipsOnEveryPlanIsGrantedOnThem() {
-        // The contrast that stops the test above passing for the wrong reason.
+    void grantsQueryFindsAKnownPlanAssignment() {
+        // Positive control confirming the grants query returns matches for a known assigned module.
         assertThat(grants("MODULE_TOOLBOX_TALKS")).isPositive();
     }
 

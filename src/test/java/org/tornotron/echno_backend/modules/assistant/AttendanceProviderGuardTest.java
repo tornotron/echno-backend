@@ -22,8 +22,10 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.data.domain.Page;
 import org.tornotron.echno_backend.attendance.AttendanceService;
-import org.tornotron.echno_backend.common.service.AttendanceSecurityService;
+import org.tornotron.echno_backend.employee.TeamAccess;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
 import org.tornotron.echno_backend.modules.assistant.api.ProviderResult;
 import org.tornotron.echno_backend.modules.assistant.api.Question;
@@ -46,9 +48,14 @@ class AttendanceProviderGuardTest {
             return mock(AttendanceService.class);
         }
 
-        @Bean("attendanceSecurity")
-        AttendanceSecurityService attendanceSecurity() {
-            return mock(AttendanceSecurityService.class);
+        @Bean("access")
+        CallerAccess access() {
+            return mock(CallerAccess.class);
+        }
+
+        @Bean("teamAccess")
+        TeamAccess teamAccess() {
+            return mock(TeamAccess.class);
         }
 
         @Bean
@@ -65,13 +72,16 @@ class AttendanceProviderGuardTest {
     private AttendanceService service;
 
     @Autowired
-    private AttendanceSecurityService attendanceSecurity;
+    private CallerAccess access;
+
+    @Autowired
+    private TeamAccess teamAccess;
 
     private static final Scope SCOPE = new Scope(42L, LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 10), null);
 
     @BeforeEach
     void authenticate() {
-        reset(service, attendanceSecurity);
+        reset(service, access, teamAccess);
         // Three arguments: the two-argument constructor leaves the token unauthenticated.
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("caller", null, List.of()));
     }
@@ -83,16 +93,27 @@ class AttendanceProviderGuardTest {
 
     @Test
     void aCallerWhoCannotManageAttendanceRecordsIsRefusedBeforeAnythingIsRead() {
-        when(attendanceSecurity.canManageRecords()).thenReturn(false);
+        when(access.can("team", "read")).thenReturn(false);
+        when(teamAccess.acrossOrganization("read")).thenReturn(true);
 
         assertThatThrownBy(() -> provider.retrieve(new Question("who was on site?"), SCOPE))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(service, never()).getAttendanceByProject(any(), any(), any(), any(), any(), any(), any());
+        verify(service, never()).getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any());
+
+        when(access.can("team", "read")).thenReturn(true);
+        when(teamAccess.acrossOrganization("read")).thenReturn(false);
+
+        assertThatThrownBy(() -> provider.retrieve(new Question("who was on site?"), SCOPE))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(service, never()).getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void aCallerWhoCanManageThemGetsTheAnswer() {
-        when(attendanceSecurity.canManageRecords()).thenReturn(true);
+        when(access.can("team", "read")).thenReturn(true);
+        when(teamAccess.acrossOrganization("read")).thenReturn(true);
+        when(service.getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Page.empty());
 
         ProviderResult result = provider.retrieve(new Question("who was on site?"), SCOPE);
 

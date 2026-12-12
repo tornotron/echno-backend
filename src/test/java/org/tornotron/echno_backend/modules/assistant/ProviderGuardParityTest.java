@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -75,8 +77,14 @@ class ProviderGuardParityTest {
 
     @Test
     void everyProviderInTheApplicationHasAMirrorSoANewOneCannotSkipTheCheck() {
-        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AssignableTypeFilter(AssistantProvider.class));
+        AssignableTypeFilter providerFilter = new AssignableTypeFilter(AssistantProvider.class);
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
+            @Override
+            protected boolean isCandidateComponent(MetadataReader metadataReader) throws IOException {
+                return providerFilter.match(metadataReader, getMetadataReaderFactory());
+            }
+        };
+        scanner.addIncludeFilter(providerFilter);
         Set<String> found = scanner.findCandidateComponents("org.tornotron.echno_backend")
                 .stream()
                 .map(BeanDefinition::getBeanClassName)

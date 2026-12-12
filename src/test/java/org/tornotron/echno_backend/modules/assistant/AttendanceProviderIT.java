@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -53,6 +55,8 @@ import org.tornotron.echno_backend.common.payload.PayloadValidator;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.AttendanceSecurityService;
+import org.tornotron.echno_backend.employee.TeamAccess;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
 import org.tornotron.echno_backend.modules.assistant.api.EvidenceUnit;
@@ -73,7 +77,10 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
  * with organization A spanning two pages (205 rows) across every {@link AttendanceStatus} and
  * organization B holding 3 rows. Any missing tenant filter mixes both counts together.
  */
-@DataJpaTest
+@DataJpaTest(properties = {
+        "echno.multitenancy.transaction-boundary=WARN",
+        "echno.multitenancy.load-boundary=DENY"
+})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({AopAutoConfiguration.class, HibernateFilterConfig.class, TenantIsolationListenerRegistrar.class,
         UnscopedAccessGuard.class, SimpleMeterRegistry.class, TransactionalWorkRunner.class,
@@ -108,8 +115,17 @@ class AttendanceProviderIT extends AbstractIntegrationTest {
     @Autowired
     private PlatformTransactionManager txManager;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @PersistenceContext
     private EntityManager entityManager;
+
+    @MockitoBean(name = "access")
+    private CallerAccess access;
+
+    @MockitoBean(name = "teamAccess")
+    private TeamAccess teamAccess;
 
     @MockitoBean(name = "attendanceSecurity")
     private AttendanceSecurityService attendanceSecurity;
@@ -178,7 +194,8 @@ class AttendanceProviderIT extends AbstractIntegrationTest {
         }
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken("caller", null, List.of()));
-        when(attendanceSecurity.canManageRecords()).thenReturn(true);
+        when(access.can("team", "read")).thenReturn(true);
+        when(teamAccess.acrossOrganization("read")).thenReturn(true);
     }
 
     @AfterEach
@@ -255,11 +272,23 @@ class AttendanceProviderIT extends AbstractIntegrationTest {
     @Test
     void unscopedCallDoesNotLeakRowsAcrossOrganizations() {
         TenantContext.clear();
+        double denyBefore = loadDenyCount();
 
         ProviderResult result = attendanceProvider.retrieve(
                 QUESTION, new Scope(SHARED_PROJECT_ID, DAY, DAY, null));
 
         assertThat(result).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(loadDenyCount()).isGreaterThan(denyBefore);
+    }
+
+    private double loadDenyCount() {
+        return meterRegistry.find("echno.multitenancy.unscoped")
+                .tag("boundary", "load")
+                .tag("policy", "DENY")
+                .counters()
+                .stream()
+                .mapToDouble(Counter::count)
+                .sum();
     }
 
     // ---------------------------------------------------------- helpers
