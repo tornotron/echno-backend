@@ -37,7 +37,7 @@ import org.tornotron.echno_backend.modules.assistant.api.Subject;
  * how many were counted as on site ({@code onSiteCount}), how many sit in each status, and the
  * minutes worked and overtime.
  *
- * <p>Reads through {@link AttendanceService#getAttendanceByProject}, the service behind the project
+ * <p>Reads through {@link AttendanceService#getAttendancePageByProject}, the service behind the project
  * attendance read on both attendance controllers, so the tenant filter applies by construction.
  * That read is guarded on the controllers, not on the service, so {@link #retrieve} carries the
  * same guard, {@link #READ_GUARD}, and {@code ProviderGuardParityTest} fails if the two ever
@@ -58,7 +58,7 @@ public class AttendanceProvider implements AssistantProvider {
     public static final String ID = "attendance";
 
     /** The guard on {@code GET /project/{projectId}} of both attendance controllers. */
-    public static final String READ_GUARD = "@attendanceSecurity.canManageRecords()";
+    public static final String READ_GUARD = "@access.can('team', 'read') and @teamAccess.acrossOrganization('read')";
 
     /**
      * Statuses counted in {@code onSiteCount} (default until product confirms): {@code PRESENT},
@@ -111,6 +111,8 @@ public class AttendanceProvider implements AssistantProvider {
                             "Minutes worked beyond the shift's overtime threshold, summed the same way.")),
             Set.of(Subject.ATTENDANCE),
             true,
+            // Kept conservatively true (per spec FR-31) even though days are aggregated without
+            // names, because headcounts and status totals on small sites can still be personal data.
             true,
             // Measured at ~170 ms (12 statements, 615 collection loads through AttendanceMapper) for
             // 205 rows on 1 day with no clock events (~5 s / ~370 statements across 31 days against
@@ -179,10 +181,10 @@ public class AttendanceProvider implements AssistantProvider {
         DayTotals totals = new DayTotals();
         for (int page = 0; page < MAX_PAGES_PER_DAY; page++) {
             // Sorted by name then id, so a row cannot land on two pages or none between calls.
-            List<AttendanceResponseDto> rows = attendanceService.getAttendanceByProject(projectId, day,
+            var slice = attendanceService.getAttendancePageByProject(projectId, day,
                     null, null, null, null, PageRequest.of(page, PAGE_SIZE, Sort.by("employeeName", "id")));
-            rows.forEach(totals::add);
-            if (rows.size() < PAGE_SIZE) {
+            slice.getContent().forEach(totals::add);
+            if (!slice.hasNext()) {
                 return totals;
             }
         }

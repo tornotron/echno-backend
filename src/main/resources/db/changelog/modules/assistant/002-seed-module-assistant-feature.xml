@@ -9,11 +9,12 @@
         Seeds the feature the Assistant module is gated on, and grants it on no plan.
 
         A module's entitlement key is a Feature row, and an organization has the module when its
-        plan carries a plan_feature for it. The modules that came before this one grant theirs on
-        every plan so no tenant goes dark on cutover; the assistant is the opposite on purpose. It
-        is premium and calls a paid model, so it stays dark until billing adds the feature to a
-        plan, by a data change rather than a migration. Mirrors the feature row of
-        modules/bim/002-seed-module-bim-feature.xml and leaves out its grants.
+        plan carries a plan_feature for it. Historically, earlier cutover seeds granted their
+        modules on every plan so no tenant went dark on rollout (later changesets such as
+        work-progress/003 removed Inspections, BIM, and Work Progress grants from FREE); the
+        assistant is the opposite on purpose. It is premium and calls a paid model, so it stays dark
+        until billing adds the feature to a plan, by a data change rather than a migration. Mirrors
+        the feature row of modules/bim/002-seed-module-bim-feature.xml and leaves out its grants.
 
         Guarded on its own row, so an environment that already holds the feature keeps what it has.
     -->

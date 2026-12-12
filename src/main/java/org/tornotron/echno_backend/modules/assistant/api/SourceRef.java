@@ -16,6 +16,12 @@ public record SourceRef(String type, String id, Integer page, Integer charStart,
         if (type == null || type.isBlank() || id == null || id.isBlank()) {
             throw new IllegalArgumentException("A source needs a type and an id");
         }
+        if ((charStart != null && charStart < 0) || (charEnd != null && charEnd < 0)) {
+            throw new IllegalArgumentException("Character offsets cannot be negative");
+        }
+        if (charStart != null && charEnd != null && charEnd < charStart) {
+            throw new IllegalArgumentException("charEnd cannot be less than charStart");
+        }
     }
 
     /** A record in the system. */

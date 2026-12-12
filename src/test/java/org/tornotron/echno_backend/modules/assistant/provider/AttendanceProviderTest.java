@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
@@ -99,7 +102,7 @@ class AttendanceProviderTest {
     @Test
     void summarisesEachDayThatHasRecordsWithTheSourcesOwnStatusNamesAndOnSiteCount() {
         LocalDate tuesday = MONDAY.plusDays(1);
-        when(day(MONDAY)).thenReturn(List.of(
+        when(day(MONDAY)).thenReturn(pageOf(
                 record(AttendanceStatus.PRESENT, 480, 30),
                 record(AttendanceStatus.PRESENT, 450, 0),
                 record(AttendanceStatus.LATE, 400, null),
@@ -110,7 +113,7 @@ class AttendanceProviderTest {
                 record(AttendanceStatus.LEAVE, 0, 0),
                 record(AttendanceStatus.WEEKLY_OFF, 0, 0),
                 record(AttendanceStatus.PENDING_REGULARIZATION, 0, 0)));
-        when(day(tuesday)).thenReturn(List.of(record(AttendanceStatus.HOLIDAY, 0, 0)));
+        when(day(tuesday)).thenReturn(pageOf(record(AttendanceStatus.HOLIDAY, 0, 0)));
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, tuesday, null));
 
@@ -151,7 +154,7 @@ class AttendanceProviderTest {
 
     @Test
     void everyFieldItReturnsIsOneItDeclaredAndNothingElse() {
-        when(day(MONDAY)).thenReturn(List.of(record(AttendanceStatus.PRESENT, 480, 0)));
+        when(day(MONDAY)).thenReturn(pageOf(record(AttendanceStatus.PRESENT, 480, 0)));
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY, null));
 
@@ -162,8 +165,8 @@ class AttendanceProviderTest {
 
     @Test
     void skipsADayWithNoRecordsButStillAnswersForTheOthers() {
-        when(day(MONDAY)).thenReturn(List.of());
-        when(day(MONDAY.plusDays(1))).thenReturn(List.of(record(AttendanceStatus.PRESENT, 480, 0)));
+        when(day(MONDAY)).thenReturn(Page.empty());
+        when(day(MONDAY.plusDays(1))).thenReturn(pageOf(record(AttendanceStatus.PRESENT, 480, 0)));
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY.plusDays(1), null));
 
@@ -175,7 +178,7 @@ class AttendanceProviderTest {
 
     @Test
     void nothingRecordedIsEmptyAndSaysWhatWasLookedFor() {
-        when(day(MONDAY)).thenReturn(List.of());
+        when(day(MONDAY)).thenReturn(Page.empty());
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY, null));
 
@@ -213,15 +216,18 @@ class AttendanceProviderTest {
         assertThat(tooLong).isInstanceOf(ProviderResult.Unavailable.class);
         assertThat(((ProviderResult.Unavailable) tooLong).reason()).contains("31").contains("32");
 
-        verify(service, never()).getAttendanceByProject(any(), any(), any(), any(), any(), any(), any());
+        verify(service, never()).getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void aPeriodOfExactlyThirtyOneDaysIsAllowed() {
+        when(service.getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY.plusDays(30), null));
 
         assertThat(result).isInstanceOf(ProviderResult.Empty.class);
-        verify(service, times(31)).getAttendanceByProject(any(), any(), any(), any(), any(), any(), any());
+        verify(service, times(31)).getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any());
     }
 
     // ---------------------------------------------------------- paging
@@ -231,8 +237,10 @@ class AttendanceProviderTest {
         List<AttendanceResponseDto> fullPage = Collections.nCopies(AttendanceProvider.PAGE_SIZE,
                 record(AttendanceStatus.PRESENT, 480, 0));
         List<AttendanceResponseDto> lastPage = Collections.nCopies(3, record(AttendanceStatus.ABSENT, null, null));
-        when(service.getAttendanceByProject(eq(PROJECT), eq(MONDAY), isNull(), isNull(), isNull(), isNull(),
-                any(Pageable.class))).thenReturn(fullPage, lastPage);
+        when(service.getAttendancePageByProject(eq(PROJECT), eq(MONDAY), isNull(), isNull(), isNull(), isNull(),
+                any(Pageable.class))).thenReturn(
+                        new PageImpl<>(fullPage, PageRequest.of(0, AttendanceProvider.PAGE_SIZE), AttendanceProvider.PAGE_SIZE + 3),
+                        new PageImpl<>(lastPage, PageRequest.of(1, AttendanceProvider.PAGE_SIZE), AttendanceProvider.PAGE_SIZE + 3));
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY, null));
 
@@ -241,31 +249,59 @@ class AttendanceProviderTest {
                 .containsEntry("recordCount", AttendanceProvider.PAGE_SIZE + 3)
                 .containsEntry("onSiteCount", AttendanceProvider.PAGE_SIZE);
         ArgumentCaptor<Pageable> pages = ArgumentCaptor.forClass(Pageable.class);
-        verify(service, times(2)).getAttendanceByProject(any(), any(), any(), any(), any(), any(), pages.capture());
+        verify(service, times(2)).getAttendancePageByProject(any(), any(), any(), any(), any(), any(), pages.capture());
         assertThat(pages.getAllValues()).extracting(Pageable::getPageNumber).containsExactly(0, 1);
         // A stable order, or a row could fall between two pages.
         assertThat(pages.getValue().getSort()).isEqualTo(Sort.by("employeeName", "id"));
     }
 
     @Test
-    void aRunawayDayIsUnavailableNotAnEndlessLoop() {
+    void aDayAtTheExactFiftyPageLimitWithNoNextPageIsAccepted() {
+        int limit = AttendanceProvider.MAX_PAGES_PER_DAY * AttendanceProvider.PAGE_SIZE;
         List<AttendanceResponseDto> fullPage = Collections.nCopies(AttendanceProvider.PAGE_SIZE,
                 record(AttendanceStatus.PRESENT, 480, 0));
-        when(service.getAttendanceByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(fullPage);
+        when(service.getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(6);
+                    return new PageImpl<>(fullPage, pageable, limit);
+                });
+
+        ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY, null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        EvidenceUnit unit = ((ProviderResult.Evidence) result).units().get(0);
+        assertThat(unit.values()).containsEntry("recordCount", limit);
+        verify(service, times(AttendanceProvider.MAX_PAGES_PER_DAY))
+                .getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class));
+    }
+
+    @Test
+    void aRunawayDayIsUnavailableNotAnEndlessLoop() {
+        int overLimit = AttendanceProvider.MAX_PAGES_PER_DAY * AttendanceProvider.PAGE_SIZE + 1;
+        List<AttendanceResponseDto> fullPage = Collections.nCopies(AttendanceProvider.PAGE_SIZE,
+                record(AttendanceStatus.PRESENT, 480, 0));
+        when(service.getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(6);
+                    return new PageImpl<>(fullPage, pageable, overLimit);
+                });
 
         ProviderResult result = provider.retrieve(QUESTION, new Scope(PROJECT, MONDAY, MONDAY, null));
 
         assertThat(result).isInstanceOf(ProviderResult.Unavailable.class);
         verify(service, times(AttendanceProvider.MAX_PAGES_PER_DAY))
-                .getAttendanceByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class));
+                .getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any(Pageable.class));
     }
 
     // ---------------------------------------------------------- helpers
 
-    private List<AttendanceResponseDto> day(LocalDate date) {
-        return service.getAttendanceByProject(eq(PROJECT), eq(date), isNull(), isNull(), isNull(), isNull(),
+    private Page<AttendanceResponseDto> day(LocalDate date) {
+        return service.getAttendancePageByProject(eq(PROJECT), eq(date), isNull(), isNull(), isNull(), isNull(),
                 any(Pageable.class));
+    }
+
+    private static Page<AttendanceResponseDto> pageOf(AttendanceResponseDto... records) {
+        return new PageImpl<>(List.of(records));
     }
 
     private static AttendanceResponseDto record(AttendanceStatus status, Integer workMinutes, Integer overtime) {
