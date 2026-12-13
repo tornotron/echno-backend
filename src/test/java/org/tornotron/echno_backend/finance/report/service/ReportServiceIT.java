@@ -224,6 +224,20 @@ class ReportServiceIT extends AbstractIntegrationTest {
         assertThat(closed.balanced()).isTrue();
     }
 
+    @Test
+    void equityCombinesBothYearsBeforeRoundingToCents() {
+        LocalDate april = LocalDate.of(today.getYear() - 1, 4, 1);
+        post(april.minusDays(1), line(cashId, "0.0098", "0"), line(revenueId, "0", "0.0098"));
+        post(april, line(expenseId, "0.0049", "0"), line(cashId, "0", "0.0049"));
+        entityManager.flush();
+
+        var report = reportService.balanceSheet(april);
+        assertThat(report.totalAssets()).isZero();
+        assertThat(report.totalEquity()).isZero();
+        assertThat(report.totalLiabilitiesAndEquity()).isZero();
+        assertThat(report.balanced()).isTrue();
+    }
+
     // --- Helpers ----------------------------------------------------------
 
     private TrialBalanceRow row(TrialBalanceReport report, String code) {
