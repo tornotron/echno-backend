@@ -219,10 +219,8 @@ public class LeaveBalanceService {
      * <p>What the rebuild reaches: {@code used} and {@code pending} are recomputed from the leave
      * requests themselves, the manual adjustments are folded back in from the ledger, and any
      * monthly accrual the balance is missing is posted, the carry-forward is reconciled with the
-     * previous year's balance and unused carried credit past its expiry date is expired. What it
-     * does not reach: an ACCRUAL transaction written for a month after that month closed is taken
-     * as it stands, so a policy quota edited mid-year or attendance backfilled after the close
-     * leaves the months already finalized alone.
+     * previous year's balance and unused carried credit past its expiry date is expired. Finalized monthly
+     * credits are revisited when attendance has been added or updated since posting.
      *
      * <p>Years before the employee joined return transient zero balances and persist nothing, the
      * same way the read path treats them. Forcing a rebuild must not be the one route that creates

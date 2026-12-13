@@ -163,6 +163,20 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.accrualRows(2026, 1)).hasSize(1);
     }
 
+    @Test
+    void attendanceCorrectedAfterClosePostsOnlyTheDifference() {
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2));
+        world.presentDaysUpTo(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), 11);
+        world.read(2026);
+        world.today(LocalDate.of(2026, 4, 5));
+        world.attendance.getFirst().setStatus(AttendanceStatus.ABSENT);
+        world.attendance.getFirst().setUpdatedAt(LocalDateTime.of(2026, 4, 4, 10, 0));
+        world.forceRecalculation(2026);
+        world.forceRecalculation(2026);
+        assertThat(world.accrualSum(2026, 3)).isEqualTo(10.0);
+        assertThat(world.accrualRows(2026, 3)).hasSize(2);
+    }
+
     // --- #1120: carry-forward expiry ---------------------------------------------------------
 
     private World worldWithFiveCarriedDays(LocalDate today) {

@@ -188,8 +188,7 @@ public class LeaveAccrualService {
      * was still in progress (by the earlier behaviour) are reconciled rather than trusted: the
      * difference between the final figure and their sum is posted as one more ACCRUAL row dated
      * after the close, which both corrects the credit and marks the month final. A month that has
-     * a row written after its close is final and taken as it stands, so a repeated calculation
-     * never posts twice and a policy edit does not rewrite history.
+     * a row written after its close is revisited only for newer attendance records.
      */
     private double monthlyAccrual(LeaveBalance balance, Employee employee, LeavePolicy policy,
                                   Integer year, int month, LocalDate today) {
@@ -208,7 +207,7 @@ public class LeaveAccrualService {
         List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
                 balance.getId(), TransactionType.ACCRUAL, month, year);
         double posted = rows.stream().mapToDouble(LeaveTransaction::getDays).sum();
-        if (!writtenBeforeClose(rows, monthEnd)) {
+        if (!requiresCorrection(rows, monthEnd, employee.getId())) {
             return posted;
         }
         double expected = calculateMonthlyAccrual(employee, policy, year, month);
@@ -221,14 +220,20 @@ public class LeaveAccrualService {
         return expected;
     }
 
-    /**
-     * True when every row was written on or before the month's last day, so none of them saw the
-     * month's complete attendance. A row with no creation time cannot be dated and is treated as
-     * final, which keeps a row of unknown origin as it stands.
-     */
-    private boolean writtenBeforeClose(List<LeaveTransaction> rows, LocalDate monthEnd) {
-        return !rows.isEmpty() && rows.stream().allMatch(row ->
-                row.getCreatedAt() != null && !row.getCreatedAt().toLocalDate().isAfter(monthEnd));
+    /** Preserve finalized credits unless attendance was recorded or updated after posting. */
+    private boolean requiresCorrection(List<LeaveTransaction> rows, LocalDate monthEnd, Long employeeId) {
+        LocalDateTime posted = rows.stream().map(LeaveTransaction::getCreatedAt)
+                .filter(java.util.Objects::nonNull).max(LocalDateTime::compareTo).orElse(null);
+        if (posted == null) {
+            return false;
+        }
+        if (!posted.toLocalDate().isAfter(monthEnd)) {
+            return true;
+        }
+        return attendanceRepository.findByEmployeeIdAndAttendanceDateBetween(
+                        employeeId, monthEnd.withDayOfMonth(1), monthEnd).stream()
+                .anyMatch(record -> (record.getUpdatedAt() != null && record.getUpdatedAt().isAfter(posted))
+                        || (record.getCreatedAt() != null && record.getCreatedAt().isAfter(posted)));
     }
 
     /**
