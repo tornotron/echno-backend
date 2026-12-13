@@ -107,8 +107,10 @@ public class SubscriptionService {
      * between the cache and a 500.
      *
      * <p>A cached snapshot is re-checked against its period end on every hit. The repository
-     * query excludes a lapsed row, but a row cached while live can lapse inside the five minute
-     * window, and the snapshot keeps the timestamp so the check costs nothing.
+     * query excludes a lapsed row, but a row cached while live can lapse inside the cache's
+     * expiry window, and the snapshot keeps the timestamp so the check costs nothing. A change
+     * made on another replica reaches this one within that expiry at the latest; see
+     * {@link SubscriptionCache}.
      *
      * @param organizationId The ID of the organization whose subscription to resolve.
      * @return A snapshot of the active subscription, or empty if the organization has none.
@@ -124,12 +126,15 @@ public class SubscriptionService {
             subscriptionCache.evict(organizationId);
         }
 
+        // Taken before the query: an eviction between here and the put means what was loaded
+        // may predate the write behind it, and the put then declines to keep it.
+        long epoch = subscriptionCache.epoch();
         Optional<SubscriptionSnapshot> subscription = subscriptionRepository
                 .findActiveSubscription(organizationId)
                 .map(BillingMapper::toSubscriptionSnapshot)
                 .or(() -> pastDueWithinGrace(organizationId, now));
 
-        subscription.ifPresent(snapshot -> subscriptionCache.put(organizationId, snapshot));
+        subscription.ifPresent(snapshot -> subscriptionCache.put(organizationId, snapshot, epoch));
 
         return subscription;
     }
