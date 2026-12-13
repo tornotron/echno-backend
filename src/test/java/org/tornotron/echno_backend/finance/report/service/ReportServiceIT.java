@@ -20,6 +20,7 @@ import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
 import org.tornotron.echno_backend.finance.ledger.AccountType;
 import org.tornotron.echno_backend.finance.ledger.domain.Account;
 import org.tornotron.echno_backend.finance.ledger.dtos.PostJournalRequest;
+import org.tornotron.echno_backend.finance.ledger.dtos.ReverseJournalRequest;
 import org.tornotron.echno_backend.finance.ledger.mapper.JournalEntryMapperImpl;
 import org.tornotron.echno_backend.finance.ledger.service.JournalPostingService;
 import org.tornotron.echno_backend.finance.report.dtos.BalanceSheetReport;
@@ -185,6 +186,42 @@ class ReportServiceIT extends AbstractIntegrationTest {
         assertThat(report.totalEquity()).isEqualByComparingTo("700");
         assertThat(report.totalLiabilitiesAndEquity()).isEqualByComparingTo("700");
         assertThat(report.balanced()).isTrue();
+    }
+
+    @Test
+    void reversalKeepsTheOriginalInHistoricalReportsAndNetsToZeroToday() {
+        LocalDate before = today.minusMonths(1);
+        var entry = journalPostingService.postInternal(new PostJournalRequest(before, "Prior sale", null,
+                List.of(line(cashId, "100", "0"), line(revenueId, "0", "100"))), "MANUAL", null);
+        journalPostingService.reverse(entry.getId(), new ReverseJournalRequest("cancel"));
+        entityManager.flush();
+        assertThat(reportService.trailBalanceReport(before).totalDebit()).isEqualByComparingTo("100");
+        assertThat(reportService.profitAndLoss(before, before).netProfit()).isEqualByComparingTo("100");
+        assertThat(reportService.balanceSheet(before).totalAssets()).isEqualByComparingTo("100");
+        assertThat(reportService.balanceSheet(today).totalAssets()).isEqualByComparingTo("700");
+        assertThat(reportService.profitAndLoss(before, today).netProfit()).isEqualByComparingTo("700");
+    }
+
+    @Test
+    void priorEarningsAppearExactlyOnceWithOrWithoutAClosingEntry() {
+        LocalDate april = LocalDate.of(today.getYear() - 1, 4, 1);
+        LocalDate march = april.minusDays(1);
+        post(march, line(cashId, "100", "0"), line(revenueId, "0", "100"));
+        entityManager.flush();
+        assertThat(reportService.balanceSheet(march).retainedEarningsForPeriod()).isEqualByComparingTo("100");
+        var open = reportService.balanceSheet(april);
+        assertThat(open.totalEquity()).isEqualByComparingTo("100");
+        assertThat(open.retainedEarningsForPeriod()).isZero();
+        assertThat(open.balanced()).isTrue();
+
+        Account retained = persistAccount(entityManager.getReference(Organization.class, orgId),
+                "3100", "Retained", AccountType.EQUITY);
+        entityManager.flush();
+        post(march, line(revenueId, "100", "0"), line(retained.getId(), "0", "100"));
+        entityManager.flush();
+        var closed = reportService.balanceSheet(april);
+        assertThat(closed.totalEquity()).isEqualByComparingTo("100");
+        assertThat(closed.balanced()).isTrue();
     }
 
     // --- Helpers ----------------------------------------------------------
