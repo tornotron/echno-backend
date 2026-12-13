@@ -22,8 +22,8 @@ import java.util.List;
  * Builds the standard financial statements from posted ledger activity: trial balance,
  * profit and loss, and balance sheet.
  *
- * <p>Each report aggregates debits and credits from posted journal lines (including subsequently reversed originals) with native SQL. Because
- * native queries bypass the Hibernate {@code orgFilter}, every query scopes to the current
+ * <p>Reports include posted lines and subsequently reversed originals. Native SQL
+ * bypasses the Hibernate {@code orgFilter}, so every query scopes to the current
  * organization explicitly, and when there is no tenant context (a global admin) the org predicate is
  * dropped so all organizations are included. Net balances are folded into the debit or credit column
  * according to each account type's normal side. The trial balance and balance sheet also flag whether
@@ -225,13 +225,14 @@ public class ReportService {
         String sql = """
             SELECT a.code, a.name, a.type,
                    COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.debit ELSE 0 END), 0)  AS total_debit,
-                   COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.credit ELSE 0 END), 0) AS total_credit
+                   COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.credit ELSE 0 END), 0) AS total_credit,
+                   COALESCE(SUM(CASE WHEN je.entry_date >= :fyStart
+                                     THEN l.credit - l.debit ELSE 0 END), 0) AS current_net
             FROM accounts a
             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
                   AND je.status IN ('POSTED', 'REVERSED')
                   AND je.entry_date <= :asOf
-                  AND (a.type NOT IN ('INCOME', 'EXPENSE') OR je.entry_date < :fyStart)
             """
                 + jeOrgJoin(orgId)
                 + """
@@ -258,6 +259,7 @@ public class ReportService {
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         BigDecimal totalEquity = BigDecimal.ZERO;
         BigDecimal unclosed = BigDecimal.ZERO;
+        BigDecimal currentEarnings = BigDecimal.ZERO;
 
         for (Object[] r : raw) {
             String code = (String) r[0];
@@ -292,7 +294,11 @@ public class ReportService {
                     }
                 }
                 // Closing entries already transferred to equity cancel their own income/expense balances.
-                case INCOME, EXPENSE -> unclosed = unclosed.add(tc).subtract(td);
+                case INCOME, EXPENSE -> {
+                    BigDecimal current = toBig(r[5]);
+                    currentEarnings = currentEarnings.add(current);
+                    unclosed = unclosed.add(tc).subtract(td).subtract(current);
+                }
             }
         }
 
@@ -302,9 +308,9 @@ public class ReportService {
                     "RE-PRIOR", "Unclosed prior earnings", MoneyUtils.forDisplay(unclosed)));
         }
 
-        ProfitAndLossReport pnl = profitAndLoss(fyStart, asOfDate);
-        BigDecimal retained = pnl.netProfit();
-        totalEquity = totalEquity.add(retained);
+        // Keep ledger precision until both periods have contributed to equity.
+        totalEquity = totalEquity.add(currentEarnings);
+        BigDecimal retained = MoneyUtils.forDisplay(currentEarnings);
         if (retained.signum() != 0) {
             equity.add(new BalanceSheetReport.AccountLine(
                     "RE-CURR", "Retained Earnings (Current Period)", retained));
@@ -313,8 +319,8 @@ public class ReportService {
         BigDecimal totalAssetsDisplay = MoneyUtils.forDisplay(totalAssets);
         BigDecimal totalLiabDisplay   = MoneyUtils.forDisplay(totalLiabilities);
         BigDecimal totalEquityDisplay = MoneyUtils.forDisplay(totalEquity);
-        BigDecimal totalLE = totalLiabDisplay.add(totalEquityDisplay);
-        boolean balanced = totalAssetsDisplay.compareTo(totalLE) == 0;
+        BigDecimal totalLE = MoneyUtils.forDisplay(totalLiabilities.add(totalEquity));
+        boolean balanced = totalAssets.compareTo(totalLiabilities.add(totalEquity)) == 0;
 
         if (!balanced) {
             log.error("BALANCE SHEET DOES NOT BALANCE as of {}: assets={} liab+equity={}",
