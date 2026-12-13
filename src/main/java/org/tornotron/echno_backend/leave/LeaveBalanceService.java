@@ -93,9 +93,7 @@ public class LeaveBalanceService {
                 .findByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year)
                 .orElseGet(() -> initializeBalance(employee, policy, year));
 
-        if (needsRecalculation(balance, year)) {
-            leaveAccrualService.recalculate(balance);
-        }
+        refresh(balance);
 
         return leaveBalanceMapper.toDto(balance);
     }
@@ -162,9 +160,7 @@ public class LeaveBalanceService {
                             .findByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policy.getId(), year)
                             .orElseGet(() -> initializeBalance(employee, policy, year));
 
-                    if (needsRecalculation(balance, year)) {
-                        leaveAccrualService.recalculate(balance);
-                    }
+                    refresh(balance);
                     return balance;
                 })
                 .collect(java.util.stream.Collectors.toList());
@@ -222,10 +218,11 @@ public class LeaveBalanceService {
      *
      * <p>What the rebuild reaches: {@code used} and {@code pending} are recomputed from the leave
      * requests themselves, the manual adjustments are folded back in from the ledger, and any
-     * monthly accrual the balance is missing is posted. What it does not reach: an ACCRUAL
-     * transaction already written for a month is taken as it stands, so a policy quota edited
-     * mid-year or attendance backfilled afterwards leaves the months already accrued alone, and
-     * the opening balance carried forward from the previous year is not recomputed either.
+     * monthly accrual the balance is missing is posted, the carry-forward is reconciled with the
+     * previous year's balance and unused carried credit past its expiry date is expired. What it
+     * does not reach: an ACCRUAL transaction written for a month after that month closed is taken
+     * as it stands, so a policy quota edited mid-year or attendance backfilled after the close
+     * leaves the months already finalized alone.
      *
      * <p>Years before the employee joined return transient zero balances and persist nothing, the
      * same way the read path treats them. Forcing a rebuild must not be the one route that creates
@@ -368,57 +365,26 @@ public class LeaveBalanceService {
         balance.setPending(0.0);
         balance.setCarryForwardFromPrevious(0.0);
 
-        // Handle carry forward from previous year (only if employee joined before this year)
-        LocalDateTime joiningDate = employee.getJoiningDate();
-        if (joiningDate != null && year > joiningDate.getYear()) {
-            processCarryForward(balance, year - 1);
+        LeaveBalance saved = balanceRepository.save(balance);
+        // The carry from the previous year is no longer a one-time snapshot taken here: the
+        // accrual service reconciles it on every recalculation, posting a CARRY_FORWARD row for
+        // each change. It is applied once now as well so a balance opened by an adjustment, which
+        // does not recalculate, still starts from the carried credit.
+        if (saved != null) {
+            leaveAccrualService.reconcileCarryForward(saved);
+            leaveAccrualService.reconcileCarryForwardExpiry(saved);
         }
-
-        return balanceRepository.save(balance);
+        return saved;
     }
 
-    private void processCarryForward(LeaveBalance balance, int previousYear) {
-        LeavePolicy policy = balance.getLeavePolicy();
-
-        balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
-                        balance.getEmployee().getId(),
-                        policy.getId(),
-                        previousYear)
-                .ifPresent(previousBalance -> {
-                    double available = previousBalance.getAvailableBalance();
-                    double carryForward = available;
-
-                    if (policy.getCarryForwardLimit() != null) {
-                        carryForward = Math.min(available, policy.getCarryForwardLimit());
-                    }
-
-                    if (carryForward > 0) {
-                        balance.setCarryForwardFromPrevious(carryForward);
-                        balance.setOpeningBalance(carryForward);
-
-                        if (policy.getCarryForwardExpiryMonths() != null) {
-                            balance.setCarryForwardExpiryDate(
-                                    LocalDate.of(balance.getYear(), 1, 1)
-                                            .plusMonths(policy.getCarryForwardExpiryMonths()));
-                        }
-                    }
-                });
-    }
-
-    private boolean needsRecalculation(LeaveBalance balance, Integer year) {
-        if (balance.getLastCalculatedAt() == null) {
-            return true;
+    private void refresh(LeaveBalance balance) {
+        if (leaveAccrualService.needsRecalculation(balance)) {
+            leaveAccrualService.recalculate(balance);
+        } else {
+            // Approvals and cancellations can change carry and expiry between month boundaries.
+            leaveAccrualService.reconcileCarryForward(balance);
+            leaveAccrualService.reconcileCarryForwardExpiry(balance);
         }
-
-        LocalDate now = LocalDate.now();
-        if (now.getYear() != year) {
-            return false;
-        }
-
-        int currentMonth = now.getMonthValue();
-        Integer lastMonth = balance.getLastCalculationMonth();
-
-        return lastMonth == null || lastMonth < currentMonth;
     }
 
     private int calculateServiceMonths(Employee employee) {

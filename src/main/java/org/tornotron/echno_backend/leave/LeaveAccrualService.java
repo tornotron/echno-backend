@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.leave;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.tornotron.echno_backend.attendance.Attendance;
 import org.tornotron.echno_backend.attendance.AttendanceRepository;
@@ -8,18 +9,21 @@ import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.leave.enums.AccrualMethod;
 import org.tornotron.echno_backend.leave.enums.TransactionType;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Computes and posts a leave balance's monthly accrual. Given a {@link LeaveBalance},
  * it walks each accrual month from the employee's start month to the current month,
  * derives the monthly accrual (optionally prorated by attendance), records ACCRUAL
- * transactions for months not yet accrued, and refreshes the balance's
- * accrued / used / pending figures.
+ * transactions for closed months not yet accrued (the month in progress is an unposted
+ * estimate), reconciles the carry-forward from the previous year and its expiry, and
+ * refreshes the balance's accrued / used / pending figures.
  *
  * The refreshed figures are rebuilt from the ledger and the request rows rather than
  * adjusted in place, so they also carry the manual ADJUSTMENT transactions; every
@@ -38,16 +42,76 @@ public class LeaveAccrualService {
     private final LeaveTransactionRepository transactionRepository;
     private final LeaveRequestRepository requestRepository;
     private final AttendanceRepository attendanceRepository;
+    private final Clock clock;
 
+    @Autowired
     public LeaveAccrualService(
             LeaveBalanceRepository balanceRepository,
             LeaveTransactionRepository transactionRepository,
             LeaveRequestRepository requestRepository,
             AttendanceRepository attendanceRepository) {
+        this(balanceRepository, transactionRepository, requestRepository, attendanceRepository,
+                Clock.systemDefaultZone());
+    }
+
+    /**
+     * Test seam: the date decides which months are closed, which month is in progress, whether
+     * a year is a future preview and whether carried-forward credit has expired, so tests pin it.
+     * Production keeps the JVM zone it has always used; choosing a business timezone is a
+     * separate decision.
+     */
+    LeaveAccrualService(
+            LeaveBalanceRepository balanceRepository,
+            LeaveTransactionRepository transactionRepository,
+            LeaveRequestRepository requestRepository,
+            AttendanceRepository attendanceRepository,
+            Clock clock) {
         this.balanceRepository = balanceRepository;
         this.transactionRepository = transactionRepository;
         this.requestRepository = requestRepository;
         this.attendanceRepository = attendanceRepository;
+        this.clock = clock;
+    }
+
+    LocalDate today() {
+        return LocalDate.now(clock);
+    }
+
+    /**
+     * Whether the stored figures of a balance may be out of date, which is what the read path
+     * asks before it pays for a recalculation.
+     *
+     * <ul>
+     *   <li>Never calculated: stale.</li>
+     *   <li>A future year: not stale once calculated. Nothing has accrued, and the calculation
+     *       marker it carries is zero, so the year is picked up as soon as it starts.</li>
+     *   <li>The current year: stale when a month has turned since the last calculation, or when
+     *       the last calculation ran in an earlier year. The second clause repairs rows written
+     *       before this fix, when a December preview of the next year stamped month 12 and every
+     *       later read in that year skipped the recalculation.</li>
+     *   <li>A past year: stale until it has been calculated once after the year closed, so the
+     *       last month (calculated while still in progress) is finalized from its complete
+     *       attendance and the carry-forward into the next year reads final figures.</li>
+     * </ul>
+     */
+    public boolean needsRecalculation(LeaveBalance balance) {
+        LocalDateTime last = balance.getLastCalculatedAt();
+        if (last == null) {
+            return true;
+        }
+        int year = balance.getYear();
+        LocalDate today = today();
+        if (year > today.getYear()) {
+            return false;
+        }
+        if (year < today.getYear()) {
+            return last.getYear() <= year;
+        }
+        if (last.getYear() < year) {
+            return true;
+        }
+        Integer lastMonth = balance.getLastCalculationMonth();
+        return lastMonth == null || lastMonth < today.getMonthValue();
     }
 
     /**
@@ -59,30 +123,24 @@ public class LeaveAccrualService {
         LeavePolicy policy = balance.getLeavePolicy();
         Integer year = balance.getYear();
 
-        LocalDate now = LocalDate.now();
-        int currentMonth = now.getYear() == year ? now.getMonthValue() : 12;
+        LocalDate now = today();
+        // The last month this calculation covers. A future year covers none: a preview must not
+        // stamp month 12, or every read once that year arrives would take the row as up to date
+        // and skip its accrual for the whole year.
+        int currentMonth = year < now.getYear() ? 12 : year == now.getYear() ? now.getMonthValue() : 0;
         int startMonth = getStartMonth(employee, year);
+
+        reconcileCarryForward(balance);
+        reconcileCarryForwardExpiry(balance);
 
         double totalAccrued = 0.0;
 
         if (policy.getAccrualMethod() == AccrualMethod.IN_FULL_ON_QUALIFYING) {
-            totalAccrued = reconcileFullEntitlement(balance, employee, policy, year, startMonth, currentMonth);
+            totalAccrued = currentMonth == 0
+                    ? 0.0
+                    : reconcileFullEntitlement(balance, employee, policy, year, startMonth, currentMonth);
         } else for (int month = startMonth; month <= currentMonth; month++) {
-            if (!hasAccrualTransaction(balance.getId(), month, year)) {
-                double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month);
-                totalAccrued += monthlyAccrual;
-
-                if (monthlyAccrual > 0) {
-                    createAccrualTransaction(balance, monthlyAccrual, year, month);
-                }
-            } else {
-                Double existingAccrual = transactionRepository.findByBalanceAndTypeAndMonthYear(
-                                balance.getId(), TransactionType.ACCRUAL, month, year)
-                        .stream()
-                        .mapToDouble(LeaveTransaction::getDays)
-                        .sum();
-                totalAccrued += existingAccrual;
-            }
+            totalAccrued += monthlyAccrual(balance, employee, policy, year, month, now);
         }
 
         if (policy.getAnnualQuota() != null) {
@@ -111,9 +169,162 @@ public class LeaveAccrualService {
         balance.setUsed(LeaveDays.round(LeaveDays.round(usedDays) + adjustmentDebits));
         balance.setPending(LeaveDays.round(pendingDays));
         balance.setLastCalculationMonth(currentMonth);
-        balance.setLastCalculatedAt(LocalDateTime.now());
+        balance.setLastCalculatedAt(LocalDateTime.now(clock));
 
         balanceRepository.save(balance);
+    }
+
+    /**
+     * The accrual one month contributes to the year's total, posting ledger rows only for a
+     * month that has closed.
+     *
+     * <p>A month still in progress is an estimate: it is computed from the attendance recorded so
+     * far and counted in the figures, but nothing is written, so the next calculation computes it
+     * again from whatever attendance exists by then. Writing it used to freeze the credit at
+     * whatever the first read of the month saw: a read on the 2nd locked in a sliver, and a read
+     * before any attendance locked in full credit.
+     *
+     * <p>A closed month is posted once, from its complete attendance. Rows written for it while it
+     * was still in progress (by the earlier behaviour) are reconciled rather than trusted: the
+     * difference between the final figure and their sum is posted as one more ACCRUAL row dated
+     * after the close, which both corrects the credit and marks the month final. A month that has
+     * a row written after its close is final and taken as it stands, so a repeated calculation
+     * never posts twice and a policy edit does not rewrite history.
+     */
+    private double monthlyAccrual(LeaveBalance balance, Employee employee, LeavePolicy policy,
+                                  Integer year, int month, LocalDate today) {
+        LocalDate monthEnd = YearMonth.of(year, month).atEndOfMonth();
+        boolean closed = monthEnd.isBefore(today);
+        if (!closed) {
+            return calculateMonthlyAccrual(employee, policy, year, month);
+        }
+        if (!hasAccrualTransaction(balance.getId(), month, year)) {
+            double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month);
+            if (monthlyAccrual > 0) {
+                createAccrualTransaction(balance, monthlyAccrual, year, month, null);
+            }
+            return monthlyAccrual;
+        }
+        List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
+                balance.getId(), TransactionType.ACCRUAL, month, year);
+        double posted = rows.stream().mapToDouble(LeaveTransaction::getDays).sum();
+        if (!writtenBeforeClose(rows, monthEnd)) {
+            return posted;
+        }
+        double expected = calculateMonthlyAccrual(employee, policy, year, month);
+        double difference = LeaveDays.round(expected - posted);
+        if (difference != 0.0) {
+            createAccrualTransaction(balance, difference, year, month,
+                    "Accrual for " + YearMonth.of(year, month)
+                            + " reconciled with its final attendance after the month closed");
+        }
+        return expected;
+    }
+
+    /**
+     * True when every row was written on or before the month's last day, so none of them saw the
+     * month's complete attendance. A row with no creation time cannot be dated and is treated as
+     * final, which keeps a row of unknown origin as it stands.
+     */
+    private boolean writtenBeforeClose(List<LeaveTransaction> rows, LocalDate monthEnd) {
+        return !rows.isEmpty() && rows.stream().allMatch(row ->
+                row.getCreatedAt() != null && !row.getCreatedAt().toLocalDate().isAfter(monthEnd));
+    }
+
+    /**
+     * Brings the credit carried in from the previous year into line with that year's figures.
+     *
+     * <p>The carry used to be a snapshot taken when this year's row was first opened, so a row
+     * opened before the previous year closed, or before a late approval or correction landed
+     * there, kept a stale opening for good. Here it is recomputed on every calculation from the
+     * previous year's row: that row is first brought up to date if it has not been calculated
+     * since its year closed, its available balance is capped by the policy's carry-forward limit,
+     * and any difference from what was carried before is posted as a CARRY_FORWARD row and applied
+     * to the opening balance. A second run finds the figures equal and posts nothing.
+     *
+     * <p>A previous-year row that does not exist is not invented. Materializing one would credit
+     * accrual for years that may predate the system, so a missing row leaves the recorded carry as
+     * it stands; when the row is later opened, the next calculation here picks it up. Only an
+     * employee who joined before this year carries anything, as before.
+     */
+    void reconcileCarryForward(LeaveBalance balance) {
+        Employee employee = balance.getEmployee();
+        LeavePolicy policy = balance.getLeavePolicy();
+        LocalDateTime joiningDate = employee.getJoiningDate();
+        int year = balance.getYear();
+        if (joiningDate == null || year <= joiningDate.getYear()) {
+            return;
+        }
+        Optional<LeaveBalance> previousRow = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
+                employee.getId(), policy.getId(), year - 1);
+        if (previousRow.isEmpty() || previousRow.get() == balance) {
+            return;
+        }
+        LeaveBalance previous = previousRow.get();
+        if (needsRecalculation(previous)) {
+            recalculate(previous);
+        }
+
+        double carry = Math.max(0.0, previous.getAvailableBalance());
+        if (policy.getCarryForwardLimit() != null) {
+            carry = Math.min(carry, policy.getCarryForwardLimit());
+        }
+        carry = LeaveDays.round(carry);
+        double recorded = LeaveDays.round(balance.getCarryForwardFromPrevious());
+        double difference = LeaveDays.round(carry - recorded);
+        if (difference != 0.0) {
+            postTransaction(balance, TransactionType.CARRY_FORWARD, difference, LocalDate.of(year, 1, 1),
+                    recorded == 0.0
+                            ? "Carried forward from " + (year - 1)
+                            : "Carry-forward from " + (year - 1) + " reconciled with its final balance");
+            balance.setCarryForwardFromPrevious(carry);
+            balance.setOpeningBalance(LeaveDays.round(LeaveDays.round(balance.getOpeningBalance()) + difference));
+        }
+        balance.setCarryForwardExpiryDate(carry > 0 && policy.getCarryForwardExpiryMonths() != null
+                ? LocalDate.of(year, 1, 1).plusMonths(policy.getCarryForwardExpiryMonths())
+                : null);
+    }
+
+    /**
+     * Removes carried-forward credit that was not used before it expired.
+     *
+     * <p>The expiry date is the first day the carried credit can no longer be spent: credit
+     * carried with a three-month expiry is usable through 31 March and gone on 1 April. Carried
+     * credit is consumed first, so approved leave in this year that starts before the expiry date
+     * draws on it before new accrual; only the part of the carry such leave did not consume
+     * expires, and new accrual is never touched. Leave starting on or after the expiry date draws
+     * on accrual only.
+     *
+     * <p>Written as a reconciliation against the EXPIRY rows already posted, so a repeated run posts
+     * nothing, and a cancellation (or a late approval) of leave before the expiry date moves the
+     * expired figure by a further EXPIRY row instead of being lost. The opening balance carries the
+     * effect, so available and bookable balances both drop by the expired credit.
+     */
+    void reconcileCarryForwardExpiry(LeaveBalance balance) {
+        int year = balance.getYear();
+        LocalDate expiry = balance.getCarryForwardExpiryDate();
+        double carried = LeaveDays.round(balance.getCarryForwardFromPrevious());
+
+        double shouldHaveExpired = 0.0;
+        if (expiry != null && expiry.getYear() == year && !today().isBefore(expiry) && carried > 0) {
+            double usedBeforeExpiry = LeaveDays.round(requestRepository
+                    .sumApprovedDaysByEmployeePolicyYearStartingBefore(
+                            balance.getEmployee().getId(), balance.getLeavePolicy().getId(), year, expiry));
+            shouldHaveExpired = LeaveDays.round(Math.max(0.0, carried - usedBeforeExpiry));
+        }
+        // EXPIRY rows are debits, so the expired total is the negated sum.
+        double alreadyExpired = LeaveDays.round(-LeaveDays.round(
+                transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.EXPIRY)));
+        double difference = LeaveDays.round(shouldHaveExpired - alreadyExpired);
+        if (difference == 0.0) {
+            return;
+        }
+        postTransaction(balance, TransactionType.EXPIRY, -difference,
+                expiry != null ? expiry : today(),
+                difference > 0
+                        ? "Unused carry-forward from " + (year - 1) + " expired"
+                        : "Expired carry-forward from " + (year - 1) + " restored after its use changed");
+        balance.setOpeningBalance(LeaveDays.round(LeaveDays.round(balance.getOpeningBalance()) - difference));
     }
 
     /**
@@ -140,7 +351,7 @@ public class LeaveAccrualService {
         double difference = LeaveDays.round(expected - existing);
         if (difference != 0.0) {
             createAccrualTransaction(balance, difference, year,
-                    qualifyingMonth != null ? qualifyingMonth : Math.max(startMonth, 1));
+                    qualifyingMonth != null ? qualifyingMonth : Math.max(startMonth, 1), null);
         }
         return expected;
     }
@@ -160,7 +371,7 @@ public class LeaveAccrualService {
     private Integer qualifyingMonth(Employee employee, LeavePolicy policy, Integer year, int startMonth, int currentMonth) {
         LocalDateTime joiningDate = employee.getJoiningDate();
         int minServiceMonths = policy.getMinServiceMonths() == null ? 0 : policy.getMinServiceMonths();
-        if (LocalDate.of(year, startMonth, 1).isAfter(LocalDate.now())) {
+        if (LocalDate.of(year, startMonth, 1).isAfter(today())) {
             return null;
         }
         if (joiningDate == null) {
@@ -174,7 +385,7 @@ public class LeaveAccrualService {
             return null;
         }
         int month = Math.max(qualifiesOn.getMonthValue(), startMonth);
-        if (month > currentMonth || LocalDate.of(year, month, 1).isAfter(LocalDate.now())) {
+        if (month > currentMonth || LocalDate.of(year, month, 1).isAfter(today())) {
             return null;
         }
         return month;
@@ -224,7 +435,7 @@ public class LeaveAccrualService {
         // For past months or if attendance tracking isn't being used, return full accrual
         LocalDate monthStart = LocalDate.of(year, month, 1);
         LocalDate monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth());
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
 
         // If the month hasn't started yet, no accrual
         if (monthStart.isAfter(today)) {
@@ -298,7 +509,8 @@ public class LeaveAccrualService {
                 balanceId, TransactionType.ACCRUAL, month, year);
     }
 
-    private void createAccrualTransaction(LeaveBalance balance, double days, Integer year, Integer month) {
+    private void createAccrualTransaction(LeaveBalance balance, double days, Integer year, Integer month,
+                                          String description) {
         double balanceBefore = balance.getOpeningBalance() + balance.getAccrued();
 
         LeaveTransaction transaction = new LeaveTransaction();
@@ -312,10 +524,31 @@ public class LeaveAccrualService {
         transaction.setTransactionDate(LocalDate.of(year, month, 1));
         transaction.setReferenceMonth(month);
         transaction.setReferenceYear(year);
-        transaction.setDescription(
-                balance.getLeavePolicy().getAccrualMethod() == AccrualMethod.IN_FULL_ON_QUALIFYING
+        transaction.setDescription(description != null
+                ? description
+                : balance.getLeavePolicy().getAccrualMethod() == AccrualMethod.IN_FULL_ON_QUALIFYING
                         ? "Full entitlement credited for " + YearMonth.of(year, month)
                         : "Monthly accrual for " + YearMonth.of(year, month));
+
+        transactionRepository.save(transaction);
+    }
+
+    /** Posts a CARRY_FORWARD or EXPIRY row against the balance's available figure. */
+    private void postTransaction(LeaveBalance balance, TransactionType type, double days,
+                                 LocalDate date, String description) {
+        double balanceBefore = balance.getAvailableBalance();
+
+        LeaveTransaction transaction = new LeaveTransaction();
+        transaction.setEmployee(balance.getEmployee());
+        transaction.setOrganization(balance.getEmployee().getOrganization());
+        transaction.setLeaveBalance(balance);
+        transaction.setTransactionType(type);
+        transaction.setDays(days);
+        transaction.setBalanceBefore(balanceBefore);
+        transaction.setBalanceAfter(LeaveDays.round(balanceBefore + days));
+        transaction.setTransactionDate(date);
+        transaction.setReferenceYear(balance.getYear());
+        transaction.setDescription(description);
 
         transactionRepository.save(transaction);
     }
