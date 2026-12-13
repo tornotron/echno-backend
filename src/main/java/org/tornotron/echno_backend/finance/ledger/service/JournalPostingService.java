@@ -190,11 +190,20 @@ public class JournalPostingService {
      */
     @Transactional
     public JournalEntryDto reverse(UUID entryId, ReverseJournalRequest req) {
+        return reverseOwned(entryId, req, "MANUAL", null);
+    }
+
+    /** Called by the document cancellation transaction after its own business checks. */
+    @Transactional
+    public JournalEntryDto reverseOwned(UUID entryId, ReverseJournalRequest req, String sourceType, UUID sourceId) {
         String reason = requireStorableReason(req);
 
         JournalEntry original = journalRepo.findByIdWithLines(entryId)
                 .orElseThrow(() -> new InvalidJournalException("Journal entry with ID " + entryId + " was not found"));
 
+        if (!sourceType.equals(original.getSourceType()) || !java.util.Objects.equals(sourceId, original.getSourceId())) {
+            throw new InvalidJournalException("Reverse a generated journal through its originating document");
+        }
         if (original.getStatus() != JournalStatus.POSTED) {
             throw new InvalidJournalException(
                     "Journal entry " + original.getEntryNumber() + " cannot be reversed because its status is "
@@ -211,7 +220,7 @@ public class JournalPostingService {
                         l.getAccount().getId(),
                         l.getCredit(),   // swap
                         l.getDebit(),    // swap
-                        "Reversal: " + (l.getNarration() == null ? "" : l.getNarration())))
+                        l.getNarration()))
                 .toList();
 
         PostJournalRequest reversalReq = new PostJournalRequest(

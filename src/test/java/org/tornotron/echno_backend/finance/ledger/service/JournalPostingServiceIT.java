@@ -195,6 +195,29 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
                         "MANUAL", null));
     }
 
+    @Test
+    void generatedJournalCannotBeReversedDirectly() {
+        JournalEntry entry = service.postInternal(
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "INVOICE", UUID.randomUUID());
+        assertThatExceptionOfType(InvalidJournalException.class)
+                .isThrownBy(() -> service.reverse(entry.getId(), new ReverseJournalRequest("cancel")));
+        assertThat(entry.getStatus()).isEqualTo(JournalStatus.POSTED);
+    }
+
+    @Test
+    void ownerCanReverseWithoutExpandingTheNarration() {
+        for (int size : List.of(490, 491, 500)) {
+            UUID invoice = UUID.randomUUID();
+            String text = "x".repeat(size);
+            JournalEntry entry = service.postInternal(request(
+                    new PostJournalRequest.LineRequest(cashId, BigDecimal.ONE, BigDecimal.ZERO, text),
+                    line(revenueId, "0", "1")), "INVOICE", invoice);
+            var reversal = service.reverseOwned(entry.getId(), new ReverseJournalRequest("cancel"), "INVOICE", invoice);
+            assertThat(reversal.lines()).anyMatch(l -> text.equals(l.narration()));
+            journalRepo.flush();
+        }
+    }
+
     // --- Reversal ---------------------------------------------------------
 
     @Test

@@ -323,8 +323,8 @@ public class InvoiceService {
                             "Cannot cancel invoice " + inv.getInvoiceNumber() + "; it has payments applied. Issue a credit note instead");
                 }
                 JournalEntry reversal = journalRepo.findByIdWithLines(inv.getJournalEntryId())
-                        .map(je -> postingService.reverse(je.getId(),
-                                new ReverseJournalRequest(reason)).id())
+                        .map(je -> postingService.reverseOwned(je.getId(),
+                                new ReverseJournalRequest(reason), "INVOICE", inv.getId()).id())
                         .map(id -> journalRepo.findScopedById(id).orElseThrow())
                         .orElseThrow(() -> new InvalidJournalException(
                                 "The original journal entry for invoice " + inv.getInvoiceNumber() + " was not found"));

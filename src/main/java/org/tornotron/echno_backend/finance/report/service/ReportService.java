@@ -22,7 +22,7 @@ import java.util.List;
  * Builds the standard financial statements from posted ledger activity: trial balance,
  * profit and loss, and balance sheet.
  *
- * <p>Each report aggregates debits and credits from POSTED journal lines with native SQL. Because
+ * <p>Each report aggregates debits and credits from posted journal lines (including subsequently reversed originals) with native SQL. Because
  * native queries bypass the Hibernate {@code orgFilter}, every query scopes to the current
  * organization explicitly, and when there is no tenant context (a global admin) the org predicate is
  * dropped so all organizations are included. Net balances are folded into the debit or credit column
@@ -58,7 +58,7 @@ public class ReportService {
                             FROM accounts a
                             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
                             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                                  AND je.status = 'POSTED'
+                                  AND je.status IN ('POSTED', 'REVERSED')
                                   AND je.entry_date <= :asOf
                 """
                 + jeOrgJoin(orgId)
@@ -144,7 +144,7 @@ public class ReportService {
                             FROM accounts a
                             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
                             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                                  AND je.status = 'POSTED'
+                                  AND je.status IN ('POSTED', 'REVERSED')
                                   AND je.entry_date BETWEEN :from AND :to
                 """
                 + jeOrgJoin(orgId)
@@ -229,12 +229,13 @@ public class ReportService {
             FROM accounts a
             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                  AND je.status = 'POSTED'
+                  AND je.status IN ('POSTED', 'REVERSED')
                   AND je.entry_date <= :asOf
+                  AND (a.type NOT IN ('INCOME', 'EXPENSE') OR je.entry_date < :fyStart)
             """
                 + jeOrgJoin(orgId)
                 + """
-            WHERE a.type IN ('ASSET', 'LIABILITY', 'EQUITY')
+            WHERE a.type IN ('ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE')
             """
                 + acctOrgAnd(orgId)
                 + """
@@ -242,7 +243,9 @@ public class ReportService {
             ORDER BY a.code
             """;
 
-        var query = em.createNativeQuery(sql).setParameter("asOf", asOfDate);
+        LocalDate fyStart = currentFyStart(asOfDate);
+        var query = em.createNativeQuery(sql).setParameter("asOf", asOfDate)
+                .setParameter("fyStart", fyStart);
         if (orgId != null) query.setParameter("orgId", orgId);
 
         @SuppressWarnings("unchecked")
@@ -254,6 +257,7 @@ public class ReportService {
         BigDecimal totalAssets = BigDecimal.ZERO;
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         BigDecimal totalEquity = BigDecimal.ZERO;
+        BigDecimal unclosed = BigDecimal.ZERO;
 
         for (Object[] r : raw) {
             String code = (String) r[0];
@@ -287,13 +291,17 @@ public class ReportService {
                         totalEquity = totalEquity.add(balance);
                     }
                 }
-                default -> { /* ignore */ }
+                // Closing entries already transferred to equity cancel their own income/expense balances.
+                case INCOME, EXPENSE -> unclosed = unclosed.add(tc).subtract(td);
             }
         }
 
-        // Net profit/loss for the period flows into retained earnings
-        // For MVP we treat "the period" as everything up to asOfDate within the current FY
-        LocalDate fyStart = currentFyStart(asOfDate);
+        if (unclosed.signum() != 0) {
+            totalEquity = totalEquity.add(unclosed);
+            equity.add(new BalanceSheetReport.AccountLine(
+                    "RE-PRIOR", "Unclosed prior earnings", MoneyUtils.forDisplay(unclosed)));
+        }
+
         ProfitAndLossReport pnl = profitAndLoss(fyStart, asOfDate);
         BigDecimal retained = pnl.netProfit();
         totalEquity = totalEquity.add(retained);
