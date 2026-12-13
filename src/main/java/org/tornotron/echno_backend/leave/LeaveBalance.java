@@ -93,6 +93,11 @@ public class LeaveBalance implements TenantScopedEntity {
     @OneToMany(mappedBy = "leaveBalance")
     private List<LeaveTransaction> transactions = new ArrayList<>();
 
+    /**
+     * {@code openingBalance} already nets out carried-forward credit that expired unused: the
+     * accrual service lowers it by each EXPIRY row it posts (and raises it by each CARRY_FORWARD
+     * row), while {@code carryForwardFromPrevious} keeps the gross amount carried in.
+     */
     @Transient
     public Double getAvailableBalance() {
         return LeaveDays.round(openingBalance + accrued - used);

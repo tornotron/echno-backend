@@ -6,6 +6,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.holiday.WorkingCalendarService;
 import org.tornotron.echno_backend.leave.dto.LeaveRequestCreationDto;
+import org.tornotron.echno_backend.leave.dto.LeaveBalanceDto;
 import org.tornotron.echno_backend.leave.enums.HalfDayType;
 import org.tornotron.echno_backend.leave.enums.WeekendHolidayTreatment;
 
@@ -278,10 +279,11 @@ public class LeaveRequestValidator {
         var balanceDto = balanceService.getOrCalculateBalance(
                 employee.getId(), policy.getId(), year);
 
-        if (balanceDto.getBookable() < totalDays) {
+        double bookable = bookableOn(balanceDto, employee.getId(), policy.getId(), dto.getStartDate(), LocalDate.now());
+        if (bookable < totalDays) {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " has insufficient leave balance for policy '" +
-                    policy.getLeaveTypeName() + "': " + balanceDto.getBookable() +
+                    policy.getLeaveTypeName() + "': " + bookable +
                     " days available, " + totalDays + " days requested");
         }
 
@@ -291,5 +293,18 @@ public class LeaveRequestValidator {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " already has leave requests overlapping these dates: " + conflicts);
         }
+    }
+
+    // Future bookings cannot reserve unused carry that expires before the request starts.
+    // Once expiry has posted, the opening balance already reflects it.
+    double bookableOn(LeaveBalanceDto balance, Long employeeId, Long policyId, LocalDate start, LocalDate today) {
+        LocalDate expiry = balance.getCarryForwardExpiryDate();
+        if (expiry == null || start.isBefore(expiry) || !today.isBefore(expiry)) {
+            return balance.getBookable();
+        }
+        double committed = LeaveDays.round(requestRepository.committedBeforeExpiry(
+                employeeId, policyId, start.getYear(), expiry));
+        double unused = Math.max(0, LeaveDays.round(balance.getCarryForwardFromPrevious()) - committed);
+        return LeaveDays.round(balance.getBookable() - unused);
     }
 }
