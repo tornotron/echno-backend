@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Keeps identity provider calls for one thing in the order Echno asked for them (#1117).
+        generation goes up each time a pending request is replaced, so an attempt that started on an
+        older request cannot finish the newer one. claim_id names the attempt holding the row: while it
+        is set and next_attempt_at is ahead, no other worker takes the row, and a replacement waits for
+        that call to end instead of running beside it.
+    -->
+    <changeSet id="141-identity_task-generation-and-claim" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="identity_task" columnName="generation"/></not>
+        </preConditions>
+        <addColumn tableName="identity_task">
+            <column name="generation" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="claim_id" type="UUID"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>
