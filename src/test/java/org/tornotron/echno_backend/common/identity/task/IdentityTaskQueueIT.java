@@ -2,7 +2,9 @@ package org.tornotron.echno_backend.common.identity.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -16,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -229,5 +232,119 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
             jdbc.update("DELETE FROM users_table WHERE id = ?", ids[2]);
             jdbc.update("DELETE FROM organization WHERE id = ?", ids[0]);
         }
+    }
+
+    // #1117: a request replaced before its claim, or while a worker is making the call for it.
+
+    private Long generation() {
+        return jdbc.queryForObject("SELECT generation FROM identity_task WHERE status = 'PENDING'", Long.class);
+    }
+
+    @Test
+    void aRequestReplacedAfterTheBatchWasReadIsMadeAsReplaced() {
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        queue.recordRole(account, ORGANIZATION, OrgRole.STORE_KEEPER, true);
+        jdbc.update("UPDATE identity_task SET created_at = created_at + INTERVAL '1 minute' WHERE org_role = ?",
+                OrgRole.STORE_KEEPER.name());
+        // While the first call of the pass is made, Echno takes the second role back: the pass has
+        // already read the give, but must make the take.
+        doAnswer(call -> {
+            queue.recordRole(account, ORGANIZATION, OrgRole.STORE_KEEPER, false);
+            return null;
+        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+
+        worker.runDue();
+
+        verify(roleGroups, never()).assign(account, ORGANIZATION, OrgRole.STORE_KEEPER);
+        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.STORE_KEEPER);
+        assertThat(jdbc.queryForList("SELECT status FROM identity_task", String.class)).containsOnly("DONE");
+    }
+
+    @Test
+    void aReplacementDuringACallWaitsForItAndRunsAfterIt() {
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        doAnswer(call -> {
+            queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+            // Another replica's pass while this call is still going: the row is held, so nothing runs.
+            worker.runDue();
+            verify(roleGroups, never()).remove(any(), any(), any());
+            return null;
+        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT kind FROM identity_task", String.class)).isEqualTo("REMOVE_ROLE");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM identity_task", Integer.class)).isZero();
+        assertThat(generation()).isEqualTo(1L);
+
+        worker.runDue();
+
+        InOrder order = inOrder(roleGroups);
+        order.verify(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        order.verify(roleGroups).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        verify(roleGroups, times(1)).assign(any(), any(), any());
+        verify(roleGroups, times(1)).remove(any(), any(), any());
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void aReplacementDuringACallThatFailsRunsAtOnceWithItsOwnAttempts() {
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        doAnswer(call -> {
+            queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+            throw new IllegalStateException("provider down");
+        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM identity_task", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT last_error FROM identity_task", String.class)).isNull();
+        assertThat(jdbc.queryForObject("SELECT next_attempt_at <= now() FROM identity_task", Boolean.class)).isTrue();
+
+        worker.runDue();
+
+        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void aReplacementOfARequestWaitingToRetryIsDueAtOnce() {
+        doThrow(new IllegalStateException("provider down")).when(roleGroups).assign(any(), any(), any());
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        worker.runDue();
+        assertThat(jdbc.queryForObject("SELECT next_attempt_at > now() FROM identity_task", Boolean.class)).isTrue();
+
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+        worker.runDue();
+
+        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void anAttemptWhoseClaimWasTakenOverDoesNotFinishTheRow() {
+        queue.removeMember(account, ORGANIZATION);
+        // The claim ran out mid-call and another replica claimed the row: its attempt decides the outcome.
+        doAnswer(call -> {
+            jdbc.update("UPDATE identity_task SET claim_id = gen_random_uuid()");
+            return null;
+        }).when(provider).removeMember(account, ORGANIZATION);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT next_attempt_at > now() FROM identity_task", Boolean.class)).isTrue();
+    }
+
+    @Test
+    void eachReplacementIsANewGeneration() {
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        assertThat(generation()).isZero();
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+
+        assertThat(generation()).isEqualTo(2L);
     }
 }

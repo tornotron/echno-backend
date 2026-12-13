@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.common.identity.task;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -23,6 +24,12 @@ import org.tornotron.echno_backend.common.identity.task.IdentityTaskQueue.Kind;
  * mid-call only delays it. A call that fails is tried again with a growing wait, and every call here is
  * safe to repeat, so a claim that ran out while the call was still going does no harm.
  *
+ * <p>The claim returns the request as it stands at that moment, never as an earlier read saw it, so a
+ * request replaced between the two is made as replaced. While a claim is held nobody else takes the row,
+ * and a replacement made meanwhile waits for the call to end and then runs, so calls for one thing reach
+ * the provider one at a time and the latest last. Finishing or retrying applies only to the claim and
+ * generation the attempt began with.
+ *
  * <p>{@code echno.identity.tasks.enabled=false} stops the schedule, which the test suite does; a test
  * calls {@link #runDue()} itself.
  */
@@ -40,8 +47,9 @@ public class IdentityTaskWorker {
     private static final int ERROR_LENGTH = 500;
     private static final int FINISHED_ROWS_KEPT_DAYS = 30;
 
-    private record Task(UUID id, Kind kind, String account, Long userId, Long organizationId, String role, int attempts,
-                        UUID invitation) {
+    /** A claimed request: {@code attempts} counts this one, {@code claim} names it. */
+    private record Task(UUID id, UUID claim, long generation, Kind kind, String account, Long userId,
+                        Long organizationId, String role, int attempts, UUID invitation) {
     }
 
     private final JdbcTemplate jdbc;
@@ -77,25 +85,32 @@ public class IdentityTaskWorker {
      * among those an organization is created before anything is sent to it.
      */
     public void runDue() {
-        List<Task> due = jdbc.query("""
-                SELECT id, kind, account, user_id, organization_id, org_role, attempts, invitation_id
-                FROM identity_task
+        List<UUID> due = jdbc.queryForList("""
+                SELECT id FROM identity_task
                 WHERE status = 'PENDING' AND next_attempt_at <= now()
                 ORDER BY created_at, CASE kind WHEN 'CREATE_ORGANIZATION' THEN 0 ELSE 1 END
                 LIMIT ?
-                """, (row, index) -> new Task(row.getObject(1, UUID.class), Kind.valueOf(row.getString(2)),
-                row.getString(3), row.getObject(4, Long.class), row.getObject(5, Long.class),
-                row.getString(6), row.getInt(7), row.getObject(8, UUID.class)), BATCH);
-        due.stream().filter(this::claim).forEach(this::run);
+                """, UUID.class, BATCH);
+        for (UUID id : due) {
+            claim(id).ifPresent(this::run);
+        }
         jdbc.update("DELETE FROM identity_task WHERE status <> 'PENDING' AND finished_at < now() - (? * INTERVAL '1 day')",
                 FINISHED_ROWS_KEPT_DAYS);
     }
 
-    private boolean claim(Task task) {
-        return jdbc.update("""
-                UPDATE identity_task SET attempts = attempts + 1, next_attempt_at = now() + (? * INTERVAL '1 second')
+    /** Takes the row if it is still due, and returns the request it holds now. */
+    private Optional<Task> claim(UUID id) {
+        return jdbc.query("""
+                UPDATE identity_task
+                SET attempts = attempts + 1, next_attempt_at = now() + (? * INTERVAL '1 second'),
+                    claim_id = gen_random_uuid()
                 WHERE id = ? AND status = 'PENDING' AND next_attempt_at <= now()
-                """, CLAIM.toSeconds(), task.id()) == 1;
+                RETURNING id, claim_id, generation, kind, account, user_id, organization_id, org_role, attempts,
+                          invitation_id
+                """, (row, index) -> new Task(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
+                row.getLong(3), Kind.valueOf(row.getString(4)), row.getString(5), row.getObject(6, Long.class),
+                row.getObject(7, Long.class), row.getString(8), row.getInt(9), row.getObject(10, UUID.class)),
+                CLAIM.toSeconds(), id).stream().findFirst();
     }
 
     private void run(Task task) {
@@ -151,29 +166,48 @@ public class IdentityTaskWorker {
     }
 
     /**
-     * Applies only if nobody has replaced the request since this attempt claimed it. A replacement stays
-     * pending and runs after this call, so the latest request is always the last to reach the provider.
+     * Applies only if this attempt still holds the row and nobody has replaced the request since it was
+     * claimed. A replacement stays pending and runs after this call, so the latest request is always the
+     * last to reach the provider.
      */
     private void finish(Task task, String status, String error) {
-        jdbc.update("""
-                UPDATE identity_task SET status = ?, finished_at = now(), last_error = ?
-                WHERE id = ? AND kind = ? AND attempts = ?
-                """, status, error, task.id(), task.kind().name(), task.attempts() + 1);
+        int finished = jdbc.update("""
+                UPDATE identity_task SET status = ?, finished_at = now(), last_error = ?, claim_id = NULL
+                WHERE id = ? AND claim_id = ? AND generation = ?
+                """, status, error, task.id(), task.claim(), task.generation());
+        if (finished == 0) {
+            releaseForReplacement(task);
+        }
     }
 
     private void fail(Task task, RuntimeException failure) {
         String error = truncated(failure);
-        int attempts = task.attempts() + 1;
+        int attempts = task.attempts();
         if (attempts >= MOST_ATTEMPTS) {
             log.error("Identity task {} {} gave up after {} attempts: {}", task.kind(), task.id(), attempts, error);
             finish(task, "FAILED", error);
             return;
         }
         log.warn("Identity task {} {} failed on attempt {}: {}", task.kind(), task.id(), attempts, error);
+        int rescheduled = jdbc.update("""
+                UPDATE identity_task
+                SET next_attempt_at = now() + (? * INTERVAL '1 second'), last_error = ?, claim_id = NULL
+                WHERE id = ? AND claim_id = ? AND generation = ?
+                """, waitAfter(attempts).toSeconds(), error, task.id(), task.claim(), task.generation());
+        if (rescheduled == 0) {
+            releaseForReplacement(task);
+        }
+    }
+
+    /**
+     * The request was replaced while this attempt held it: lets the replacement, which waited for this
+     * call, run now. Does nothing if another attempt has since taken the row.
+     */
+    private void releaseForReplacement(Task task) {
         jdbc.update("""
-                UPDATE identity_task SET next_attempt_at = now() + (? * INTERVAL '1 second'), last_error = ?
-                WHERE id = ? AND kind = ? AND attempts = ?
-                """, waitAfter(attempts).toSeconds(), error, task.id(), task.kind().name(), attempts);
+                UPDATE identity_task SET claim_id = NULL, next_attempt_at = now()
+                WHERE id = ? AND claim_id = ? AND status = 'PENDING'
+                """, task.id(), task.claim());
     }
 
     static Duration waitAfter(int attempts) {

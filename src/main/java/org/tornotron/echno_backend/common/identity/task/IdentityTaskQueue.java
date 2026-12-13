@@ -17,6 +17,11 @@ import java.util.UUID;
  *
  * <p>Asking again replaces a request still waiting for the same thing, with no effect on any other. For
  * a role that is what keeps the order right: only the latest of a give and a take is ever sent.
+ *
+ * <p>A replacement carries the whole new request and a new generation, so an attempt that began on the
+ * old one cannot finish it. If a worker is making a call for the old request at that moment, the
+ * replacement keeps that worker's claim and waits for the call to end, then runs after it; otherwise
+ * it is due at once, even if the old one was waiting to try again.
  */
 @Component
 public class IdentityTaskQueue {
@@ -97,7 +102,14 @@ public class IdentityTaskQueue {
                                            invitation_id, status, attempts, next_attempt_at, created_at)
                 VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, now(), now())
                 ON CONFLICT (dedupe_key) WHERE status = 'PENDING' DO UPDATE
-                SET kind = excluded.kind, attempts = 0, next_attempt_at = now(), last_error = NULL
+                SET kind = excluded.kind, account = excluded.account, user_id = excluded.user_id,
+                    organization_id = excluded.organization_id, org_role = excluded.org_role,
+                    invitation_id = excluded.invitation_id, generation = identity_task.generation + 1,
+                    attempts = 0, last_error = NULL,
+                    next_attempt_at = CASE
+                        WHEN identity_task.claim_id IS NOT NULL AND identity_task.next_attempt_at > now()
+                            THEN identity_task.next_attempt_at
+                        ELSE now() END
                 """, kind.name(), dedupeKey, account, userId, organizationId, role, invitation);
     }
 }
