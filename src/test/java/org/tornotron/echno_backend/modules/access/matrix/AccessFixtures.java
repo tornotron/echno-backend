@@ -17,15 +17,24 @@ import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.vendor.Vendor;
 import org.tornotron.echno_backend.vendor.enums.VendorStatus;
 import org.tornotron.echno_backend.vendor.enums.VendorType;
+import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.support.TestIdentities;
 
 /** The rows the access tests stand on, persisted through whichever entity manager a test has. */
 public final class AccessFixtures {
 
     private final EntityManager em;
+    private final IdentityTokenMapper identities;
 
+    /** Links each person under the Keycloak adapter, which is what most tests run. */
     public AccessFixtures(EntityManager em) {
+        this(em, null);
+    }
+
+    /** Links each person under {@code identities}, for a test that signs in through another adapter. */
+    public AccessFixtures(EntityManager em, IdentityTokenMapper identities) {
         this.em = em;
+        this.identities = identities;
     }
 
     public Organization organization(String name) {
@@ -47,7 +56,11 @@ public final class AccessFixtures {
         user.setEmail("kc-" + name);
         user.setName(name);
         em.persist(user);
-        TestIdentities.link(em, user, user.getEmail());
+        if (identities == null) {
+            TestIdentities.link(em, user, user.getEmail());
+        } else {
+            TestIdentities.link(em, user, user.getEmail(), identities.provider(), identities.issuer());
+        }
         Employee employee = new Employee();
         employee.setOrganization(org);
         employee.setUser(user);

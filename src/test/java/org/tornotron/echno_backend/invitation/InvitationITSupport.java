@@ -109,7 +109,7 @@ abstract class InvitationITSupport extends AbstractIntegrationTest {
 
     @BeforeEach
     void anOrganization() {
-        fixtures = new AccessFixtures(em);
+        fixtures = new AccessFixtures(em, new FakeIdentityTokenMapper());
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             return;  // A test that commits sets up its own rows.
         }
