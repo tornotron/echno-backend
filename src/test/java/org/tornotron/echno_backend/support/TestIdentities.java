@@ -16,13 +16,24 @@ public final class TestIdentities {
     private TestIdentities() {
     }
 
-    /** Links an already persisted user to the account {@code subject}. */
+    /** Links an already persisted user to the Keycloak account {@code subject}. */
     public static void link(EntityManager entityManager, User user, String subject) {
+        link(entityManager, user, subject, "keycloak", "keycloak");
+    }
+
+    /**
+     * Links an already persisted user to {@code subject} under another adapter's provider and
+     * issuer, for a test whose session is read by that adapter's token mapper.
+     */
+    public static void link(EntityManager entityManager, User user, String subject, String provider,
+                            String issuer) {
         entityManager.flush();
         entityManager.createNativeQuery("""
                         INSERT INTO user_identity (id, provider, issuer, subject, user_id)
-                        VALUES (gen_random_uuid(), 'keycloak', 'keycloak', :subject, :user)
+                        VALUES (gen_random_uuid(), :provider, :issuer, :subject, :user)
                         """)
+                .setParameter("provider", provider)
+                .setParameter("issuer", issuer)
                 .setParameter("subject", subject)
                 .setParameter("user", user.getId())
                 .executeUpdate();

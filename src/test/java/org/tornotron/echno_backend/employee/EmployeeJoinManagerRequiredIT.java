@@ -24,6 +24,7 @@ import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapperImpl;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
+import org.tornotron.echno_backend.support.TestIdentities;
 import org.tornotron.echno_backend.user.User;
 
 import java.time.LocalDateTime;
@@ -239,6 +240,7 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
         user.setPhone("00000" + name.hashCode());
         user.setDateOfBirth(LocalDateTime.of(1990, 1, 1, 0, 0));
         em.persist(user);
+        TestIdentities.link(em.getEntityManager(), user, "kc-" + name);
         return user;
     }
 }

@@ -176,6 +176,29 @@ class DevFixtureProvisionerTest {
                 .isNull();
     }
 
+    /**
+     * A pass that saved the user row and then failed to link it leaves a row no account resolves
+     * to. The next pass links that row, where inserting another would fail on the unique address.
+     */
+    @Test
+    void linksAFixtureUserAnEarlierPassLeftWithoutAnAccount() {
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        User orphan = user(7L);
+        when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(orphan));
+        when(userIdentityLookup.accountOf(orphan)).thenReturn(Optional.empty());
+        when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
+                .thenReturn(Optional.of(organization(42L)));
+        Employee employee = new Employee();
+        employee.setId(19L);
+        when(employeeRepository.findByUserIdAndOrganizationId(7L, 42L)).thenReturn(Optional.of(employee));
+        when(employeeService.assignOrgRoleAsSystem(19L, OrgRole.SYSTEM_ADMIN)).thenReturn(employeeDto(19L));
+
+        provisioner.provision(KEYCLOAK_ID, DISPLAY_NAME, EMAIL);
+
+        verify(identityLinks).linkUser(new ExternalUserId(KEYCLOAK_ID), 7L);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
     /** A restart must repair the fixture, not duplicate it. */
     @Test
     void isIdempotentWhenEverythingAlreadyExists() {

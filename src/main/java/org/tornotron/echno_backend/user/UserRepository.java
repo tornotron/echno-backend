@@ -94,6 +94,8 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
     boolean existsUserByEmail(String email);
 
+    Optional<User> findUserByEmail(String email);
+
     /**
      * How many organizations the user is employed in, across the whole deployment.
      *
