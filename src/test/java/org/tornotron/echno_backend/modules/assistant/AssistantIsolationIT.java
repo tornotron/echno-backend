@@ -30,10 +30,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.attendance.Attendance;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
+import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.OrgRoleAuthority;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
+import org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments;
+import org.tornotron.echno_backend.modules.access.api.AccessStartingRoles;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
 import org.tornotron.echno_backend.modules.assistant.api.CostProfile;
 import org.tornotron.echno_backend.modules.assistant.api.FieldSpec;
@@ -121,6 +124,12 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
     private ObjectMapper json;
 
     @Autowired
+    private AccessStartingRoles startingRoles;
+
+    @Autowired
+    private AccessRoleAssignments roleAssignments;
+
+    @Autowired
     private PlatformTransactionManager txManager;
 
     @PersistenceContext
@@ -159,6 +168,16 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             managerA = creatorA.getUser().getKeycloakId();
             managerB = creatorB.getUser().getKeycloakId();
             plainMemberA = persistEmployee(a, "Mason A").getUser().getKeycloakId();
+            entityManager.flush();
+
+            TenantContext.setCurrentOrgId(orgA);
+            startingRoles.ensureStartingRoles(orgA);
+            roleAssignments.assignOrgRoleAsSystem(creatorA.getId(), OrgRole.PROJECT_MANAGER);
+
+            TenantContext.setCurrentOrgId(orgB);
+            startingRoles.ensureStartingRoles(orgB);
+            roleAssignments.assignOrgRoleAsSystem(creatorB.getId(), OrgRole.PROJECT_MANAGER);
+            TenantContext.clear();
 
             for (int i = 0; i < A_RECORDS; i++) {
                 persistAttendance(a, projectA, today, i);
@@ -185,6 +204,7 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             return;
         }
         inCommittedTx(() -> {
+            deleteForOrgs("DELETE FROM access_change_log WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM assistant_query_log WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM task WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM attendance WHERE organization_id IN (:a,:b)");
