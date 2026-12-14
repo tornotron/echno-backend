@@ -211,9 +211,32 @@ public class ReportService {
      * Builds the balance sheet as of a date: asset, liability, and equity lines with their totals.
      *
      * <p>Assets are debit-normal (debits minus credits); liabilities and equity are credit-normal.
-     * The current financial year's net profit or loss (computed from the profit and loss statement,
-     * with the year starting 1 April) is added to equity as a retained-earnings line. Whether total
-     * assets equal liabilities plus equity is flagged and logged when it does not hold.
+     * POSTED and REVERSED entries both count, so a reversed entry and its reversal net to zero.
+     *
+     * <p>Income and expense accounts are read in the same query and contribute two equity lines,
+     * because the ledger has no year-end close that moves profit into an equity account:
+     * <ul>
+     *   <li><b>Unclosed prior earnings</b> (code RE-PRIOR): the net of income less expense dated
+     *       before the start of the current financial year (1 April). It appears only when non-zero.
+     *       If a closing entry has already moved that profit to an equity account, the closing
+     *       entry's own income and expense lines cancel it here, so it is not counted twice.</li>
+     *   <li><b>Retained Earnings (Current Period)</b> (code RE-CURR): the net of income less
+     *       expense dated from the start of the current financial year to {@code asOfDate}. This
+     *       is also returned as {@code retainedEarningsForPeriod}.</li>
+     * </ul>
+     * Because every income and expense balance lands in one of the two lines, total assets equal
+     * liabilities plus equity by construction whenever every posted entry balances.
+     *
+     * <p>Rounding rule for the displayed totals. Every account balance and section sum is kept at
+     * ledger precision (four places) and rounded half-up to two places once, when it is shown:
+     * {@code totalAssets}, {@code totalLiabilities} and {@code totalEquity} are each the
+     * ledger-precision sum of their section, rounded. {@code totalLiabilitiesAndEquity} is the sum
+     * of the two displayed totals, {@code totalLiabilities + totalEquity}, so the figures on the
+     * screen add up. {@code balanced} is decided at ledger precision, not on the displayed figures,
+     * so when sub-paisa amounts round in different directions the displayed total assets and
+     * displayed liabilities plus equity can differ by up to 0.01 while {@code balanced} is true.
+     * For example a liability of 0.005 and equity of 0.005 against assets of 0.01 show 0.01 + 0.01
+     * = 0.02 against total assets of 0.01, and the sheet is balanced.
      *
      * @param asOfDate Include posted entries dated on or before this date.
      * @return The balance sheet report with sections, totals, retained earnings, and a balanced flag.
@@ -319,12 +342,14 @@ public class ReportService {
         BigDecimal totalAssetsDisplay = MoneyUtils.forDisplay(totalAssets);
         BigDecimal totalLiabDisplay   = MoneyUtils.forDisplay(totalLiabilities);
         BigDecimal totalEquityDisplay = MoneyUtils.forDisplay(totalEquity);
-        BigDecimal totalLE = MoneyUtils.forDisplay(totalLiabilities.add(totalEquity));
+        // Foot the displayed figures: the bottom line is what the two displayed totals add up to.
+        // The balance check stays at ledger precision; see the rounding rule in the Javadoc.
+        BigDecimal totalLE = totalLiabDisplay.add(totalEquityDisplay);
         boolean balanced = totalAssets.compareTo(totalLiabilities.add(totalEquity)) == 0;
 
         if (!balanced) {
             log.error("BALANCE SHEET DOES NOT BALANCE as of {}: assets={} liab+equity={}",
-                    asOfDate, totalAssetsDisplay, totalLE);
+                    asOfDate, totalAssets, totalLiabilities.add(totalEquity));
         }
 
         return new BalanceSheetReport(
