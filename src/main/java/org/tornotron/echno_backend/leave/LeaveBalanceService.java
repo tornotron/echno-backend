@@ -97,9 +97,7 @@ public class LeaveBalanceService {
             return leaveBalanceMapper.toDto(zeroBalance(employee, policy, year));
         }
 
-        LeaveBalance balance = balanceRepository
-                .lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year)
-                .orElseGet(() -> initializeBalance(employee, policy, year));
+        LeaveBalance balance = openBalance(employee, policy, year);
 
         if (leaveAccrualService.needsRecalculation(balance)) {
             leaveAccrualService.recalculate(balance);
@@ -174,9 +172,7 @@ public class LeaveBalanceService {
                     if (isBeforeJoiningYear(employee, year)) {
                         return zeroBalance(employee, policy, year);
                     }
-                    LeaveBalance balance = balanceRepository
-                            .lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policy.getId(), year)
-                            .orElseGet(() -> initializeBalance(employee, policy, year));
+                    LeaveBalance balance = openBalance(employee, policy, year);
 
                     if (leaveAccrualService.needsRecalculation(balance)) {
                         leaveAccrualService.recalculate(balance);
@@ -224,9 +220,7 @@ public class LeaveBalanceService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Leave policy with ID " + policyId + " was not found in this organization"));
 
-        LeaveBalance balance = balanceRepository
-                .lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year)
-                .orElseGet(() -> initializeBalance(employee, policy, year));
+        LeaveBalance balance = openBalance(employee, policy, year);
 
         leaveAccrualService.recalculate(balance);
         return leaveBalanceMapper.toDto(balance);
@@ -300,9 +294,7 @@ public class LeaveBalanceService {
         int year = LocalDate.now().getYear();
         // Lock the balance row so concurrent adjustments serialize (read-modify-write
         // on accrued/used would otherwise lose updates and could overdraw).
-        LeaveBalance balance = balanceRepository
-                .lockByEmployeeIdAndLeavePolicyIdAndYear(dto.getEmployeeId(), dto.getLeavePolicyId(), year)
-                .orElseGet(() -> initializeBalance(employee, policy, year));
+        LeaveBalance balance = openBalance(employee, policy, year);
 
         double balanceBefore = balance.getAvailableBalance();
         double balanceAfter = LeaveDays.round(balanceBefore + dto.getDays());
@@ -378,53 +370,42 @@ public class LeaveBalanceService {
         return balance;
     }
 
-    private LeaveBalance initializeBalance(Employee employee, LeavePolicy policy, Integer year) {
-        LeaveBalance balance = new LeaveBalance();
-        balance.setEmployee(employee);
-        balance.setOrganization(employee.getOrganization());
-        balance.setLeavePolicy(policy);
-        balance.setYear(year);
-        balance.setOpeningBalance(0.0);
-        balance.setAccrued(0.0);
-        balance.setUsed(0.0);
-        balance.setPending(0.0);
-        balance.setCarryForwardFromPrevious(0.0);
-
-        // Handle carry forward from previous year (only if employee joined before this year)
-        LocalDateTime joiningDate = employee.getJoiningDate();
-        if (joiningDate != null && year > joiningDate.getYear()) {
-            processCarryForward(balance, year - 1);
+    /** A January row can already exist from a preview. Settle its opening credit once,
+     * after closing December, before the first calculation in the new year. */
+    private LeaveBalance openBalance(Employee employee, LeavePolicy policy, Integer year) {
+        var existing = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                employee.getId(), policy.getId(), year);
+        LeaveBalance balance = existing.orElseGet(() -> {
+            balanceRepository.insertIfAbsent(employee.getId(), policy.getId(),
+                    employee.getOrganization().getId(), year);
+            return balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                    employee.getId(), policy.getId(), year).orElseThrow();
+        });
+        LocalDateTime last = balance.getLastCalculatedAt();
+        if ((last == null && existing.isEmpty()) || ((last == null || last.getYear() < year)
+                && year == leaveAccrualService.today().getYear())) {
+            balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
+                    .ifPresent(previous -> {
+                        leaveAccrualService.closePreviousYear(previous);
+                        if (employee.getJoiningDate() != null && year > employee.getJoiningDate().getYear()) {
+                            applyCarry(balance, previous);
+                        }
+                    });
         }
-
-        return balanceRepository.save(balance);
+        return balance;
     }
 
-    private void processCarryForward(LeaveBalance balance, int previousYear) {
+    private void applyCarry(LeaveBalance balance, LeaveBalance previous) {
         LeavePolicy policy = balance.getLeavePolicy();
-
-        balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
-                        balance.getEmployee().getId(),
-                        policy.getId(),
-                        previousYear)
-                .ifPresent(previousBalance -> {
-                    double available = previousBalance.getAvailableBalance();
-                    double carryForward = available;
-
-                    if (policy.getCarryForwardLimit() != null) {
-                        carryForward = Math.min(available, policy.getCarryForwardLimit());
-                    }
-
-                    if (carryForward > 0) {
-                        balance.setCarryForwardFromPrevious(carryForward);
-                        balance.setOpeningBalance(carryForward);
-
-                        if (policy.getCarryForwardExpiryMonths() != null) {
-                            balance.setCarryForwardExpiryDate(
-                                    LocalDate.of(balance.getYear(), 1, 1)
-                                            .plusMonths(policy.getCarryForwardExpiryMonths()));
-                        }
-                    }
-                });
+        double carry = Math.max(0.0, previous.getAvailableBalance());
+        if (policy.getCarryForwardLimit() != null) {
+            carry = Math.min(carry, policy.getCarryForwardLimit());
+        }
+        balance.setCarryForwardFromPrevious(carry);
+        balance.setOpeningBalance(carry);
+        balance.setCarryForwardExpiryDate(carry > 0 && policy.getCarryForwardExpiryMonths() != null
+                ? LocalDate.of(balance.getYear(), 1, 1).plusMonths(policy.getCarryForwardExpiryMonths())
+                : null);
     }
 
     private int calculateServiceMonths(Employee employee) {

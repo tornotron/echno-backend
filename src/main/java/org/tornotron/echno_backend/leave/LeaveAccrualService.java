@@ -22,7 +22,7 @@ import java.util.List;
  * it walks each accrual month from the employee's start month to the current month,
  * derives the monthly accrual (optionally prorated by attendance), records ACCRUAL
  * transactions for closed months not yet accrued (the month in progress is an unposted
- * estimate), reconciles the carry-forward from the previous year and its expiry, and
+ * estimate), and
  * refreshes the balance's accrued / used / pending figures.
  *
  * The refreshed figures are rebuilt from the ledger and the request rows rather than
@@ -72,6 +72,19 @@ public class LeaveAccrualService {
 
     LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    /** Close only the immediately preceding monthly balance, already locked by the caller.
+     * A calculation timestamp after December is the completion marker. Existing monthly
+     * credits remain authoritative because repair never applies to a closed year.
+     */
+    void closePreviousYear(LeaveBalance previous) {
+        if (previous.getYear() == today().getYear() - 1
+                && previous.getLeavePolicy().getAccrualMethod() != AccrualMethod.IN_FULL_ON_QUALIFYING
+                && (previous.getLastCalculatedAt() == null
+                    || previous.getLastCalculatedAt().getYear() <= previous.getYear())) {
+            recalculate(previous);
+        }
     }
 
     /** A preview cannot close a month. Refresh estimates daily, never reopen a prior year on read. */
