@@ -42,6 +42,7 @@ import org.tornotron.echno_backend.documentReversal.enums.DocumentReversalStatus
 import org.tornotron.echno_backend.documentReversal.enums.ReversibleDocumentType;
 import org.tornotron.echno_backend.documentReversal.mapper.DocumentReversalMapperImpl;
 import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.goodsReceivedNote.GoodsReceivedNote;
 import org.tornotron.echno_backend.goodsReceivedNote.GoodsReceivedNoteRepository;
@@ -731,6 +732,9 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         employee.setPhoneNumber("0000000000");
         employee.setEmailAddress(name.toLowerCase().replace(' ', '.') + "@emp.test");
         employee.setDateOfBirth(LocalDateTime.of(1990, 1, 1, 0, 0));
+        // Active, as every employee is after NullEmployeeStatusCleanup: a recipient with no status is
+        // told nothing.
+        employee.setStatus(EmployeeStatus.active);
         employee.getOrgRoles().add(role);
         em.persist(employee);
         project.getEmployees().add(employee);
