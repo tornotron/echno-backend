@@ -59,7 +59,7 @@ public class TaskProvider implements AssistantProvider {
     public static final String ID = "task";
 
     /** The guard on {@code GET /projectId/{projectId}} of the web task controller. */
-    public static final String READ_GUARD = "@orgSecurity.isMemberOfCurrentTenant()";
+    public static final String READ_GUARD = "@access.can('tasks', 'read')";
 
     // The service returns a project's whole task list and has no page to walk, so the list in the
     // evidence is cut here (overdue first); the summary still counts everything.

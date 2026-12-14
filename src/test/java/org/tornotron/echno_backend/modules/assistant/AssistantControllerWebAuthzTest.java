@@ -1,6 +1,5 @@
 package org.tornotron.echno_backend.modules.assistant;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -31,17 +31,16 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
-import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.modules.assistant.service.AssistantService;
 import org.tornotron.echno_backend.modules.assistant.web.AssistantController;
 import org.tornotron.echno_backend.modules.assistant.web.AssistantControllerWeb;
 
 /**
  * The guard on every handler of both twins, at the slice: asking and reading your own history need
- * membership of the tenant, the audit listing needs the system admin, and the same request is tried
- * on both prefixes so the twins cannot drift apart. The audit listing is on the web twin only, and
- * the mobile twin says so by having no such route.
+ * {@code assistant:ask}, the audit listing needs {@code assistant:admin}, and the same request is
+ * tried on both prefixes so the twins cannot drift apart. The audit listing is on the web twin
+ * only, and the mobile twin says so by having no such route.
  */
 @WebMvcTest({AssistantController.class, AssistantControllerWeb.class})
 @Import(AssistantControllerWebAuthzTest.TestSecurityConfig.class)
@@ -53,8 +52,8 @@ class AssistantControllerWebAuthzTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean(name = "orgSecurity")
-    private OrganizationSecurityService orgSecurity;
+    @MockitoBean(name = "access")
+    private CallerAccess access;
 
     @MockitoBean
     private AssistantService service;
@@ -65,6 +64,12 @@ class AssistantControllerWebAuthzTest {
     @MockitoBean
     private RPTCache rptCache;
 
+    @BeforeEach
+    void denyAllByDefault() {
+        when(access.can("assistant", "ask")).thenReturn(false);
+        when(access.can("assistant", "admin")).thenReturn(false);
+    }
+
     static Stream<Arguments> memberEndpoints() {
         return twins(Stream.of(
                 Arguments.of("ask", (Endpoint) prefix -> json(post(prefix + "/ask"), QUESTION)),
@@ -73,15 +78,14 @@ class AssistantControllerWebAuthzTest {
 
     @ParameterizedTest(name = "{0} on {1}")
     @MethodSource("memberEndpoints")
-    void aNonMemberIsForbidden(String name, String prefix, Endpoint endpoint) throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(false);
+    void aCallerWithoutAskPermissionIsForbidden(String name, String prefix, Endpoint endpoint) throws Exception {
         mockMvc.perform(endpoint.on(prefix).with(memberOfOrgSeven())).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest(name = "{0} on {1}")
     @MethodSource("memberEndpoints")
-    void aMemberIsAllowedWithNoRoleAtAll(String name, String prefix, Endpoint endpoint) throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+    void aCallerHoldingAskPermissionIsAllowed(String name, String prefix, Endpoint endpoint) throws Exception {
+        when(access.can("assistant", "ask")).thenReturn(true);
         when(service.history(0, 20)).thenReturn(new PageImpl<>(List.of()));
         mockMvc.perform(endpoint.on(prefix).with(memberOfOrgSeven())).andExpect(status().isOk());
     }
@@ -89,7 +93,7 @@ class AssistantControllerWebAuthzTest {
     @ParameterizedTest(name = "on {0}")
     @MethodSource("prefixes")
     void aBlankQuestionIsRefusedAsABadRequest(String prefix) throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+        when(access.can("assistant", "ask")).thenReturn(true);
         mockMvc.perform(json(post(prefix + "/ask"), "{\"question\":\"   \"}").with(memberOfOrgSeven()))
                 .andExpect(status().isBadRequest());
     }
@@ -97,28 +101,27 @@ class AssistantControllerWebAuthzTest {
     @ParameterizedTest(name = "on {0}")
     @MethodSource("prefixes")
     void aQuestionPastTheLengthLimitIsRefused(String prefix) throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
+        when(access.can("assistant", "ask")).thenReturn(true);
         mockMvc.perform(json(post(prefix + "/ask"), "{\"question\":\"" + "x".repeat(1001) + "\"}").with(memberOfOrgSeven()))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void theAuditListingIsForbiddenForAMemberWhoIsNotASystemAdmin() throws Exception {
-        when(orgSecurity.isMemberOfCurrentTenant()).thenReturn(true);
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(false);
+    void theAuditListingIsForbiddenForACallerWithoutAdminPermission() throws Exception {
+        when(access.can("assistant", "ask")).thenReturn(true);
         mockMvc.perform(get("/api/v1/assistant/web/audit").with(memberOfOrgSeven())).andExpect(status().isForbidden());
     }
 
     @Test
-    void theAuditListingIsAllowedForASystemAdmin() throws Exception {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+    void theAuditListingIsAllowedForACallerHoldingAdminPermission() throws Exception {
+        when(access.can("assistant", "admin")).thenReturn(true);
         when(service.audit(0, 20)).thenReturn(new PageImpl<>(List.of()));
         mockMvc.perform(get("/api/v1/assistant/web/audit").with(memberOfOrgSeven())).andExpect(status().isOk());
     }
 
     @Test
     void theMobileTwinHasNoAuditListing() throws Exception {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(any(String[].class))).thenReturn(true);
+        when(access.can("assistant", "admin")).thenReturn(true);
         mockMvc.perform(get("/api/v1/assistant/audit").with(memberOfOrgSeven())).andExpect(status().isNotFound());
     }
 

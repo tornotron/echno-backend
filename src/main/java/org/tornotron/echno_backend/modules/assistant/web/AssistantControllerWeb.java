@@ -46,7 +46,7 @@ public class AssistantControllerWeb {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The reply, whatever its outcome"),
             @ApiResponse(responseCode = "400", description = "The question is blank or too long"),
-            @ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
     })
     public AskResponse ask(@Valid @RequestBody AskRequest request) {
         return service.ask(request);
@@ -57,7 +57,7 @@ public class AssistantControllerWeb {
     @Operation(summary = "List your own questions, newest first")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of the caller's own audited questions"),
-            @ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
     })
     public Page<QueryLogDto> queries(@Valid PageQuery20 page) {
         return service.history(page.getPageNo(), page.getPageSize());
@@ -69,7 +69,7 @@ public class AssistantControllerWeb {
             description = "The audit trail: who asked what, which sources were read, how it ended and what it cost.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of audited questions"),
-            @ApiResponse(responseCode = "403", description = "Caller is not a system admin of the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:admin in the current tenant, or the organization does not have the Assistant")
     })
     public Page<QueryLogDto> audit(@Valid PageQuery20 page) {
         return service.audit(page.getPageNo(), page.getPageSize());
