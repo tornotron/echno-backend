@@ -31,6 +31,7 @@ import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapperImpl;
+import org.tornotron.echno_backend.modules.access.api.AccessRoleHolders;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
 import org.tornotron.echno_backend.organization.mapper.OrganizationMapper;
@@ -92,6 +93,8 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
     private OrganizationMapper organizationMapper;
     @MockitoBean
     private UserContextService userContextService;
+    @MockitoBean
+    private AccessRoleHolders accessRoleHolders;
 
     private Long orgAId;
     private Long orgBId;
