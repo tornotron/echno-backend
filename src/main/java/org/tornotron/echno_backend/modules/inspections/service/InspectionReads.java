@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,9 +56,15 @@ public class InspectionReads {
     /** Whether the caller may read this inspection, its annotations, evidence, report and timeline. */
     @Transactional(readOnly = true)
     public boolean mayReadInspection(UUID inspectionId) {
-        return inspectionId == null || inspections.findProjectIdByIdScoped(inspectionId)
-                .map(project -> access.canOn(project, INSPECTIONS, READ))
-                .orElse(true);
+        if (inspectionId == null) {
+            return true;
+        }
+        Optional<Long> project = inspections.findProjectIdByIdScoped(inspectionId);
+        if (project.isPresent()) {
+            return access.canOn(project.get(), INSPECTIONS, READ);
+        }
+        // An inspection on no project is reached only by a read across the organization.
+        return !inspections.existsByIdScoped(inspectionId) || access.can(INSPECTIONS, READ);
     }
 
     /** Whether the caller may read this report, its timeline, report and reinspections. */
@@ -66,7 +73,7 @@ public class InspectionReads {
         return ncrId == null || ncrs.findByIdScoped(ncrId)
                 .map(ncr -> inspections.findProjectIdByIdScoped(ncr.getInspectionId())
                         .map(project -> access.canOn(project, NCRS, READ))
-                        // A report whose inspection cannot be found names no project: staff only.
+                        // A report whose inspection is gone or on no project: a read across the organization.
                         .orElseGet(() -> access.can(NCRS, READ)))
                 .orElse(true);
     }
