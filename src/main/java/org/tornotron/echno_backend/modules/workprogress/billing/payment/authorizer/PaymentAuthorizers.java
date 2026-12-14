@@ -1,6 +1,8 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer;
 
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
+import org.tornotron.echno_backend.modules.workprogress.billing.payment.BillPaymentAuthority;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
@@ -34,18 +36,24 @@ import org.tornotron.echno_backend.project.ProjectRepository;
  * let anyone authorize a payment. The authority is checked here, inside the transaction that changes
  * the payment, so a change of authorizer and a signature cannot cross.
  *
- * <p>This is the only route to the authority on this branch, because the organization roles have no
- * finance role. Under the access matrix a role granted {@code progress-bills:authorize-payment} holds it
- * as well, on the projects its scope covers; that check belongs beside {@link #holds}.
+ * <p>A role granted {@code progress-bills:authorize-payment} on the project holds the authority as
+ * well, which is how the Finance Manager role signs. Either route, the named person or the permission,
+ * is enough; neither lets anyone sign a payment they raised themselves.
  */
 @Component
+@ChecksAccess(PaymentAuthorizers.PAY_AREA + ":" + PaymentAuthorizers.PAY_ACTION)
 public class PaymentAuthorizers {
+
+    /** The permission that gives the payment authority on a project, beside the person it names. */
+    static final String PAY_AREA = "progress-bills";
+    static final String PAY_ACTION = "authorize-payment";
 
     /** Statuses in which an employee no longer acts for the organization. */
     private static final Set<EmployeeStatus> GONE = EnumSet.of(EmployeeStatus.inactive, EmployeeStatus.terminated,
             EmployeeStatus.resigned, EmployeeStatus.suspended);
 
-    private static final String MANAGERS = "A system admin or a project manager can name one on the project's billing page.";
+    private static final String MANAGERS = "A system admin or a project manager can name one on the project's billing page, "
+            + "and anyone whose role holds the payment authority on the project can sign.";
 
     /**
      * Who may name or change a project's authorizer: the action the naming endpoints ask for. Before
@@ -101,20 +109,39 @@ public class PaymentAuthorizers {
                 .map(PaymentAuthorizers::holder);
     }
 
-    /** Whether the user holds the payment authority on the project. */
+    /** Whether the user holds the payment authority on the project, by either route. */
     @Transactional(readOnly = true)
     public boolean holds(Long orgId, Long projectId, Long userId) {
-        return holderOf(orgId, projectId).map(holder -> holder.is(userId)).orElse(false);
+        return holderOf(orgId, projectId).map(holder -> holder.is(userId)).orElse(false)
+                || callerHoldsTheAuthority(projectId);
+    }
+
+    /**
+     * Whether the signed-in caller's roles give the payment authority on the project. False without a
+     * caller, so a step taken with no session only ever counts the named person.
+     */
+    public boolean callerHoldsTheAuthority(Long projectId) {
+        return projectId != null && access.canOn(projectId, PAY_AREA, PAY_ACTION);
     }
 
     /**
      * Refuses a user who does not hold the payment authority on the project, saying who does.
      *
-     * @throws AccessDeniedException if the project has no active authorizer or it is someone else
+     * @param userId the signed-in caller, whose roles are what the permission route reads
+     * @return the capacity the user acts in: the project's named authorizer when they are that person,
+     *         otherwise their role's permission
+     * @throws AccessDeniedException if the user is neither the project's active authorizer nor holds the
+     *         permission on the project
      */
     @Transactional(readOnly = true)
-    public Holder require(Long orgId, Long projectId, Long userId) {
+    public BillPaymentAuthority require(Long orgId, Long projectId, Long userId) {
         Optional<Holder> named = holderOf(orgId, projectId);
+        if (named.isPresent() && named.get().is(userId)) {
+            return BillPaymentAuthority.PROJECT_AUTHORIZER;
+        }
+        if (callerHoldsTheAuthority(projectId)) {
+            return BillPaymentAuthority.ROLE_PERMISSION;
+        }
         if (named.isEmpty()) {
             throw new AccessDeniedException("This project has no payment authorizer, so its payments wait. " + MANAGERS);
         }
@@ -123,11 +150,9 @@ public class PaymentAuthorizers {
             throw new AccessDeniedException("This project's payment authorizer, " + holder.name()
                     + ", is no longer active, so its payments wait. " + MANAGERS);
         }
-        if (!holder.is(userId)) {
-            throw new AccessDeniedException("Only this project's payment authorizer, " + holder.name()
-                    + ", can authorize, reject or record its payments.");
-        }
-        return holder;
+        throw new AccessDeniedException("Only this project's payment authorizer, " + holder.name()
+                + ", or someone whose role holds the payment authority on the project, can authorize, "
+                + "reject or record its payments.");
     }
 
     // ---------------------------------------------------------------- naming the authorizer

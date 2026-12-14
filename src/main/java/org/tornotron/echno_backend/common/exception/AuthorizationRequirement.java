@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.common.exception;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,8 +29,13 @@ import java.util.regex.Pattern;
  * recognise yields {@link #isDescribable()} false, and the caller falls back to the generic message
  * rather than guessing.
  *
+ * <p>The access matrix guards ({@code @access.can}, {@code canIn}, {@code canOn} and
+ * {@code canOnAnyProject}) name a permission as two literals, the area and the action, and are read
+ * as the permission {@code area:action} together with where it has to be held.
+ *
  * <p>Nothing here reveals more than the endpoint's own annotation already does. It names the role
- * or permission an endpoint wants, never who holds it, and never anything about the caller.
+ * or permission an endpoint wants, never who holds it, and never anything about the caller or the
+ * record asked for.
  */
 public final class AuthorizationRequirement {
 
@@ -51,6 +57,16 @@ public final class AuthorizationRequirement {
     private static final Set<String> MEMBERSHIP_CALLS = Set.of(
             "isMember", "isMemberOfCurrentTenant");
 
+    /** The access matrix bean, whose calls name a permission as an area and an action. */
+    private static final String ACCESS_BEAN = "@access";
+
+    /** Access matrix calls, and where each needs the permission held. */
+    private static final Map<String, String> ACCESS_CALLS = Map.of(
+            "can", "",
+            "canIn", "",
+            "canOn", " on this project",
+            "canOnAnyProject", " on at least one project");
+
     /** Calls that let the caller through on their own record. */
     private static final Set<String> SELF_CALLS = Set.of(
             "isSelfUser", "isSelfInCurrentTenant", "isSelfOrHasAnyOrgRole");
@@ -60,14 +76,17 @@ public final class AuthorizationRequirement {
      *
      * @param organizationRoles org-scoped roles, any one of which satisfies the role part.
      * @param authorities global authorities, any one of which satisfies the permission part.
+     * @param permissions access matrix permissions, each needed, with where it has to be held.
      * @param organizationMembership whether membership of the organization is also required.
      * @param ownRecord whether owning the record is also accepted.
      */
     private record Alternative(List<String> organizationRoles, List<String> authorities,
+                               List<MatrixPermission> permissions,
                                boolean organizationMembership, boolean ownRecord) {
 
         boolean isEmpty() {
-            return organizationRoles.isEmpty() && authorities.isEmpty() && !organizationMembership && !ownRecord;
+            return organizationRoles.isEmpty() && authorities.isEmpty() && permissions.isEmpty()
+                    && !organizationMembership && !ownRecord;
         }
 
         /** This route in words, with its parts joined by "and" because all of them are needed. */
@@ -82,6 +101,9 @@ public final class AuthorizationRequirement {
                 parts.add(joinQuoted(authorities)
                         + (authorities.size() == 1 ? " permission" : " permissions"));
             }
+            for (MatrixPermission permission : permissions) {
+                parts.add("the '" + permission.key() + "' permission" + permission.where());
+            }
             if (organizationMembership) {
                 parts.add("membership of this organization");
             }
@@ -90,6 +112,10 @@ public final class AuthorizationRequirement {
             }
             return String.join(" and ", parts);
         }
+    }
+
+    /** A permission of the access matrix, {@code area:action}, and where it has to be held. */
+    private record MatrixPermission(String key, String where) {
     }
 
     private final List<Alternative> alternatives;
@@ -139,6 +165,15 @@ public final class AuthorizationRequirement {
                 .toList();
     }
 
+    /** Every access matrix permission the expression names, as {@code area:action}, in order. */
+    public List<String> getPermissions() {
+        return alternatives.stream()
+                .flatMap(alternative -> alternative.permissions().stream())
+                .map(MatrixPermission::key)
+                .distinct()
+                .toList();
+    }
+
     /**
      * The requirement in a sentence a non-engineer can act on.
      *
@@ -150,16 +185,7 @@ public final class AuthorizationRequirement {
         }
 
         String routes = String.join(", or ", alternatives.stream().map(Alternative::describe).toList());
-        StringBuilder sentence = new StringBuilder("This action requires ").append(routes).append(".");
-
-        boolean organizationScoped = alternatives.stream()
-                .anyMatch(alternative -> !alternative.organizationRoles().isEmpty()
-                        || alternative.organizationMembership());
-        if (organizationScoped) {
-            sentence.append(" Your roles are read from the session you signed in with, so if one was "
-                    + "granted just now, sign out and back in to pick it up.");
-        }
-        return sentence.toString();
+        return "This action requires " + routes + ".";
     }
 
     /**
@@ -211,6 +237,7 @@ public final class AuthorizationRequirement {
     private static Alternative readAlternative(String expression) {
         Set<String> roles = new LinkedHashSet<>();
         Set<String> permissions = new LinkedHashSet<>();
+        Set<MatrixPermission> matrix = new LinkedHashSet<>();
         boolean membership = false;
         boolean self = false;
 
@@ -218,6 +245,16 @@ public final class AuthorizationRequirement {
         while (call.find()) {
             String name = simpleName(call.group(1));
             String arguments = call.group(2);
+
+            if (call.group(1).startsWith(ACCESS_BEAN + ".") && ACCESS_CALLS.containsKey(name)) {
+                List<String> named = literals(arguments);
+                if (named.size() >= 2) {
+                    String area = named.get(named.size() - 2);
+                    String action = named.get(named.size() - 1);
+                    matrix.add(new MatrixPermission(area + ":" + action, ACCESS_CALLS.get(name)));
+                }
+                continue;
+            }
 
             if (ORG_ROLE_CALLS.contains(name)) {
                 roles.addAll(literals(arguments));
@@ -233,7 +270,8 @@ public final class AuthorizationRequirement {
             }
         }
 
-        return new Alternative(new ArrayList<>(roles), new ArrayList<>(permissions), membership, self);
+        return new Alternative(new ArrayList<>(roles), new ArrayList<>(permissions), new ArrayList<>(matrix),
+                membership, self);
     }
 
     /** Strips a bean reference and package qualification, leaving the method name. */

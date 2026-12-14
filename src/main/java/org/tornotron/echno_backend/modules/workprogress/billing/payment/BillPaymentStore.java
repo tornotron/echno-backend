@@ -89,19 +89,20 @@ public class BillPaymentStore {
         Payable payable = bill.getPayableId() == null ? null
                 : payableRepository.findByIdAndOrganization_Id(bill.getPayableId(), orgId).orElse(null);
         PaymentAuthorizers.Holder holder = authorizers.holderOf(orgId, bill.getProjectId()).orElse(null);
+        boolean readerHoldsTheAuthority = authorizers.callerHoldsTheAuthority(bill.getProjectId());
         List<BillPaymentDto> rows = payments.findForBill(orgId, billId).stream()
-                .map(p -> toDto(p, orgId, holder, reader)).toList();
+                .map(p -> toDto(p, orgId, holder, reader, readerHoldsTheAuthority)).toList();
         return new BillPaymentsDto(bill.getId(), bill.getBillNumber(), gateways.providerFor(orgId),
                 bill.getPayableId(), payable == null ? null : payable.getAmountRecorded(),
                 payable == null ? null : paid(payable), payable == null ? null : payable.getAmountDue(),
                 paymentState(bill, payable), rows.stream().anyMatch(row -> row.status().isInFlight()),
                 hasBeneficiary(contract), bill.getProjectId(), holder == null ? null : holder.employeeId(),
                 holder == null ? null : holder.name(), holder != null && holder.active(),
-                holder != null && holder.is(reader), rows);
+                (holder != null && holder.is(reader)) || readerHoldsTheAuthority, rows);
     }
 
     /**
-     * Refuses anyone but the project's payment authorizer, for a step taken outside a transaction.
+     * Refuses anyone without the payment authority on the project, for a step taken outside a transaction.
      *
      * @throws org.springframework.security.access.AccessDeniedException if the user does not hold it
      */
@@ -197,12 +198,12 @@ public class BillPaymentStore {
     }
 
     /**
-     * Gives a requested payment its second signature, which only the project's payment authorizer can
-     * give, and never on a payment they raised. When they are the project's only authorizer, such a
-     * payment waits until someone who manages the project names another.
+     * Gives a requested payment its second signature, which the project's payment authorizer, or someone
+     * whose role holds {@code progress-bills:authorize-payment} on the project, can give, and never on a
+     * payment they raised. Such a payment waits for someone else who holds the authority.
      *
-     * @throws org.springframework.security.access.AccessDeniedException if the user is not the project's
-     *         payment authorizer
+     * @throws org.springframework.security.access.AccessDeniedException if the user holds the authority by
+     *         neither route
      * @throws InvalidRequestException if they raised it, it is not waiting for a signature, or it is now
      *         more than is due
      */
@@ -219,7 +220,7 @@ public class BillPaymentStore {
                     + "authorization has to say who gave it");
         }
         ContractBill bill = requireBill(payment.getBillId(), orgId);
-        authorizers.require(orgId, bill.getProjectId(), authorizer);
+        BillPaymentAuthority capacity = authorizers.require(orgId, bill.getProjectId(), authorizer);
         if (authorizer.equals(payment.getRequestedBy())) {
             throw new InvalidRequestException("You raised this payment, so the second signature has to come from "
                     + "someone else. A system admin or a project manager can name another payment authorizer for "
@@ -231,10 +232,12 @@ public class BillPaymentStore {
         payment.setAuthorizedBy(authorizer);
         payment.setAuthorizedAt(now());
         payment.setSelfAuthorized(false);
-        payment.setAuthorizedAs(BillPaymentAuthority.PROJECT_AUTHORIZER);
+        payment.setAuthorizedAs(capacity);
         payments.save(payment);
         record(bill, BillEventType.PAYMENT_AUTHORIZED, label(payment) + " of " + rupees(payment.getAmount())
-                + " authorized by the project's payment authorizer", authorizer);
+                + (capacity == BillPaymentAuthority.PROJECT_AUTHORIZER
+                        ? " authorized by the project's payment authorizer"
+                        : " authorized under the payment authority of the signer's role"), authorizer);
     }
 
     /**
@@ -493,8 +496,9 @@ public class BillPaymentStore {
         events.save(event);
     }
 
-    private BillPaymentDto toDto(ContractBillPayment p, Long orgId, PaymentAuthorizers.Holder holder, Long reader) {
-        BillPaymentAuthorizeBlock block = authorizeBlock(p, holder, reader);
+    private BillPaymentDto toDto(ContractBillPayment p, Long orgId, PaymentAuthorizers.Holder holder, Long reader,
+                                 boolean readerHoldsTheAuthority) {
+        BillPaymentAuthorizeBlock block = authorizeBlock(p, holder, reader, readerHoldsTheAuthority);
         return new BillPaymentDto(p.getId(), p.getBillId(), p.getAmount(), p.getAppliedAmount(), p.getStatus(),
                 p.getProvider(), p.getProvider() == BillPaymentProvider.FAKE, p.getBankReference(), p.getPaidOn(),
                 p.getBeneficiaryName(), p.getBeneficiaryIfsc(), p.getBeneficiaryAccountLast4(), p.getNote(),
@@ -505,15 +509,16 @@ public class BillPaymentStore {
     }
 
     /** Why the reader cannot authorize a requested payment, the same rules {@link #authorize} applies. */
-    static BillPaymentAuthorizeBlock authorizeBlock(ContractBillPayment p, PaymentAuthorizers.Holder holder, Long reader) {
+    static BillPaymentAuthorizeBlock authorizeBlock(ContractBillPayment p, PaymentAuthorizers.Holder holder, Long reader,
+                                                    boolean readerHoldsTheAuthority) {
         if (p.getStatus() != BillPaymentStatus.REQUESTED) {
             return null;
         }
+        if ((holder != null && holder.is(reader)) || readerHoldsTheAuthority) {
+            return reader != null && reader.equals(p.getRequestedBy()) ? BillPaymentAuthorizeBlock.OWN_REQUEST : null;
+        }
         if (holder == null || !holder.active()) {
             return BillPaymentAuthorizeBlock.NO_AUTHORIZER;
-        }
-        if (holder.is(reader)) {
-            return reader.equals(p.getRequestedBy()) ? BillPaymentAuthorizeBlock.OWN_REQUEST : null;
         }
         return holder.is(p.getRequestedBy())
                 ? BillPaymentAuthorizeBlock.RAISED_BY_THE_AUTHORIZER

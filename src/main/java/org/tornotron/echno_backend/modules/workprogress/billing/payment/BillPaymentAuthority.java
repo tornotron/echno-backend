@@ -6,5 +6,7 @@ package org.tornotron.echno_backend.modules.workprogress.billing.payment;
  */
 public enum BillPaymentAuthority {
     /** The employee the project names as its payment authorizer. */
-    PROJECT_AUTHORIZER
+    PROJECT_AUTHORIZER,
+    /** Someone whose role holds {@code progress-bills:authorize-payment} on the project. */
+    ROLE_PERMISSION
 }

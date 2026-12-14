@@ -279,6 +279,56 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
     }
 
     @Test
+    void aRoleHoldingTheAuthorityOnTheProjectSignsWithoutBeingNamed() {
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+        as(userOf(employee(orgAId, "Fatima Finance", EmployeeStatus.active)));
+        when(callerAccess.canOn(projectAId, "progress-bills", "authorize-payment")).thenReturn(true);
+
+        BillPaymentDto seen = only(payments.list(bill.id()));
+        assertThat(seen.readerMayAuthorize()).isTrue();
+        assertThat(seen.authorizeBlock()).isNull();
+        BillPaymentDto authorized = only(payments.authorize(id));
+        assertThat(authorized.status()).isEqualTo(BillPaymentStatus.AUTHORIZED);
+        assertThat(authorized.authorizedAs()).isEqualTo(BillPaymentAuthority.ROLE_PERMISSION);
+        assertThat(authorized.authorizedByName()).isEqualTo("Fatima Finance");
+    }
+
+    @Test
+    void theAuthorityHeldOnAnotherProjectDoesNotSignThisOne() {
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+        as(userOf(employee(orgAId, "Fatima Finance", EmployeeStatus.active)));
+        when(callerAccess.canOn(projectA2Id, "progress-bills", "authorize-payment")).thenReturn(true);
+
+        assertThat(only(payments.list(bill.id())).authorizeBlock())
+                .isEqualTo(BillPaymentAuthorizeBlock.NOT_THE_AUTHORIZER);
+        assertThatThrownBy(() -> payments.authorize(id)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void aProjectWithNoAuthorizerIsSignedByARoleHoldingTheAuthority() {
+        authorizers.clear(projectAId, userAId);
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+        as(userOf(employee(orgAId, "Fatima Finance", EmployeeStatus.active)));
+        when(callerAccess.canOn(projectAId, "progress-bills", "authorize-payment")).thenReturn(true);
+
+        assertThat(only(payments.authorize(id)).authorizedAs()).isEqualTo(BillPaymentAuthority.ROLE_PERMISSION);
+    }
+
+    @Test
+    void theAuthorityOfARoleNeverSignsAPaymentItsHolderRaised() {
+        when(callerAccess.canOn(projectAId, "progress-bills", "authorize-payment")).thenReturn(true);
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+
+        assertThat(only(payments.list(bill.id())).authorizeBlock()).isEqualTo(BillPaymentAuthorizeBlock.OWN_REQUEST);
+        assertThatThrownBy(() -> payments.authorize(id))
+                .isInstanceOf(InvalidRequestException.class).hasMessageContaining("You raised this payment");
+    }
+
+    @Test
     void theAuthorizerMayWithdrawTheirOwnRequest() {
         BillDto bill = approvedBill();
         as(financeUserId);
