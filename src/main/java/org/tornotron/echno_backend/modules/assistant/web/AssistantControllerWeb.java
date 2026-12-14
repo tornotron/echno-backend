@@ -1,6 +1,8 @@
 package org.tornotron.echno_backend.modules.assistant.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.response.SubscriptionErrorResponse;
 import org.tornotron.echno_backend.modules.assistant.AssistantModule;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.dto.AskRequest;
@@ -25,14 +28,15 @@ import org.tornotron.echno_backend.modules.assistant.service.AssistantService;
 /**
  * The web surface of the Assistant: the twin of {@link AssistantController} under {@code /web},
  * with the same two operations under the same guards, plus the audit listing of every question
- * asked in the organization, which only the system admin may read.
+ * asked in the organization for callers granted {@code assistant:admin} (no baseline role holds it by
+ * default; organizations assign it via Roles & Permissions).
  */
 @RestController
 @RequestMapping("/api/v1/assistant/web")
 @RequireSubscription(feature = AssistantModule.FEATURE_KEY)
 @AssistantModuleEnabled
 @RequiredArgsConstructor
-@Tag(name = "Assistant (web)", description = "Web twin of the Assistant surface, with the organization's audit listing for the system admin.")
+@Tag(name = "Assistant (web)", description = "Web twin of the Assistant surface, with the organization's audit listing for callers granted assistant:admin (not assigned to any baseline role by default).")
 public class AssistantControllerWeb {
 
     private final AssistantService service;
@@ -46,7 +50,10 @@ public class AssistantControllerWeb {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The reply, whatever its outcome"),
             @ApiResponse(responseCode = "400", description = "The question is blank or too long"),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "402",
+                    description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
+                    content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
     })
     public AskResponse ask(@Valid @RequestBody AskRequest request) {
         return service.ask(request);
@@ -57,7 +64,10 @@ public class AssistantControllerWeb {
     @Operation(summary = "List your own questions, newest first")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of the caller's own audited questions"),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "402",
+                    description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
+                    content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
     })
     public Page<QueryLogDto> queries(@Valid PageQuery20 page) {
         return service.history(page.getPageNo(), page.getPageSize());
@@ -69,7 +79,10 @@ public class AssistantControllerWeb {
             description = "The audit trail: who asked what, which sources were read, how it ended and what it cost.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of audited questions"),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:admin in the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "402",
+                    description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
+                    content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:admin in the current tenant")
     })
     public Page<QueryLogDto> audit(@Valid PageQuery20 page) {
         return service.audit(page.getPageNo(), page.getPageSize());

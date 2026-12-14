@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.assistant.api;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * Where a piece of evidence came from, so a user can open it: a record in the system, or a place in
  * an uploaded document.
@@ -10,7 +12,13 @@ package org.tornotron.echno_backend.modules.assistant.api;
  * @param charStart where in the page's text the cited passage starts, or null
  * @param charEnd   where it ends, or null
  */
-public record SourceRef(String type, String id, Integer page, Integer charStart, Integer charEnd) {
+public record SourceRef(
+        String type,
+        String id,
+        @Schema(nullable = true, description = "Page number in a document, or null for entity records.") Integer page,
+        @Schema(nullable = true, description = "Start character offset on the page, or null for entity records.") Integer charStart,
+        @Schema(nullable = true, description = "End character offset on the page, or null for entity records.") Integer charEnd
+) {
 
     public SourceRef {
         if (type == null || type.isBlank() || id == null || id.isBlank()) {

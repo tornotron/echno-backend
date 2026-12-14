@@ -9,6 +9,12 @@ public record EvidenceDto(
         @Schema(example = "attendance:2026-10-05:project-42") String id,
         @Schema(description = "The provider that supplied it.", example = "attendance") String providerId,
         @Schema(example = "attendance-day-summary") String kind,
-        @Schema(description = "Field name to value, with the units each provider's description gives.") Map<String, Object> values,
+        @Schema(description = "Field name to value, with the units each provider's description gives.",
+                additionalPropertiesSchema = EvidenceValueSchema.class) Map<String, Object> values,
         @Schema(description = "Where to open it: a record, or a place in a document.") SourceRef source
-) {}
+) {
+    @Schema(types = {"string", "number", "integer", "boolean", "object", "array"})
+    public static final class EvidenceValueSchema {
+        private EvidenceValueSchema() {}
+    }
+}

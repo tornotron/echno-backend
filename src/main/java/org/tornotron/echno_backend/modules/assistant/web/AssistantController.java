@@ -1,6 +1,8 @@
 package org.tornotron.echno_backend.modules.assistant.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.response.SubscriptionErrorResponse;
 import org.tornotron.echno_backend.modules.assistant.AssistantModule;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.dto.AskRequest;
@@ -46,7 +49,10 @@ public class AssistantController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The reply, whatever its outcome"),
             @ApiResponse(responseCode = "400", description = "The question is blank or too long"),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "402",
+                    description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
+                    content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
     })
     public AskResponse ask(@Valid @RequestBody AskRequest request) {
         return service.ask(request);
@@ -57,7 +63,10 @@ public class AssistantController {
     @Operation(summary = "List your own questions, newest first")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of the caller's own audited questions"),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant, or the organization does not have the Assistant")
+            @ApiResponse(responseCode = "402",
+                    description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
+                    content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
     })
     public Page<QueryLogDto> queries(@Valid PageQuery20 page) {
         return service.history(page.getPageNo(), page.getPageSize());
