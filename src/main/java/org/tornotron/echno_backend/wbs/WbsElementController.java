@@ -86,7 +86,7 @@ public class WbsElementController {
     }
 
     @GetMapping("/tree")
-    @PreAuthorize("@access.can('wbs', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'wbs', 'read')")
     @Operation(
             summary = "Get the WBS tree",
             description = "Returns the project's work breakdown structure as a tree, starting from the "
@@ -103,7 +103,7 @@ public class WbsElementController {
     }
 
     @GetMapping
-    @PreAuthorize("@access.can('wbs', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'wbs', 'read')")
     @Operation(
             summary = "List WBS elements",
             description = "Returns every WBS element in the project as a flat list ordered by wbsCode, "
@@ -120,7 +120,7 @@ public class WbsElementController {
     }
 
     @GetMapping("/{elementId}")
-    @PreAuthorize("@access.can('wbs', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'wbs', 'read')")
     @Operation(
             summary = "Get a WBS element by id",
             description = "Returns a single WBS element and its children, for example the \"Foundation "
@@ -133,7 +133,7 @@ public class WbsElementController {
     })
     public ResponseEntity<WbsElementDto> getWbsElementById(@PathVariable Long projectId,
                                                             @PathVariable Long elementId) {
-        WbsElementDto element = service.getWbsElementById(elementId);
+        WbsElementDto element = service.getWbsElementById(projectId, elementId);
         return ResponseEntity.ok(element);
     }
 
@@ -203,7 +203,7 @@ public class WbsElementController {
     }
 
     @GetMapping("/leaves")
-    @PreAuthorize("@access.can('wbs', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'wbs', 'read')")
     @Operation(
             summary = "List leaf WBS elements",
             description = "Returns the leaf elements of the project's WBS, the elements with no children, "
@@ -240,7 +240,7 @@ public class WbsElementController {
     }
 
     @GetMapping("/schedule")
-    @PreAuthorize("@access.can('wbs', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'wbs', 'read')")
     @Operation(
             summary = "Get the project schedule",
             description = "Returns every WBS element of the project as a flat row ordered by wbsCode, with "

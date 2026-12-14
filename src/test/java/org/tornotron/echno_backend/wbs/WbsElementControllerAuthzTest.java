@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.wbs;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -67,6 +68,7 @@ class WbsElementControllerAuthzTest {
         for (String permission : permissions) {
             String[] parts = permission.split(":");
             when(access.can(parts[0], parts[1])).thenReturn(true);
+            when(access.canOn(any(), eq(parts[0]), eq(parts[1]))).thenReturn(true);
         }
     }
 

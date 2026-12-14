@@ -12,4 +12,20 @@ public interface ScopeAwareArea {
 
     /** The area's id, the part before the colon in its permissions. */
     String area();
+
+    /**
+     * Whether the area tells its records apart only by the project they sit on, as the schedule,
+     * progress and quality records do. Such an area offers only {@link AccessScope#ALL} and
+     * {@link AccessScope#ASSIGNED_PROJECTS}, since its records name no owner or related person.
+     *
+     * <p>It also changes what a plain {@code @access.can} guard on the area means: there it counts
+     * only a grant held across the organization with scope {@code ALL}. A project-limited grant counts
+     * only where a handler asks about its project, through {@code @access.canOn} or
+     * {@link CallerAccess#canOn}, or narrows its list to {@link CallerAccess#projectsReached}. So a
+     * handler nobody converted stays organization-wide, as it was before the area registered, and a
+     * client limited to one project is refused there instead of reading every project.
+     */
+    default boolean byProject() {
+        return false;
+    }
 }

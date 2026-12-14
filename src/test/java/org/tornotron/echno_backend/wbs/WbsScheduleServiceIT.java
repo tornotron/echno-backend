@@ -113,6 +113,19 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
         assertThatThrownBy(() -> wbs.createWbsElement(projectAId, stretched)).isInstanceOf(InvalidRequestException.class);
     }
 
+    // The read guard asks about the project in the path, so the element must be on that project:
+    // otherwise a reader of one project reaches another's by naming its element.
+    @Test
+    void anElementReadThroughAnotherProjectOfTheOrganizationIsMissing() {
+        WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
+
+        assertThat(wbs.getWbsElementById(projectAId, footings.getId()).getId()).isEqualTo(footings.getId());
+        assertThatThrownBy(() -> wbs.getWbsElementById(projectA2Id, footings.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> wbs.getWbsElementById(projectBId, footings.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
     @Test
     void theResponsiblePartyBelongsToTheCallersOrganizationAndIsNamedOnTheSchedule() {
         WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
