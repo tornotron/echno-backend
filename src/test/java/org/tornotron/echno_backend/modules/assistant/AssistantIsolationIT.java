@@ -170,14 +170,17 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             plainMemberA = persistEmployee(a, "Mason A").getUser().getKeycloakId();
             entityManager.flush();
 
-            TenantContext.setCurrentOrgId(orgA);
-            startingRoles.ensureStartingRoles(orgA);
-            roleAssignments.assignOrgRoleAsSystem(creatorA.getId(), OrgRole.PROJECT_MANAGER);
+            try {
+                TenantContext.setCurrentOrgId(orgA);
+                startingRoles.ensureStartingRoles(orgA);
+                roleAssignments.assignOrgRoleAsSystem(creatorA.getId(), OrgRole.PROJECT_MANAGER);
 
-            TenantContext.setCurrentOrgId(orgB);
-            startingRoles.ensureStartingRoles(orgB);
-            roleAssignments.assignOrgRoleAsSystem(creatorB.getId(), OrgRole.PROJECT_MANAGER);
-            TenantContext.clear();
+                TenantContext.setCurrentOrgId(orgB);
+                startingRoles.ensureStartingRoles(orgB);
+                roleAssignments.assignOrgRoleAsSystem(creatorB.getId(), OrgRole.PROJECT_MANAGER);
+            } finally {
+                TenantContext.clear();
+            }
 
             for (int i = 0; i < A_RECORDS; i++) {
                 persistAttendance(a, projectA, today, i);

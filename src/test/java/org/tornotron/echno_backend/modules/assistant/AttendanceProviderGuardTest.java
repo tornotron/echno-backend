@@ -92,7 +92,7 @@ class AttendanceProviderGuardTest {
     }
 
     @Test
-    void aCallerWhoCannotManageAttendanceRecordsIsRefusedBeforeAnythingIsRead() {
+    void aCallerMissingTeamReadOrAcrossOrganizationAccessIsRefusedBeforeAnythingIsRead() {
         when(access.can("team", "read")).thenReturn(false);
         when(teamAccess.acrossOrganization("read")).thenReturn(true);
 
@@ -109,7 +109,7 @@ class AttendanceProviderGuardTest {
     }
 
     @Test
-    void aCallerWhoCanManageThemGetsTheAnswer() {
+    void aCallerWithTeamReadAndAcrossOrganizationAccessGetsTheAnswer() {
         when(access.can("team", "read")).thenReturn(true);
         when(teamAccess.acrossOrganization("read")).thenReturn(true);
         when(service.getAttendancePageByProject(any(), any(), any(), any(), any(), any(), any()))
