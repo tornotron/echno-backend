@@ -391,6 +391,17 @@ echno:
     # its entitlement, counted from the moment it went past due. After this the gate refuses
     # until a successful charge moves the row back to ACTIVE. Never shorter than the paid period.
     past-due-grace-days: ${ECHNO_BILLING_PAST_DUE_GRACE_DAYS:7}
+    # The per-replica cache of each organization's active subscription (#1123). The expiry is
+    # how long a replica can keep serving an entitlement another replica has changed when the
+    # Redis invalidation broadcast is lost. A single replica (every Compose deployment) evicts
+    # locally and never depends on it, so the default stays long to keep entitlement checks
+    # off the database. A deployment with more than one replica shortens it, for example in
+    # the k8s staging Helm values:
+    #   env:
+    #     ECHNO_CACHE_PROVIDER: redis
+    #     ECHNO_BILLING_SUBSCRIPTION_CACHE_TTL: 30s
+    subscription-cache:
+      ttl: ${ECHNO_BILLING_SUBSCRIPTION_CACHE_TTL:5m}
     razorpay:
       base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com/v1}
       key-id: ${RAZORPAY_KEY_ID:}
