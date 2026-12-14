@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Build plan step 33. user_identity is the only record of a person's account, and no build
+        since the one that stopped reading and writing users_table.keycloak_id maps the column.
+        Step 9 copied every value into user_identity first (checked on both stagings before the
+        reads were removed; production was created on WorkOS and never filled it).
+
+        CockroachDB backs the unique constraint with an index, so both indexes go by name before
+        the column. Outside a transaction, and each statement guarded, so a run interrupted
+        halfway finishes on the next start.
+    -->
+    <changeSet id="143-drop-users-keycloak-id" author="abhijith" runInTransaction="false">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="users_table" columnName="keycloak_id"/>
+        </preConditions>
+        <sql>DROP INDEX IF EXISTS users_table@idx_users_keycloak_id</sql>
+        <sql>DROP INDEX IF EXISTS users_table@uk_users_keycloak_id CASCADE</sql>
+        <sql>ALTER TABLE users_table DROP COLUMN IF EXISTS keycloak_id</sql>
+    </changeSet>
+
+</databaseChangeLog>
