@@ -51,7 +51,7 @@ projects. Links never match a record that names only a project, so they are left
 | `documents` | later PR | see below | later changeset |
 
 Writes keep their plain guards in this change, so they stay organization-wide. So do the
-observation reads, the NCR punch list and the inspection event search: a client is refused there.
+observation reads, the NCR punch-list PDF and the inspection event search: a client is refused there.
 The checklist templates (`inspection-checklists`) are the organization's catalogue and sit on no
 project, so the client gets no grant on them; an inspection carries its own check points.
 
