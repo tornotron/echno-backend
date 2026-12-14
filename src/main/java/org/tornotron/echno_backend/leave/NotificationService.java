@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.leave;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.leave.dto.NotificationDto;
 import org.tornotron.echno_backend.leave.enums.ApprovalAction;
 import org.tornotron.echno_backend.leave.mapper.NotificationMapper;
@@ -19,12 +21,14 @@ import org.tornotron.echno_backend.leave.enums.NotificationType;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 @Service
 @Validated
+@Slf4j
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
@@ -57,12 +61,15 @@ public class NotificationService {
      * organization the recipient cannot see, where it would be invisible to them and visible to
      * everybody else.
      *
+     * <p>Nobody who has left is told anything: an employee whose status is not active, on leave or
+     * probation gets no row, the same people sign-in refuses.
+     *
      * @param recipient Who is being told. Must be persisted and must have an organization.
      * @param draft What they are being told.
-     * @return The saved notification.
+     * @return The saved notification, or empty when the recipient no longer acts for the organization.
      */
     @Transactional
-    public Notification deliver(Employee recipient, NotificationDraft draft) {
+    public Optional<Notification> deliver(Employee recipient, NotificationDraft draft) {
         Notification notification = new Notification();
         notification.setRecipient(recipient);
         notification.setOrganization(recipient.getOrganization());
@@ -73,7 +80,22 @@ public class NotificationService {
         notification.setEntityId(draft.entityId());
         notification.setActionUrl(draft.actionUrl());
         notification.setIsRead(false);
-        return notificationRepository.save(notification);
+        return save(notification);
+    }
+
+    /**
+     * Saves a notification unless its recipient has left, which is the one gate every sender here goes
+     * through. A role's holders and an approval chain are read without looking at status, so without
+     * this a terminated or resigned employee would go on being told about the organization's work.
+     */
+    private Optional<Notification> save(Notification notification) {
+        Employee recipient = notification.getRecipient();
+        if (recipient == null || !EmployeeStatus.actsForTheOrganization(recipient.getStatus())) {
+            log.debug("Not notifying employee {}, who no longer acts for the organization",
+                    recipient == null ? null : recipient.getId());
+            return Optional.empty();
+        }
+        return Optional.of(notificationRepository.save(notification));
     }
 
     /**
@@ -90,14 +112,15 @@ public class NotificationService {
      *
      * @param recipients Who is being told. May be empty.
      * @param draft What they are being told.
-     * @return The saved notifications, in the order the recipients were given.
+     * @return The saved notifications, in the order the recipients were given, leaving out anyone who
+     *         no longer acts for the organization.
      */
     @Transactional
     public List<Notification> deliverToAll(Collection<Employee> recipients, NotificationDraft draft) {
         if (recipients == null || recipients.isEmpty()) {
             return List.of();
         }
-        return recipients.stream().map(recipient -> deliver(recipient, draft)).toList();
+        return recipients.stream().map(recipient -> deliver(recipient, draft)).flatMap(Optional::stream).toList();
     }
 
     @Transactional
@@ -119,7 +142,7 @@ public class NotificationService {
         notification.setActionUrl("/leave-requests/" + request.getId());
         notification.setIsRead(false);
 
-        notificationRepository.save(notification);
+        save(notification);
     }
 
     @Transactional
@@ -147,7 +170,7 @@ public class NotificationService {
         notification.setActionUrl("/leave-requests/" + request.getId());
         notification.setIsRead(false);
 
-        notificationRepository.save(notification);
+        save(notification);
     }
 
     @Transactional
@@ -171,7 +194,7 @@ public class NotificationService {
         notification.setActionUrl("/leave-requests/" + request.getId());
         notification.setIsRead(false);
 
-        notificationRepository.save(notification);
+        save(notification);
     }
 
     @Transactional
@@ -192,7 +215,7 @@ public class NotificationService {
         notification.setActionUrl("/leave-requests/" + request.getId());
         notification.setIsRead(false);
 
-        notificationRepository.save(notification);
+        save(notification);
     }
 
     @Transactional
@@ -213,7 +236,7 @@ public class NotificationService {
         notification.setActionUrl("/leave-requests/" + request.getId());
         notification.setIsRead(false);
 
-        notificationRepository.save(notification);
+        save(notification);
     }
 
     /**

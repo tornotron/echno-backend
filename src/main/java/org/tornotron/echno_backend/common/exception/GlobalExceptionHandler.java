@@ -390,7 +390,7 @@ public class GlobalExceptionHandler {
      * named here. The role and permission names are also exposed as problem properties, so the
      * frontend can act on them without parsing the sentence.
      *
-     * <p>An expression this cannot describe falls back to Spring's message rather than to a guess.
+     * <p>An expression this cannot describe gets a plain refusal rather than a guess.
      */
     @ExceptionHandler(AuthorizationDeniedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
@@ -402,7 +402,7 @@ public class GlobalExceptionHandler {
         logger.warn("Authorization denied on {} by expression [{}]", request.getDescription(false), expression);
 
         String detail = described == null
-                ? ex.getMessage()
+                ? "You do not have permission for this action."
                 : "You do not have permission for this action. " + described;
 
         ProblemDetail pd = problem(HttpStatus.FORBIDDEN, "Access Denied", detail, request);
@@ -411,6 +411,9 @@ public class GlobalExceptionHandler {
         }
         if (!requirement.getAuthorities().isEmpty()) {
             pd.setProperty("requiredAuthorities", requirement.getAuthorities());
+        }
+        if (!requirement.getPermissions().isEmpty()) {
+            pd.setProperty("requiredPermissions", requirement.getPermissions());
         }
         return pd;
     }
