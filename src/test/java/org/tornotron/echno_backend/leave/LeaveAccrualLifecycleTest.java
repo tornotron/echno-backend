@@ -276,6 +276,53 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.accrualRows(2026, 3)).hasSize(1);
     }
 
+    @Test
+    void firstHistoricalReadInitializesOnceAndKeepsCalculatedHistoryClosed() {
+        World world = new World(policy(1.5, 18.0), LocalDate.of(2026, 2, 2));
+        world.approved.add(new Approved(LocalDate.of(2025, 3, 1), 2.0));
+        world.pending = 0.5;
+        LeaveBalance balance = world.read(2025);
+        assertThat(balance.getAccrued()).isEqualTo(18.0);
+        assertThat(balance.getUsed()).isEqualTo(2.0);
+        assertThat(balance.getPending()).isEqualTo(0.5);
+        assertThat(world.ledger).hasSize(12);
+        world.today(LocalDate.of(2026, 3, 2));
+        world.pending = 0.0;
+        assertThat(world.read(2025).getPending()).isEqualTo(0.5);
+        assertThat(world.ledger).hasSize(12);
+    }
+
+    @Test
+    void halfCentRepairConvergesAcrossRepeatedRebuilds() {
+        checkRepair(0.12, 0.125, 0.13, 0.33);
+    }
+
+    @Test
+    void halfCentRepairMatchesPreviewWithAnUnchangedCurrentMonth() {
+        checkRepair(0.14, 0.145, 0.15, 0.35);
+    }
+
+    private void checkRepair(double posted, double rate, double repaired, double total) {
+        World world = new World(policy(rate, 12.0), LocalDate.of(2026, 2, 2), true);
+        LeaveBalance balance = world.existingRow(2026, 0.0, 0.0, 0.0);
+        world.ledgerRow(balance, TransactionType.ACCRUAL, posted, 2026, 1, LocalDateTime.of(2026, 1, 3, 9, 0));
+        world.ledgerRow(balance, TransactionType.ACCRUAL, 0.20, 2026, 2, LocalDateTime.of(2026, 2, 1, 9, 0));
+        for (int pass = 0; pass < 3; pass++) {
+            assertThat(world.forceRecalculation(2026).getAccrued()).isEqualTo(total);
+            assertThat(world.accrualSum(2026, 1)).isEqualTo(repaired);
+            assertThat(world.accrualRows(2026, 1)).hasSize(2);
+            assertThat(world.accrualRows(2026, 2)).hasSize(1);
+        }
+    }
+
+    @Test
+    void ordinaryPostingKeepsSubCentPrecisionDuringRepair() {
+        World world = new World(policy(0.125, 12.0), LocalDate.of(2026, 3, 2), true);
+        world.read(2026);
+        world.forceRecalculation(2026);
+        assertThat(world.accrualRows(2026, 1)).extracting(LeaveTransaction::getDays).containsExactly(0.125);
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     private static LeavePolicy policy(Double ratePerMonth, Double annualQuota) {
@@ -319,6 +366,7 @@ class LeaveAccrualLifecycleTest {
         private final List<Approved> approved = new ArrayList<>();
         private final LeaveBalanceService balanceService;
         private Runnable onAttendanceRead = () -> {};
+        private double pending;
         private long nextId = 1;
 
         World(LeavePolicy policy, LocalDate today) {
@@ -385,7 +433,7 @@ class LeaveAccrualLifecycleTest {
                             .filter(a -> a.start().getYear() == call.<Integer>getArgument(2))
                             .mapToDouble(Approved::days).sum());
             when(requestRepository.sumPendingDaysByEmployeePolicyYear(anyLong(), anyLong(), anyInt()))
-                    .thenReturn(0.0);
+                    .thenAnswer(call -> pending);
 
             when(attendanceRepository.findByEmployeeIdAndAttendanceDateBetween(eq(EMPLOYEE), any(), any()))
                     .thenAnswer(call -> {
