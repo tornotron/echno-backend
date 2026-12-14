@@ -147,7 +147,6 @@ class UserRepositoryIT extends AbstractIntegrationTest {
 
     private User persistUser(String tag) {
         User user = new User();
-        user.setKeycloakId("kc-" + tag);
         user.setName(tag);
         em.persist(user);
         return user;

@@ -16,7 +16,6 @@ import org.tornotron.echno_backend.common.identity.IdentityCapabilities;
 import org.tornotron.echno_backend.common.identity.OrgRoleGroups;
 import org.tornotron.echno_backend.common.identity.Principal;
 import org.tornotron.echno_backend.common.identity.SignInMethod;
-import org.tornotron.echno_backend.common.identity.keycloak.KeycloakTokenMapper;
 import org.tornotron.echno_backend.common.identity.link.MembershipAuthorities;
 import org.tornotron.echno_backend.employee.Employee;
 
@@ -37,15 +36,15 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
     private java.util.List<String> tasksAbout(Employee person) {
         flush();
         return jdbc.queryForList("SELECT kind FROM identity_task WHERE account = ? ORDER BY kind",
-                String.class, person.getUser().getKeycloakId());
+                String.class, person.getUser().getEmail());
     }
 
     @Test
     void aStatusChangeEndsAccessBeforeTheTaskRuns() {
         administrator();
         Employee leaver = employee("offboarding-leaver");
-        MembershipAuthorities membership = new MembershipAuthorities(jdbc, new KeycloakTokenMapper());
-        Principal them = new Principal("keycloak", leaver.getUser().getKeycloakId(), null, SignInMethod.UNKNOWN);
+        MembershipAuthorities membership = new MembershipAuthorities(jdbc);
+        Principal them = new Principal("keycloak", leaver.getUser().getEmail(), null, SignInMethod.UNKNOWN);
         assertThat(membership.read(them).authorities()).isNotEmpty();
 
         employeeService.partialUpdateAnEmployee(Map.of("status", "resigned"), leaver.getId());

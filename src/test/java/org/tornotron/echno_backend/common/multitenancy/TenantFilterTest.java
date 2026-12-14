@@ -160,6 +160,72 @@ class TenantFilterTest {
     }
 
     @Test
+    void aMemberOfTwoOrganizationsCanReadTheirOwnEmployeeRecordsBeforeChoosing() throws Exception {
+        // The web app reads the caller's roles from this list. With no organization named yet a
+        // member of two used to be refused here, and so had no roles anywhere (14zdkkvzh16).
+        authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+        run("/api/v1/user/web/employees");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(observed).as("the request reached the application").isNotNull();
+        assertThat(observed.orgId()).isNull();
+        assertThat(observed.unscopedReason()).contains("own employee records");
+        assertThat(observed.bypassed()).isFalse();
+    }
+
+    @Test
+    void aMemberOfTwoOrganizationsCanListThemBeforeChoosing() throws Exception {
+        // #1112: the list is what the caller chooses from, so it cannot require the choice first.
+        for (String path : List.of("/api/v1/user/web/42/organizations", "/api/v1/user/42/organizations")) {
+            TenantContext.clear();
+            observed = null;
+            response = new MockHttpServletResponse();
+            authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+            run(path);
+
+            assertThat(response.getStatus()).as(path).isEqualTo(200);
+            assertThat(observed).as(path + " reached the application").isNotNull();
+            assertThat(observed.orgId()).as(path).isNull();
+            assertThat(observed.unscopedReason()).as(path).contains("organization list");
+        }
+    }
+
+    @Test
+    void theAcrossMembershipLookupsAreScopedAsUsualWhenAnOrganizationIsNamed() throws Exception {
+        authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/user/web/42/organizations");
+        request.setRequestURI("/api/v1/user/web/42/organizations");
+        request.addHeader("X-Organization-Id", "8");
+
+        filter.doFilter(request, response, capturingChain());
+
+        assertThat(observed.orgId()).isEqualTo(8L);
+        assertThat(observed.unscopedReason()).isNull();
+    }
+
+    @Test
+    void onlyTheExactAcrossMembershipPathsAreLetThroughWithoutAnOrganization() throws Exception {
+        for (String path : List.of(
+                "/api/v1/user/web/42/organizations/extra",
+                "/api/v1/user/web/abc/organizations",
+                "/api/v1/user/web/42",
+                "/api/v1/user/web/employees/9",
+                "/api/v1/employee/42/organizations")) {
+            TenantContext.clear();
+            observed = null;
+            response = new MockHttpServletResponse();
+            authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+            run(path);
+
+            assertThat(response.getStatus()).as(path).isEqualTo(400);
+            assertThat(observed).as(path + " refused before reaching the application").isNull();
+        }
+    }
+
+    @Test
     void billingRunsInsideTenantIsolationLikeAnyOtherAuthenticatedSurface() throws Exception {
         // This assertion used to be its exact opposite, and the opposite was the defect. The
         // filter declared every /billing path unscoped, which left TenantContext with no
@@ -232,13 +298,16 @@ class TenantFilterTest {
     }
 
     @Test
-    void aGlobalAdminStillBypassesRatherThanDeclaringItselfUnscoped() throws Exception {
+    void theOldGlobalAdminPermissionNoLongerBypassesTheTenant() throws Exception {
+        // organization:admin only ever came from the token's permission claim, which is no longer
+        // read. A caller holding it and no membership is a caller with no organization.
         authenticateWith("organization:admin");
 
         run("/api/v1/project/web");
 
-        assertThat(observed.bypassed()).isTrue();
-        assertThat(observed.unscopedReason()).isNull();
+        assertThat(observed.bypassed()).isFalse();
+        assertThat(observed.orgId()).isNull();
+        assertThat(observed.unscopedReason()).isEqualTo("Authenticated user holds no organization membership");
     }
 
     @Test
@@ -312,10 +381,9 @@ class TenantFilterTest {
     }
 
     @Test
-    void aGlobalAdminBypassLeavesBothTenantGuardsRefusing() throws Exception {
-        // The bypass branch sets no organization id, so both guards keep refusing. Worth
-        // pinning next to the invariant above: it is the one caller for whom neither clause of
-        // a "member OR role" guard can ever be true, whatever the clauses say.
+    void theOldGlobalAdminPermissionLeavesBothTenantGuardsRefusing() throws Exception {
+        // organization:admin no longer bypasses anything, and a caller holding only it has no
+        // organization, so neither clause of a "member OR role" guard can be true.
         OrganizationSecurityService orgSecurity = new OrganizationSecurityService(null, null);
         authenticateWith("organization:admin");
 

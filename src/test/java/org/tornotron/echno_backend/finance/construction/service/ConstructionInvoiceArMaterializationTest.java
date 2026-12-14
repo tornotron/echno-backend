@@ -193,6 +193,7 @@ class ConstructionInvoiceArMaterializationTest {
         assertThat(inv.getStatus()).isEqualTo(ConstructionInvoiceStatus.CANCELLED);
         assertThat(inv.getReversalJournalEntryId()).isEqualTo(reversalId);
         verify(postingService, never()).reverse(any(), any());
+        verify(postingService, never()).reverseOwned(any(), any(), any(), any());
     }
 
     private ConstructionInvoice pendingSalesInvoice(ConstructionInvoiceLine line) {

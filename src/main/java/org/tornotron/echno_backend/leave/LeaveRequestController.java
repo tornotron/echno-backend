@@ -88,7 +88,6 @@ public class LeaveRequestController {
     }
 
     @GetMapping("/employeeId/{employeeId}")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'read') and @orgSecurity.isSelfInCurrentTenant(#employeeId)")
     @Operation(
             summary = "List an employee's leave requests",
@@ -108,7 +107,6 @@ public class LeaveRequestController {
     }
 
     @GetMapping("/employeeId/{employeeId}/status/{status}")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
             summary = "List an employee's leave requests by status",
@@ -129,7 +127,6 @@ public class LeaveRequestController {
     }
 
     @GetMapping("/organizationId/{organizationId}")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@orgSecurity.isCurrentTenant(#organizationId) "
             + "and @access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
@@ -276,7 +273,6 @@ public class LeaveRequestController {
     }
 
     @GetMapping("/conflicts")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'read') and @orgSecurity.isSelfInCurrentTenant(#employeeId)")
     @Operation(
             summary = "Get conflicting leave dates",
@@ -296,7 +292,6 @@ public class LeaveRequestController {
     }
 
     @PostMapping("/calculate-days")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'read')")
     @Operation(
             summary = "Calculate total leave days",

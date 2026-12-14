@@ -44,7 +44,7 @@ public class ProgressInspectionControllerWeb {
     private final ProgressInspectionService service;
 
     @GetMapping
-    @PreAuthorize("@access.can('progress', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress', 'read')")
     @Operation(summary = "List progress inspections, newest first",
             description = "Filter by project and by activity; both are optional.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of progress inspections"))
@@ -55,7 +55,7 @@ public class ProgressInspectionControllerWeb {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@access.can('progress', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress', 'read')")
     @Operation(summary = "Get one progress inspection")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The progress inspection"),
@@ -82,7 +82,7 @@ public class ProgressInspectionControllerWeb {
     }
 
     @GetMapping("/{id}/evidence")
-    @PreAuthorize("@access.can('progress', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress', 'read')")
     @Operation(summary = "List a progress inspection's evidence")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Evidence returned"),

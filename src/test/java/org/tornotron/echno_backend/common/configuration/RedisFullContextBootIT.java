@@ -4,24 +4,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
+import org.tornotron.echno_backend.billing.components.RedisSubscriptionCacheBroadcaster;
+import org.tornotron.echno_backend.billing.components.SubscriptionCacheBroadcaster;
 import org.tornotron.echno_backend.common.controller.KeycloakGroupController;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakIdentityProvider;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakSettingsValidator;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakTokenMapper;
-import org.tornotron.echno_backend.keycloak.KeycloakManagementController;
-import org.tornotron.echno_backend.keycloak.KeycloakManagementService;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogReader;
@@ -125,13 +127,24 @@ class RedisFullContextBootIT extends AbstractIntegrationTest {
         assertThat(context.getBean(JwtDecoder.class)).isInstanceOf(NimbusJwtDecoder.class);
         for (Class<?> keycloakOnly : List.of(KeycloakConfig.class, KeycloakConfigGenerator.class,
                 KeycloakInitializer.class, KeycloakAuthorizationService.class, RPTCache.class,
-                RPTExchangeFilter.class, KeycloakManagementService.class, KeycloakManagementController.class,
-                KeycloakGroupController.class, KeycloakSettingsValidator.class)) {
+                RPTExchangeFilter.class, KeycloakGroupController.class, KeycloakSettingsValidator.class)) {
             assertThat(context.getBeansOfType(keycloakOnly)).as(keycloakOnly.getSimpleName()).hasSize(1);
         }
         assertThat(context.getBean(FilterChainProxy.class).getFilterChains())
                 .flatMap(chain -> chain.getFilters())
                 .anyMatch(RPTExchangeFilter.class::isInstance);
+    }
+
+    /**
+     * #1123: the subscription cache broadcaster is wired under the redis provider, and it
+     * publishes through the one {@code stringRedisTemplate} bean rather than a template of its own.
+     */
+    @Test
+    void theSubscriptionCacheBroadcasterIsWiredOnTheSharedTemplate() {
+        assertThat(context.getBeansOfType(SubscriptionCacheBroadcaster.class).values())
+                .singleElement().isInstanceOf(RedisSubscriptionCacheBroadcaster.class);
+        Object template = ReflectionTestUtils.getField(context.getBean(RedisSubscriptionCacheBroadcaster.class), "redis");
+        assertThat(template).isSameAs(context.getBean("stringRedisTemplate", StringRedisTemplate.class));
     }
 
     @Test

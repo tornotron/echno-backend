@@ -54,6 +54,7 @@ import org.tornotron.echno_backend.project.Project;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserContextService;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 /**
  * The module's tenant-isolation proof on the real migration: a talk drafted in one
@@ -144,7 +145,7 @@ class ToolboxTalksServiceIT extends AbstractIntegrationTest {
                     + "(SELECT id FROM toolbox_talk WHERE organization_id IN (:a,:b))");
             deleteForOrgs("DELETE FROM toolbox_talk WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
-            entityManager.createNativeQuery("DELETE FROM users_table WHERE keycloak_id LIKE :tag")
+            entityManager.createNativeQuery("DELETE FROM users_table WHERE email LIKE :tag")
                     .setParameter("tag", "toolbox-talks-it-" + runTag + "-%")
                     .executeUpdate();
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
@@ -281,9 +282,10 @@ class ToolboxTalksServiceIT extends AbstractIntegrationTest {
 
     private Employee persistEmployee(Organization org, String name, EmployeeStatus status) {
         User user = new User();
-        user.setKeycloakId("toolbox-talks-it-" + runTag + "-" + UUID.randomUUID());
+        user.setEmail("toolbox-talks-it-" + runTag + "-" + UUID.randomUUID());
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
 
         Employee employee = new Employee();
         employee.setOrganization(org);

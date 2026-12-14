@@ -15,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -23,7 +24,7 @@ public class TenantFilter extends OncePerRequestFilter {
 
     private static final String ORG_HEADER = "X-Organization-Id";
     private static final String ORG_MEMBER_PREFIX = "ORG_MEMBER_";
-    private static final String ORG_ADMIN_AUTHORITY = "organization:admin";
+    private static final Pattern ORGANIZATION_LIST = Pattern.compile("^/user(/web)?/\\d+/organizations$");
 
     @Value("${API.VERSION}")
     private String backendVersion;
@@ -57,18 +58,6 @@ public class TenantFilter extends OncePerRequestFilter {
             if (authentication == null || !authentication.isAuthenticated()) {
                 log.debug("[TenantFilter] No authentication, skipping");
                 TenantContext.declareUnscoped("Unauthenticated request to " + request.getRequestURI());
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            // Check if user is a global admin — bypass tenant context. This
-            // disables both the org filter and the fail-closed load listener for
-            // the whole request, so audit who did it and against what, at WARN,
-            // for accountability (the bypass is otherwise invisible).
-            if (hasAuthority(authentication, ORG_ADMIN_AUTHORITY)) {
-                log.warn("[TenantFilter] Tenant isolation bypassed for global admin '{}' on {} {}",
-                        authentication.getName(), request.getMethod(), request.getRequestURI());
-                TenantContext.setBypass(true);
                 filterChain.doFilter(request, response);
                 return;
             }
@@ -107,9 +96,15 @@ public class TenantFilter extends OncePerRequestFilter {
                     TenantContext.setCurrentOrgId(orgIds.getFirst());
                     log.debug("Tenant context inferred to organization {}", orgIds.getFirst());
                 } else if (orgIds.size() > 1) {
-                    sendError(response, HttpServletResponse.SC_BAD_REQUEST,
-                            "X-Organization-Id header required when user belongs to multiple organizations");
-                    return;
+                    String acrossReason = acrossMembershipsReason(request);
+                    if (acrossReason == null) {
+                        sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                                "X-Organization-Id header required when user belongs to multiple organizations");
+                        return;
+                    }
+                    TenantContext.declareUnscoped(acrossReason);
+                    log.debug("[TenantFilter] {} runs with no tenant for a caller in {} organizations: {}",
+                            request.getRequestURI(), orgIds.size(), acrossReason);
                 } else {
                     // No ORG_MEMBER_ authority at all. This is the state a user is in between
                     // signing up and joining or creating an organization, and the endpoints that
@@ -181,6 +176,33 @@ public class TenantFilter extends OncePerRequestFilter {
         }
         if (path.equals(apiRoot + "/user") || path.equals(apiRoot + "/user/web")) {
             return "The current-user lookup answers across every organization the caller belongs to";
+        }
+        return null;
+    }
+
+    /**
+     * The lookups a member of two or more organizations needs before choosing one, and why they may
+     * run without a tenant. Without a header such a caller cannot be scoped, and refusing these
+     * left no way to find out which organizations there are to choose from (#1112), or which roles
+     * the caller holds in each (ClickUp 14zdkkvzh16).
+     *
+     * <p>Only these exact paths, and only when the caller named no organization: with a header the
+     * request is scoped as usual, and every other path beneath {@code /user} still needs one. Both
+     * reads are keyed on the caller: the employee list on the caller's own user id, and the
+     * organization list guarded by {@code isSelfUser} or an admin check that needs a tenant and so
+     * refuses here.
+     *
+     * @return the reason to record, or null if the request must name an organization
+     */
+    private String acrossMembershipsReason(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String apiRoot = "/api/" + backendVersion;
+        if (path.equals(apiRoot + "/user/web/employees")) {
+            return "The caller's own employee records answer across every organization they belong to";
+        }
+        if (path.startsWith(apiRoot + "/user/")
+                && ORGANIZATION_LIST.matcher(path.substring(apiRoot.length())).matches()) {
+            return "The organization list is what a member of several organizations chooses from";
         }
         return null;
     }

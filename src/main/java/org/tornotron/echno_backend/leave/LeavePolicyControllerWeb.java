@@ -84,17 +84,6 @@ public class LeavePolicyControllerWeb {
         return ResponseEntity.status(HttpStatus.OK).body(policyService.getAllPolicies());
     }
 
-//    @GetMapping("/organization")
-//    @PreAuthorize("@orgSecurity.hasAnyOrgRoleForCurrentTenant('system-admin','hr-admin')")
-//    public ResponseEntity<List<LeavePolicyDto>> getPoliciesByOrganization(
-//            @RequestParam Long organizationId,
-//            @RequestParam(required = false, defaultValue = "false") Boolean includeInactive) {
-//        if (includeInactive) {
-//            return ResponseEntity.ok(policyService.getAllPoliciesByOrganization(organizationId));
-//        }
-//        return ResponseEntity.ok(policyService.getPoliciesByOrganization(organizationId));
-//    }
-
     @GetMapping("/employee")
     @PreAuthorize("@access.can('leave', 'read') and @leaveAccess.allowsFor('read', #employeeId)")
     @Operation(

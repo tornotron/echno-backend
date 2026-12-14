@@ -8,6 +8,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException.UnansweredCheckItem;
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
@@ -52,7 +53,7 @@ class ChecklistIncompleteResponseTest {
     void setUp() {
         InspectionControllerWeb controller = new InspectionControllerWeb(service,
                 mock(DefectAnnotationService.class), mock(InspectionEvidenceService.class),
-                mock(InspectionReportPdfService.class));
+                mock(InspectionReportPdfService.class), mock(InspectionReads.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new InspectionsExceptionHandler())
                 .build();

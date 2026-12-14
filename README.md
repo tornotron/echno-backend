@@ -34,7 +34,7 @@ observability.
 * **Authentication:** Spring Security resource server with JWT, backed by Keycloak (OpenID Connect)
 * **Build tool:** Gradle
 * **API documentation:** OpenAPI (springdoc), served through Swagger UI
-* **Object storage:** DigitalOcean Spaces (S3 compatible) for attachments
+* **Object storage:** S3-compatible store for attachments: MinIO on staging, and an S3 bucket per client on AWS in production
 * **Monitoring:** Prometheus, Grafana
 * **Logging:** Loki
 * **Containerization:** Docker

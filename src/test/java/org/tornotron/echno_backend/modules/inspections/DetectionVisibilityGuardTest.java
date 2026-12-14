@@ -37,6 +37,7 @@ import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.modules.inspections.dtos.ObservationListFilter;
 import org.tornotron.echno_backend.modules.inspections.events.InspectionEventService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.repositories.ObservationRepository;
 import org.tornotron.echno_backend.modules.inspections.service.DetectionVisibility;
 import org.tornotron.echno_backend.modules.inspections.service.ObservationBatchReviewService;
@@ -63,6 +64,9 @@ class DetectionVisibilityGuardTest {
 
     @MockitoBean(name = "access")
     private AccessGuard access;
+
+    @MockitoBean(name = "inspectionReads")
+    private InspectionReads reads;
 
     @MockitoBean
     private ObservationRepository observations;
@@ -92,6 +96,8 @@ class DetectionVisibilityGuardTest {
     @BeforeEach
     void anyCallerMayReadAndReview() {
         when(access.can(eq("inspections"), anyString())).thenReturn(true);
+        when(access.canOnAnyProject(eq("inspections"), anyString())).thenReturn(true);
+        when(reads.mayReadInspection(any())).thenReturn(true);
         when(observations.countDetectionScoped(ID)).thenReturn(1L);
     }
 

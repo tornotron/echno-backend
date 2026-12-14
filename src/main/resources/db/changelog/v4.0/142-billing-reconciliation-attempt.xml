@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="142-01-billing-reconciliation-attempt" author="aksaykanthan">
+        <addColumn tableName="subscription">
+            <column name="last_reconcile_attempt_at" type="TIMESTAMP"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="subscription" columnName="last_reconcile_attempt_at"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

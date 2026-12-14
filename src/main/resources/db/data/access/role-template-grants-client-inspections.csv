@@ -1,0 +1,3 @@
+id,template_id,permission_key,scope
+3c50c788-bb1e-5f7c-989c-d1d5d7a64e44,cddea2e1-c211-506a-aded-1f1660e0dc20,inspections:read,ASSIGNED_PROJECTS
+ee0ffde4-37a4-5a2a-85ef-80097c197b71,cddea2e1-c211-506a-aded-1f1660e0dc20,ncrs:read,ASSIGNED_PROJECTS

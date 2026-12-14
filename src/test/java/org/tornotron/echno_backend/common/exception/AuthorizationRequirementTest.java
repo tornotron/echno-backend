@@ -74,8 +74,7 @@ class AuthorizationRequirementTest {
 
         assertThat(described).isEqualTo(
                 "This action requires the 'organization:delete' permission and membership of this "
-                        + "organization. Your roles are read from the session you signed in with, so if "
-                        + "one was granted just now, sign out and back in to pick it up.");
+                        + "organization.");
         assertThat(described).doesNotContain(", or ");
     }
 
@@ -101,21 +100,73 @@ class AuthorizationRequirementTest {
     }
 
     @Test
-    void tellsTheCallerToSignInAgainWhenAnOrgRoleIsWhatIsMissing() {
-        // The case right after creating an organization: the role exists in Keycloak but the
-        // token in hand was minted before it, so the fix is a fresh sign-in, not a new grant.
+    void doesNotTellTheCallerToSignInAgain() {
+        // Membership and roles are read from Echno's tables on every request, so a grant made a
+        // moment ago already counts and a fresh sign-in changes nothing.
         String described = AuthorizationRequirement
                 .from("@orgSecurity.hasOrgRole(#id, 'system-admin')")
                 .describe();
 
-        assertThat(described).contains("sign out and back in");
+        assertThat(described).doesNotContain("sign out");
     }
 
     @Test
-    void doesNotOfferTheSignInHintForAPurelyGlobalPermission() {
-        String described = AuthorizationRequirement.from("hasAuthority('organization:admin')").describe();
+    void namesTheMatrixPermissionOfAnOrganizationWideGuard() {
+        // TaskController, the paged task list
+        AuthorizationRequirement requirement = AuthorizationRequirement.from("@access.can('tasks', 'read')");
 
-        assertThat(described).doesNotContain("sign out and back in");
+        assertThat(requirement.getPermissions()).containsExactly("tasks:read");
+        assertThat(requirement.getAuthorities()).isEmpty();
+        assertThat(requirement.describe()).isEqualTo("This action requires the 'tasks:read' permission.");
+    }
+
+    @Test
+    void saysAProjectGuardNeedsThePermissionOnThatProject() {
+        AuthorizationRequirement requirement =
+                AuthorizationRequirement.from("@access.canOn(#projectId, 'progress-bills', 'prepare')");
+
+        assertThat(requirement.getPermissions()).containsExactly("progress-bills:prepare");
+        assertThat(requirement.describe())
+                .isEqualTo("This action requires the 'progress-bills:prepare' permission on this project.");
+    }
+
+    @Test
+    void saysAnAnyProjectGuardNeedsThePermissionOnSomeProject() {
+        AuthorizationRequirement requirement =
+                AuthorizationRequirement.from("@access.canOnAnyProject('inspections', 'read')");
+
+        assertThat(requirement.describe()).isEqualTo(
+                "This action requires the 'inspections:read' permission on at least one project.");
+    }
+
+    @Test
+    void readsTheOrganizationGuardByItsTwoLiterals() {
+        AuthorizationRequirement requirement =
+                AuthorizationRequirement.from("@access.canIn(#organizationId, 'leave', 'edit')");
+
+        assertThat(requirement.getPermissions()).containsExactly("leave:edit");
+    }
+
+    @Test
+    void keepsAMatrixPermissionAndOwnRecordAsAlternatives() {
+        // A self clause beside a matrix permission is a second route, not part of the first.
+        AuthorizationRequirement requirement = AuthorizationRequirement.from(
+                "@access.can('leave', 'approve') or "
+                        + "(@access.can('leave', 'read') and @orgSecurity.isSelfInCurrentTenant(#employeeId))");
+
+        assertThat(requirement.getPermissions()).containsExactly("leave:approve", "leave:read");
+        assertThat(requirement.describe()).isEqualTo("This action requires the 'leave:approve' permission, "
+                + "or the 'leave:read' permission and that the record belongs to you.");
+    }
+
+    @Test
+    void namesNothingAboutTheRecordAskedFor() {
+        // The project id is an argument of the guard, never a literal, so it cannot reach the message.
+        String described = AuthorizationRequirement
+                .from("@access.canOn(#projectId, 'projects', 'read')")
+                .describe();
+
+        assertThat(described).doesNotContain("projectId").doesNotContain("#");
     }
 
     @Test

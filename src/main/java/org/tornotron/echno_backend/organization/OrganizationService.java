@@ -510,11 +510,11 @@ public class OrganizationService {
     public void batchUpdateOrganization(List<OrganizationPatchDto> updates) {
         // Organization is the tenant root, not a TenantScopedEntity, so neither the
         // org filter nor the fail-closed load listener guards it. Authorize each id
-        // here: the caller must be a member of that organization (or a platform
-        // admin), mirroring the single-organization DELETE endpoint. Without this a
+        // here: the caller must be a member of that organization, mirroring the
+        // single-organization DELETE endpoint. Without this a
         // member of one organization could patch another organization by id.
         updates.forEach(update -> {
-            if (!orgSecurity.isMemberOrAdmin(update.getId())) {
+            if (!orgSecurity.isMember(update.getId())) {
                 throw new org.tornotron.echno_backend.common.exception.TenantAccessDeniedException(
                         "Not permitted to update organization " + update.getId());
             }

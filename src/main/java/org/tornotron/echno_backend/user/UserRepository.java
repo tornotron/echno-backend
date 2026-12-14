@@ -86,8 +86,6 @@ public interface UserRepository extends JpaRepository<User,Long> {
      */
     Optional<User> findUserByName(@NotBlank(message = "name is required") @Size(min = 3,max = 50,message = "name must be between 3 and 50 characters") String name);
 
-    Optional<User> findUserByKeycloakId(String keycloakId);
-
     @Query("SELECT u FROM User u LEFT JOIN FETCH u.employees WHERE u.id = :id")
     Optional<User> findUserWithEmployeesById(@Param("id") Long id);
 
@@ -95,6 +93,8 @@ public interface UserRepository extends JpaRepository<User,Long> {
     Optional<User> findUserWithAttachmentsById(@Param("id") Long id);
 
     boolean existsUserByEmail(String email);
+
+    Optional<User> findUserByEmail(String email);
 
     /**
      * How many organizations the user is employed in, across the whole deployment.

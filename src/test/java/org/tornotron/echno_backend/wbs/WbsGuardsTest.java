@@ -57,7 +57,21 @@ class WbsGuardsTest {
 
         assertThat(guards.keySet()).containsExactlyInAnyOrderElementsOf(ACTION_BY_HANDLER.keySet());
         ACTION_BY_HANDLER.forEach((handler, action) -> assertThat(guards.get(handler)).as(handler)
-                .isEqualTo("@access.can('wbs', '" + action + "')"));
+                .isEqualTo(action.equals("read")
+                        ? "@access.canOn(#projectId, 'wbs', 'read')"
+                        : "@access.can('wbs', '" + action + "')"));
+    }
+
+    // A read asks about the project in its path, so a grant limited to some projects reaches only those;
+    // a write keeps the plain guard, which on this area counts only a grant across the organization.
+    @Test
+    void everyReadNamesTheProjectItsPathCarries() {
+        handlers().stream()
+                .filter(handler -> "read".equals(ACTION_BY_HANDLER.get(key(handler))))
+                .forEach(handler -> assertThat(Arrays.stream(handler.getParameters())
+                        .anyMatch(parameter -> parameter.getName().equals("projectId")
+                                && parameter.isAnnotationPresent(org.springframework.web.bind.annotation.PathVariable.class)))
+                        .as(key(handler)).isTrue());
     }
 
     static String key(Method handler) {

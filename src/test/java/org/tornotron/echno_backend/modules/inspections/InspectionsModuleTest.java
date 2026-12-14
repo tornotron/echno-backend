@@ -36,6 +36,7 @@ import org.tornotron.echno_backend.modules.inspections.compliance.job.Compliance
 import org.tornotron.echno_backend.modules.inspections.compliance.sweep.ComplianceRuleSweep;
 import org.tornotron.echno_backend.modules.inspections.compliance.web.ComplianceControllerWeb;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
@@ -219,7 +220,8 @@ class InspectionsModuleTest {
         when(subscriptionService.checkFeatureAccess(LIT_ORG, InspectionsModule.FEATURE_KEY)).thenReturn(access);
         when(subscriptionService.checkFeatureAccess(DARK_ORG, InspectionsModule.FEATURE_KEY)).thenReturn(access);
         InspectionControllerWeb target = new InspectionControllerWeb(service, mock(DefectAnnotationService.class),
-                mock(InspectionEvidenceService.class), mock(InspectionReportPdfService.class));
+                mock(InspectionEvidenceService.class), mock(InspectionReportPdfService.class),
+                mock(InspectionReads.class));
         AspectJProxyFactory factory = new AspectJProxyFactory(target);
         factory.setProxyTargetClass(true);
         factory.addAspect(new SubscriptionAspect(subscriptionService, mock(UserContextService.class),

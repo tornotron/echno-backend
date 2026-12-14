@@ -39,7 +39,6 @@ public class LeavePolicyController {
     }
 
     @PostMapping
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave-policies', 'create')")
     @Operation(
             summary = "Create a leave policy",
@@ -58,7 +57,6 @@ public class LeavePolicyController {
     }
 
     @GetMapping("/{policyId}")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave-policies', 'read')")
     @Operation(
             summary = "Get a leave policy by id",
@@ -126,7 +124,6 @@ public class LeavePolicyController {
     }
 
     @PatchMapping("/{policyId}")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave-policies', 'maintain')")
     @Operation(
             summary = "Partially update a leave policy",
@@ -147,7 +144,6 @@ public class LeavePolicyController {
     }
 
     @DeleteMapping("/{policyId}")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave-policies', 'maintain')")
     @Operation(
             summary = "Deactivate a leave policy",
@@ -165,7 +161,6 @@ public class LeavePolicyController {
     }
 
     @PostMapping("/{policyId}/activate")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave-policies', 'maintain')")
     @Operation(
             summary = "Reactivate a leave policy",

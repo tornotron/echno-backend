@@ -22,8 +22,8 @@ import java.util.List;
  * Builds the standard financial statements from posted ledger activity: trial balance,
  * profit and loss, and balance sheet.
  *
- * <p>Each report aggregates debits and credits from POSTED journal lines with native SQL. Because
- * native queries bypass the Hibernate {@code orgFilter}, every query scopes to the current
+ * <p>Reports include posted lines and subsequently reversed originals. Native SQL
+ * bypasses the Hibernate {@code orgFilter}, so every query scopes to the current
  * organization explicitly, and when there is no tenant context (a global admin) the org predicate is
  * dropped so all organizations are included. Net balances are folded into the debit or credit column
  * according to each account type's normal side. The trial balance and balance sheet also flag whether
@@ -58,7 +58,7 @@ public class ReportService {
                             FROM accounts a
                             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
                             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                                  AND je.status = 'POSTED'
+                                  AND je.status IN ('POSTED', 'REVERSED')
                                   AND je.entry_date <= :asOf
                 """
                 + jeOrgJoin(orgId)
@@ -144,7 +144,7 @@ public class ReportService {
                             FROM accounts a
                             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
                             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                                  AND je.status = 'POSTED'
+                                  AND je.status IN ('POSTED', 'REVERSED')
                                   AND je.entry_date BETWEEN :from AND :to
                 """
                 + jeOrgJoin(orgId)
@@ -211,9 +211,32 @@ public class ReportService {
      * Builds the balance sheet as of a date: asset, liability, and equity lines with their totals.
      *
      * <p>Assets are debit-normal (debits minus credits); liabilities and equity are credit-normal.
-     * The current financial year's net profit or loss (computed from the profit and loss statement,
-     * with the year starting 1 April) is added to equity as a retained-earnings line. Whether total
-     * assets equal liabilities plus equity is flagged and logged when it does not hold.
+     * POSTED and REVERSED entries both count, so a reversed entry and its reversal net to zero.
+     *
+     * <p>Income and expense accounts are read in the same query and contribute two equity lines,
+     * because the ledger has no year-end close that moves profit into an equity account:
+     * <ul>
+     *   <li><b>Unclosed prior earnings</b> (code RE-PRIOR): the net of income less expense dated
+     *       before the start of the current financial year (1 April). It appears only when non-zero.
+     *       If a closing entry has already moved that profit to an equity account, the closing
+     *       entry's own income and expense lines cancel it here, so it is not counted twice.</li>
+     *   <li><b>Retained Earnings (Current Period)</b> (code RE-CURR): the net of income less
+     *       expense dated from the start of the current financial year to {@code asOfDate}. This
+     *       is also returned as {@code retainedEarningsForPeriod}.</li>
+     * </ul>
+     * Because every income and expense balance lands in one of the two lines, total assets equal
+     * liabilities plus equity by construction whenever every posted entry balances.
+     *
+     * <p>Rounding rule for the displayed totals. Every account balance and section sum is kept at
+     * ledger precision (four places) and rounded half-up to two places once, when it is shown:
+     * {@code totalAssets}, {@code totalLiabilities} and {@code totalEquity} are each the
+     * ledger-precision sum of their section, rounded. {@code totalLiabilitiesAndEquity} is the sum
+     * of the two displayed totals, {@code totalLiabilities + totalEquity}, so the figures on the
+     * screen add up. {@code balanced} is decided at ledger precision, not on the displayed figures,
+     * so when sub-paisa amounts round in different directions the displayed total assets and
+     * displayed liabilities plus equity can differ by up to 0.01 while {@code balanced} is true.
+     * For example a liability of 0.005 and equity of 0.005 against assets of 0.01 show 0.01 + 0.01
+     * = 0.02 against total assets of 0.01, and the sheet is balanced.
      *
      * @param asOfDate Include posted entries dated on or before this date.
      * @return The balance sheet report with sections, totals, retained earnings, and a balanced flag.
@@ -225,16 +248,18 @@ public class ReportService {
         String sql = """
             SELECT a.code, a.name, a.type,
                    COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.debit ELSE 0 END), 0)  AS total_debit,
-                   COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.credit ELSE 0 END), 0) AS total_credit
+                   COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN l.credit ELSE 0 END), 0) AS total_credit,
+                   COALESCE(SUM(CASE WHEN je.entry_date >= :fyStart
+                                     THEN l.credit - l.debit ELSE 0 END), 0) AS current_net
             FROM accounts a
             LEFT JOIN journal_entry_lines l ON l.account_id = a.id
             LEFT JOIN journal_entries je    ON je.id = l.journal_entry_id
-                  AND je.status = 'POSTED'
+                  AND je.status IN ('POSTED', 'REVERSED')
                   AND je.entry_date <= :asOf
             """
                 + jeOrgJoin(orgId)
                 + """
-            WHERE a.type IN ('ASSET', 'LIABILITY', 'EQUITY')
+            WHERE a.type IN ('ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE')
             """
                 + acctOrgAnd(orgId)
                 + """
@@ -242,7 +267,9 @@ public class ReportService {
             ORDER BY a.code
             """;
 
-        var query = em.createNativeQuery(sql).setParameter("asOf", asOfDate);
+        LocalDate fyStart = currentFyStart(asOfDate);
+        var query = em.createNativeQuery(sql).setParameter("asOf", asOfDate)
+                .setParameter("fyStart", fyStart);
         if (orgId != null) query.setParameter("orgId", orgId);
 
         @SuppressWarnings("unchecked")
@@ -254,6 +281,8 @@ public class ReportService {
         BigDecimal totalAssets = BigDecimal.ZERO;
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         BigDecimal totalEquity = BigDecimal.ZERO;
+        BigDecimal unclosed = BigDecimal.ZERO;
+        BigDecimal currentEarnings = BigDecimal.ZERO;
 
         for (Object[] r : raw) {
             String code = (String) r[0];
@@ -287,16 +316,24 @@ public class ReportService {
                         totalEquity = totalEquity.add(balance);
                     }
                 }
-                default -> { /* ignore */ }
+                // Closing entries already transferred to equity cancel their own income/expense balances.
+                case INCOME, EXPENSE -> {
+                    BigDecimal current = toBig(r[5]);
+                    currentEarnings = currentEarnings.add(current);
+                    unclosed = unclosed.add(tc).subtract(td).subtract(current);
+                }
             }
         }
 
-        // Net profit/loss for the period flows into retained earnings
-        // For MVP we treat "the period" as everything up to asOfDate within the current FY
-        LocalDate fyStart = currentFyStart(asOfDate);
-        ProfitAndLossReport pnl = profitAndLoss(fyStart, asOfDate);
-        BigDecimal retained = pnl.netProfit();
-        totalEquity = totalEquity.add(retained);
+        if (unclosed.signum() != 0) {
+            totalEquity = totalEquity.add(unclosed);
+            equity.add(new BalanceSheetReport.AccountLine(
+                    "RE-PRIOR", "Unclosed prior earnings", MoneyUtils.forDisplay(unclosed)));
+        }
+
+        // Keep ledger precision until both periods have contributed to equity.
+        totalEquity = totalEquity.add(currentEarnings);
+        BigDecimal retained = MoneyUtils.forDisplay(currentEarnings);
         if (retained.signum() != 0) {
             equity.add(new BalanceSheetReport.AccountLine(
                     "RE-CURR", "Retained Earnings (Current Period)", retained));
@@ -305,12 +342,14 @@ public class ReportService {
         BigDecimal totalAssetsDisplay = MoneyUtils.forDisplay(totalAssets);
         BigDecimal totalLiabDisplay   = MoneyUtils.forDisplay(totalLiabilities);
         BigDecimal totalEquityDisplay = MoneyUtils.forDisplay(totalEquity);
+        // Foot the displayed figures: the bottom line is what the two displayed totals add up to.
+        // The balance check stays at ledger precision; see the rounding rule in the Javadoc.
         BigDecimal totalLE = totalLiabDisplay.add(totalEquityDisplay);
-        boolean balanced = totalAssetsDisplay.compareTo(totalLE) == 0;
+        boolean balanced = totalAssets.compareTo(totalLiabilities.add(totalEquity)) == 0;
 
         if (!balanced) {
             log.error("BALANCE SHEET DOES NOT BALANCE as of {}: assets={} liab+equity={}",
-                    asOfDate, totalAssetsDisplay, totalLE);
+                    asOfDate, totalAssets, totalLiabilities.add(totalEquity));
         }
 
         return new BalanceSheetReport(

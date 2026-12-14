@@ -61,7 +61,7 @@ public class ReinspectionControllerWeb {
     }
 
     @GetMapping("/api/v1/ncrs/web/{ncrId}/reinspections")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#ncrId)")
     @Operation(summary = "List the reinspection attempts on an NCR", description = "In attempt order.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The attempts, oldest first"),
@@ -92,7 +92,7 @@ public class ReinspectionControllerWeb {
     }
 
     @GetMapping("/api/v1/inspections/web/reinspections/{id}")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadReinspection(#id)")
     @Operation(summary = "Get a reinspection by id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reinspection found"),

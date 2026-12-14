@@ -28,13 +28,9 @@ import java.util.Optional;
  *    - Checks if user has a specific role within this org (ORG_{id}_ROLE_{role} authority)
  *    - Source: user is in Keycloak subgroup "org-{id}/system-admin"
  *
- * 3. GLOBAL PERMISSIONS: still checked via hasAuthority() directly in @PreAuthorize
- *    - e.g., hasAuthority('organization:admin') for global admins
- *
- * Example @PreAuthorize combining all three:
- *   @PreAuthorize("@orgSecurity.hasOrgRole(#id, 'system-admin') or
- *                  (hasAuthority('organization:delete') and @orgSecurity.isMember(#id)) or
- *                  hasAuthority('organization:admin')")
+ * There is no third, global level any more: the {@code resource:scope} permissions Keycloak put in
+ * the token's {@code authorization} claim are no longer read (build plan step 32), and what a person
+ * may do is the access matrix's to answer through {@code @access}.
  */
 @Service("orgSecurity")
 @Slf4j
@@ -65,22 +61,6 @@ public class OrganizationSecurityService {
                 .anyMatch(a -> a.getAuthority().equals(requiredAuthority));
         log.debug("Organization membership check for org {}: {}", organizationId, result);
         return result;
-    }
-
-    /**
-     * Checks if the user is a member of the organization OR has organization:admin authority.
-     *
-     * Usage in @PreAuthorize: @orgSecurity.isMemberOrAdmin(#orgId)
-     */
-    public boolean isMemberOrAdmin(Long organizationId) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return false;
-        }
-        String memberAuthority = "ORG_MEMBER_" + organizationId;
-        return auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals(memberAuthority)
-                        || a.getAuthority().equals("organization:admin"));
     }
 
     /**

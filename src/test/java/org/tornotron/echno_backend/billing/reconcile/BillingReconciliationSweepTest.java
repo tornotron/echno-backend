@@ -116,6 +116,7 @@ class BillingReconciliationSweepTest {
 
         assertThat(summary.reconciled()).isEqualTo(1);
         assertThat(summary.failed()).isEqualTo(1);
+        verify(subscriptions).recordAttempts(eq("RAZORPAY"), eq(List.of(1L, 2L)), any());
         verify(reconciliation).reconcile("sub_b");
     }
 

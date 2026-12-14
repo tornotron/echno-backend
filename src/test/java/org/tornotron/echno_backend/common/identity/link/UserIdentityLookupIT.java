@@ -56,16 +56,15 @@ class UserIdentityLookupIT extends AbstractIntegrationTest {
     @Autowired
     private OrganizationIdentityRepository organizations;
 
-    private User user(String keycloakId) {
+    private User user() {
         User user = new User();
         user.setName("Person");
-        user.setKeycloakId(keycloakId);
         return em.persistAndFlush(user);
     }
 
     @Test
-    void aLinkedAccountResolvesWithNoOldColumnAtAll() {
-        User person = user(null);
+    void aLinkedAccountResolves() {
+        User person = user();
         new IdentityLinks(users, organizations, keycloak).linkUser(new ExternalUserId("linked-subject"), person.getId());
 
         UserIdentityLookup lookup = new UserIdentityLookup(jdbc, keycloak);
@@ -75,29 +74,19 @@ class UserIdentityLookupIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void underKeycloakAUserTheBackfillMissedStillResolves() {
-        User person = user("only-in-the-old-column");
+    void aUserWithNoLinkHasNoAccountUnderAnyProvider() {
+        // users_table.keycloak_id is no longer read, Keycloak included: user_identity is the record.
+        User person = user();
 
-        UserIdentityLookup lookup = new UserIdentityLookup(jdbc, keycloak);
-
-        assertThat(lookup.userId("only-in-the-old-column")).contains(person.getId());
-        assertThat(lookup.accountOf(person)).contains(new ExternalUserId("only-in-the-old-column"));
-    }
-
-    @Test
-    void anotherProviderNeverLooksInTheOldColumn() {
-        User person = user("only-in-the-old-column-2");
-
-        UserIdentityLookup lookup = new UserIdentityLookup(jdbc, OTHER_PROVIDER);
-
-        assertThat(lookup.userId("only-in-the-old-column-2")).isEmpty();
-        assertThat(lookup.accountOf(person)).isEmpty();
+        assertThat(new UserIdentityLookup(jdbc, keycloak).accountOf(person)).isEmpty();
+        assertThat(new UserIdentityLookup(jdbc, OTHER_PROVIDER).accountOf(person)).isEmpty();
+        assertThat(new UserIdentityLookup(jdbc, keycloak).userId("never-linked")).isEmpty();
     }
 
     @Test
     void theSameSubjectUnderTwoIssuersIsTwoAccounts() {
-        User first = user(null);
-        User second = user(null);
+        User first = user();
+        User second = user();
         new IdentityLinks(users, organizations, keycloak).linkUser(new ExternalUserId("shared-subject"), first.getId());
         new IdentityLinks(users, organizations, OTHER_PROVIDER).linkUser(new ExternalUserId("shared-subject"), second.getId());
 
@@ -107,7 +96,7 @@ class UserIdentityLookupIT extends AbstractIntegrationTest {
 
     @Test
     void writingALinkAgainChangesNothing() {
-        User person = user(null);
+        User person = user();
         IdentityLinks links = new IdentityLinks(users, organizations, keycloak);
 
         links.linkUser(new ExternalUserId("repeat-subject"), person.getId());
