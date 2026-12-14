@@ -59,7 +59,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-detections.csv",
             "db/data/access/role-template-grants-starting-roles.csv",
             "db/data/access/role-template-grants-procurement-indents.csv",
-            "db/data/access/role-template-grants-assistant.csv");
+            "db/data/access/role-template-grants-assistant.csv",
+            "db/data/access/role-template-grants-client-schedule-progress.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -186,8 +187,8 @@ class AccessRoleTemplateSeedTest {
     /**
      * The access table the product owner approved on 7 Dec 2026 for the four roles with no old
      * counterpart, as grants on top of the baseline (access-031), plus the procurement manager's indent
-     * read (access-032). Each key is held with scope all, except the client or owner's project read,
-     * which reaches only the projects they are on.
+     * read (access-032) and the client or owner's schedule and progress reads (access-034). Each key is
+     * held with scope all, except the client or owner's reads, which reach only the projects they are on.
      */
     private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
             "management-director", allOf("projects:create", "projects:edit",
@@ -210,7 +211,8 @@ class AccessRoleTemplateSeedTest {
                     "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",
                     "finance:delete", "finance:approve", "finance:configure",
                     "payables:read", "payables:create", "payables:edit", "documents:read-reports"),
-            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS"));
+            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
+                    "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();

@@ -194,6 +194,10 @@ public class AccessAdminWriter {
                 throw new InvalidRequestException("'" + grant.permission().area() + "' does not filter its records "
                         + "by scope, so a grant on it covers all records; give " + grant.key() + " with ALL");
             }
+            if (!scopeAware.admitsScope(grant.permission().area(), grant.scope())) {
+                throw new InvalidRequestException("'" + grant.permission().area() + "' tells its records apart only "
+                        + "by project, so give " + grant.key() + " with ALL or ASSIGNED_PROJECTS");
+            }
             if (asked.contains(grant) && !enforced.isEnforced(grant.permission())) {
                 throw new InvalidRequestException("'" + grant.key() + "' is not yet controlled here: no endpoint "
                         + "checks it, so granting it would do nothing");

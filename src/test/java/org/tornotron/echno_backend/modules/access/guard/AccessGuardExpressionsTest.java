@@ -38,6 +38,24 @@ class AccessGuardExpressionsTest {
     }
 
     @Test
+    void readsTheLiteralsOfTheProjectGuards() {
+        AccessGuardExpressions.Parsed parsed = AccessGuardExpressions.parse(
+                "@access.canOn(#projectId, 'wbs', 'read') or @access.canOnAnyProject('progress', 'read')");
+
+        assertThat(parsed.permissions()).containsExactlyInAnyOrder(
+                AccessPermission.of("wbs:read"), AccessPermission.of("progress:read"));
+        assertThat(parsed.malformed()).isEmpty();
+    }
+
+    @Test
+    void aProjectGuardWithoutItsProjectOrWithABadKeyIsMalformed() {
+        assertThat(AccessGuardExpressions.parse("@access.canOn('wbs', 'read')").malformed()).hasSize(1);
+        assertThat(AccessGuardExpressions.parse("@access.canOn(#projectId, 'Wbs', 'read')").malformed()).hasSize(1);
+        assertThat(AccessGuardExpressions.parse("@access.canOnAnyProject(#projectId, 'wbs', 'read')").malformed())
+                .hasSize(1);
+    }
+
+    @Test
     void aCanInWithoutItsOrganizationOrWithABadKeyIsMalformed() {
         assertThat(AccessGuardExpressions.parse("@access.canIn('org-admin', 'delete')").malformed()).hasSize(1);
         assertThat(AccessGuardExpressions.parse("@access.canIn(#id, 'Org', 'delete')").malformed()).hasSize(1);

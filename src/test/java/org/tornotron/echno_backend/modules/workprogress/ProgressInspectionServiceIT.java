@@ -2,15 +2,22 @@ package org.tornotron.echno_backend.modules.workprogress;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
 import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapperImpl;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
@@ -50,6 +57,15 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Autowired
     private ProgressInspectionService service;
+
+    // The reader's progress:read: every project unless a test narrows it.
+    @MockitoBean
+    private CallerAccess access;
+
+    @BeforeEach
+    void readsEveryProject() {
+        when(access.projectsReached("progress", "read")).thenReturn(ProjectReach.all());
+    }
 
     @Test
     void aPartlyDoneRecordUpdatesTheActivityAndRollsUpWithoutTouchingThePlan() {
@@ -162,6 +178,27 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
         assertThatThrownBy(() -> service.record(new RecordProgressInspectionRequest(leaf, TODAY.minusDays(1),
                 ProgressOutcome.PARTIAL, BigDecimal.valueOf(20), null, null, null, null, null, null, null)))
                 .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void aReaderLimitedToOneProjectSeesOnlyThatProjectsRecords() {
+        UUID mine = record(activity(projectAId, "1", null, SEP_1, SEP_30).getId(),
+                ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null).id();
+        UUID other = record(activity(projectA2Id, "1", null, SEP_1, SEP_30).getId(),
+                ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null).id();
+        when(access.projectsReached("progress", "read")).thenReturn(new ProjectReach(false, Set.of(projectAId)));
+
+        Page<ProgressInspectionDto> everything = service.list(null, null, 0, 10);
+        assertThat(everything.getContent()).extracting(ProgressInspectionDto::id).containsExactly(mine);
+        assertThat(everything.getTotalElements()).as("the total counts only what the reader reaches").isEqualTo(1);
+        assertThat(service.list(projectA2Id, null, 0, 10).getContent()).isEmpty();
+        assertThat(service.get(mine).id()).isEqualTo(mine);
+        assertThatThrownBy(() -> service.get(other)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.listEvidence(other)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(access.projectsReached("progress", "read")).thenReturn(ProjectReach.none());
+        assertThat(service.list(null, null, 0, 10).getTotalElements()).isZero();
+        assertThatThrownBy(() -> service.get(mine)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

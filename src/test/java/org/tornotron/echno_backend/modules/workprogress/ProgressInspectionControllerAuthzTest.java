@@ -68,6 +68,7 @@ class ProgressInspectionControllerAuthzTest {
         for (String permission : permissions) {
             String[] parts = permission.split(":");
             when(access.can(parts[0], parts[1])).thenReturn(true);
+            when(access.canOnAnyProject(parts[0], parts[1])).thenReturn(true);
         }
     }
 

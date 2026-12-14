@@ -25,6 +25,8 @@ import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.workprogress.domain.DelayReason;
 import org.tornotron.echno_backend.modules.workprogress.domain.ProgressInspection;
 import org.tornotron.echno_backend.modules.workprogress.domain.ProgressInspectionEvidence;
@@ -58,6 +60,7 @@ import org.tornotron.echno_backend.wbs.enums.WbsStatus;
 public class ProgressInspectionService {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final String READ = "read";
 
     private final ProgressInspectionRepository inspections;
     private final WbsElementRepository elements;
@@ -68,6 +71,7 @@ public class ProgressInspectionService {
     private final AttachmentMapper attachmentMapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final UserContextService userContextService;
+    private final CallerAccess access;
     private final Clock clock;
 
     public ProgressInspectionService(ProgressInspectionRepository inspections,
@@ -79,6 +83,7 @@ public class ProgressInspectionService {
                                      AttachmentMapper attachmentMapper,
                                      TenantEntityHelper tenantEntityHelper,
                                      UserContextService userContextService,
+                                     CallerAccess access,
                                      @WorkProgressClock Clock clock) {
         this.inspections = inspections;
         this.elements = elements;
@@ -89,6 +94,7 @@ public class ProgressInspectionService {
         this.attachmentMapper = attachmentMapper;
         this.tenantEntityHelper = tenantEntityHelper;
         this.userContextService = userContextService;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -186,16 +192,23 @@ public class ProgressInspectionService {
         return toDtos(List.of(saved)).get(0);
     }
 
+    /**
+     * The inspections the caller may read, narrowed in the query to the projects their progress:read
+     * reaches, so paging and the total count only those.
+     */
     @Transactional(readOnly = true)
     public Page<ProgressInspectionDto> list(Long projectId, Long wbsElementId, int page, int size) {
         Long orgId = tenantEntityHelper.resolveCurrentOrganization().getId();
-        Page<ProgressInspection> rows = inspections.findPage(orgId, projectId, wbsElementId, PageRequest.of(page, size));
+        ProjectReach reach = access.projectsReached(ProgressAccess.AREA, READ);
+        Page<ProgressInspection> rows = inspections.findPage(orgId, reach, projectId, wbsElementId,
+                PageRequest.of(page, size));
         return new PageImpl<>(toDtos(rows.getContent()), rows.getPageable(), rows.getTotalElements());
     }
 
+    /** One inspection; one on a project the caller's progress:read does not reach reads as missing. */
     @Transactional(readOnly = true)
     public ProgressInspectionDto get(UUID id) {
-        return toDtos(List.of(require(id))).get(0);
+        return toDtos(List.of(requireReadable(id))).get(0);
     }
 
     // Evidence rides on the platform's attachment store through the direct-to-storage path:
@@ -205,7 +218,7 @@ public class ProgressInspectionService {
 
     @Transactional(readOnly = true)
     public List<AttachmentDto> listEvidence(UUID id) {
-        require(id);
+        requireReadable(id);
         return attachmentService.getAttachments(ProgressInspectionEvidence.ENTITY_TYPE, id);
     }
 
@@ -239,6 +252,15 @@ public class ProgressInspectionService {
         Long orgId = tenantEntityHelper.resolveCurrentOrganization().getId();
         return inspections.findScoped(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Progress inspection not found: " + id));
+    }
+
+    // Missing rather than forbidden, so a caller limited to some projects learns nothing of the others.
+    private ProgressInspection requireReadable(UUID id) {
+        ProgressInspection record = require(id);
+        if (!access.projectsReached(ProgressAccess.AREA, READ).admits(record.getProjectId())) {
+            throw new ResourceNotFoundException("Progress inspection not found: " + id);
+        }
+        return record;
     }
 
     private static BigDecimal requirePercent(ProgressOutcome outcome, BigDecimal given, boolean milestone,

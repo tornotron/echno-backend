@@ -243,6 +243,22 @@ public class WbsElementService {
     }
 
     /**
+     * Retrieves one element of a project. An element of another project reads as missing, so a
+     * caller allowed to read one project's schedule cannot reach another's by naming its element
+     * under the project they may read.
+     *
+     * @param projectId The project the path names.
+     * @param elementId The ID of the element to retrieve.
+     * @return The WBS element DTO, including its children.
+     * @throws ResourceNotFoundException if the element is not on that project of the organization.
+     */
+    @Transactional(readOnly = true)
+    public WbsElementDto getWbsElementById(Long projectId, Long elementId) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        return withDelay(wbsElementMapper.toTreeDto(requireInProject(elementId, projectId, orgId)));
+    }
+
+    /**
      * Applies a partial update to a WBS element, changing only the fields present in the DTO.
      *
      * <p>Progress is a special case: it may be set only on a leaf element, and setting it
