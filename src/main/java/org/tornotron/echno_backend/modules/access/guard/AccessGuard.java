@@ -48,11 +48,16 @@ public class AccessGuard implements CallerAccess {
 
     /**
      * The registered areas are looked up when first asked, since the areas' own access classes depend
-     * on beans this one is asked from.
+     * on beans this one is asked from. The registry is a component of this module and present in
+     * every application context; a test slice that imports this guard alone has none, and there no
+     * area is told apart by project.
      */
     @Autowired
     public AccessGuard(CurrentAccessSubject current, AccessService access, ObjectProvider<ScopeAwareAreas> areas) {
-        this(current, access, area -> areas.getObject().isByProject(area));
+        this(current, access, area -> {
+            ScopeAwareAreas registered = areas.getIfAvailable();
+            return registered != null && registered.isByProject(area);
+        });
     }
 
     /** With the areas told apart by project named directly. */
