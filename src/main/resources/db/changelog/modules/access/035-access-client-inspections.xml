@@ -12,7 +12,7 @@
         project (InspectionAreas): an inspection, its annotations, evidence, PDF and timeline, a
         report, its PDF, timeline and reinspections, and both lists ask about the record's project. A
         plain guard on them counts only a grant held across the organization on all records, so the
-        observation, punch-list and event-search reads stay staff only.
+        observation reads, the NCR punch-list PDF and the event search stay staff only.
 
         The checklist templates (inspection-checklists:read) stay off: they are the organization's
         catalogue, sit on no project, and an inspection already carries its own check points.
