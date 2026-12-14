@@ -2,6 +2,8 @@
 -- echno.leave.repair-current-year-accruals. Review negative deltas with Anand.
 -- Compares the same monthly rebuild with repair OFF and ON. No carry, requests
 -- or adjustments change between the two runs. Amounts are days, after quota.
+-- Repair recomputes every closed month using the current rate and surviving attendance.
+-- Round the correction per month before summing, just as the ledger does.
 WITH months AS (
     SELECT b.id, b.employee_id, b.year, m,
            make_date(b.year::int, m::int, 1) AS first_day,
@@ -16,7 +18,7 @@ WITH months AS (
       AND (e.joining_date IS NULL OR extract(year FROM e.joining_date) <> b.year
            OR m >= extract(month FROM e.joining_date))
 ), ledger AS (
-    SELECT x.*, sum(t.days::decimal) AS posted, max(t.created_at) AS posted_at
+    SELECT x.*, sum(t.days::decimal) AS posted
     FROM months x LEFT JOIN leave_transaction t ON t.leave_balance_id = x.id
         AND t.reference_month = x.m AND t.reference_year = x.year AND t.transaction_type = 'ACCRUAL'
     GROUP BY x.id, x.employee_id, x.year, x.m, x.first_day, x.quota, x.rate
@@ -28,19 +30,18 @@ WITH months AS (
     GROUP BY first_day
 ), credits AS (
     SELECT l.id, l.quota, l.posted,
-           l.m < extract(month FROM current_date) AND
-           (l.posted_at < l.first_day + interval '1 month'
-            OR max(greatest(a.created_at, a.updated_at)) > l.posted_at) AS repair,
+           l.m < extract(month FROM current_date) AND l.posted IS NOT NULL AS repair,
            l.rate * CASE WHEN count(*) FILTER (WHERE a.status <> 'ABSENT') = 0 THEN 1
                ELSE sum(CASE WHEN a.status IN ('PRESENT','LATE') THEN 1
                              WHEN a.status = 'HALF_DAY' THEN 0.5 ELSE 0 END) / w.weekdays END AS expected
     FROM ledger l JOIN working_days w ON w.first_day = l.first_day
     LEFT JOIN attendance a ON a.employee_id = l.employee_id
         AND a.attendance_date >= l.first_day AND a.attendance_date < l.first_day + interval '1 month'
-    GROUP BY l.id, l.quota, l.posted, l.m, l.posted_at, l.first_day, l.rate, w.weekdays
+    GROUP BY l.id, l.quota, l.posted, l.m, l.first_day, l.rate, w.weekdays
 ), totals AS (
     SELECT id, round(least(quota, sum(coalesce(posted, expected))), 2) AS repair_off,
-           round(least(quota, sum(CASE WHEN repair THEN expected ELSE coalesce(posted, expected) END)), 2) AS repair_on
+           round(least(quota, sum(CASE WHEN repair THEN posted + round(expected - posted, 2)
+                                       ELSE coalesce(posted, expected) END)), 2) AS repair_on
     FROM credits GROUP BY id, quota
 )
 SELECT id AS balance_id, repair_off, repair_on, repair_on - repair_off AS delta_days,

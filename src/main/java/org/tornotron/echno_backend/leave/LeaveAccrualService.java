@@ -75,7 +75,7 @@ public class LeaveAccrualService {
     }
 
     /** Close only the immediately preceding monthly balance, already locked by the caller.
-     * A calculation timestamp after December is the completion marker. Existing monthly
+     * The calculation start date determines which months were closed. Existing monthly
      * credits remain authoritative because repair never applies to a closed year.
      */
     void closePreviousYear(LeaveBalance previous) {
@@ -111,7 +111,9 @@ public class LeaveAccrualService {
         LeavePolicy policy = balance.getLeavePolicy();
         Integer year = balance.getYear();
 
-        LocalDate now = today();
+        // A December estimate that finishes in January must still be marked as a December read.
+        LocalDateTime startedAt = LocalDateTime.now(clock);
+        LocalDate now = startedAt.toLocalDate();
         // The last month this calculation covers. A future year covers none: a preview must not
         // stamp month 12, or every read once that year arrives would take the row as up to date
         // and skip its accrual for the whole year.
@@ -154,7 +156,7 @@ public class LeaveAccrualService {
         balance.setUsed(LeaveDays.round(LeaveDays.round(usedDays) + adjustmentDebits));
         balance.setPending(LeaveDays.round(pendingDays));
         balance.setLastCalculationMonth(currentMonth);
-        balance.setLastCalculatedAt(LocalDateTime.now(clock));
+        balance.setLastCalculatedAt(startedAt);
 
         balanceRepository.save(balance);
     }
@@ -169,20 +171,18 @@ public class LeaveAccrualService {
      * whatever the first read of the month saw: a read on the 2nd locked in a sliver, and a read
      * before any attendance locked in full credit.
      *
-     * <p>A closed month is posted once. Only when current-year repair is enabled, rows written while it
-     * was still in progress (by the earlier behaviour) are reconciled rather than trusted: the
-     * difference between the final figure and their sum is posted as one more ACCRUAL row dated
-     * after the close, which both corrects the credit and marks the month final. A month that has
-     * a row written after its close is revisited only for newer attendance records.
+     * <p>Posted credits stand unless current-year repair is enabled. Repair recomputes each
+     * closed month from the current policy and remaining attendance because deleting a record
+     * leaves no update timestamp. Only the rounded difference is posted.
      */
     private double monthlyAccrual(LeaveBalance balance, Employee employee, LeavePolicy policy,
                                   Integer year, int month, LocalDate today) {
         LocalDate monthEnd = YearMonth.of(year, month).atEndOfMonth();
         if (!hasAccrualTransaction(balance.getId(), month, year)) {
             if (!monthEnd.isBefore(today)) {
-                return calculateMonthlyAccrual(employee, policy, year, month);
+                return calculateMonthlyAccrual(employee, policy, year, month, today);
             }
-            double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month);
+            double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month, today);
             if (monthlyAccrual > 0) {
                 createAccrualTransaction(balance, monthlyAccrual, year, month, null);
             }
@@ -191,34 +191,18 @@ public class LeaveAccrualService {
         List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
                 balance.getId(), TransactionType.ACCRUAL, month, year);
         double posted = rows.stream().mapToDouble(LeaveTransaction::getDays).sum();
-        if (!repairCurrentYear || year != today.getYear() || !monthEnd.isBefore(today)
-                || !requiresCorrection(rows, monthEnd, employee.getId())) {
+        if (!repairCurrentYear || year != today.getYear() || !monthEnd.isBefore(today)) {
             return posted;
         }
-        double expected = calculateMonthlyAccrual(employee, policy, year, month);
+        double expected = calculateMonthlyAccrual(employee, policy, year, month, today);
         double difference = LeaveDays.round(expected - posted);
         if (difference != 0.0) {
             createAccrualTransaction(balance, difference, year, month,
                     "Accrual for " + YearMonth.of(year, month)
                             + " reconciled with its final attendance after the month closed");
         }
-        return expected;
-    }
-
-    /** Preserve finalized credits unless attendance was recorded or updated after posting. */
-    private boolean requiresCorrection(List<LeaveTransaction> rows, LocalDate monthEnd, Long employeeId) {
-        LocalDateTime posted = rows.stream().map(LeaveTransaction::getCreatedAt)
-                .filter(java.util.Objects::nonNull).max(LocalDateTime::compareTo).orElse(null);
-        if (posted == null) {
-            return false;
-        }
-        if (!posted.toLocalDate().isAfter(monthEnd)) {
-            return true;
-        }
-        return attendanceRepository.findByEmployeeIdAndAttendanceDateBetween(
-                        employeeId, monthEnd.withDayOfMonth(1), monthEnd).stream()
-                .anyMatch(record -> (record.getUpdatedAt() != null && record.getUpdatedAt().isAfter(posted))
-                        || (record.getCreatedAt() != null && record.getCreatedAt().isAfter(posted)));
+        // Subsequent reads sum the ledger, including the rounded correction.
+        return posted + difference;
     }
 
     /**
@@ -314,7 +298,8 @@ public class LeaveAccrualService {
         return 1;
     }
 
-    private double calculateMonthlyAccrual(Employee employee, LeavePolicy policy, Integer year, Integer month) {
+    private double calculateMonthlyAccrual(Employee employee, LeavePolicy policy, Integer year, Integer month,
+                                           LocalDate today) {
         // Calculate the default monthly accrual
         double defaultMonthlyAccrual;
         if (policy.getAccrualRatePerMonth() != null && policy.getAccrualRatePerMonth() > 0) {
@@ -329,7 +314,6 @@ public class LeaveAccrualService {
         // For past months or if attendance tracking isn't being used, return full accrual
         LocalDate monthStart = LocalDate.of(year, month, 1);
         LocalDate monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth());
-        LocalDate today = today();
 
         // If the month hasn't started yet, no accrual
         if (monthStart.isAfter(today)) {
@@ -377,8 +361,12 @@ public class LeaveAccrualService {
             double attendanceRatio = effectiveDays / totalWorkingDays;
             return defaultMonthlyAccrual * attendanceRatio;
 
-        } catch (Exception e) {
-            // On any error, default to full accrual
+        } catch (RuntimeException e) {
+            // A failed attendance query is not evidence that attendance was deleted.
+            if (repairCurrentYear && year == today.getYear() && monthEnd.isBefore(today)) {
+                throw e;
+            }
+            // Preserve the existing fallback outside repair.
             return defaultMonthlyAccrual;
         }
     }
