@@ -100,6 +100,54 @@ class QuestionInterpreterTest {
     }
 
     @Test
+    void theFakeReadsTodayAndYesterdayFromThePromptClockNotTheWallClock() {
+        var todayReading = interpreter.interpret("Who was on site at Tower B today?", null).interpretation();
+        var yesterdayReading = interpreter.interpret("Who was on site at Tower B yesterday?", null).interpretation();
+
+        assertThat(todayReading.from()).isEqualTo(LocalDate.of(2026, 10, 7));
+        assertThat(todayReading.to()).isEqualTo(LocalDate.of(2026, 10, 7));
+        assertThat(yesterdayReading.from()).isEqualTo(LocalDate.of(2026, 10, 6));
+        assertThat(yesterdayReading.to()).isEqualTo(LocalDate.of(2026, 10, 6));
+    }
+
+    @Test
+    void concatenatedJsonObjectsAreRejectedAsNotUnderstood() {
+        fake.whenInterpreting("q", "{\"subjects\":[\"ATTENDANCE\"]}{\"subjects\":[\"TASK\"]}");
+
+        var reading = interpreter.interpret("q", null).interpretation();
+
+        assertThat(reading.subjects()).isEmpty();
+        assertThat(reading.ambiguous()).containsExactly(QuestionInterpreter.NOT_UNDERSTOOD);
+    }
+
+    @Test
+    void nonObjectOrIncompletePeriodTriggersClarificationInsteadOfDefault() {
+        fake.whenInterpreting("str", "{\"subjects\":[\"ATTENDANCE\"],\"projectRef\":\"Tower B\",\"period\":\"last week\"}");
+        fake.whenInterpreting("empty", "{\"subjects\":[\"ATTENDANCE\"],\"projectRef\":\"Tower B\",\"period\":{}}");
+        fake.whenInterpreting("half", "{\"subjects\":[\"ATTENDANCE\"],\"projectRef\":\"Tower B\",\"period\":{\"from\":\"2026-10-01\"}}");
+
+        for (String q : List.of("str", "empty", "half")) {
+            var reading = interpreter.interpret(q, null).interpretation();
+            assertThat(reading.hasPeriod()).isFalse();
+            assertThat(reading.ambiguous()).singleElement().asString().contains("valid range");
+        }
+    }
+
+    @Test
+    void nonTextAmbiguousValuesAreDroppedAndAllInvalidFallsBackToUnclear() {
+        fake.whenInterpreting("onlyNull", "{\"subjects\":[\"ATTENDANCE\"],\"ambiguous\":[null]}");
+        fake.whenInterpreting("onlyInt", "{\"subjects\":[\"ATTENDANCE\"],\"ambiguous\":[123, \"   \"]}");
+        fake.whenInterpreting("mixed", "{\"subjects\":[\"ATTENDANCE\"],\"ambiguous\":[null, \"Which site?\"]}");
+
+        assertThat(interpreter.interpret("onlyNull", null).interpretation().ambiguous())
+                .containsExactly(QuestionInterpreter.NOT_UNDERSTOOD);
+        assertThat(interpreter.interpret("onlyInt", null).interpretation().ambiguous())
+                .containsExactly(QuestionInterpreter.NOT_UNDERSTOOD);
+        assertThat(interpreter.interpret("mixed", null).interpretation().ambiguous())
+                .containsExactly("Which site?");
+    }
+
+    @Test
     void aPeriodThatEndsBeforeItStartsIsAskedBack() {
         fake.whenInterpreting("q", "{\"subjects\":[\"ATTENDANCE\"],\"projectRef\":\"Tower B\","
                 + "\"period\":{\"from\":\"2026-10-05\",\"to\":\"2026-10-01\"},\"ambiguous\":[]}");

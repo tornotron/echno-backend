@@ -222,6 +222,26 @@ class AnswerValidatorTest {
     }
 
     @Test
+    void negativeSignsAndLeadingDecimalDotsCannotPassAgainstPositiveIntegers() {
+        EvidenceUnit positive = unit("attendance:2026-10-05:project-42", Map.of("onSiteCount", 5));
+        EvidenceUnit half = unit("task-summary:project-42", Map.of("averageProgress", 0.5));
+
+        var bad = validator.validate(List.of(
+                fact("-5 people were on site.", positive.id()),
+                fact(".5 people were on site.", positive.id()),
+                fact("-.5 percent average progress.", half.id())),
+                List.of(positive, half),
+                List.of(attendanceDescriptor()));
+
+        assertThat(bad.facts()).isEmpty();
+        assertThat(bad.droppedNumbers()).isEqualTo(3);
+
+        var ok = validator.validate(List.of(
+                fact("Progress was .5 percent.", half.id())), List.of(half));
+        assertThat(ok.facts()).hasSize(1);
+    }
+
+    @Test
     void numbersInsideUntrustedTextFieldsLikeTaskTitlesCannotPassAsQuantities() {
         EvidenceUnit injectedTask = unit("task:7", Map.of(
                 "taskId", 7,

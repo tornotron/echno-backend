@@ -35,7 +35,7 @@ import org.tornotron.echno_backend.modules.assistant.api.ProviderDescriptor;
 @AssistantModuleEnabled
 public class AnswerValidator {
 
-    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)*");
+    private static final Pattern NUMBER = Pattern.compile("(?:(?<![\\w.])-)?(?:\\d+(?:[.,]\\d+)*|\\.\\d+)");
 
     // ISO-8601 date-times (with optional fractional seconds and timezone) and plain ISO-8601 dates.
     private static final Pattern ISO_DATE_TIME = Pattern.compile(
