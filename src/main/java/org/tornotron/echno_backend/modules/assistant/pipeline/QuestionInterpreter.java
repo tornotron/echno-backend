@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.assistant.pipeline;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -53,7 +54,11 @@ public class QuestionInterpreter {
      *                      otherwise nothing is remembered
      */
     public Interpreted interpret(String question, String previousScope) {
-        LlmResponse response = llm.chat(SYSTEM, userPrompt(question, previousScope));
+        return interpret(question, previousScope, null);
+    }
+
+    public Interpreted interpret(String question, String previousScope, Duration timeout) {
+        LlmResponse response = llm.chat(SYSTEM, userPrompt(question, previousScope), timeout);
         return new Interpreted(read(response.content()), response);
     }
 
@@ -87,27 +92,43 @@ public class QuestionInterpreter {
         LocalDate from = null;
         LocalDate to = null;
         JsonNode period = node.path("period");
-        if (period.isObject()) {
+        if (!period.isMissingNode() && !period.isNull()) {
+            if (!period.isObject()) {
+                return invalidPeriod(node);
+            }
             try {
                 from = date(period, "from");
                 to = date(period, "to");
             } catch (DateTimeParseException e) {
                 return unclear();
             }
-            if ((from == null) != (to == null) || (from != null && from.isAfter(to))) {
-                return new Interpretation(ModelJson.text(node, "intent"), subjects(node), ModelJson.text(node, "projectRef"),
-                        null, null, ModelJson.text(node, "personRef"), node.path("multiStep").asBoolean(false),
-                        List.of("The period you gave is not a valid range. Give a start and an end date."));
+            if (from == null || to == null || from.isAfter(to)) {
+                return invalidPeriod(node);
             }
         }
+        JsonNode ambiguousNode = node.path("ambiguous");
+        if (!ambiguousNode.isMissingNode() && !ambiguousNode.isNull() && !ambiguousNode.isArray()) {
+            return unclear();
+        }
         List<String> ambiguous = new ArrayList<>();
-        node.path("ambiguous").forEach(item -> {
-            if (!item.asText().isBlank()) {
-                ambiguous.add(item.asText().trim());
+        if (ambiguousNode.isArray()) {
+            for (JsonNode item : ambiguousNode) {
+                if (item.isTextual() && !item.asText().isBlank()) {
+                    ambiguous.add(item.asText().trim());
+                }
             }
-        });
+            if (!ambiguousNode.isEmpty() && ambiguous.isEmpty()) {
+                return unclear();
+            }
+        }
         return new Interpretation(ModelJson.text(node, "intent"), subjects(node), ModelJson.text(node, "projectRef"),
                 from, to, ModelJson.text(node, "personRef"), node.path("multiStep").asBoolean(false), ambiguous);
+    }
+
+    private static Interpretation invalidPeriod(JsonNode node) {
+        return new Interpretation(ModelJson.text(node, "intent"), subjects(node), ModelJson.text(node, "projectRef"),
+                null, null, ModelJson.text(node, "personRef"), node.path("multiStep").asBoolean(false),
+                List.of("The period you gave is not a valid range. Give a start and an end date."));
     }
 
     private static Interpretation unclear() {

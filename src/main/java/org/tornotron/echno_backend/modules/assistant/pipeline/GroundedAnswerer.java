@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.assistant.pipeline;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -52,7 +53,13 @@ public class GroundedAnswerer {
 
     public Generated answer(String question, String scope, List<String> assumptions,
                             List<EvidenceUnit> evidence, List<ProviderDescriptor> descriptors) {
-        LlmResponse response = llm.chat(SYSTEM, userPrompt(question, scope, assumptions, evidence, descriptors));
+        return answer(question, scope, assumptions, evidence, descriptors, null);
+    }
+
+    public Generated answer(String question, String scope, List<String> assumptions,
+                            List<EvidenceUnit> evidence, List<ProviderDescriptor> descriptors,
+                            Duration timeout) {
+        LlmResponse response = llm.chat(SYSTEM, userPrompt(question, scope, assumptions, evidence, descriptors), timeout);
         Optional<JsonNode> parsed = ModelJson.object(response.content());
         if (parsed.isEmpty()) {
             return new Generated(List.of(), true, response);
