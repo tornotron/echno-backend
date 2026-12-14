@@ -2,13 +2,9 @@ package org.tornotron.echno_backend.billing.components;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.Ticker;
 import com.github.benmanes.caffeine.cache.stats.CacheStats;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,9 +12,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.tornotron.echno_backend.billing.snapshot.SubscriptionSnapshot;
 
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Per-organization cache of the active subscription, so the entitlement check on an annotated endpoint
@@ -42,101 +35,35 @@ import java.util.function.Supplier;
  * that window keeps reporting itself unexpired. The snapshot keeps the timestamps those flags
  * are derived from and leaves the derivation to read time.
  *
- * <h2>Freshness across replicas (#1123)</h2>
- *
- * <p>The cache is in process, one per replica. Every write that changes an organization's
- * subscription evicts that organization's entry, and every write that changes a plan evicts all
- * of them, because a snapshot carries a copy of the plan it was taken against. Those evictions
- * act on this replica at once, and on the others in two ways:
- *
- * <ul>
- *   <li><b>The guarantee: the expiry.</b> An entry lives at most
- *       {@code echno.billing.subscription-cache.ttl} (default 30 seconds) after it was written,
- *       on every replica, whatever else happens. So a plan change, upgrade or downgrade, a
- *       cancellation or a lapse is visible on every replica within that delay plus the length
- *       of one read that was already in flight when the write committed. This is the allowed
- *       propagation delay, and it holds through a lost or never-sent invalidation.</li>
- *   <li><b>The accelerator: a broadcast.</b> When a {@link SubscriptionCacheBroadcaster} bean
- *       exists ({@code echno.cache.provider=redis}), every eviction is also announced to the
- *       other replicas once the write's transaction has completed, so they normally drop the
- *       entry within milliseconds. The broadcast is best effort; the expiry stays the bound.</li>
- * </ul>
- *
- * <p>Eviction also bumps an epoch that {@link #put(Long, SubscriptionSnapshot, long)} checks,
- * so a read that loaded the row before an eviction cannot park what it loaded after it.
+ * <p>Freshness is bounded by the five minute expiry and by eviction: every write that changes
+ * an organization's subscription evicts that organization's entry, and every write that changes a plan evicts
+ * all of them, because a snapshot carries a copy of the plan it was taken against. The cache
+ * is in process, so those evictions reach one replica. Under more than one replica the
+ * remaining bound on the others is the expiry.
  */
 @Component
 @Slf4j
 public class SubscriptionCache {
 
-    /** The propagation bound when none is configured. */
-    public static final Duration DEFAULT_TTL = Duration.ofSeconds(30);
-
     private final Cache<@NonNull Long, SubscriptionSnapshot> cache;
-    private final Duration ttl;
-    private final Supplier<SubscriptionCacheBroadcaster> broadcaster;
 
-    /** Bumped by every eviction, local or broadcast; see {@link #put(Long, SubscriptionSnapshot, long)}. */
-    private final AtomicLong epoch = new AtomicLong();
-
-    @Autowired
-    public SubscriptionCache(@Value("${echno.billing.subscription-cache.ttl:30s}") Duration ttl,
-                             ObjectProvider<SubscriptionCacheBroadcaster> broadcasters) {
-        // Looked up lazily: the Redis broadcaster depends on this cache to apply what it receives.
-        this(ttl, Ticker.systemTicker(), broadcasters::getIfAvailable);
-    }
-
-    /** With the default expiry, the system clock and no broadcast. */
     public SubscriptionCache() {
-        this(DEFAULT_TTL, Ticker.systemTicker(), () -> null);
-    }
-
-    /** For tests that drive the expiry with their own ticker or stand in for the broadcast. */
-    public SubscriptionCache(Duration ttl, Ticker ticker, Supplier<SubscriptionCacheBroadcaster> broadcaster) {
-        this.ttl = ttl == null || ttl.isNegative() || ttl.isZero() ? DEFAULT_TTL : ttl;
-        this.broadcaster = broadcaster;
         this.cache = Caffeine.newBuilder()
                 .maximumSize(10_000)
-                .expireAfterWrite(this.ttl)
-                .ticker(ticker)
+                .expireAfterWrite(Duration.ofMinutes(5))
                 .recordStats()
                 .build();
-    }
-
-    /** How long an entry may outlive the write that made it stale on another replica. */
-    public Duration ttl() {
-        return ttl;
     }
 
     public SubscriptionSnapshot get(Long organizationId) {
         return cache.getIfPresent(organizationId);
     }
 
-    /**
-     * The current eviction epoch. A reader takes it before it queries the database and hands
-     * it to {@link #put(Long, SubscriptionSnapshot, long)}.
-     */
-    public long epoch() {
-        return epoch.get();
-    }
-
-    /**
-     * Caches what a reader loaded, unless an eviction happened since the reader took
-     * {@code epochAtRead}: then what it loaded may predate the write that evicted, and caching
-     * it would undo that eviction for a whole expiry. The entry is written first and checked
-     * after, and evictions bump the epoch before they invalidate, so whichever way the two
-     * interleave the stale entry does not survive.
-     */
-    public void put(Long organizationId, SubscriptionSnapshot subscription, long epochAtRead) {
+    public void put(Long organizationId, SubscriptionSnapshot subscription) {
         cache.put(organizationId, subscription);
-        if (epoch.get() != epochAtRead) {
-            cache.invalidate(organizationId);
-        }
     }
 
-    /** Drops this replica's entry for the organization; announces nothing. */
     public void evict(Long organizationId) {
-        epoch.incrementAndGet();
         cache.invalidate(organizationId);
     }
 
@@ -146,23 +73,18 @@ public class SubscriptionCache {
      *
      * <p>Evicting only at the point of the write leaves a window: the entry is gone but the
      * change is not committed yet, so a concurrent read misses the cache, re-reads the
-     * pre-change row and caches it for the rest of the expiry. An organization that had just changed
-     * plan would keep the old entitlement until the entry expired. The second eviction runs on
+     * pre-change row and caches it for the rest of the TTL. An organization that had just changed plan
+     * would keep the old entitlement for up to five minutes. The second eviction runs on
      * completion rather than on commit, so a rolled-back write clears anything a concurrent
      * read parked in the cache as well.
      *
-     * <p>The completion step also announces the eviction to the other replicas (see the class
-     * comment), after the transaction rather than before it so a peer that reloads at once
-     * reads the committed row. With no transaction active both happen at once.
+     * <p>Falls back to the immediate eviction alone when no transaction is active.
      *
      * @param organizationId The ID of the organization whose entry the in-flight write invalidates.
      */
     public void evictOnWrite(Long organizationId) {
         evict(organizationId);
-        againOnCompletion(() -> {
-            evict(organizationId);
-            announce(b -> b.evict(organizationId));
-        });
+        againOnCompletion(() -> evict(organizationId));
     }
 
     /**
@@ -177,47 +99,15 @@ public class SubscriptionCache {
      */
     public void evictAllOnWrite() {
         evictAll();
-        againOnCompletion(() -> {
-            evictAll();
-            announce(SubscriptionCacheBroadcaster::evictAll);
-        });
+        againOnCompletion(this::evictAll);
     }
 
-    /** Empties this replica's cache; announces nothing. */
     public void evictAll() {
-        epoch.incrementAndGet();
         cache.invalidateAll();
     }
 
-    /**
-     * Tells the other replicas, if a broadcaster exists. Failure is logged and swallowed: the
-     * write has already happened, and the expiry still bounds how long a peer can lag.
-     */
-    private void announce(Consumer<SubscriptionCacheBroadcaster> message) {
-        SubscriptionCacheBroadcaster target;
-        try {
-            target = broadcaster.get();
-        } catch (Exception e) {
-            log.warn("Subscription cache broadcaster unavailable ({}); peers converge within {}", e.getMessage(), ttl);
-            return;
-        }
-        if (target == null) {
-            return;
-        }
-        try {
-            message.accept(target);
-        } catch (Exception e) {
-            log.warn("Subscription cache invalidation broadcast failed ({}); peers converge within {}", e.getMessage(), ttl);
-        }
-    }
-
-    /**
-     * Runs the eviction again once the surrounding transaction has finished, or right away
-     * when there is none (the write is then already visible).
-     */
     private void againOnCompletion(Runnable eviction) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            eviction.run();
             return;
         }
 

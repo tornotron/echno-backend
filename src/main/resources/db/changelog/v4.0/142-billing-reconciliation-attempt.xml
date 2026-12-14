@@ -5,10 +5,12 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <changeSet id="142-billing-reconciliation-cursor" author="echno">
-        <createTable tableName="billing_reconciliation_cursor">
-            <column name="provider" type="VARCHAR(64)"><constraints primaryKey="true" nullable="false"/></column>
-            <column name="last_id" type="BIGINT"><constraints nullable="false"/></column>
-        </createTable>
+    <changeSet id="142-01-billing-reconciliation-attempt" author="aksaykanthan">
+        <addColumn tableName="subscription">
+            <column name="last_reconcile_attempt_at" type="TIMESTAMP"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="subscription" columnName="last_reconcile_attempt_at"/>
+        </rollback>
     </changeSet>
 </databaseChangeLog>

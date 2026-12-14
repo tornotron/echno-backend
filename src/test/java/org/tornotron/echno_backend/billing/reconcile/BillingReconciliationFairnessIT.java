@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
  * #1122 against a real database: 201 subscriptions that stay PAST_DUE on every pass, at the
  * default per-pass cap of 200, plus one live subscription whose period has lapsed. The sweep
  * used to take the same first page of past-due rows every hour, so the lapsed row never got
- * an attempt. With the keyset rotation every seeded row is attempted within
+ * an attempt. With oldest-attempt ordering every seeded row is attempted within
  * ceil(stale rows / cap) passes, and no pass exceeds the cap.
  *
  * <p>The provider is a stub that changes nothing, so the overdue rows stay overdue pass after
@@ -82,13 +82,13 @@ class BillingReconciliationFairnessIT extends AbstractIntegrationTest {
             Plan plan = Plan.builder().code(PLAN).name(PLAN).isActive(true).build();
             entityManager.persist(plan);
             Instant now = Instant.now();
-            // Seeded first so they hold the lowest ids, which is where the old first page started.
+            // Give the lapsed row the lowest ID to prove urgency beats ID on the first pass.
+            entityManager.persist(row(ORG_BASE + OVERDUE, plan, LAPSED, SubscriptionStatus.ACTIVE, now));
             for (int i = 0; i < OVERDUE; i++) {
                 Subscription row = row(ORG_BASE + i, plan, "sub_fair_it_" + i, SubscriptionStatus.PAST_DUE, now);
                 row.setPastDueSince(now.minus(2, ChronoUnit.DAYS));
                 entityManager.persist(row);
             }
-            entityManager.persist(row(ORG_BASE + OVERDUE, plan, LAPSED, SubscriptionStatus.ACTIVE, now));
             entityManager.flush();
         });
     }
@@ -107,7 +107,6 @@ class BillingReconciliationFairnessIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         inCommittedTx(() -> {
-            entityManager.createNativeQuery("DELETE FROM billing_reconciliation_cursor").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM subscription WHERE organization_id BETWEEN "
                     + ORG_BASE + " AND " + (ORG_BASE + OVERDUE)).executeUpdate();
             entityManager.createNativeQuery("DELETE FROM plan WHERE code = '" + PLAN + "'").executeUpdate();
@@ -121,11 +120,11 @@ class BillingReconciliationFairnessIT extends AbstractIntegrationTest {
         assertThat(cap).isEqualTo(200);
 
 
-        int staleNow = inCommittedTx(() -> subscriptionRepository.findStaleProviderSubscriptionsAfter(
+        int staleNow = inCommittedTx(() -> subscriptionRepository.findStaleProviderSubscriptions(
                 ProviderId.RAZORPAY,
                 List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING, SubscriptionStatus.PAST_DUE),
                 Instant.now(), Instant.now().minus(60, ChronoUnit.MINUTES), Instant.now().minus(14, ChronoUnit.DAYS),
-                Long.MIN_VALUE, PageRequest.of(0, 100_000)).size());
+                PageRequest.of(0, 100_000)).size());
         assertThat(staleNow).isGreaterThanOrEqualTo(OVERDUE + 1);
         int bound = (staleNow + cap - 1) / cap;
 
@@ -138,8 +137,11 @@ class BillingReconciliationFairnessIT extends AbstractIntegrationTest {
         for (int pass = 0; pass < bound; pass++) {
             // Simulate a fresh process on every pass.
             BillingReconciliationSweep sweep = new BillingReconciliationSweep(gateway, subscriptionRepository,
-                reconciliation, tenantRunner, properties, compensations);
+                    reconciliation, tenantRunner, properties, compensations);
             BillingReconciliationSweep.Summary summary = sweep.runPass();
+            if (pass == 0) {
+                assertThat(attempted).doesNotContain(LAPSED);
+            }
             assertThat(summary.reconciled() + summary.failed()).isLessThanOrEqualTo(cap);
         }
 
