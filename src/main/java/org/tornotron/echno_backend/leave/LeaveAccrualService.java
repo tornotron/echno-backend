@@ -9,6 +9,9 @@ import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.leave.enums.AccrualMethod;
 import org.tornotron.echno_backend.leave.enums.TransactionType;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -87,16 +90,13 @@ public class LeaveAccrualService {
         }
     }
 
-    /** A preview cannot close a month. Refresh estimates daily, never reopen a prior year on read. */
+    /** Calculate an untouched balance once, then refresh only current-year estimates. */
     public boolean needsRecalculation(LeaveBalance balance) {
-        LocalDate now = today();
-        if (balance.getYear() < now.getYear()) {
-            return false;
-        }
         LocalDateTime last = balance.getLastCalculatedAt();
         if (last == null) {
             return true;
         }
+        LocalDate now = today();
         return balance.getYear() == now.getYear() && (last.toLocalDate().isBefore(now)
                 || balance.getLastCalculationMonth() == null
                 || balance.getLastCalculationMonth() < now.getMonthValue());
@@ -120,18 +120,21 @@ public class LeaveAccrualService {
         int currentMonth = year < now.getYear() ? 12 : year == now.getYear() ? now.getMonthValue() : 0;
         int startMonth = getStartMonth(employee, year);
 
-        double totalAccrued = 0.0;
+        BigDecimal totalAccrued = BigDecimal.ZERO;
 
         if (policy.getAccrualMethod() == AccrualMethod.IN_FULL_ON_QUALIFYING) {
-            totalAccrued = currentMonth == 0
-                    ? 0.0
-                    : reconcileFullEntitlement(balance, employee, policy, year, startMonth, currentMonth);
-        } else for (int month = startMonth; month <= currentMonth; month++) {
-            totalAccrued += monthlyAccrual(balance, employee, policy, year, month, now);
+            if (currentMonth != 0) {
+                totalAccrued = BigDecimal.valueOf(reconcileFullEntitlement(
+                        balance, employee, policy, year, startMonth, currentMonth));
+            }
+        } else {
+            for (int month = startMonth; month <= currentMonth; month++) {
+                totalAccrued = totalAccrued.add(monthlyAccrual(balance, employee, policy, year, month, now));
+            }
         }
 
         if (policy.getAnnualQuota() != null) {
-            totalAccrued = Math.min(totalAccrued, policy.getAnnualQuota());
+            totalAccrued = totalAccrued.min(BigDecimal.valueOf(policy.getAnnualQuota()));
         }
 
         // A manual adjustment is applied straight to accrued or used and recorded as an
@@ -146,7 +149,8 @@ public class LeaveAccrualService {
         double adjustmentDebits = LeaveDays.round(
                 transactionRepository.sumAdjustmentDebits(balance.getId()));
 
-        balance.setAccrued(LeaveDays.round(totalAccrued + adjustmentCredits));
+        balance.setAccrued(totalAccrued.add(BigDecimal.valueOf(adjustmentCredits))
+                .setScale(LeaveDays.SCALE, RoundingMode.HALF_UP).doubleValue());
 
         Double usedDays = requestRepository.sumApprovedDaysByEmployeePolicyYear(
                 employee.getId(), policy.getId(), year);
@@ -173,36 +177,40 @@ public class LeaveAccrualService {
      *
      * <p>Posted credits stand unless current-year repair is enabled. Repair recomputes each
      * closed month from the current policy and remaining attendance because deleting a record
-     * leaves no update timestamp. Only the rounded difference is posted.
+     * leaves no update timestamp. Only the difference between the two rounded figures is posted.
      */
-    private double monthlyAccrual(LeaveBalance balance, Employee employee, LeavePolicy policy,
+    private BigDecimal monthlyAccrual(LeaveBalance balance, Employee employee, LeavePolicy policy,
                                   Integer year, int month, LocalDate today) {
         LocalDate monthEnd = YearMonth.of(year, month).atEndOfMonth();
         if (!hasAccrualTransaction(balance.getId(), month, year)) {
             if (!monthEnd.isBefore(today)) {
-                return calculateMonthlyAccrual(employee, policy, year, month, today);
+                return BigDecimal.valueOf(calculateMonthlyAccrual(employee, policy, year, month, today));
             }
             double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month, today);
             if (monthlyAccrual > 0) {
                 createAccrualTransaction(balance, monthlyAccrual, year, month, null);
             }
-            return monthlyAccrual;
+            return BigDecimal.valueOf(monthlyAccrual);
         }
         List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
                 balance.getId(), TransactionType.ACCRUAL, month, year);
-        double posted = rows.stream().mapToDouble(LeaveTransaction::getDays).sum();
+        BigDecimal posted = rows.stream().map(row -> BigDecimal.valueOf(row.getDays()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (!repairCurrentYear || year != today.getYear() || !monthEnd.isBefore(today)) {
             return posted;
         }
         double expected = calculateMonthlyAccrual(employee, policy, year, month, today);
-        double difference = LeaveDays.round(expected - posted);
-        if (difference != 0.0) {
-            createAccrualTransaction(balance, difference, year, month,
+        // Rounding a signed half-cent delta alternates between +0.01 and -0.01.
+        // Compare the two reported amounts instead. Keep the original ledger precision.
+        BigDecimal difference = BigDecimal.valueOf(expected).setScale(LeaveDays.SCALE, RoundingMode.HALF_UP)
+                .subtract(posted.setScale(LeaveDays.SCALE, RoundingMode.HALF_UP));
+        if (difference.signum() != 0) {
+            createAccrualTransaction(balance, difference.doubleValue(), year, month,
                     "Accrual for " + YearMonth.of(year, month)
                             + " reconciled with its final attendance after the month closed");
         }
         // Subsequent reads sum the ledger, including the rounded correction.
-        return posted + difference;
+        return posted.add(difference);
     }
 
     /**
@@ -358,8 +366,8 @@ public class LeaveAccrualService {
                 return defaultMonthlyAccrual;
             }
 
-            double attendanceRatio = effectiveDays / totalWorkingDays;
-            return defaultMonthlyAccrual * attendanceRatio;
+            return BigDecimal.valueOf(defaultMonthlyAccrual).multiply(BigDecimal.valueOf(effectiveDays))
+                    .divide(BigDecimal.valueOf(totalWorkingDays), MathContext.DECIMAL128).doubleValue();
 
         } catch (RuntimeException e) {
             // A failed attendance query is not evidence that attendance was deleted.
