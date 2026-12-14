@@ -49,6 +49,10 @@ public interface InspectionRepository
     @Query("SELECT i.inspectionNumber FROM Inspection i WHERE i.id = :id")
     Optional<String> findNumberByIdScoped(@Param("id") UUID id);
 
+    /** Whether this organization holds the inspection, under the session filter. */
+    @Query("SELECT COUNT(i) > 0 FROM Inspection i WHERE i.id = :id")
+    boolean existsByIdScoped(@Param("id") UUID id);
+
     /** Organization-explicit existence check, for reads that must not lean on the session filter. */
     boolean existsByIdAndOrganization_Id(UUID id, Long organizationId);
 

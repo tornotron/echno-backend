@@ -56,8 +56,9 @@ The checklist templates (`inspection-checklists`) are the organization's catalog
 project, so the client gets no grant on them; an inspection carries its own check points.
 
 For one inspection, report or reinspection, `InspectionReads` looks up the record's project (a
-report takes its inspection's) and asks `CallerAccess.canOn`. A record this organization does not
-hold passes, so the service answers 404, the convention `InspectionSecurityService` already follows.
+report takes its inspection's) and asks `CallerAccess.canOn`. An inspection may have no project; it,
+and a report on it, needs an organization-wide read. A record this organization does not hold passes,
+so the service answers 404, the convention `InspectionSecurityService` already follows.
 
 A read of one WBS element now checks that the element is on the project in the path. Before, the
 path's project was ignored and any element of the organization was returned.

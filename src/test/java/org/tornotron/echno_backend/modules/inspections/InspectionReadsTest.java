@@ -50,6 +50,16 @@ class InspectionReadsTest {
     }
 
     @Test
+    void anInspectionOnNoProjectNeedsAReadAcrossTheOrganization() {
+        when(inspections.findProjectIdByIdScoped(INSPECTION)).thenReturn(Optional.empty());
+        when(inspections.existsByIdScoped(INSPECTION)).thenReturn(true);
+
+        assertThat(reads.mayReadInspection(INSPECTION)).isFalse();
+        when(access.can("inspections", "read")).thenReturn(true);
+        assertThat(reads.mayReadInspection(INSPECTION)).isTrue();
+    }
+
+    @Test
     void aReportIsReadOnTheProjectOfItsInspection() {
         Ncr ncr = new Ncr();
         ncr.setInspectionId(INSPECTION);
