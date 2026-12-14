@@ -72,7 +72,7 @@ import java.util.OptionalDouble;
  * {@value #EXPIRY_EFFECTIVE_FROM_PROPERTY} (an ISO date, unset by default) grandfathers carry
  * whose expiry date falls before it. Set it to the day the reconciliation is switched on, so
  * enabling it does not expire, months late, credit that employees were shown all year and may
- * already have booked leave against. Left unset, every expiry date is enforced.
+ * already have booked leave against. Startup fails if reconciliation is enabled without this date.
  *
  * <p>The methods run inside the caller's transaction and carry no transaction annotation; the
  * caller must hold the balance row's pessimistic write lock before calling {@link #reconcile}.
@@ -124,6 +124,10 @@ public class LeaveCarryService {
         this.balanceRepository = balanceRepository;
         this.transactionRepository = transactionRepository;
         this.requestRepository = requestRepository;
+        if (enabled && expiryEffectiveFrom == null) {
+            throw new IllegalArgumentException(EXPIRY_EFFECTIVE_FROM_PROPERTY
+                    + " is required when " + ENABLED_PROPERTY + " is true");
+        }
         this.enabled = enabled;
         this.expiryEffectiveFrom = expiryEffectiveFrom;
         this.clock = clock;
@@ -288,7 +292,7 @@ public class LeaveCarryService {
     }
 
     private boolean enforced(LocalDate expiryDate) {
-        return expiryEffectiveFrom == null || !expiryDate.isBefore(expiryEffectiveFrom);
+        return enabled && !expiryDate.isBefore(expiryEffectiveFrom);
     }
 
     /** EXPIRY rows are debits, so the expired total is their negated sum. */

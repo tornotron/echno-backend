@@ -49,6 +49,20 @@ class LeaveCarryServiceTest {
 
     private LeaveBalance balance;
 
+    @Test
+    void enabledReconciliationRequiresAnExplicitCutoff() {
+        for (String missing : new String[] {null, "", "   "}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> new LeaveCarryService(
+                    balanceRepository, transactionRepository, requestRepository, true, missing))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("expiry-effective-from");
+        }
+        assertThat(new LeaveCarryService(balanceRepository, transactionRepository, requestRepository,
+                false, "").isEnabled()).isFalse();
+        assertThat(new LeaveCarryService(balanceRepository, transactionRepository, requestRepository,
+                true, "2026-04-01").isEnabled()).isTrue();
+    }
+
     @BeforeEach
     void setUp() {
         Organization organization = new Organization();
@@ -111,7 +125,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void aClosedYearIsNeverReconciledByARead() {
-        LeaveCarryService service = service(true, null, 4, 10);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 4, 10);
         balance.setYear(YEAR - 1);
 
         service.reconcile(balance);
@@ -122,7 +136,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void withoutALastYearRowTheRecordedCarryStands() {
-        LeaveCarryService service = service(true, null, 2, 10);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
         when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(anyLong(), anyLong(), anyInt()))
                 .thenReturn(Optional.empty());
         when(transactionRepository.sumDaysByBalanceAndType(anyLong(), any())).thenReturn(0.0);
@@ -137,7 +151,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void theLastYearRowIsReadButNeverSaved() {
-        LeaveCarryService service = service(true, null, 2, 10);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
         LeaveBalance previous = new LeaveBalance();
         previous.setId(10L);
         previous.setEmployee(balance.getEmployee());
@@ -161,7 +175,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void aBookingAfterTheExpiryCannotUseCarryThatWillHaveExpired() {
-        LeaveCarryService service = service(true, null, 2, 10);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
         when(requestRepository.sumDaysStartingBefore(eq(7L), eq(3L), eq(YEAR), eq(EXPIRY), any(), eq(99L)))
                 .thenReturn(1.0);
 
@@ -173,7 +187,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void aBookingBeforeTheExpiryMayUseTheCarry() {
-        LeaveCarryService service = service(true, null, 2, 10);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
 
         double bookable = service.bookableFrom(read(10.0, 5.0, EXPIRY), 7L, 3L, LocalDate.of(YEAR, 3, 31), null);
 
@@ -183,7 +197,7 @@ class LeaveCarryServiceTest {
 
     @Test
     void onceTheExpiryHasPassedTheStoredFigureAlreadyCarriesIt() {
-        LeaveCarryService service = service(true, null, 4, 1);
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 4, 1);
 
         double bookable = service.bookableFrom(read(10.0, 5.0, EXPIRY), 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
 

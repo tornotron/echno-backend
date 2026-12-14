@@ -275,6 +275,11 @@ keycloak:
 
 
 echno:
+  leave:
+    carry-reconciliation:
+      enabled: ${ECHNO_LEAVE_CARRY_RECONCILIATION_ENABLED:false}
+      # Required when enabled. Expiries before this ISO date are left alone.
+      expiry-effective-from: ${ECHNO_LEAVE_CARRY_RECONCILIATION_EXPIRY_EFFECTIVE_FROM:}
   identity:
     # Which identity provider adapter runs. Unset means keycloak, so an environment that has never
     # heard of this setting keeps working. fake runs only under the test and local profiles. The

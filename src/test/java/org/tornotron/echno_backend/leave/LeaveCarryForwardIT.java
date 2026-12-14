@@ -155,7 +155,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         // available, capped at five by the policy.
         long balanceId = fixture.thisYearAsSnapshot(3.0);
         LeaveBalance lastYearBefore = fixture.balanceRow(YEAR - 1);
-        LeaveBalanceService service = service(null, clockOn(2, 10));
+        LeaveBalanceService service = service(LocalDate.of(YEAR, 1, 1), clockOn(2, 10));
 
         read(service);
 
@@ -182,7 +182,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void aLateChangeToLastYearMovesTheCarryByAFurtherRow() {
         long balanceId = fixture.thisYearAsSnapshot(5.0);
-        LeaveBalanceService service = service(null, clockOn(2, 10));
+        LeaveBalanceService service = service(LocalDate.of(YEAR, 1, 1), clockOn(2, 10));
         read(service);
         assertThat(fixture.ledger(balanceId, TransactionType.CARRY_FORWARD)).isEmpty();
 
@@ -206,11 +206,11 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         // Leave after the expiry date draws on accrual and does not shield any carry.
         fixture.request("E-2", LocalDate.of(YEAR, 5, 4), LocalDate.of(YEAR, 5, 4), 1.0, LeaveStatus.APPROVED);
 
-        LeaveBalanceService beforeExpiry = service(null, clockOn(3, 31));
+        LeaveBalanceService beforeExpiry = service(LocalDate.of(YEAR, 1, 1), clockOn(3, 31));
         read(beforeExpiry);
         assertThat(fixture.ledger(balanceId, TransactionType.EXPIRY)).isEmpty();
 
-        LeaveBalanceService afterExpiry = service(null, clockOn(4, 10));
+        LeaveBalanceService afterExpiry = service(LocalDate.of(YEAR, 1, 1), clockOn(4, 10));
         read(afterExpiry);
 
         assertThat(fixture.ledger(balanceId, TransactionType.EXPIRY)).containsExactly(-3.0);
@@ -232,7 +232,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void anOpeningBalanceThatDriftedFromTheLedgerIsRebuiltNotAdjusted() {
         long balanceId = fixture.thisYearAsSnapshot(5.0);
-        LeaveBalanceService service = service(null, clockOn(4, 10));
+        LeaveBalanceService service = service(LocalDate.of(YEAR, 1, 1), clockOn(4, 10));
         read(service);
         assertThat(fixture.balanceRow(YEAR).getOpeningBalance()).isEqualTo(0.0);
         long rows = fixture.transactionCount(balanceId);
@@ -262,7 +262,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void aBalanceOpenedOnTheReadPathPostsItsCarryAsALedgerRow() {
-        LeaveBalanceService service = service(null, clockOn(2, 10));
+        LeaveBalanceService service = service(LocalDate.of(YEAR, 1, 1), clockOn(2, 10));
 
         read(service);
 

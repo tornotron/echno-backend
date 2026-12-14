@@ -160,7 +160,7 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
 
     private LeaveBalanceService carryEnabledService(Clock clock) {
         LeaveCarryService carry = LeaveCarryFixture.carryService(
-                balanceRepository, transactionRepository, requestRepository, null, clock);
+                balanceRepository, transactionRepository, requestRepository, LocalDate.of(YEAR, 1, 1), clock);
         return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
                 employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, workRunner);
     }
