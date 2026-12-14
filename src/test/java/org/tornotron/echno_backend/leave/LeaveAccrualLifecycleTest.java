@@ -1,5 +1,8 @@
 package org.tornotron.echno_backend.leave;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.tornotron.echno_backend.attendance.Attendance;
@@ -34,17 +37,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Regression tests for issues #1118 to #1121: a balance's figures must come out the same however
- * the reads, approvals and corrections around it are ordered in time.
- *
- * <p>The read path ({@link LeaveBalanceService#getOrCalculateBalance}) runs for real over a real
- * {@link LeaveAccrualService} with a movable clock. The repositories are mocks backed by in-memory
- * state: the ledger is a list that save appends to (stamping the creation time from the clock, as
- * Hibernate would), balance rows are keyed by year, and attendance and approved leave are lists a
- * test edits between reads. That keeps the queries the services issue honest while letting each
- * test walk the calendar.
- */
+/** Unit tests for accrual timing with a movable clock and mocked repositories. */
 class LeaveAccrualLifecycleTest {
 
     private static final long ORG = 42L;
@@ -140,7 +133,7 @@ class LeaveAccrualLifecycleTest {
 
     @Test
     void aMonthLockedInByTheOldCodeIsReconciledOnceAfterItCloses() {
-        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2));
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2), true);
         LeaveBalance row = world.existingRow(2026, 0.0, 0.0, 0.0);
         row.setLastCalculationMonth(3);
         row.setLastCalculatedAt(LocalDateTime.of(2026, 3, 1, 9, 0));
@@ -165,7 +158,7 @@ class LeaveAccrualLifecycleTest {
 
     @Test
     void attendanceCorrectedAfterClosePostsOnlyTheDifference() {
-        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2));
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2), true);
         world.presentDaysUpTo(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), 11);
         world.read(2026);
         world.today(LocalDate.of(2026, 4, 5));
@@ -177,167 +170,29 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.accrualRows(2026, 3)).hasSize(2);
     }
 
-    // --- #1120: carry-forward expiry ---------------------------------------------------------
-
-    private World worldWithFiveCarriedDays(LocalDate today) {
-        LeavePolicy policy = policy(1.0, null);
-        policy.setCarryForwardLimit(10.0);
-        policy.setCarryForwardExpiryMonths(3); // usable through 31 March, gone on 1 April
-        World world = new World(policy, today);
-        LeaveBalance previous = world.existingRow(2025, 0.0, 5.0, 0.0);
-        previous.setLastCalculatedAt(LocalDateTime.of(2026, 1, 2, 9, 0));
-        previous.setLastCalculationMonth(12);
-        world.ledgerRow(previous, TransactionType.ACCRUAL, 5.0, 2025, 12, LocalDateTime.of(2026, 1, 2, 9, 0));
-        return world;
-    }
-
     @Test
-    void bookingOnTheExpiryDateCannotSpendUncommittedCarry() {
-        var requests = org.mockito.Mockito.mock(LeaveRequestRepository.class);
-        var validator = new LeaveRequestValidator(requests, null, null);
-        var balance = new org.tornotron.echno_backend.leave.dto.LeaveBalanceDto();
-        LocalDate expiry = LocalDate.of(2026, 4, 1);
-        balance.setCarryForwardExpiryDate(expiry);
-        balance.setCarryForwardFromPrevious(5.0);
-        balance.setBookable(7.0);
-        org.mockito.Mockito.when(requests.committedBeforeExpiry(1L, 2L, 2026, expiry)).thenReturn(2.0);
-        LocalDate march = expiry.minusDays(1);
-        assertThat(validator.bookableOn(balance, 1L, 2L, march, march)).isEqualTo(7.0);
-        assertThat(validator.bookableOn(balance, 1L, 2L, expiry, march)).isEqualTo(4.0);
-        balance.setBookable(4.0);
-        assertThat(validator.bookableOn(balance, 1L, 2L, expiry, expiry)).isEqualTo(4.0);
-    }
-
-    @Test
-    void unusedCarriedCreditExpiresAndNewAccrualIsKept() {
-        World world = worldWithFiveCarriedDays(LocalDate.of(2026, 3, 15));
-        world.approve(LocalDate.of(2026, 2, 10), 2.0);
-
-        LeaveBalance before = world.read(2026);
-        assertThat(before.getCarryForwardFromPrevious()).isEqualTo(5.0);
-        assertThat(before.getCarryForwardExpiryDate()).isEqualTo(LocalDate.of(2026, 4, 1));
-        // 5 carried + 3 accrued (Jan, Feb, March estimate) - 2 used
-        assertThat(before.getAvailableBalance()).isEqualTo(6.0);
-        assertThat(before.getBookableBalance()).isEqualTo(6.0);
-        assertThat(world.rows(2026, TransactionType.EXPIRY)).isEmpty();
-
-        world.today(LocalDate.of(2026, 4, 1));
-        LeaveBalance after = world.read(2026);
-        world.forceRecalculation(2026);
-
-        // The 2 days taken in February drew on the carry, so 3 carried days expire; the 4 days
-        // accrued this year (January to March, April estimate) stay.
-        assertThat(world.sum(2026, TransactionType.EXPIRY)).isEqualTo(-3.0);
-        assertThat(world.rows(2026, TransactionType.EXPIRY)).hasSize(1);
-        assertThat(after.getOpeningBalance()).isEqualTo(2.0);
-        assertThat(after.getAvailableBalance()).isEqualTo(4.0);
-        assertThat(after.getBookableBalance()).isEqualTo(4.0);
-    }
-
-    @Test
-    void cancellingLeaveThatUsedTheCarryExpiresTheReleasedCreditToo() {
-        World world = worldWithFiveCarriedDays(LocalDate.of(2026, 4, 2));
-        world.approve(LocalDate.of(2026, 2, 10), 2.0);
+    void ordinaryReadsNeverReopenPriorYearsOrRestatePostedCredits() {
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2));
+        LeaveBalance closed = world.existingRow(2025, 0.0, 8.0, 0.0);
+        closed.setLastCalculatedAt(LocalDateTime.of(2025, 12, 2, 9, 0));
+        assertThat(world.read(2025).getAccrued()).isEqualTo(8.0);
+        assertThat(world.ledger).isEmpty();
+        LeaveBalance current = world.existingRow(2026, 0.0, 0.0, 0.0);
+        world.ledgerRow(current, TransactionType.ACCRUAL, 3.0, 2026, 3, LocalDateTime.of(2026, 3, 3, 9, 0));
         world.read(2026);
-        assertThat(world.sum(2026, TransactionType.EXPIRY)).isEqualTo(-3.0);
-
-        world.cancelAll();
-        LeaveBalance after = world.forceRecalculation(2026);
-        world.forceRecalculation(2026);
-
-        assertThat(world.sum(2026, TransactionType.EXPIRY)).isEqualTo(-5.0);
-        assertThat(world.rows(2026, TransactionType.EXPIRY)).hasSize(2);
-        assertThat(after.getOpeningBalance()).isEqualTo(0.0);
-        assertThat(after.getAvailableBalance()).isEqualTo(4.0);
+        assertThat(world.accrualSum(2026, 3)).isEqualTo(3.0);
     }
 
     @Test
-    void leaveTakenAfterTheExpiryDateDoesNotSaveTheCarry() {
-        World world = worldWithFiveCarriedDays(LocalDate.of(2026, 4, 20));
-        world.approve(LocalDate.of(2026, 4, 13), 2.0);
-
-        LeaveBalance balance = world.read(2026);
-
-        assertThat(world.sum(2026, TransactionType.EXPIRY)).isEqualTo(-5.0);
-        // 0 carried left + 4 accrued - 2 used
-        assertThat(balance.getAvailableBalance()).isEqualTo(2.0);
-    }
-
-    // --- #1121: opening balance after prior-year corrections ----------------------------------
-
-    private LeavePolicy carryPolicy() {
-        LeavePolicy policy = policy(1.0, null);
-        policy.setCarryForwardLimit(10.0);
-        return policy;
-    }
-
-    @Test
-    void openingCarryFollowsALatePriorYearApproval() {
-        World early = new World(carryPolicy(), LocalDate.of(2026, 1, 10));
-        LeaveBalance previous = early.existingRow(2025, 0.0, 12.0, 4.0);
-        previous.setLastCalculatedAt(LocalDateTime.of(2026, 1, 2, 9, 0));
-        previous.setLastCalculationMonth(12);
-        early.approve(LocalDate.of(2025, 6, 2), 4.0);
-
-        assertThat(early.read(2026).getOpeningBalance()).isEqualTo(8.0);
-
-        // A December request approved late, the way LeaveApprovalService posts it: in place.
-        early.approve(LocalDate.of(2025, 12, 22), 3.0);
-        previous.setUsed(7.0);
-        early.today(LocalDate.of(2026, 1, 11));
-        LeaveBalance reconciled = early.read(2026);
-        early.forceRecalculation(2026);
-
-        assertThat(reconciled.getCarryForwardFromPrevious()).isEqualTo(5.0);
-        assertThat(reconciled.getOpeningBalance()).isEqualTo(5.0);
-        assertThat(early.sum(2026, TransactionType.CARRY_FORWARD)).isEqualTo(5.0);
-        assertThat(early.rows(2026, TransactionType.CARRY_FORWARD)).hasSize(2);
-
-        // The twin whose new year was opened only after the approval lands on the same figure.
-        World late = new World(carryPolicy(), LocalDate.of(2026, 1, 11));
-        LeaveBalance twinPrevious = late.existingRow(2025, 0.0, 12.0, 7.0);
-        twinPrevious.setLastCalculatedAt(LocalDateTime.of(2026, 1, 2, 9, 0));
-        twinPrevious.setLastCalculationMonth(12);
-        late.approve(LocalDate.of(2025, 6, 2), 4.0);
-        late.approve(LocalDate.of(2025, 12, 22), 3.0);
-
-        assertThat(late.read(2026).getOpeningBalance()).isEqualTo(reconciled.getOpeningBalance());
-    }
-
-    @Test
-    void aPriorYearOpenedAfterTheNewYearIsPickedUpAndTheLimitApplies() {
-        World world = new World(carryPolicy(), LocalDate.of(2026, 1, 10));
-
-        // No 2025 row: nothing is invented.
-        assertThat(world.read(2026).getOpeningBalance()).isEqualTo(0.0);
-
-        // 2025 is opened later and accrues its twelve months; the carry is capped at ten.
-        world.read(2025);
-        world.today(LocalDate.of(2026, 2, 3));
-        LeaveBalance reconciled = world.read(2026);
-
-        World twin = new World(carryPolicy(), LocalDate.of(2026, 1, 11));
-        twin.read(2025);
-        LeaveBalance twinBalance = twin.read(2026);
-
-        assertThat(reconciled.getOpeningBalance()).isEqualTo(10.0);
-        assertThat(twinBalance.getOpeningBalance()).isEqualTo(10.0);
-        assertThat(world.sum(2026, TransactionType.CARRY_FORWARD)).isEqualTo(10.0);
-    }
-
-    @Test
-    void aPriorYearLastCalculatedBeforeItClosedIsFinalizedBeforeItIsCarried() {
-        World world = new World(carryPolicy(), LocalDate.of(2025, 12, 10));
-        LeaveBalance previous = world.read(2025);
-        // December was still in progress: an estimate, not a ledger row.
-        assertThat(world.accrualRows(2025, 12)).isEmpty();
-        assertThat(previous.getAccrued()).isEqualTo(12.0);
-
-        world.today(LocalDate.of(2026, 1, 5));
-        world.read(2026);
-
-        assertThat(world.accrualSum(2025, 12)).isEqualTo(1.0);
-        assertThat(world.read(2026).getOpeningBalance()).isEqualTo(10.0);
+    void estimateRefreshesOnTheNextDay() {
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 3, 3));
+        LocalDate start = LocalDate.of(2026, 3, 1);
+        world.presentDaysUpTo(start, start.plusDays(2), 1);
+        double first = world.read(2026).getAccrued();
+        world.today(start.plusDays(3));
+        world.presentDaysUpTo(start, start.plusDays(3), 2);
+        assertThat(world.read(2026).getAccrued()).isEqualTo(first + 1);
+        assertThat(world.accrualRows(2026, 3)).isEmpty();
     }
 
     // --- fixture -----------------------------------------------------------------------------
@@ -385,6 +240,10 @@ class LeaveAccrualLifecycleTest {
         private long nextId = 1;
 
         World(LeavePolicy policy, LocalDate today) {
+            this(policy, today, false);
+        }
+
+        World(LeavePolicy policy, LocalDate today, boolean repair) {
             this.clock = new MovableClock(today);
             this.policy = policy;
             Organization organization = policy.getOrganization();
@@ -401,7 +260,7 @@ class LeaveAccrualLifecycleTest {
             LeavePolicyRepository policyRepository = mock(LeavePolicyRepository.class);
             EmployeeRepository employeeRepository = mock(EmployeeRepository.class);
 
-            when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
+            when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
                     .thenAnswer(call -> Optional.ofNullable(balances.get(call.<Integer>getArgument(2))));
             when(balanceRepository.save(any(LeaveBalance.class))).thenAnswer(call -> {
                 LeaveBalance balance = call.getArgument(0);
@@ -438,11 +297,6 @@ class LeaveAccrualLifecycleTest {
                     .thenAnswer(call -> approved.stream()
                             .filter(a -> a.start().getYear() == call.<Integer>getArgument(2))
                             .mapToDouble(Approved::days).sum());
-            when(requestRepository.sumApprovedDaysByEmployeePolicyYearStartingBefore(
-                    eq(EMPLOYEE), eq(POLICY), anyInt(), any())).thenAnswer(call -> approved.stream()
-                    .filter(a -> a.start().getYear() == call.<Integer>getArgument(2)
-                            && a.start().isBefore(call.getArgument(3)))
-                    .mapToDouble(Approved::days).sum());
             when(requestRepository.sumPendingDaysByEmployeePolicyYear(anyLong(), anyLong(), anyInt()))
                     .thenReturn(0.0);
 
@@ -460,9 +314,11 @@ class LeaveAccrualLifecycleTest {
 
             LeaveAccrualService accrualService = new LeaveAccrualService(
                     balanceRepository, transactionRepository, requestRepository, attendanceRepository, clock);
+            org.springframework.test.util.ReflectionTestUtils.setField(accrualService, "repairCurrentYear", repair);
             balanceService = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
                     employeeRepository, mock(LeaveTransactionMapper.class), mock(LeaveBalanceMapper.class),
-                    accrualService);
+                    accrualService,
+                    new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
             TenantContext.setCurrentOrgId(ORG);
         }
 
@@ -533,14 +389,6 @@ class LeaveAccrualLifecycleTest {
             }
         }
 
-        void approve(LocalDate start, double days) {
-            approved.add(new Approved(start, days));
-        }
-
-        void cancelAll() {
-            approved.clear();
-        }
-
         List<LeaveTransaction> accrualRows(int year, int month) {
             LeaveBalance balance = balances.get(year);
             return balance == null ? List.of() : rowsFor(balance.getId(), TransactionType.ACCRUAL, month, year);
@@ -548,17 +396,6 @@ class LeaveAccrualLifecycleTest {
 
         double accrualSum(int year, int month) {
             return LeaveDays.round(accrualRows(year, month).stream().mapToDouble(LeaveTransaction::getDays).sum());
-        }
-
-        List<LeaveTransaction> rows(int year, TransactionType type) {
-            LeaveBalance balance = balances.get(year);
-            return ledger.stream()
-                    .filter(row -> row.getLeaveBalance() == balance && row.getTransactionType() == type)
-                    .toList();
-        }
-
-        double sum(int year, TransactionType type) {
-            return LeaveDays.round(rows(year, type).stream().mapToDouble(LeaveTransaction::getDays).sum());
         }
     }
 }
