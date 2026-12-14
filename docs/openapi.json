@@ -3268,7 +3268,8 @@
           "authorizedAs": {
             "description": "The capacity it was authorized in. Null until authorized, and on a payment authorized before this was kept.",
             "enum": [
-              "PROJECT_AUTHORIZER"
+              "PROJECT_AUTHORIZER",
+              "ROLE_PERMISSION"
             ],
             "type": [
               "string",
