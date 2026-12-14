@@ -24,8 +24,6 @@ import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakIdentityProvider;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakSettingsValidator;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakTokenMapper;
-import org.tornotron.echno_backend.keycloak.KeycloakManagementController;
-import org.tornotron.echno_backend.keycloak.KeycloakManagementService;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogReader;
@@ -129,8 +127,7 @@ class RedisFullContextBootIT extends AbstractIntegrationTest {
         assertThat(context.getBean(JwtDecoder.class)).isInstanceOf(NimbusJwtDecoder.class);
         for (Class<?> keycloakOnly : List.of(KeycloakConfig.class, KeycloakConfigGenerator.class,
                 KeycloakInitializer.class, KeycloakAuthorizationService.class, RPTCache.class,
-                RPTExchangeFilter.class, KeycloakManagementService.class, KeycloakManagementController.class,
-                KeycloakGroupController.class, KeycloakSettingsValidator.class)) {
+                RPTExchangeFilter.class, KeycloakGroupController.class, KeycloakSettingsValidator.class)) {
             assertThat(context.getBeansOfType(keycloakOnly)).as(keycloakOnly.getSimpleName()).hasSize(1);
         }
         assertThat(context.getBean(FilterChainProxy.class).getFilterChains())

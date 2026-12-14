@@ -298,13 +298,16 @@ class TenantFilterTest {
     }
 
     @Test
-    void aGlobalAdminStillBypassesRatherThanDeclaringItselfUnscoped() throws Exception {
+    void theOldGlobalAdminPermissionNoLongerBypassesTheTenant() throws Exception {
+        // organization:admin only ever came from the token's permission claim, which is no longer
+        // read. A caller holding it and no membership is a caller with no organization.
         authenticateWith("organization:admin");
 
         run("/api/v1/project/web");
 
-        assertThat(observed.bypassed()).isTrue();
-        assertThat(observed.unscopedReason()).isNull();
+        assertThat(observed.bypassed()).isFalse();
+        assertThat(observed.orgId()).isNull();
+        assertThat(observed.unscopedReason()).isEqualTo("Authenticated user holds no organization membership");
     }
 
     @Test
@@ -378,10 +381,9 @@ class TenantFilterTest {
     }
 
     @Test
-    void aGlobalAdminBypassLeavesBothTenantGuardsRefusing() throws Exception {
-        // The bypass branch sets no organization id, so both guards keep refusing. Worth
-        // pinning next to the invariant above: it is the one caller for whom neither clause of
-        // a "member OR role" guard can ever be true, whatever the clauses say.
+    void theOldGlobalAdminPermissionLeavesBothTenantGuardsRefusing() throws Exception {
+        // organization:admin no longer bypasses anything, and a caller holding only it has no
+        // organization, so neither clause of a "member OR role" guard can be true.
         OrganizationSecurityService orgSecurity = new OrganizationSecurityService(null, null);
         authenticateWith("organization:admin");
 

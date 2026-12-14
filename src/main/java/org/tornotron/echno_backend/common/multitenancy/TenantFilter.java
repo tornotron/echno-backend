@@ -24,7 +24,6 @@ public class TenantFilter extends OncePerRequestFilter {
 
     private static final String ORG_HEADER = "X-Organization-Id";
     private static final String ORG_MEMBER_PREFIX = "ORG_MEMBER_";
-    private static final String ORG_ADMIN_AUTHORITY = "organization:admin";
     private static final Pattern ORGANIZATION_LIST = Pattern.compile("^/user(/web)?/\\d+/organizations$");
 
     @Value("${API.VERSION}")
@@ -59,18 +58,6 @@ public class TenantFilter extends OncePerRequestFilter {
             if (authentication == null || !authentication.isAuthenticated()) {
                 log.debug("[TenantFilter] No authentication, skipping");
                 TenantContext.declareUnscoped("Unauthenticated request to " + request.getRequestURI());
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            // Check if user is a global admin — bypass tenant context. This
-            // disables both the org filter and the fail-closed load listener for
-            // the whole request, so audit who did it and against what, at WARN,
-            // for accountability (the bypass is otherwise invisible).
-            if (hasAuthority(authentication, ORG_ADMIN_AUTHORITY)) {
-                log.warn("[TenantFilter] Tenant isolation bypassed for global admin '{}' on {} {}",
-                        authentication.getName(), request.getMethod(), request.getRequestURI());
-                TenantContext.setBypass(true);
                 filterChain.doFilter(request, response);
                 return;
             }

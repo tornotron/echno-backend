@@ -49,7 +49,7 @@ public final class AuthorizationRequirement {
 
     /** Calls that ask for membership of an organization rather than a role within one. */
     private static final Set<String> MEMBERSHIP_CALLS = Set.of(
-            "isMember", "isMemberOrAdmin", "isMemberOfCurrentTenant");
+            "isMember", "isMemberOfCurrentTenant");
 
     /** Calls that let the caller through on their own record. */
     private static final Set<String> SELF_CALLS = Set.of(
