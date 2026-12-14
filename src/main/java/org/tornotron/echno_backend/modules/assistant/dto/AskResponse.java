@@ -15,7 +15,7 @@ public record AskResponse(
         List<StatementDto> statements,
         @Schema(description = "The evidence the statements cite.") List<EvidenceDto> evidence,
         @Schema(description = "What to ask the person back. Only for CLARIFY.") List<String> clarification,
-        @Schema(description = "What was searched, one line per provider. For DECLINED and DEGRADED.") List<String> lookedFor,
+        @Schema(description = "What was searched, one line per provider. Used for ANSWERED (when any source returned empty), DECLINED, and DEGRADED.") List<String> lookedFor,
         @Schema(description = "Defaults the assistant applied, for example the period it chose when none was given.") List<String> assumptions,
         @Schema(description = "Sources that could not be read. Only for DEGRADED.") List<String> unavailableSources,
         CostDto cost
