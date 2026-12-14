@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.modules.access.api.AccessScope;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuardExpressions;
@@ -154,16 +155,43 @@ class InspectionsAccessEquivalenceIT extends RoleAssignmentITSupport {
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
     }
 
-    // The starting roles left out here hold grants of their own in this area (access-031), or, for the
-    // client or owner, no baseline.
+    // The starting roles left out here hold grants of their own in this area (access-031); the client or
+    // owner is checked on its own below.
     @ParameterizedTest
-    @ValueSource(strings = {"procurement-manager", "finance-manager", "client-owner"})
+    @ValueSource(strings = {"procurement-manager", "finance-manager"})
     void aStartingRoleWithNoCounterpartReachesWhatTheBaselineDoes(String slug) {
         Employee person = employee("inspections-eq-" + slug);
         assignments.assignAsSystem(person.getId(), roleId(slug), null);
 
         assertThat(legacyRowsOf(person)).isEmpty();
         assertReachesExactlyWhatTheOldGuardsGave(person, Set.of());
+    }
+
+    // The client or owner holds no baseline, and since access-035 reads inspections and reports on the
+    // projects they are a member of: those reads only, and never across the organization.
+    @Test
+    void theClientOrOwnerReadsInspectionsAndReportsOnTheirProjectsOnly() {
+        Employee person = employee("inspections-eq-client-owner");
+        assignments.assignAsSystem(person.getId(), roleId("client-owner"), null);
+        flush();
+        AccessSubject subject = new AccessSubject(organization.getId(), person.getId(), person.getUser().getId());
+        Set<AccessPermission> clientReads = Set.of(AccessPermission.of("inspections:read"),
+                AccessPermission.of("ncrs:read"));
+
+        assertThat(legacyRowsOf(person)).isEmpty();
+        for (Method handler : InspectionsGuardsTest.handlers()) {
+            String key = InspectionsGuardsTest.key(handler);
+            for (AccessPermission permission : AccessGuardExpressions
+                    .parse(handler.getAnnotation(PreAuthorize.class).value()).permissions()) {
+                assertThat(access.check(subject, permission)).as("%s %s", key, permission)
+                        .isEqualTo(clientReads.contains(permission));
+                assertThat(access.grantsFor(subject).scopesFor(permission)).as("%s %s", key, permission)
+                        .doesNotContain(AccessScope.ALL);
+            }
+        }
+        for (AccessPermission permission : clientReads) {
+            assertThat(access.grantsFor(subject).scopesFor(permission)).containsExactly(AccessScope.ASSIGNED_PROJECTS);
+        }
     }
 
     @Test
