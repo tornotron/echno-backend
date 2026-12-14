@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.organization.mapper;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapper;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.organization.Organization;
@@ -27,6 +28,17 @@ import org.tornotron.echno_backend.project.mapper.ProjectMapper;
 public interface OrganizationMapper {
 
     OrganizationDto toDto(Organization organization);
+
+    /**
+     * The organization as one entry in a person's list of memberships: the full DTO without the
+     * employee roster and the project tree. Used for the organizations other than the one the
+     * request is scoped to, so listing where one belongs never reads another organization's
+     * people or projects. Named, so no other mapping picks it up in place of {@link #toDto}.
+     */
+    @Named("membership")
+    @Mapping(target = "employees", ignore = true)
+    @Mapping(target = "projects", ignore = true)
+    OrganizationDto toMembershipDto(Organization organization);
 
     @Mapping(target = "employeeCount", ignore = true) // filled only by toSummaryDto
     @Mapping(target = "projectCount", ignore = true)

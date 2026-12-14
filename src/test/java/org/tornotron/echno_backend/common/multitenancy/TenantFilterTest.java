@@ -160,6 +160,72 @@ class TenantFilterTest {
     }
 
     @Test
+    void aMemberOfTwoOrganizationsCanReadTheirOwnEmployeeRecordsBeforeChoosing() throws Exception {
+        // The web app reads the caller's roles from this list. With no organization named yet a
+        // member of two used to be refused here, and so had no roles anywhere (14zdkkvzh16).
+        authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+        run("/api/v1/user/web/employees");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(observed).as("the request reached the application").isNotNull();
+        assertThat(observed.orgId()).isNull();
+        assertThat(observed.unscopedReason()).contains("own employee records");
+        assertThat(observed.bypassed()).isFalse();
+    }
+
+    @Test
+    void aMemberOfTwoOrganizationsCanListThemBeforeChoosing() throws Exception {
+        // #1112: the list is what the caller chooses from, so it cannot require the choice first.
+        for (String path : List.of("/api/v1/user/web/42/organizations", "/api/v1/user/42/organizations")) {
+            TenantContext.clear();
+            observed = null;
+            response = new MockHttpServletResponse();
+            authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+            run(path);
+
+            assertThat(response.getStatus()).as(path).isEqualTo(200);
+            assertThat(observed).as(path + " reached the application").isNotNull();
+            assertThat(observed.orgId()).as(path).isNull();
+            assertThat(observed.unscopedReason()).as(path).contains("organization list");
+        }
+    }
+
+    @Test
+    void theAcrossMembershipLookupsAreScopedAsUsualWhenAnOrganizationIsNamed() throws Exception {
+        authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/user/web/42/organizations");
+        request.setRequestURI("/api/v1/user/web/42/organizations");
+        request.addHeader("X-Organization-Id", "8");
+
+        filter.doFilter(request, response, capturingChain());
+
+        assertThat(observed.orgId()).isEqualTo(8L);
+        assertThat(observed.unscopedReason()).isNull();
+    }
+
+    @Test
+    void onlyTheExactAcrossMembershipPathsAreLetThroughWithoutAnOrganization() throws Exception {
+        for (String path : List.of(
+                "/api/v1/user/web/42/organizations/extra",
+                "/api/v1/user/web/abc/organizations",
+                "/api/v1/user/web/42",
+                "/api/v1/user/web/employees/9",
+                "/api/v1/employee/42/organizations")) {
+            TenantContext.clear();
+            observed = null;
+            response = new MockHttpServletResponse();
+            authenticateWith(ORG_MEMBER_7, "ORG_MEMBER_8");
+
+            run(path);
+
+            assertThat(response.getStatus()).as(path).isEqualTo(400);
+            assertThat(observed).as(path + " refused before reaching the application").isNull();
+        }
+    }
+
+    @Test
     void billingRunsInsideTenantIsolationLikeAnyOtherAuthenticatedSurface() throws Exception {
         // This assertion used to be its exact opposite, and the opposite was the defect. The
         // filter declared every /billing path unscoped, which left TenantContext with no

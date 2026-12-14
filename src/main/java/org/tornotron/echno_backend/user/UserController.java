@@ -41,14 +41,16 @@ import org.tornotron.echno_backend.user.dto.UserUpdateFieldsDto;
 public class UserController {
 
     private final UserService userService;
+    private final UserContextService userContextService;
 
     /**
      * Constructs a UserController with the given UserService.
      *
      * @param userService The service for handling user-related business logic.
      */
-    public UserController(UserService userService) {
+    public UserController(UserService userService, UserContextService userContextService) {
         this.userService = userService;
+        this.userContextService = userContextService;
     }
 
 
@@ -93,7 +95,12 @@ public class UserController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No user with the given id")
     })
     public ResponseEntity<List<OrganizationDto>> readAllOrganizationsForCurrentUser(@PathVariable Long userId) {
-        return ResponseEntity.status(HttpStatus.OK).body(userService.getOrganizationsForCurrentUser(userId));
+        // Callers asking for their own list get every organization they belong to; the list is
+        // what they choose an organization from. Anyone else sees only the current tenant's.
+        List<OrganizationDto> organizations = userId.equals(userContextService.getCurrentUserId())
+                ? userService.getOwnOrganizations(userId)
+                : userService.getOrganizationsForCurrentUser(userId);
+        return ResponseEntity.status(HttpStatus.OK).body(organizations);
     }
 
     /**

@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
+import org.tornotron.echno_backend.common.multitenancy.BypassTenantFilter;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.payload.PartialUpdateKeys;
 import org.springframework.stereotype.Service;
@@ -132,7 +133,11 @@ public class UserService {
     }
 
     /**
-     * Retrieves all organizations associated with a specific user.
+     * Retrieves the organizations a user belongs to, as seen from the caller's current tenant.
+     *
+     * <p>The query runs under the {@code orgFilter}, so someone managing another person's account
+     * sees only that person's membership in their own organization, never the others. The caller's
+     * own list goes through {@link #getOwnOrganizations(Long)} instead.
      *
      * @param userId The ID of the user.
      * @return A list of organization DTOs.
@@ -149,11 +154,50 @@ public class UserService {
     }
 
     /**
-     * Retrieves all employees associated with a user.
+     * Retrieves every organization the caller belongs to.
+     *
+     * <p>This is the list a person picks their organization from, so it has to answer across all of
+     * them whichever one the request is scoped to, or with none chosen yet. Under a tenant the
+     * {@code orgFilter} would narrow the employment rows it reads to that one organization. The
+     * bypass is safe because the controller calls this only when {@code callerId} is the caller's
+     * own user id, so every row it reads is one of the caller's own memberships. Only the organization
+     * the request is scoped to comes back with its employees and projects, as before.
+     *
+     * @param callerId The caller's own Echno user id.
+     * @return A list of organization DTOs, one per organization the caller is employed by.
+     */
+    @BypassTenantFilter
+    @Transactional(readOnly = true)
+    public List<OrganizationDto> getOwnOrganizations(Long callerId) {
+        if (callerId == null) {
+            return List.of();
+        }
+        // The organization the request is scoped to keeps the full DTO it always had. The others
+        // leave out their rosters and project trees: the caller is choosing between them here, and
+        // reading another organization's people from this one is not what the bypass is for.
+        Long currentOrgId = TenantContext.getCurrentOrgId();
+        return userRepository.findOrganizationsByUserId(callerId)
+                .stream()
+                .map(org -> org.getId().equals(currentOrgId)
+                        ? organizationMapper.toDto(org)
+                        : organizationMapper.toMembershipDto(org))
+                .toList();
+    }
+
+    /**
+     * Retrieves every employee record of a user, across all the organizations they belong to.
+     *
+     * <p>The web app reads the caller's roles from this list, picking the record of the organization
+     * it is working in. The records are fetched through the user, so under a tenant the load
+     * listener used to refuse the record from the caller's other organization and the whole request
+     * failed: a member of two organizations then had no roles in either (ClickUp 14zdkkvzh16). The
+     * bypass is safe because the only caller passes the caller's own user id, so every record read
+     * here is the caller's own.
      *
      * @param userId The Echno id of the user, or null when the caller has none yet.
      * @return A list of employee DTOs.
      */
+    @BypassTenantFilter
     @Transactional(readOnly = true)
     public List<EmployeeDto> getEmployeesForUser(Long userId) {
         if (userId == null) {
