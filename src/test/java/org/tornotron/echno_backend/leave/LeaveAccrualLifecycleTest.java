@@ -217,6 +217,65 @@ class LeaveAccrualLifecycleTest {
         }
     }
 
+    @Test
+    void midnightDuringAttendanceLookupDoesNotMarkDecemberClosed() {
+        World world = new World(policy(1.5, null), LocalDate.of(2026, 12, 31));
+        world.employee.setJoiningDate(LocalDateTime.of(2026, 12, 1, 9, 0));
+        world.onAttendanceRead = () -> world.today(LocalDate.of(2027, 1, 1));
+        LeaveBalance december = world.read(2026);
+        assertThat(december.getLastCalculatedAt().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(world.accrualRows(2026, 12)).isEmpty();
+        assertThat(world.read(2027).getOpeningBalance()).isEqualTo(1.5);
+        world.read(2027);
+        assertThat(world.accrualRows(2026, 12)).hasSize(1);
+    }
+
+    @Test
+    void fractionalRepairsAgreeWithTheLedgerOnTheFirstAndSubsequentReads() {
+        World world = new World(policy(1.5, null), LocalDate.of(2026, 5, 2), true);
+        LeaveBalance balance = world.existingRow(2026, 0.0, 0.0, 0.0);
+        for (int month : List.of(1, 3, 4)) {
+            world.ledgerRow(balance, TransactionType.ACCRUAL, 1.5, 2026, month,
+                    LocalDateTime.of(2026, month, 1, 9, 0));
+            world.attendance.add(Attendance.builder().attendanceDate(LocalDate.of(2026, month, 2))
+                    .status(AttendanceStatus.PRESENT).build());
+        }
+        assertThat(world.read(2026).getAccrued()).isEqualTo(3.21);
+        assertThat(world.forceRecalculation(2026).getAccrued()).isEqualTo(3.21);
+        for (int month : List.of(1, 3, 4)) {
+            assertThat(world.accrualSum(2026, month)).isEqualTo(0.07);
+            assertThat(world.accrualRows(2026, month)).hasSize(2);
+        }
+    }
+
+    @Test
+    void deletionAfterPostingIsRepairedOnceOnlyWhenEnabled() {
+        for (boolean repair : List.of(false, true)) {
+            World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2), repair);
+            world.presentDaysUpTo(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), 11);
+            world.read(2026);
+            world.attendance.removeFirst();
+            world.today(LocalDate.of(2026, 4, 4));
+            world.forceRecalculation(2026);
+            world.forceRecalculation(2026);
+            assertThat(world.accrualSum(2026, 3)).isEqualTo(repair ? 10.0 : 11.0);
+            assertThat(world.accrualRows(2026, 3)).hasSize(repair ? 2 : 1);
+        }
+    }
+
+    @Test
+    void failedAttendanceLookupCannotRepairAPostedMonthToFullCredit() {
+        World world = new World(policy(MARCH_RATE, null), LocalDate.of(2026, 4, 2), true);
+        world.employee.setJoiningDate(LocalDateTime.of(2026, 3, 1, 9, 0));
+        world.presentDaysUpTo(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), 11);
+        world.read(2026);
+        world.onAttendanceRead = () -> { throw new IllegalStateException("attendance unavailable"); };
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> world.forceRecalculation(2026))
+                .isInstanceOf(IllegalStateException.class).hasMessage("attendance unavailable");
+        assertThat(world.accrualSum(2026, 3)).isEqualTo(11.0);
+        assertThat(world.accrualRows(2026, 3)).hasSize(1);
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     private static LeavePolicy policy(Double ratePerMonth, Double annualQuota) {
@@ -259,6 +318,7 @@ class LeaveAccrualLifecycleTest {
         private final List<Attendance> attendance = new ArrayList<>();
         private final List<Approved> approved = new ArrayList<>();
         private final LeaveBalanceService balanceService;
+        private Runnable onAttendanceRead = () -> {};
         private long nextId = 1;
 
         World(LeavePolicy policy, LocalDate today) {
@@ -329,6 +389,7 @@ class LeaveAccrualLifecycleTest {
 
             when(attendanceRepository.findByEmployeeIdAndAttendanceDateBetween(eq(EMPLOYEE), any(), any()))
                     .thenAnswer(call -> {
+                        onAttendanceRead.run();
                         LocalDate from = call.getArgument(1);
                         LocalDate to = call.getArgument(2);
                         return attendance.stream()
