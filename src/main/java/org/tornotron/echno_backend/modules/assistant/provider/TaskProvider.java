@@ -70,21 +70,23 @@ public class TaskProvider implements AssistantProvider {
 
     private static final ProviderDescriptor DESCRIPTOR = new ProviderDescriptor(
             ID,
-            "The tasks of one project as they stand now: how many there are in each status, how many are "
-                    + "overdue, the average progress, and for each task its status, progress, planned start and "
-                    + "end and whether it is overdue. It needs a project and no period. It does not name the "
-                    + "people assigned.",
+            "The tasks visible to the caller in one project as they stand now: how many there are in "
+                    + "each status, how many are overdue, the average progress, and for each task its status, "
+                    + "progress, planned start and end and whether it is overdue. It needs a project and no "
+                    + "period. Note that callers scoped to their own or related tasks see only those tasks "
+                    + "rather than all tasks in the project. It does not name the people assigned.",
             List.of(
-                    new FieldSpec("taskCount", "tasks", "All tasks of the project, whatever their status."),
+                    new FieldSpec("taskCount", "tasks",
+                            "Caller-visible tasks in the project, whatever their status."),
                     new FieldSpec("tasksListed", "tasks",
-                            "How many of them are listed one by one; fewer than taskCount when the list was cut."),
+                            "How many visible tasks are listed one by one; fewer than taskCount when the list was cut."),
                     new FieldSpec("statusCounts", "tasks per status",
-                            "Tasks per status, named as the task module names them (" + STATUSES
-                                    + "); a status with no tasks is left out."),
+                            "Caller-visible tasks per status, named as the task module names them (" + STATUSES
+                                    + "); a status with no visible tasks is left out."),
                     new FieldSpec("overdueCount", "tasks",
-                            "Tasks whose planned end has passed and are not completed."),
+                            "Caller-visible tasks whose planned end has passed and are not completed."),
                     new FieldSpec("averageProgress", "percent, 0 to 100",
-                            "The mean progress over the tasks that report one, to one decimal place."),
+                            "The mean progress over the caller-visible tasks that report one, to one decimal place."),
                     new FieldSpec("taskId", "id", "The task's id."),
                     new FieldSpec("title", "text", "The task's title."),
                     new FieldSpec("status", "status name", "The task's status."),
