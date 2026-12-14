@@ -66,6 +66,7 @@ import java.util.UUID;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -205,7 +206,7 @@ class NcrServiceIT extends AbstractIntegrationTest {
             // the users are not org-scoped, so they are named by the ids seeded above.
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
             entityManager.createNativeQuery(
-                            "DELETE FROM users_table WHERE keycloak_id IN "
+                            "DELETE FROM users_table WHERE email IN "
                                     + "('kc-ncr-a','kc-ncr-qa','kc-ncr-b',"
                                     + "'kc-ncr-spare-1','kc-ncr-spare-2','kc-ncr-spare-3')")
                     .executeUpdate();
@@ -715,7 +716,7 @@ class NcrServiceIT extends AbstractIntegrationTest {
 
     private Long userIdOf(String keycloakId) {
         return ((Number) entityManager
-                .createNativeQuery("SELECT id FROM users_table WHERE keycloak_id = :kc")
+                .createNativeQuery("SELECT id FROM users_table WHERE email = :kc")
                 .setParameter("kc", keycloakId)
                 .getSingleResult()).longValue();
     }
@@ -771,9 +772,10 @@ class NcrServiceIT extends AbstractIntegrationTest {
 
     private User persistUser(String keycloakId, String name) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
+        user.setEmail(keycloakId);
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
         return user;
     }
 

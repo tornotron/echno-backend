@@ -151,8 +151,7 @@ public class KeycloakRoleImport implements StartupTask {
         return jdbc.queryForList("""
                 SELECT e.id FROM employee e
                 WHERE e.organization_id = ?
-                  AND e.user_id IN (SELECT user_id FROM user_identity WHERE issuer = ? AND subject = ?
-                                    UNION SELECT id FROM users_table WHERE keycloak_id = ?)
-                """, Long.class, organization, mapper.issuer(), subject, subject).stream().findFirst();
+                  AND e.user_id IN (SELECT user_id FROM user_identity WHERE issuer = ? AND subject = ?)
+                """, Long.class, organization, mapper.issuer(), subject).stream().findFirst();
     }
 }

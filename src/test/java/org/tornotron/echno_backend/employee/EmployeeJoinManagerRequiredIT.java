@@ -233,7 +233,6 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
 
     private User persistUser(String name) {
         User user = new User();
-        user.setKeycloakId("kc-" + name);
         user.setName(name);
         user.setGender("U");
         user.setEmail(name + "@emp.test");

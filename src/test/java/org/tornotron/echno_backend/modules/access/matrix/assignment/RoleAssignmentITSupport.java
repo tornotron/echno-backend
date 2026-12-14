@@ -185,7 +185,7 @@ public abstract class RoleAssignmentITSupport extends AbstractIntegrationTest {
                 .map(role -> new SimpleGrantedAuthority("ORG_" + organization.getId() + "_ROLE_" + role))
                 .toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                person.getUser().getKeycloakId(), null, authorities));
+                person.getUser().getEmail(), null, authorities));
     }
 
     protected void signInAsSomeoneWithNoEmployeeHolding(String legacyRole) {

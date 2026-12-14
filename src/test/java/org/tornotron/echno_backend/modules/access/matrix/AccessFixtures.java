@@ -17,6 +17,7 @@ import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.vendor.Vendor;
 import org.tornotron.echno_backend.vendor.enums.VendorStatus;
 import org.tornotron.echno_backend.vendor.enums.VendorType;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 /** The rows the access tests stand on, persisted through whichever entity manager a test has. */
 public final class AccessFixtures {
@@ -43,9 +44,10 @@ public final class AccessFixtures {
 
     public Employee employee(Organization org, String name, EmployeeStatus status) {
         User user = new User();
-        user.setKeycloakId("kc-" + name);
+        user.setEmail("kc-" + name);
         user.setName(name);
         em.persist(user);
+        TestIdentities.link(em, user, user.getEmail());
         Employee employee = new Employee();
         employee.setOrganization(org);
         employee.setUser(user);

@@ -75,7 +75,6 @@ class EmployeeRepositoryIT extends AbstractIntegrationTest {
 
     private void persistEmployee(Organization org, String name) {
         User user = new User();
-        user.setKeycloakId("kc-" + name.toLowerCase());
         user.setName(name);
         em.persist(user);
 
