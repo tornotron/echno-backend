@@ -129,7 +129,8 @@ class AttendanceProviderIT extends AbstractIntegrationTest {
     @MockitoBean(name = "teamAccess")
     private TeamAccess teamAccess;
 
-    @MockitoBean(name = "attendanceSecurity")
+    // Constructor dependencies of AttendanceService (not used by AttendanceProvider's guard).
+    @MockitoBean
     private AttendanceSecurityService attendanceSecurity;
 
     @MockitoBean
