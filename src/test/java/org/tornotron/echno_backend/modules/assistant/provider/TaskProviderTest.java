@@ -52,6 +52,10 @@ class TaskProviderTest {
         });
         assertThat(descriptor.fields()).extracting(FieldSpec::name)
                 .contains("taskCount", "overdueCount", "averageProgress", "status", "progress", "endDate", "overdue");
+        assertThat(descriptor.answers()).contains("visible to the caller");
+        assertThat(descriptor.fields().stream()
+                .filter(f -> f.name().equals("taskCount")).findFirst().orElseThrow().meaning())
+                .contains("Caller-visible");
     }
 
     @Test

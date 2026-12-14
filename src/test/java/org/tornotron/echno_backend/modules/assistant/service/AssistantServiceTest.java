@@ -24,9 +24,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
@@ -135,6 +137,102 @@ class AssistantServiceTest {
         assertThat(response.assumptions()).isEmpty();
         assertThat(attendance.lastScope.from()).hasToString("2026-10-01");
         assertThat(attendance.lastScope.to()).hasToString("2026-10-03");
+    }
+
+    @Test
+    void aTaskSnapshotAssumptionIsStillDisclosedWhenAttendanceSetsThePeriod() {
+        AskResponse response = service.ask(new AskRequest(ASK_BOTH, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.ANSWERED);
+        assertThat(response.assumptions())
+                .anyMatch(a -> a.contains("this week so far"))
+                .anyMatch(a -> a.contains("Task figures reflect current state") && a.contains("visible to you"));
+    }
+
+    @Test
+    void aNamedPersonQuestionIsDeclinedRatherThanAnsweredWithProjectTotals() {
+        String question = "How many workers did Alice have on site at Tower B?";
+        fake.whenInterpreting(question, "{\"intent\":\"attendance\",\"subjects\":[\"ATTENDANCE\"],"
+                + "\"projectRef\":\"Tower B\",\"period\":null,\"personRef\":\"Alice\","
+                + "\"multiStep\":false,\"ambiguous\":[]}");
+
+        AskResponse response = service.ask(new AskRequest(question, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(response.message()).contains("Alice");
+        assertThat(attendance.calls.get()).isZero();
+        assertOneRowWith(AskOutcome.DECLINED);
+    }
+
+    @Test
+    void whenOneProviderIsDeniedAndTheOtherFailsTheDeclineSaysSourcesCouldNotBeRead() {
+        attendance.returns(() -> {
+            throw new AccessDeniedException("Access Denied");
+        });
+        task.returns(() -> new ProviderResult.Unavailable("The task source could not be read."));
+
+        AskResponse response = service.ask(new AskRequest(ASK_BOTH, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(response.message()).contains("could not read");
+        assertThat(response.message()).doesNotContain("found nothing");
+        assertThat(response.lookedFor()).singleElement().asString().contains("task");
+    }
+
+    @Test
+    void anExpiredAnswerGenerationCallReturnsUnavailableInsteadOfAnswered() {
+        props.setAskDeadlineSeconds(1);
+        AtomicInteger calls = new AtomicInteger();
+        var slowOnAnswer = new org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient() {
+            @Override
+            public boolean isConfigured() {
+                return true;
+            }
+
+            @Override
+            public org.tornotron.echno_backend.modules.assistant.llm.LlmResponse chat(String system, String user) {
+                if (calls.incrementAndGet() == 2) {
+                    try {
+                        Thread.sleep(1_100);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return fake.chat(system, user);
+            }
+        };
+
+        AskResponse response = build(slowOnAnswer, attendance, task).ask(new AskRequest(ASK, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.UNAVAILABLE);
+        assertThat(response.message()).contains("too long");
+        assertOneRowWith(AskOutcome.UNAVAILABLE);
+    }
+
+    @Test
+    void aFollowUpToAProjectTheCallerCanNoLongerAccessAsksWhichProject() {
+        UUID previous = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+        when(queryLog.previousScope(previous, 11L)).thenReturn(Optional.of(new PreviousScope(42L, "Tower B")));
+        when(projects.getAProject(42L)).thenThrow(new ResourceNotFoundException("no access"));
+
+        AskResponse response = service.ask(new AskRequest("And which tasks are overdue?", previous));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.CLARIFY);
+        assertThat(response.clarification()).containsExactly("Which project do you mean?");
+        assertThat(task.calls.get()).isZero();
+    }
+
+    @Test
+    void exactProjectMatchOnALaterSearchPageStillResolves() {
+        when(projects.getProjectsSummaryPaginated(0, 50, "Tower"))
+                .thenReturn(new PageImpl<>(List.of(project(1L, "Tower Annex")), PageRequest.of(0, 50), 60));
+        when(projects.getProjectsSummaryPaginated(1, 50, "Tower"))
+                .thenReturn(new PageImpl<>(List.of(project(2L, "Tower")), PageRequest.of(1, 50), 60));
+
+        AskResponse response = service.ask(new AskRequest("How many tasks at Tower?", null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.ANSWERED);
+        assertThat(task.lastScope.projectId()).isEqualTo(2L);
     }
 
     @Test

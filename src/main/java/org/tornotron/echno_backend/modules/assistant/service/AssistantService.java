@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.assistant.service;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
@@ -49,6 +50,7 @@ import org.tornotron.echno_backend.modules.assistant.pipeline.ScopeResolver;
 import org.tornotron.echno_backend.modules.assistant.pipeline.ScopeResolver.PreviousScope;
 import org.tornotron.echno_backend.modules.assistant.pipeline.Statement;
 import org.tornotron.echno_backend.modules.assistant.provider.AttendanceProvider;
+import org.tornotron.echno_backend.modules.assistant.provider.TaskProvider;
 import org.tornotron.echno_backend.modules.assistant.time.AssistantClock;
 import org.tornotron.echno_backend.user.UserContextService;
 
@@ -189,8 +191,10 @@ public class AssistantService {
         Optional<PreviousScope> previous = request.previousQueryId() == null
                 ? Optional.empty() : queryLog.previousScope(request.previousQueryId(), run.userId);
 
-        QuestionInterpreter.Interpreted interpreted =
-                interpreter.interpret(run.question, previous.map(p -> "project " + p.projectName()).orElse(null));
+        QuestionInterpreter.Interpreted interpreted = interpreter.interpret(
+                run.question,
+                previous.map(p -> "project " + p.projectName()).orElse(null),
+                Duration.ofMillis(run.remainingMillis()));
         run.spend(interpreted.usage());
         if (run.expired()) {
             return timedOut(run);
@@ -226,6 +230,15 @@ public class AssistantService {
                     List.of(), List.of(), List.of(), List.of("No source covers: " + reading.subjects()), List.of());
         }
         run.providers = plan.selected().stream().map(p -> p.describe().id()).toList();
+        if (reading.personRef() != null) {
+            return finish(run, AskOutcome.DECLINED,
+                    "I cannot filter records for a specific person (" + reading.personRef()
+                            + ") yet; ask about the project overall instead.",
+                    List.of(), List.of(), List.of(),
+                    List.of("Named-person filter (" + reading.personRef() + ") across: "
+                            + String.join(", ", run.providers)),
+                    List.of());
+        }
         applyPeriod(run, reading, plan);
 
         if (run.from != null && run.to != null && plan.needsPeriod()) {
@@ -242,13 +255,15 @@ public class AssistantService {
         List<ParallelRetriever.ProviderOutcome> outcomes = retriever.retrieve(plan.selected(),
                 new Question(run.question), new Scope(run.projectId, run.from, run.to, null), orgId, run.remainingMillis());
         Assembled assembled = assembler.assemble(outcomes);
-        List<String> lookedFor = assembled.notes().stream()
+        List<EvidenceAssembler.ProviderNote> visibleNotes = assembled.notes().stream()
                 .filter(n -> n.kind() != NoteKind.DENIED)
+                .toList();
+        List<String> lookedFor = visibleNotes.stream()
                 .map(n -> n.providerId() + ": " + n.text())
                 .toList();
 
         if (!assembled.hasEvidence()) {
-            String why = !assembled.unavailable().isEmpty() && assembled.unavailable().size() == assembled.notes().size()
+            String why = !assembled.unavailable().isEmpty() && assembled.unavailable().size() == visibleNotes.size()
                     ? "I could not read the sources I needed, so I cannot answer that."
                     : "I looked and found nothing recorded that answers that.";
             return finish(run, AskOutcome.DECLINED, why, List.of(), List.of(), List.of(), lookedFor, List.of());
@@ -259,8 +274,11 @@ public class AssistantService {
 
         List<ProviderDescriptor> descriptors = plan.selected().stream().map(AssistantProvider::describe).toList();
         GroundedAnswerer.Generated generated = answerer.answer(run.question, scopeSentence(run), run.assumptions,
-                assembled.units(), descriptors);
+                assembled.units(), descriptors, Duration.ofMillis(run.remainingMillis()));
         run.spend(generated.usage());
+        if (run.expired()) {
+            return timedOut(run);
+        }
         AnswerValidator.Validated checked = validator.validate(generated.statements(), assembled.units(), descriptors);
         run.dropped = Map.of("uncited", checked.droppedUncited(), "foreign", checked.droppedForeign(),
                 "numbers", checked.droppedNumbers());
@@ -309,13 +327,25 @@ public class AssistantService {
      */
     private void applyPeriod(Run run, Interpretation reading, ProviderPlanner.Plan plan) {
         LocalDate today = LocalDate.now(clock);
+        boolean selectsTask = plan.selected().stream().anyMatch(p -> TaskProvider.ID.equals(p.describe().id()));
         if (reading.hasPeriod()) {
             run.from = reading.from();
             run.to = reading.to();
+            if (selectsTask) {
+                run.assumptions.add("Task figures reflect current state as of " + today
+                        + " for tasks visible to you, not filtered to the date range.");
+            }
         } else if (plan.needsPeriod()) {
             run.from = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
             run.to = today;
             run.assumptions.add("No period was given, so I used this week so far: " + run.from + " to " + run.to + ".");
+            if (selectsTask) {
+                run.assumptions.add("Task figures reflect current state as of " + today
+                        + " for tasks visible to you, not filtered to that period.");
+            }
+        } else if (selectsTask) {
+            run.assumptions.add("No period was given, so task figures reflect current state as of " + today
+                    + " for tasks visible to you.");
         } else {
             run.assumptions.add("No period was given, so this reflects the current state as of " + today + ".");
         }
