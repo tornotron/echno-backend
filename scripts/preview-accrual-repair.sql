@@ -3,7 +3,8 @@
 -- Compares the same monthly rebuild with repair OFF and ON. No carry, requests
 -- or adjustments change between the two runs. Amounts are days, after quota.
 -- Repair recomputes every closed month using the current rate and surviving attendance.
--- Round the correction per month before summing, just as the ledger does.
+-- Compare the rounded target and posted totals, retaining sub-cent ledger precision.
+-- Rounding the signed difference would reverse an exact half-cent repair on the next run.
 WITH months AS (
     SELECT b.id, b.employee_id, b.year, m,
            make_date(b.year::int, m::int, 1) AS first_day,
@@ -31,8 +32,8 @@ WITH months AS (
 ), credits AS (
     SELECT l.id, l.quota, l.posted,
            l.m < extract(month FROM current_date) AND l.posted IS NOT NULL AS repair,
-           l.rate * CASE WHEN count(*) FILTER (WHERE a.status <> 'ABSENT') = 0 THEN 1
-               ELSE sum(CASE WHEN a.status IN ('PRESENT','LATE') THEN 1
+           CASE WHEN count(*) FILTER (WHERE a.status <> 'ABSENT') = 0 THEN l.rate
+               ELSE l.rate * sum(CASE WHEN a.status IN ('PRESENT','LATE') THEN 1
                              WHEN a.status = 'HALF_DAY' THEN 0.5 ELSE 0 END) / w.weekdays END AS expected
     FROM ledger l JOIN working_days w ON w.first_day = l.first_day
     LEFT JOIN attendance a ON a.employee_id = l.employee_id
@@ -40,7 +41,7 @@ WITH months AS (
     GROUP BY l.id, l.quota, l.posted, l.m, l.first_day, l.rate, w.weekdays
 ), totals AS (
     SELECT id, round(least(quota, sum(coalesce(posted, expected))), 2) AS repair_off,
-           round(least(quota, sum(CASE WHEN repair THEN posted + round(expected - posted, 2)
+           round(least(quota, sum(CASE WHEN repair THEN posted + round(expected, 2) - round(posted, 2)
                                        ELSE coalesce(posted, expected) END)), 2) AS repair_on
     FROM credits GROUP BY id, quota
 )
