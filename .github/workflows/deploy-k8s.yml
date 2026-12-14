@@ -128,3 +128,23 @@ jobs:
           fi
           git commit -m "ci(echno-backend): ${FLAVOR} -> ${DIGEST}"
           git push "https://x-access-token:${DEPLOY_TOKEN}@github.com/tornotron/echno-deployment.git" HEAD:main
+
+  # Start the smoke suite in echno-deployment against the staging this run just deployed. It does
+  # not gate the deploy and the result is read in that repository's Actions tab. A failed dispatch
+  # only warns, and the scheduled smoke run covers the gap.
+  smoke:
+    needs: deploy
+    if: ${{ github.event.inputs.flavor == 'self-managed' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the staging smoke suite
+        env:
+          GH_TOKEN: ${{ secrets.ECHNO_DEPLOYMENT_DISPATCH_TOKEN || secrets.ECHNO_DEPLOYMENT_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::no dispatch token, smoke suite not started"
+            exit 0
+          fi
+          gh workflow run smoke-staging.yml -R tornotron/echno-deployment --ref main \
+            -f envs=k8s -f settle_seconds=300 \
+            || echo "::warning::could not start the smoke suite"
