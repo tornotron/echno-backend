@@ -25,6 +25,7 @@ import org.tornotron.echno_backend.finance.ledger.JournalLimits;
 import org.tornotron.echno_backend.finance.ledger.JournalStatus;
 import org.tornotron.echno_backend.finance.ledger.domain.Account;
 import org.tornotron.echno_backend.finance.ledger.domain.JournalEntry;
+import org.tornotron.echno_backend.finance.ledger.domain.JournalEntryLine;
 import org.tornotron.echno_backend.finance.ledger.dtos.PostJournalRequest;
 import org.tornotron.echno_backend.finance.ledger.dtos.ReverseJournalRequest;
 import org.tornotron.echno_backend.finance.ledger.mapper.JournalEntryMapperImpl;
@@ -195,13 +196,77 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
                         "MANUAL", null));
     }
 
+    // --- Who may reverse an entry ----------------------------------------
+
     @Test
-    void generatedJournalCannotBeReversedDirectly() {
+    void reverse_invoiceJournal_isRefusedAndPointsAtTheInvoice() {
+        UUID invoiceId = UUID.randomUUID();
         JournalEntry entry = service.postInternal(
-                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "INVOICE", UUID.randomUUID());
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "INVOICE", invoiceId);
+
         assertThatExceptionOfType(InvalidJournalException.class)
-                .isThrownBy(() -> service.reverse(entry.getId(), new ReverseJournalRequest("cancel")));
-        assertThat(entry.getStatus()).isEqualTo(JournalStatus.POSTED);
+                .isThrownBy(() -> service.reverse(entry.getId(), new ReverseJournalRequest("cancel")))
+                .withMessageContaining("cancel that INVOICE instead");
+
+        assertStillPostedAndUnreversed(entry.getId());
+    }
+
+    @Test
+    void reverse_paymentJournal_isRefusedAndNamesTheCounterEntryAndItsLimit() {
+        JournalEntry entry = service.postInternal(
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "PAYMENT", null);
+
+        // The documented correction for a payment is a manual counter-entry, and the message has
+        // to say that it does not touch the invoice the payment was applied to.
+        assertThatExceptionOfType(InvalidJournalException.class)
+                .isThrownBy(() -> service.reverse(entry.getId(), new ReverseJournalRequest("wrong receipt")))
+                .withMessageContaining("manual counter-entry")
+                .withMessageContaining("does not change the paid amount");
+
+        assertStillPostedAndUnreversed(entry.getId());
+    }
+
+    @Test
+    void reverse_reversalJournal_isRefused() {
+        JournalEntry original = service.postInternal(
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "MANUAL", null);
+        UUID reversalId = service.reverse(original.getId(), new ReverseJournalRequest("first")).id();
+
+        assertThatExceptionOfType(InvalidJournalException.class)
+                .isThrownBy(() -> service.reverse(reversalId, new ReverseJournalRequest("undo")))
+                .withMessageContaining("is itself a reversal");
+
+        assertStillPostedAndUnreversed(reversalId);
+    }
+
+    @Test
+    void reverse_entryWithNullSourceType_isTreatedAsManual() {
+        JournalEntry original = service.postInternal(
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), null, null);
+
+        service.reverse(original.getId(), new ReverseJournalRequest("legacy row"));
+
+        entityManager.flush();
+        entityManager.clear();
+        JournalEntry reloaded = journalRepo.findByIdWithLines(original.getId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(JournalStatus.REVERSED);
+        assertThat(reloaded.getReversedByEntryId()).isNotNull();
+    }
+
+    @Test
+    void reverseOwned_byADifferentDocument_saysTheDocumentAndJournalDisagree() {
+        UUID owner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        JournalEntry entry = service.postInternal(
+                request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "INVOICE", owner);
+
+        assertThatExceptionOfType(InvalidJournalException.class)
+                .isThrownBy(() -> service.reverseOwned(
+                        entry.getId(), new ReverseJournalRequest("cancel"), "INVOICE", other))
+                .withMessageContaining("disagree")
+                .withMessageNotContaining("cancel that");
+
+        assertStillPostedAndUnreversed(entry.getId());
     }
 
     @Test
@@ -209,12 +274,32 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
         for (int size : List.of(490, 491, 500)) {
             UUID invoice = UUID.randomUUID();
             String text = "x".repeat(size);
+            String other = "y".repeat(size);
             JournalEntry entry = service.postInternal(request(
                     new PostJournalRequest.LineRequest(cashId, BigDecimal.ONE, BigDecimal.ZERO, text),
-                    line(revenueId, "0", "1")), "INVOICE", invoice);
-            var reversal = service.reverseOwned(entry.getId(), new ReverseJournalRequest("cancel"), "INVOICE", invoice);
-            assertThat(reversal.lines()).anyMatch(l -> text.equals(l.narration()));
-            journalRepo.flush();
+                    new PostJournalRequest.LineRequest(revenueId, BigDecimal.ZERO, BigDecimal.ONE, other)),
+                    "INVOICE", invoice);
+            UUID entryId = entry.getId();
+
+            UUID reversalId = service.reverseOwned(
+                    entryId, new ReverseJournalRequest("cancel"), "INVOICE", invoice).id();
+            entityManager.flush();
+            entityManager.clear();
+
+            JournalEntry original = journalRepo.findByIdWithLines(entryId).orElseThrow();
+            assertThat(original.getStatus()).as("original at %d", size).isEqualTo(JournalStatus.REVERSED);
+            assertThat(original.getReversedByEntryId()).isEqualTo(reversalId);
+
+            JournalEntry reversal = journalRepo.findByIdWithLines(reversalId).orElseThrow();
+            assertThat(reversal.getLines()).as("reversal lines at %d", size).hasSize(2);
+            JournalEntryLine cashLine = lineFor(reversal, cashId);
+            assertThat(cashLine.getNarration()).isEqualTo(text);
+            assertThat(cashLine.getDebit()).isEqualByComparingTo("0");
+            assertThat(cashLine.getCredit()).isEqualByComparingTo("1");
+            JournalEntryLine revenueLine = lineFor(reversal, revenueId);
+            assertThat(revenueLine.getNarration()).isEqualTo(other);
+            assertThat(revenueLine.getDebit()).isEqualByComparingTo("1");
+            assertThat(revenueLine.getCredit()).isEqualByComparingTo("0");
         }
     }
 
@@ -304,6 +389,24 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
     }
 
     // --- Helpers ----------------------------------------------------------
+
+    /**
+     * Reloads the entry from the database, not the persistence context, and checks a refused
+     * reversal left it exactly as it was.
+     */
+    private void assertStillPostedAndUnreversed(UUID entryId) {
+        entityManager.flush();
+        entityManager.clear();
+        JournalEntry reloaded = journalRepo.findByIdWithLines(entryId).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(JournalStatus.POSTED);
+        assertThat(reloaded.getReversedByEntryId()).isNull();
+    }
+
+    private JournalEntryLine lineFor(JournalEntry entry, UUID accountId) {
+        return entry.getLines().stream()
+                .filter(l -> l.getAccount().getId().equals(accountId))
+                .findFirst().orElseThrow(() -> new AssertionError("no line for account " + accountId));
+    }
 
     private PostJournalRequest request(PostJournalRequest.LineRequest... lines) {
         return new PostJournalRequest(LocalDate.now(), "Test entry", null, List.of(lines));
