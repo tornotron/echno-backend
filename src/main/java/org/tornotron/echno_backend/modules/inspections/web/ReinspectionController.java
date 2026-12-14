@@ -53,7 +53,7 @@ public class ReinspectionController extends ReinspectionControllerWeb {
 
     @Override
     @GetMapping("/api/v1/ncrs/{ncrId}/reinspections")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#ncrId)")
     @Operation(summary = "List the reinspection attempts on an NCR",
             description = "Same as GET /api/v1/ncrs/web/{ncrId}/reinspections.")
     public List<ReinspectionDto> listForNcr(@PathVariable UUID ncrId) {
@@ -72,7 +72,7 @@ public class ReinspectionController extends ReinspectionControllerWeb {
 
     @Override
     @GetMapping("/api/v1/inspections/reinspections/{id}")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadReinspection(#id)")
     @Operation(summary = "Get a reinspection by id",
             description = "Same as GET /api/v1/inspections/web/reinspections/{id}.")
     public ReinspectionDto get(@PathVariable UUID id) {

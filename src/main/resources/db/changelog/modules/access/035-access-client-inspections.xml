@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The client or owner reads the inspections (inspections:read) and the non-conformance reports
+        (ncrs:read) of the projects they are a member of, from the access table the product owner
+        approved on 7 Dec 2026 (echno-backend #1105, row 5). Both areas now register as told apart by
+        project (InspectionAreas): an inspection, its annotations, evidence, PDF and timeline, a
+        report, its PDF, timeline and reinspections, and both lists ask about the record's project. A
+        plain guard on them counts only a grant held across the organization on all records, so the
+        observation, punch-list and event-search reads stay staff only.
+
+        The checklist templates (inspection-checklists:read) stay off: they are the organization's
+        catalogue, sit on no project, and an inspection already carries its own check points.
+
+        A file of its own, for the same reason as access-034.
+    -->
+
+    <changeSet id="access-035-client-inspections" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM access_role_template_grant
+                WHERE template_id = 'cddea2e1-c211-506a-aded-1f1660e0dc20'
+                  AND permission_key IN ('inspections:read', 'ncrs:read')
+            </sqlCheck>
+        </preConditions>
+        <loadData tableName="access_role_template_grant" file="db/data/access/role-template-grants-client-inspections.csv" separator=",">
+            <column name="id" type="UUID"/>
+            <column name="template_id" type="UUID"/>
+            <column name="permission_key" type="STRING"/>
+            <column name="scope" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+</databaseChangeLog>

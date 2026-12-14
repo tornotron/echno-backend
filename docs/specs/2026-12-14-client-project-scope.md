@@ -46,10 +46,18 @@ projects. Links never match a record that names only a project, so they are left
 | --- | --- | --- | --- |
 | `wbs` | `WbsAccess` | tree, flat list, one element, leaves, schedule (`canOn`, both twins) | `wbs:read` (access-034) |
 | `progress` | `ProgressAccess` | list, one inspection, its evidence (`canOnAnyProject`, service narrows) | `progress:read` (access-034) |
-| `inspections`, `ncrs` | later PR | inspection and NCR reads | later changeset |
+| `inspections` | `InspectionAreas` | one inspection, its annotations, PDF, evidence and timeline, one reinspection (`canOnAnyProject` and `@inspectionReads`); the list narrows in the query | `inspections:read` (access-035) |
+| `ncrs` | `InspectionAreas` | one report, its PDF, timeline and reinspections; the register narrows in the query | `ncrs:read` (access-035) |
 | `documents` | later PR | see below | later changeset |
 
-Writes keep their plain guards in this change, so they stay organization-wide.
+Writes keep their plain guards in this change, so they stay organization-wide. So do the
+observation reads, the NCR punch list and the inspection event search: a client is refused there.
+The checklist templates (`inspection-checklists`) are the organization's catalogue and sit on no
+project, so the client gets no grant on them; an inspection carries its own check points.
+
+For one inspection, report or reinspection, `InspectionReads` looks up the record's project (a
+report takes its inspection's) and asks `CallerAccess.canOn`. A record this organization does not
+hold passes, so the service answers 404, the convention `InspectionSecurityService` already follows.
 
 A read of one WBS element now checks that the element is on the project in the path. Before, the
 path's project was ignored and any element of the organization was returned.
@@ -67,4 +75,6 @@ tracked as the remaining part of #1105.
   organization and on a project, reads its own project only; staff still read every project.
 - `ProgressInspectionServiceIT`: the list, total, one record and evidence narrow to the reach.
 - `WbsScheduleServiceIT`: an element read through another project is missing.
+- `NcrServiceIT`: the register and the inspection list narrow to the reach, page and total alike.
+- `InspectionReadsTest`: one inspection, report and reinspection are decided on their project.
 - The equivalence ITs and guard tests for both areas pass unchanged apart from the new guard strings.

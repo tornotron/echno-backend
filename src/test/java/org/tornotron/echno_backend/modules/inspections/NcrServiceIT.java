@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.inspections;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.Set;
 import org.hibernate.Session;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.inspections.dtos.AssignNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateNcrRequest;
@@ -454,6 +456,22 @@ class NcrServiceIT extends AbstractIntegrationTest {
         assertThat(service.findAll(null, null, null, null, null, null, null, null, null, pageable)
                 .getContent()).extracting(NcrDto::projectName)
                 .containsExactlyInAnyOrder("Tower B", "Annex D");
+
+        // A reader limited to some projects (a client or owner) gets only those, in the query, so
+        // the total agrees with the page; the inspections narrow the same way.
+        ProjectReach towerOnly = new ProjectReach(false, Set.of(projectId));
+        Page<NcrDto> reached = service.findAll(null, null, null, null, null, null, null, null, null, towerOnly,
+                pageable);
+        assertThat(reached.getContent()).extracting(NcrDto::id).containsExactly(onTower.id());
+        assertThat(reached.getTotalElements()).isEqualTo(1);
+        assertThat(service.findAll(other.getId(), null, null, null, null, null, null, null, null, towerOnly,
+                pageable).getTotalElements()).isZero();
+        assertThat(service.findAll(null, null, null, null, null, null, null, null, null, ProjectReach.none(),
+                pageable).getTotalElements()).isZero();
+        assertThat(inspectionService.findAll(null, null, null, null, null, null, null, null, towerOnly, pageable)
+                .getContent()).extracting(InspectionDto::id).containsExactly(inspection.id());
+        assertThat(inspectionService.findAll(null, null, null, null, null, null, null, null, ProjectReach.all(),
+                pageable).getTotalElements()).isEqualTo(2);
 
         InspectionDefectDto defect = inspectionService.findById(inspection.id()).defects().get(0);
         assertThat(defect.inspectionId()).isEqualTo(inspection.id());

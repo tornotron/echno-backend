@@ -4,6 +4,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.inspections.NcrStatus;
 import org.tornotron.echno_backend.modules.inspections.NcrType;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
@@ -22,6 +23,26 @@ import java.util.UUID;
 public final class NcrSpecifications {
 
     private NcrSpecifications() {}
+
+    /**
+     * The reports on the projects a reader reaches, by the project of the inspection each was raised
+     * against, as a query condition so paging and totals stay right. Nothing passes when the reach
+     * is empty.
+     */
+    public static Specification<Ncr> reachedBy(ProjectReach reach) {
+        return (root, query, cb) -> {
+            if (reach.everything()) {
+                return cb.conjunction();
+            }
+            if (reach.projectIds().isEmpty()) {
+                return cb.disjunction();
+            }
+            Subquery<UUID> onProjects = query.subquery(UUID.class);
+            Root<Inspection> inspection = onProjects.from(Inspection.class);
+            onProjects.select(inspection.get("id")).where(inspection.get("projectId").in(reach.projectIds()));
+            return root.get("inspectionId").in(onProjects);
+        };
+    }
 
     public static Specification<Ncr> withFilters(UUID inspectionId,
                                                  NcrType type,

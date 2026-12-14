@@ -15,20 +15,22 @@ import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
 import org.tornotron.echno_backend.modules.access.matrix.assignment.RoleAssignmentITSupport;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.ScopeAwareAreas;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionAreas;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.workprogress.service.ProgressAccess;
 import org.tornotron.echno_backend.project.Project;
 import org.tornotron.echno_backend.wbs.WbsAccess;
 
 /**
- * A client or owner reads the schedule and progress of the projects they are a member of and of no
- * other, through the real engine and the starting role's own grants (access-031, access-034), while
- * staff keep reading every project.
+ * A client or owner reads the schedule, progress, inspections and non-conformance reports of the
+ * projects they are a member of and of no other, through the real engine and the starting role's own
+ * grants (access-031, access-034, access-035), while staff keep reading every project.
  *
  * <p>The guard is the real {@code @access} bean over the real engine; only the caller is stood in,
  * since there is no request here. A plain guard on these areas is the one every write and every
  * unconverted handler keeps, so it is asserted to refuse the client too.
  */
-@Import({WbsAccess.class, ProgressAccess.class})
+@Import({WbsAccess.class, ProgressAccess.class, InspectionAreas.class})
 class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
     @Autowired
@@ -36,6 +38,10 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
     @Autowired
     private ScopeAwareAreas areas;
+
+    /** Every area the client or owner reads by project. */
+    private static final String[] AREAS = {WbsAccess.AREA, ProgressAccess.AREA, InspectionReads.INSPECTIONS,
+            InspectionReads.NCRS};
 
     private Project theirs;
     private Project another;
@@ -49,9 +55,10 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
     }
 
     @Test
-    void bothAreasAreToldApartByProject() {
-        assertThat(areas.isByProject(WbsAccess.AREA)).isTrue();
-        assertThat(areas.isByProject(ProgressAccess.AREA)).isTrue();
+    void everyAreaTheClientReadsIsToldApartByProject() {
+        for (String area : AREAS) {
+            assertThat(areas.isByProject(area)).as(area).isTrue();
+        }
     }
 
     @Test
@@ -79,7 +86,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         flush();
         AccessGuard guard = guardFor(client);
 
-        for (String area : new String[] {WbsAccess.AREA, ProgressAccess.AREA}) {
+        for (String area : AREAS) {
             assertThat(guard.canOn(theirs.getId(), area, "read")).as(area).isFalse();
             assertThat(guard.canOnAnyProject(area, "read")).as(area).isFalse();
         }
@@ -92,7 +99,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         flush();
         AccessGuard guard = guardFor(manager);
 
-        for (String area : new String[] {WbsAccess.AREA, ProgressAccess.AREA}) {
+        for (String area : AREAS) {
             assertThat(guard.can(area, "read")).as(area).isTrue();
             assertThat(guard.canOn(another.getId(), area, "read")).as(area).isTrue();
             assertThat(guard.projectsReached(area, "read").everything()).as(area).isTrue();
@@ -102,7 +109,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
     }
 
     private void assertReadsOnlyTheirProject(AccessGuard guard) {
-        for (String area : new String[] {WbsAccess.AREA, ProgressAccess.AREA}) {
+        for (String area : AREAS) {
             assertThat(guard.canOn(theirs.getId(), area, "read")).as("%s on their project", area).isTrue();
             assertThat(guard.canOn(another.getId(), area, "read")).as("%s on another project", area).isFalse();
             assertThat(guard.projectsReached(area, "read").everything()).as(area).isFalse();

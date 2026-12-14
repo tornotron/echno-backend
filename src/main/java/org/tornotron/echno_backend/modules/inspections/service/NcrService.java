@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
 import lombok.RequiredArgsConstructor;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -127,9 +128,29 @@ public class NcrService {
                                 Long closedById,
                                 Boolean open,
                                 Pageable pageable) {
+        return findAll(projectId, inspectionId, type, status, siteEngineerId, raisedById, verifiedById,
+                closedById, open, ProjectReach.all(), pageable);
+    }
+
+    /**
+     * As above, narrowed in the query to the projects a reader reaches, for the register a caller
+     * asks for; the page and its total count only those.
+     */
+    @Transactional(readOnly = true)
+    public Page<NcrDto> findAll(Long projectId,
+                                UUID inspectionId,
+                                NcrType type,
+                                NcrStatus status,
+                                Long siteEngineerId,
+                                Long raisedById,
+                                Long verifiedById,
+                                Long closedById,
+                                Boolean open,
+                                ProjectReach reach,
+                                Pageable pageable) {
         Page<Ncr> page = ncrRepo.findAll(
                 NcrSpecifications.withFilters(projectId, inspectionId, type, status, siteEngineerId,
-                        raisedById, verifiedById, closedById, open),
+                        raisedById, verifiedById, closedById, open).and(NcrSpecifications.reachedBy(reach)),
                 pageable);
         NcrTrace trace = traceFor(page.getContent());
         return page.map(ncr -> trace.apply(mapper.toDto(ncr)));

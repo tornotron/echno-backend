@@ -4,6 +4,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.inspections.InspectionCategory;
 import org.tornotron.echno_backend.modules.inspections.InspectionResult;
 import org.tornotron.echno_backend.modules.inspections.InspectionStatus;
@@ -28,6 +29,19 @@ public final class InspectionSpecifications {
     public static final String NO_MATCH = "\u0000";
 
     private InspectionSpecifications() {}
+
+    /**
+     * The inspections on the projects a reader reaches, as a query condition so paging and totals
+     * stay right. Nothing passes when the reach is empty.
+     */
+    public static Specification<Inspection> reachedBy(ProjectReach reach) {
+        return (root, query, cb) -> {
+            if (reach.everything()) {
+                return cb.conjunction();
+            }
+            return reach.projectIds().isEmpty() ? cb.disjunction() : root.get("projectId").in(reach.projectIds());
+        };
+    }
 
     public static Specification<Inspection> withFilters(Long projectId,
                                                         InspectionStatus status,
