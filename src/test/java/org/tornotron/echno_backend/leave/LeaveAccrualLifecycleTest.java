@@ -195,6 +195,28 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.accrualRows(2026, 3)).isEmpty();
     }
 
+    @Test
+    void januaryClosesDecemberOnceBeforeTakingCarryEvenAfterAPreview() {
+        for (boolean preview : List.of(false, true)) {
+            // December 2026 has 23 weekdays. Only the December credit should change.
+            World world = new World(policy(23.0, null), LocalDate.of(2026, 12, 20), true);
+            world.employee.setJoiningDate(LocalDateTime.of(2026, 11, 1, 0, 0));
+            LocalDate december = LocalDate.of(2026, 12, 1);
+            world.presentDaysUpTo(december, december.plusDays(19), 5);
+            assertThat(world.read(2026).getAccrued()).isEqualTo(28.0);
+            if (preview) {
+                assertThat(world.read(2027).getOpeningBalance()).isEqualTo(28.0);
+            }
+            world.presentDaysUpTo(december, december.plusDays(30), 15);
+            world.today(LocalDate.of(2027, 1, 2));
+            assertThat(world.read(2027).getOpeningBalance()).isEqualTo(38.0);
+            assertThat(world.read(2027).getCarryForwardFromPrevious()).isEqualTo(38.0);
+            assertThat(world.accrualSum(2026, 12)).isEqualTo(15.0);
+            assertThat(world.accrualRows(2026, 12)).hasSize(1);
+            assertThat(world.accrualRows(2026, 11)).hasSize(1);
+        }
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     private static LeavePolicy policy(Double ratePerMonth, Double annualQuota) {
@@ -262,6 +284,11 @@ class LeaveAccrualLifecycleTest {
 
             when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
                     .thenAnswer(call -> Optional.ofNullable(balances.get(call.<Integer>getArgument(2))));
+            when(balanceRepository.insertIfAbsent(eq(EMPLOYEE), eq(POLICY), eq(ORG), anyInt()))
+                    .thenAnswer(call -> {
+                        existingRow(call.getArgument(3), 0.0, 0.0, 0.0);
+                        return 1;
+                    });
             when(balanceRepository.save(any(LeaveBalance.class))).thenAnswer(call -> {
                 LeaveBalance balance = call.getArgument(0);
                 if (balance.getId() == null) {

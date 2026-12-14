@@ -275,6 +275,10 @@ keycloak:
 
 
 echno:
+  leave:
+    # Review scripts/preview-accrual-repair.sql before enabling corrections to posted
+    # monthly credits. Only closed months in the current year are eligible.
+    repair-current-year-accruals: ${ECHNO_LEAVE_REPAIR_CURRENT_YEAR_ACCRUALS:false}
   identity:
     # Which identity provider adapter runs. Unset means keycloak, so an environment that has never
     # heard of this setting keeps working. fake runs only under the test and local profiles. The
