@@ -72,7 +72,7 @@ class PastDueGraceTest {
 
         assertThat(r.isAllowed()).isTrue();
         assertThat(r.getReason()).contains("within the 7-day grace period");
-        verify(cache).put(org.mockito.ArgumentMatchers.eq(ORG), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong());
+        verify(cache).put(org.mockito.ArgumentMatchers.eq(ORG), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

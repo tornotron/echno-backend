@@ -16,20 +16,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
-    @Query(value = "SELECT last_id FROM billing_reconciliation_cursor WHERE provider = :provider", nativeQuery = true)
-    Optional<Long> reconciliationPosition(@Param("provider") String provider);
-
-    /** A slow replica must not rewind a pass already completed by another replica. */
-    @Transactional
-    @Modifying
-    @Query(value = """
-            INSERT INTO billing_reconciliation_cursor (provider, last_id) VALUES (:provider, :nextId)
-            ON CONFLICT (provider) DO UPDATE SET last_id = excluded.last_id
-            WHERE billing_reconciliation_cursor.last_id = :previousId
-            """, nativeQuery = true)
-    int advanceReconciliation(@Param("provider") String provider, @Param("previousId") long previousId,
-                              @Param("nextId") long nextId);
-
 
     /**
      * A TRIALING row no provider backs whose trial has ended by {@code :now}. Kept in step with
@@ -68,21 +54,27 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
                 Instant.now());
     }
 
+    /** Record failed attempts too. A slower overlapping pass cannot move the timestamp backwards. */
+    @Modifying
+    @Transactional
+    @Query(value = """
+            UPDATE subscription SET last_reconcile_attempt_at = :attemptedAt
+            WHERE provider = :provider AND id IN (:ids)
+              AND (last_reconcile_attempt_at IS NULL OR last_reconcile_attempt_at < :attemptedAt)
+            """, nativeQuery = true)
+    int recordAttempts(@Param("provider") String provider, @Param("ids") List<Long> ids,
+                       @Param("attemptedAt") Instant attemptedAt);
+
     /**
-     * Provider-backed rows the reconciliation sweep re-reads from the provider: a live row whose
-     * period has ended, any PAST_DUE row, a row left INCOMPLETE since before the given cut-off,
-     * and a recent cancellation to confirm. A superseded row is never re-read: the gateway row
-     * that replaced it is the live one by definition.
-     *
-     * <p>Keyset-paged by id: only rows with an id above {@code afterId}, ascending, the page
-     * size being the cap. The sweep keeps the last id it attempted and wraps to the start once
-     * it reaches the end, so every stale row gets a turn within a bounded number of passes. An
-     * earlier version always took the first page in a fixed priority order, and rows that stay
-     * stale (a renewal the provider keeps failing) refilled that page on every pass and starved
-     * everything behind them (#1122).
+     * Never-attempted rows first, then the oldest pass. Within the same pass the
+     * rows that need repair come first: a failed renewal, then a live row whose period lapsed,
+     * then a recent cancellation to confirm, and only then abandoned checkouts. Abandoned
+     * checkouts used to sort first by period end and, past a few dozen, filled the per-pass cap
+     * ahead of everything else. A superseded row is never re-read: the gateway row that
+     * replaced it is the live one by definition.
      */
     @Query("SELECT s FROM Subscription s LEFT JOIN FETCH s.plan " +
-           "WHERE s.provider = :provider AND s.externalSubscriptionId IS NOT NULL AND s.id > :afterId AND (" +
+           "WHERE s.provider = :provider AND s.externalSubscriptionId IS NOT NULL AND (" +
            "(s.status IN :liveStatuses AND s.currentPeriodEnd < :now) " +
            "OR s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.PAST_DUE " +
            "OR (s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.INCOMPLETE " +
@@ -90,14 +82,17 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
            "OR (s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.CANCELED " +
            "AND s.canceledAt > :canceledAfter " +
            "AND (s.cancellationReason IS NULL OR s.cancellationReason NOT LIKE 'Superseded by%'))) " +
-           "ORDER BY s.id ASC")
-    List<Subscription> findStaleProviderSubscriptionsAfter(
+           "ORDER BY s.lastReconcileAttemptAt ASC NULLS FIRST, CASE " +
+           "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.PAST_DUE THEN 0 " +
+           "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.INCOMPLETE THEN 3 " +
+           "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.CANCELED THEN 2 " +
+           "ELSE 1 END ASC, s.currentPeriodEnd ASC, s.id ASC")
+    List<Subscription> findStaleProviderSubscriptions(
             @Param("provider") ProviderId provider,
             @Param("liveStatuses") List<SubscriptionStatus> liveStatuses,
             @Param("now") Instant now,
             @Param("incompleteBefore") Instant incompleteBefore,
             @Param("canceledAfter") Instant canceledAfter,
-            @Param("afterId") Long afterId,
             Pageable pageable);
 
     /**

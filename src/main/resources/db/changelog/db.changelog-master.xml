@@ -437,7 +437,6 @@
     <include file="db/changelog/v4.0/115-billing-provider-unique-keys.xml"/>
     <include file="db/changelog/v4.0/116-spatial-root-code-unique.xml"/>
     <include file="db/changelog/v4.0/118-billing-followups.xml"/>
-    <include file="db/changelog/v4.0/142-billing-reconciliation-cursor.xml"/>
     <include file="db/changelog/v4.0/119-clock-event-recorded-by-context.xml"/>
 
     <!-- v4.0 - Reversal with approval for site transfers, purchase orders and goods received notes (#835) -->
@@ -524,4 +523,6 @@
     <!-- v4.0 - Identity tasks: a replacement waits for the call in flight and runs after it (#1117) -->
     <include file="db/changelog/v4.0/141-identity-task-generation.xml"/>
 
+    <!-- v4.0 - Rotate stale subscriptions without losing renewal priority (#1122) -->
+    <include file="db/changelog/v4.0/142-billing-reconciliation-attempt.xml"/>
 </databaseChangeLog>
