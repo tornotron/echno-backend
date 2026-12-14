@@ -31,8 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <h2>What is being looked for</h2>
  *
- * <p>{@code JwtAuthConverter.extractPermissions} is the only place a {@code resource:scope}
- * authority is minted, and it reads the {@code authorization} claim of an RPT. The realm defines
+ * <p>{@code JwtAuthConverter.extractPermissions} was the only place a {@code resource:scope}
+ * authority was minted, from the {@code authorization} claim of an RPT, and it is gone (build plan
+ * step 32), so nothing mints one now. Before that the realm defined
  * no authorization scopes: {@code ensureDefaultResource} registers a Default Resource and never
  * calls {@code setScopes}, and a permission with no scopes yields no authority. So a guard of the
  * form {@code hasAuthority('thing:action')} is never satisfied. ORed with nothing else it refuses

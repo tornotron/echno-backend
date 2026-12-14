@@ -56,14 +56,12 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
     public AbstractAuthenticationToken convert(@NonNull Jwt jwt) {
         Collection<GrantedAuthority> standardAuthorities = jwtGrantedAuthoritiesConverter.convert(jwt);
         Collection<? extends GrantedAuthority> resourceRoles = extractResourceRoles(jwt);
-        Collection<? extends GrantedAuthority> permissions = extractPermissions(jwt);
         Collection<? extends GrantedAuthority> groupAuthorities = extractGroupAuthorities(jwt);
         MembershipAuthorities.Membership membership = membershipAuthorities.getObject().read(mapper.getObject().toPrincipal(jwt));
 
         Collection<GrantedAuthority> authorities = Stream.of(
                 standardAuthorities,
                 resourceRoles,
-                permissions,
                 groupAuthorities,
                 membership.authorities()
         )
@@ -75,7 +73,6 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
         log.debug("JWT converted for principal: {}", principal);
         log.debug("Standard authorities: {}", standardAuthorities);
         log.debug("Resource roles: {}", resourceRoles);
-        log.debug("Extracted permissions: {}", permissions);
         log.debug("Group authorities still honoured from the token: {}", groupAuthorities);
         log.debug("Authorities from Echno's tables: {}", membership.authorities());
         log.debug("Total authorities: {}", authorities);
@@ -111,44 +108,6 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
 
         return roles.stream()
                 .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                .collect(Collectors.toSet());
-    }
-
-
-
-    private Collection<? extends GrantedAuthority> extractPermissions(Jwt jwt) {
-        Map<String, Object> authorization = jwt.getClaim("authorization");
-        if(authorization == null) {
-            log.debug("No 'authorization' claim found in JWT - RPT token may not have been obtained");
-            return Set.of();
-        }
-
-        Collection<Map<String, Object>> permissions =
-                (Collection<Map<String, Object>>) authorization.get("permissions");
-
-        if (permissions == null) {
-            log.debug("No 'permissions' found in authorization claim");
-            return Set.of();
-        }
-
-        log.debug("Found {} permission(s) in authorization claim", permissions.size());
-
-        return permissions.stream()
-                .flatMap(permission -> {
-                    String resource = (String) permission.get("rsname");
-                    Collection<String> scopes = (Collection<String>) permission.get("scopes");
-
-                    if(scopes == null) {
-                        log.debug("No scopes found for resource: {}", resource);
-                        return Stream.empty();
-                    }
-
-                    log.debug("Resource '{}' has scopes: {}", resource, scopes);
-
-                    return scopes.stream()
-                            .map(scope ->
-                                    new SimpleGrantedAuthority(resource + ":" + scope));
-                })
                 .collect(Collectors.toSet());
     }
 

@@ -96,7 +96,6 @@ public class LeaveBalanceController {
     }
 
     @PostMapping("/employee/{employeeId}/recalculate")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'adjust-balances')")
     @Operation(
             summary = "Recalculate an employee's leave balances",
@@ -122,7 +121,6 @@ public class LeaveBalanceController {
     }
 
     @PostMapping("/adjust")
-//    @PreAuthorize("hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'adjust-balances')")
     @Operation(
             summary = "Manually adjust a leave balance",
@@ -158,7 +156,6 @@ public class LeaveBalanceController {
     }
 
     @GetMapping("/{balanceId}/transactions")
-//    @PreAuthorize("hasAuthority('leave:read') or hasAuthority('leave:admin')")
     @PreAuthorize("@access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
             summary = "Get transactions for one balance",

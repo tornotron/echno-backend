@@ -64,7 +64,7 @@ class OrganizationServiceBatchAuthzTest {
 
     @Test
     void rejectsUpdateToAnOrganizationTheCallerCannotAccess() {
-        when(orgSecurity.isMemberOrAdmin(2L)).thenReturn(false);
+        when(orgSecurity.isMember(2L)).thenReturn(false);
 
         assertThatExceptionOfType(TenantAccessDeniedException.class)
                 .isThrownBy(() -> service().batchUpdateOrganization(List.of(patch(2L))));
@@ -76,7 +76,7 @@ class OrganizationServiceBatchAuthzTest {
 
     @Test
     void proceedsWhenTheCallerIsAMemberOrAdmin() {
-        when(orgSecurity.isMemberOrAdmin(1L)).thenReturn(true);
+        when(orgSecurity.isMember(1L)).thenReturn(true);
         when(repository.findAllById(anyList())).thenReturn(List.of());
 
         service().batchUpdateOrganization(List.of(patch(1L)));

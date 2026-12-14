@@ -27,16 +27,15 @@ class IdentityProviderBoundaryTest {
     /**
      * The Keycloak-only machinery that still talks to Keycloak's admin API directly. All of it is
      * absent unless Keycloak is the provider. The realm bootstrap goes when the stagings leave
-     * Keycloak, and the management endpoints with it. Do not add to this list: a new call to
+     * Keycloak. Do not add to this list: a new call to
      * Keycloak belongs in the adapter.
      */
     private static final DescribedPredicate<JavaClass> KEYCLOAK_ONLY_MACHINERY =
-            DescribedPredicate.describe("the realm bootstrap or the Keycloak management endpoints",
+            DescribedPredicate.describe("the realm bootstrap",
                     javaClass -> {
                         String name = javaClass.getName();
                         return name.equals("org.tornotron.echno_backend.common.configuration.KeycloakConfig")
-                                || name.startsWith("org.tornotron.echno_backend.common.configuration.KeycloakInitializer")
-                                || name.startsWith("org.tornotron.echno_backend.keycloak.KeycloakManagementService");
+                                || name.startsWith("org.tornotron.echno_backend.common.configuration.KeycloakInitializer");
                     });
 
     @ArchTest
