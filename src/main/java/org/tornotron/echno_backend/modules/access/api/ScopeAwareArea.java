@@ -28,4 +28,19 @@ public interface ScopeAwareArea {
     default boolean byProject() {
         return false;
     }
+
+    /** An area told apart by project, for a module that registers one without a class of its own. */
+    static ScopeAwareArea byProject(String area) {
+        return new ScopeAwareArea() {
+            @Override
+            public String area() {
+                return area;
+            }
+
+            @Override
+            public boolean byProject() {
+                return true;
+            }
+        };
+    }
 }

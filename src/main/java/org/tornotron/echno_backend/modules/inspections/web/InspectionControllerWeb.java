@@ -34,6 +34,7 @@ import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequ
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
 import org.tornotron.echno_backend.pdfGeneration.RenderedReport;
 
@@ -60,6 +61,7 @@ public class InspectionControllerWeb {
     private final DefectAnnotationService annotationService;
     private final InspectionEvidenceService evidenceService;
     private final InspectionReportPdfService reportService;
+    private final InspectionReads reads;
 
     @PostMapping
     @PreAuthorize("@access.can('inspections', 'create')")
@@ -78,7 +80,7 @@ public class InspectionControllerWeb {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(
             summary = "Get an inspection by id",
             description = "Returns a single inspection including its checklist items and any recorded "
@@ -94,7 +96,7 @@ public class InspectionControllerWeb {
     }
 
     @GetMapping
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read')")
     @Operation(
             summary = "List inspections",
             description = "Returns a page of inspections in the current tenant. The projectId, status, "
@@ -115,7 +117,8 @@ public class InspectionControllerWeb {
                                     @Parameter(description = "Site structure node; matches inspections on it and on every node under it.")
                                     @RequestParam(required = false) UUID spatialNodeId,
                                     Pageable pageable) {
-        return service.findAll(projectId, status, type, category, trade, tradeId, result, spatialNodeId, pageable);
+        return service.findAll(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
+                reads.inspectionsReached(), pageable);
     }
 
     @PutMapping("/{id}")
@@ -143,7 +146,7 @@ public class InspectionControllerWeb {
     }
 
     @GetMapping("/{id}/annotations")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(
             summary = "List the marks drawn over an inspection's defect photos",
             description = "Returns a page of annotations. Each one names the photo it is drawn on, "
@@ -183,7 +186,7 @@ public class InspectionControllerWeb {
     }
 
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(
             summary = "Download the QA/QC inspection report",
             description = "Renders the inspection into a PDF: its check points with the acceptance "
@@ -220,7 +223,7 @@ public class InspectionControllerWeb {
     // already serves every module and needed nothing added for this one.
 
     @GetMapping("/{id}/evidence")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(
             summary = "List an inspection's evidence",
             description = "Returns the files filed against the inspection: the permit, certificate "

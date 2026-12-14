@@ -45,7 +45,7 @@ public class InspectionEventController extends InspectionEventControllerWeb {
 
     @Override
     @GetMapping("/api/v1/inspections/{id}/events")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(summary = "Read an inspection's timeline",
             description = "Same as GET /api/v1/inspections/web/{id}/events.")
     public Page<InspectionEventDto> inspectionTimeline(@PathVariable UUID id, Pageable pageable) {
@@ -54,7 +54,7 @@ public class InspectionEventController extends InspectionEventControllerWeb {
 
     @Override
     @GetMapping("/api/v1/ncrs/{id}/events")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
     @Operation(summary = "Read a non-conformance report's timeline",
             description = "Same as GET /api/v1/ncrs/web/{id}/events.")
     public Page<InspectionEventDto> ncrTimeline(@PathVariable UUID id, Pageable pageable) {

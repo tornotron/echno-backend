@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
 import lombok.RequiredArgsConstructor;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -120,11 +121,30 @@ public class InspectionService {
                                        InspectionResult result,
                                        UUID spatialNodeId,
                                        Pageable pageable) {
+        return findAll(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
+                ProjectReach.all(), pageable);
+    }
+
+    /**
+     * As above, narrowed in the query to the projects a reader reaches, for the list a caller asks
+     * for; the page and its total count only those.
+     */
+    @Transactional(readOnly = true)
+    public Page<InspectionDto> findAll(Long projectId,
+                                       InspectionStatus status,
+                                       InspectionType type,
+                                       InspectionCategory category,
+                                       String trade,
+                                       UUID tradeId,
+                                       InspectionResult result,
+                                       UUID spatialNodeId,
+                                       ProjectReach reach,
+                                       Pageable pageable) {
         String prefix = spatialNodeId == null ? null
                 : spatialNodeService.subtreePathPrefix(spatialNodeId).orElse(InspectionSpecifications.NO_MATCH);
         return inspectionRepo.findAll(
                         InspectionSpecifications.withFilters(projectId, status, type, category,
-                                trade, tradeId, result, prefix),
+                                trade, tradeId, result, prefix).and(InspectionSpecifications.reachedBy(reach)),
                         pageable)
                 .map(mapper::toDto)
                 .map(this::withSpatialPaths);
