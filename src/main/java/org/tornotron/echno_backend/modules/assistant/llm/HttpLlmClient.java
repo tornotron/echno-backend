@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
@@ -44,13 +45,21 @@ public class HttpLlmClient implements AssistantLlmClient {
 
     @Override
     public LlmResponse chat(String system, String user) {
+        return chat(system, user, null);
+    }
+
+    @Override
+    public LlmResponse chat(String system, String user, Duration timeout) {
         if (!isConfigured()) {
             throw new LlmUnavailableException("The assistant's language model is not configured.");
+        }
+        if (timeout != null && (timeout.isZero() || timeout.isNegative())) {
+            throw new LlmUnavailableException("This question took too long to answer. Try again in a moment.");
         }
         String body;
         try {
             body = RestClient.builder()
-                    .requestFactory(requestFactory())
+                    .requestFactory(requestFactory(timeout))
                     .baseUrl(props.getBaseUrl())
                     .build()
                     .post()
@@ -99,10 +108,17 @@ public class HttpLlmClient implements AssistantLlmClient {
         return objectMapper.writeValueAsString(root);
     }
 
-    private SimpleClientHttpRequestFactory requestFactory() {
+    private SimpleClientHttpRequestFactory requestFactory(Duration budget) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(props.getConnectTimeoutSeconds()));
-        factory.setReadTimeout(Duration.ofSeconds(props.getReadTimeoutSeconds()));
+        long connectMs = TimeUnit.SECONDS.toMillis(Math.max(1, props.getConnectTimeoutSeconds()));
+        long readMs = TimeUnit.SECONDS.toMillis(Math.max(1, props.getReadTimeoutSeconds()));
+        if (budget != null && !budget.isZero() && !budget.isNegative()) {
+            long budgetMs = Math.max(1L, budget.toMillis());
+            connectMs = Math.min(connectMs, budgetMs);
+            readMs = Math.min(readMs, budgetMs);
+        }
+        factory.setConnectTimeout(Duration.ofMillis(connectMs));
+        factory.setReadTimeout(Duration.ofMillis(readMs));
         String proxyHost = props.getProxyHost();
         if (proxyHost != null && !proxyHost.isBlank()) {
             factory.setProxy(new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyHost, props.getProxyPort())));

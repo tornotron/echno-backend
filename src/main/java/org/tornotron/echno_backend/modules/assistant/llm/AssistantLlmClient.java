@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.assistant.llm;
 
+import java.time.Duration;
+
 /**
  * The one door to a language model. The pipeline asks it for text and reads the answer as JSON
  * itself, so a different endpoint, or the fake the tests use, changes nothing around it.
@@ -22,4 +24,11 @@ public interface AssistantLlmClient {
      *                                 error, with a message safe to show a caller
      */
     LlmResponse chat(String system, String user);
+
+    /**
+     * One chat completion bounded by {@code timeout} when supported by the client.
+     */
+    default LlmResponse chat(String system, String user, Duration timeout) {
+        return chat(system, user);
+    }
 }
