@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.assistant.llm;
 
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
@@ -23,6 +24,7 @@ public class AssistantLlmProperties {
     private String baseUrl = "https://inference.do-ai.run/v1";
 
     /** Secret API key. Empty by default. */
+    @ToString.Exclude
     private String apiKey = "";
 
     private String model = "llama3.3-70b-instruct";
