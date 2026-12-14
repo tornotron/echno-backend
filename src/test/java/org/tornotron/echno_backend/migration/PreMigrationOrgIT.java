@@ -55,8 +55,8 @@ import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 /**
- * An organization and its people built the old way, with only {@code users_table.keycloak_id} and the
- * old tables to go on, then the startup tasks, as a staging's data meets them on its first boot. Each
+ * An organization and its people built the old way, with only the old tables to go on, then the
+ * startup tasks, as a staging's data meets them on its first boot. Each
  * check runs the tasks twice, because every boot runs them again.
  */
 @DataJpaTest
@@ -120,7 +120,7 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
             organization = org.getId();
             employee = person.getId();
             user = person.getUser().getId();
-            subject = person.getUser().getKeycloakId();
+            subject = person.getUser().getEmail();
         });
     }
 
@@ -139,12 +139,9 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void everyUserAndOrganizationGetsItsIdentityOnce() {
+    void everyOrganizationGetsItsIdentityOnce() {
         assertThat(runner.runOnce()).isTrue();
 
-        String linked = jdbc.queryForObject(
-                "SELECT subject FROM user_identity WHERE user_id = ? AND provider = 'keycloak'", String.class, user);
-        assertThat(linked).isEqualTo(subject);
         String group = jdbc.queryForObject(
                 "SELECT provider_org_id FROM organization_identity WHERE organization_id = ? AND provider = 'keycloak'",
                 String.class, organization);
@@ -157,8 +154,10 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aUserWithNoProviderAccountIsLeftOut() {
-        jdbc.update("UPDATE users_table SET keycloak_id = NULL WHERE id = ?", user);
+    void theBackfillNoLongerWritesAnyUsersIdentity() {
+        // A user's identity row is written when the account is linked. The half of the backfill that
+        // copied users_table.keycloak_id went with that column (build plan step 33).
+        jdbc.update("DELETE FROM user_identity WHERE user_id = ?", user);
 
         assertThat(runner.runOnce()).isTrue();
 

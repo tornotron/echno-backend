@@ -110,7 +110,6 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
             User user = new User();
             user.setName("Consultant In Two Organizations");
             user.setEmail("two.orgs." + System.nanoTime() + "@example.test");
-            user.setKeycloakId("kc-two-orgs-" + System.nanoTime());
             entityManager.persist(user);
             persistEmployee(orgA, user);
             persistEmployee(orgB, user);

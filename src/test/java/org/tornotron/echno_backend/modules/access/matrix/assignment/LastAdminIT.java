@@ -134,8 +134,8 @@ class LastAdminIT extends RoleAssignmentITSupport {
             ids[4] = second.getUser().getId();
             TenantContext.setCurrentOrgId(org.getId());
         });
-        String firstSubject = jdbc.queryForObject("SELECT keycloak_id FROM users_table WHERE id = ?", String.class, ids[3]);
-        String secondSubject = jdbc.queryForObject("SELECT keycloak_id FROM users_table WHERE id = ?", String.class, ids[4]);
+        String firstSubject = jdbc.queryForObject("SELECT subject FROM user_identity WHERE user_id = ?", String.class, ids[3]);
+        String secondSubject = jdbc.queryForObject("SELECT subject FROM user_identity WHERE user_id = ?", String.class, ids[4]);
         transaction.executeWithoutResult(status -> {
             employeeService.assignOrgRoleAsSystem(ids[1], OrgRole.SYSTEM_ADMIN);
             employeeService.assignOrgRoleAsSystem(ids[2], OrgRole.SYSTEM_ADMIN);

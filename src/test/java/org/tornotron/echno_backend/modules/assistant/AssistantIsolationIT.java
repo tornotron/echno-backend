@@ -59,6 +59,7 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.tornotron.echno_backend.task.Task;
 import org.tornotron.echno_backend.task.enums.TaskStatus;
 import org.tornotron.echno_backend.user.User;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 /**
  * The release gate. Two organizations on the real migrations, each with a project of the same
@@ -165,9 +166,9 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
 
             Employee creatorA = persistEmployee(a, "Manager A");
             Employee creatorB = persistEmployee(b, "Manager B");
-            managerA = creatorA.getUser().getKeycloakId();
-            managerB = creatorB.getUser().getKeycloakId();
-            plainMemberA = persistEmployee(a, "Mason A").getUser().getKeycloakId();
+            managerA = creatorA.getUser().getEmail();
+            managerB = creatorB.getUser().getEmail();
+            plainMemberA = persistEmployee(a, "Mason A").getUser().getEmail();
             entityManager.flush();
 
             try {
@@ -212,7 +213,7 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM task WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM attendance WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
-            entityManager.createNativeQuery("DELETE FROM users_table WHERE keycloak_id LIKE :tag")
+            entityManager.createNativeQuery("DELETE FROM users_table WHERE email LIKE :tag")
                     .setParameter("tag", "assistant-it-" + runTag + "-%").executeUpdate();
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
@@ -473,9 +474,10 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
 
     private Employee persistEmployee(Organization org, String name) {
         User user = new User();
-        user.setKeycloakId("assistant-it-" + runTag + "-" + UUID.randomUUID());
+        user.setEmail("assistant-it-" + runTag + "-" + UUID.randomUUID());
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
 
         Employee employee = new Employee();
         employee.setOrganization(org);

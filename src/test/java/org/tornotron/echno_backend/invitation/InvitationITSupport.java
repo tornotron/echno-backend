@@ -145,7 +145,7 @@ abstract class InvitationITSupport extends AbstractIntegrationTest {
                 .map(role -> new SimpleGrantedAuthority("ORG_" + organization.getId() + "_ROLE_" + role))
                 .toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                person.getUser().getKeycloakId(), null, authorities));
+                person.getUser().getEmail(), null, authorities));
         manager = person.getId();
         return person;
     }

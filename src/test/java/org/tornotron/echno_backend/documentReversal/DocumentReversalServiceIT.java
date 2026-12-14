@@ -709,7 +709,6 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
     private User user(String keycloakId, String name) {
         User user = new User();
-        user.setKeycloakId(keycloakId + "-" + System.nanoTime());
         user.setName(name);
         em.persist(user);
         return user;

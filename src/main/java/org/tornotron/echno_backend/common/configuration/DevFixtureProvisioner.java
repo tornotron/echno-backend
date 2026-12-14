@@ -11,6 +11,7 @@ import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.employee.EmployeeService;
@@ -82,6 +83,7 @@ public class DevFixtureProvisioner {
     private final EmployeeService employeeService;
     private final IdentityProvider identityProvider;
     private final IdentityLinks identityLinks;
+    private final UserIdentityLookup userIdentityLookup;
     private final OrganizationOnboardingSeeder onboardingSeeder;
 
     /**
@@ -123,10 +125,10 @@ public class DevFixtureProvisioner {
      * the employee row, where all five are NOT NULL.
      */
     private User ensureUser(String keycloakUserId, String displayName, String email) {
-        return userRepository.findUserByKeycloakId(keycloakUserId)
+        return userIdentityLookup.userId(keycloakUserId)
+                .flatMap(userRepository::findById)
                 .orElseGet(() -> {
                     User user = new User();
-                    user.setKeycloakId(keycloakUserId);
                     user.setName(displayName);
                     user.setEmail(email);
                     user.setGender(DEV_USER_GENDER);

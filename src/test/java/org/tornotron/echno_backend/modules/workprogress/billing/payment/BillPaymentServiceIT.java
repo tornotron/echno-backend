@@ -693,7 +693,6 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
     /** An employee with a sign-in, in this test's transaction, so it goes when the test does. */
     private Long employee(Long orgId, String name, EmployeeStatus status) {
         User user = new User();
-        user.setKeycloakId("payauth-it-" + UUID.randomUUID());
         user.setName(name);
         entityManager.persist(user);
         Employee employee = new Employee();

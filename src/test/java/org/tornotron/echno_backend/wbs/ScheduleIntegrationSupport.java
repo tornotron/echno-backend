@@ -35,6 +35,7 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.wbs.dto.WbsElementCreationDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementDto;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 /**
  * Shared seed for the schedule and progress-inspection ITs on the real migration: two
@@ -136,7 +137,7 @@ public abstract class ScheduleIntegrationSupport extends AbstractIntegrationTest
             deleteForOrgs("DELETE FROM contract_milestone WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM sub_contract WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
-            entityManager.createNativeQuery("DELETE FROM users_table WHERE keycloak_id LIKE :tag")
+            entityManager.createNativeQuery("DELETE FROM users_table WHERE email LIKE :tag")
                     .setParameter("tag", "schedule-it-" + runTag + "-%")
                     .executeUpdate();
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
@@ -192,9 +193,10 @@ public abstract class ScheduleIntegrationSupport extends AbstractIntegrationTest
 
     private Employee persistEmployee(Organization org, String name) {
         User user = new User();
-        user.setKeycloakId("schedule-it-" + runTag + "-" + UUID.randomUUID());
+        user.setEmail("schedule-it-" + runTag + "-" + UUID.randomUUID());
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
 
         Employee employee = new Employee();
         employee.setOrganization(org);

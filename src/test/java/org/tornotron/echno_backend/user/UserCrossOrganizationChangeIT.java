@@ -228,16 +228,17 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     }
 
     private void signInAs(User user) {
-        when(userIdentityLookup.userId(user.getKeycloakId())).thenReturn(Optional.of(user.getId()));
+        String subject = "subject-" + user.getId();
+        when(userIdentityLookup.userId(subject)).thenReturn(Optional.of(user.getId()));
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
-                .subject(user.getKeycloakId())
-                .claim("sub", user.getKeycloakId())
+                .subject(subject)
+                .claim("sub", subject)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt,
-                List.of(new SimpleGrantedAuthority("ORG_MEMBER_" + own.getId())), user.getKeycloakId()));
+                List.of(new SimpleGrantedAuthority("ORG_MEMBER_" + own.getId())), subject));
     }
 
     private Organization organization(String name) {
@@ -252,7 +253,6 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
 
     private User user(String keycloakId, String name, String email) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
         user.setName(name);
         user.setEmail(email);
         em.persist(user);

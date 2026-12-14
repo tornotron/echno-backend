@@ -122,7 +122,6 @@ public class UserService {
             } catch (IllegalArgumentException | NullPointerException e) {
                 throw new IllegalArgumentException("'" + userRegistrationDto.getRole() + "' is not a valid user role");
             }
-            user.setKeycloakId(account.value());
             User saved = userRepository.save(user);
             identityLinks.linkUser(account, saved.getId());
             return userMapper.toDto(saved);
