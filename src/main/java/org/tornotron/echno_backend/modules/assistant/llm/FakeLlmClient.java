@@ -84,16 +84,29 @@ public class FakeLlmClient implements AssistantLlmClient {
             throw failing;
         }
         String question = lineAfter(user, PromptMarkers.QUESTION);
+        LocalDate today = todayFrom(user);
         String content;
         if (system.startsWith(PromptMarkers.INTERPRET)) {
-            content = interpretations.getOrDefault(question, interpret(question));
+            content = interpretations.getOrDefault(question, interpret(question, today));
         } else {
             content = answers.getOrDefault(question, answer(user));
         }
         return new LlmResponse(content, (system.length() + user.length()) / 4, content.length() / 4, "fake", "1");
     }
 
-    private static String interpret(String question) {
+    private static LocalDate todayFrom(String user) {
+        String raw = lineAfter(user, "TODAY:");
+        if (!raw.isEmpty()) {
+            try {
+                return LocalDate.parse(raw);
+            } catch (Exception ignored) {
+                // Fall back to site default zone when TODAY is absent or non-ISO.
+            }
+        }
+        return LocalDate.now(ZoneId.of(AssistantClockConfiguration.DEFAULT_ZONE));
+    }
+
+    private static String interpret(String question, LocalDate today) {
         List<String> subjects = new ArrayList<>();
         if (ATTENDANCE_WORDS.matcher(question).find()) {
             subjects.add("ATTENDANCE");
@@ -105,7 +118,6 @@ public class FakeLlmClient implements AssistantLlmClient {
         String projectRef = project.find() ? project.group(1) : null;
 
         String period = "null";
-        LocalDate today = LocalDate.now(ZoneId.of(AssistantClockConfiguration.DEFAULT_ZONE));
         Matcher range = RANGE.matcher(question);
         if (range.find()) {
             period = "{\"from\":\"" + range.group(1) + "\",\"to\":\"" + range.group(2) + "\"}";
