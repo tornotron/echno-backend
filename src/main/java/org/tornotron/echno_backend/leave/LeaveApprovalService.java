@@ -536,6 +536,13 @@ public class LeaveApprovalService {
      *     request is finalized during submission, before the submitting service takes the hold.
      */
     private void finalizeApproval(LeaveRequest request, boolean holdTaken) {
+        // Take the balance row's write lock before this transaction reads or writes the row, the
+        // same lock a balance read takes before it reconciles the carry-forward and its expiry.
+        // The approval and the read then serialize on it. Locking only at the write, after a
+        // plain read of the row, would leave CockroachDB a read it cannot refresh once a
+        // concurrent read has written the row, and the approval would abort.
+        lockBalance(request);
+
         // The policy's weekend and holiday treatment is applied to a pending request at the
         // moment it is approved, so a treatment changed while the request waited decides the
         // days actually deducted. The hold taken at submission is released at its own figure.
@@ -604,6 +611,16 @@ public class LeaveApprovalService {
 
         request.setTotalDays(charge.chargedDays());
         request.setDeductionRule(charge.rule());
+    }
+
+    private void lockBalance(LeaveRequest request) {
+        if (request.getEmployee() == null || request.getLeavePolicy() == null || request.getStartDate() == null) {
+            return;
+        }
+        balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                request.getEmployee().getId(),
+                request.getLeavePolicy().getId(),
+                request.getStartDate().getYear());
     }
 
     private void transferPendingToUsed(LeaveRequest request, double heldDays) {

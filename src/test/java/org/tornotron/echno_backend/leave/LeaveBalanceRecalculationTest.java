@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.leave.dto.LeaveBalanceDto;
@@ -62,6 +64,7 @@ class LeaveBalanceRecalculationTest {
     @Mock private LeaveTransactionMapper leaveTransactionMapper;
     @Mock private LeaveBalanceMapper leaveBalanceMapper;
     @Mock private LeaveAccrualService leaveAccrualService;
+    @Mock private TransactionRetryTemplate retryTemplate;
 
     private LeaveBalanceService service;
     private LeaveBalanceController controller;
@@ -72,7 +75,9 @@ class LeaveBalanceRecalculationTest {
     @BeforeEach
     void setUp() {
         service = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService);
+                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService,
+                // The carry reconciliation off, as shipped; the plain runner calls the work directly.
+                LeaveCarryService.disabled(), retryTemplate, new TransactionalWorkRunner());
         controller = new LeaveBalanceController(service);
         webController = new LeaveBalanceControllerWeb(service);
 
