@@ -67,6 +67,9 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     @MockitoBean
     private IdentityProvider provider;
 
+    @MockitoBean
+    private InvitationDelivery invitations;
+
     private final OrgRoleGroups roleGroups = org.mockito.Mockito.mock(OrgRoleGroups.class);
 
     private ExternalUserId account;
@@ -324,27 +327,45 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anAttemptWhoseClaimWasTakenOverDoesNotFinishTheRow() {
+    void anExpiredAttemptCannotRescheduleTheNewWorkersCompletedRequest() {
         queue.removeMember(account, ORGANIZATION);
-        // The claim ran out mid-call and another replica claimed the row: its attempt decides the outcome.
+        var first = new java.util.concurrent.atomic.AtomicBoolean(true);
         doAnswer(call -> {
-            jdbc.update("UPDATE identity_task SET claim_id = gen_random_uuid()");
+            if (first.getAndSet(false)) {
+                makeItDueAgain();
+                worker.runDue();
+                assertThat(status()).isEqualTo("DONE");
+                throw new IllegalStateException("first attempt timed out");
+            }
             return null;
         }).when(provider).removeMember(account, ORGANIZATION);
 
         worker.runDue();
 
-        assertThat(status()).isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT next_attempt_at > now() FROM identity_task", Boolean.class)).isTrue();
+        verify(provider, times(2)).removeMember(account, ORGANIZATION);
+        assertThat(status()).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("SELECT last_error FROM identity_task", String.class)).isNull();
     }
 
     @Test
-    void eachReplacementIsANewGeneration() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
-        assertThat(generation()).isZero();
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+    void aRevokeWaitsForTheInvitationSendToReturn() {
+        UUID invitation = UUID.randomUUID();
+        queue.sendInvitation(invitation);
+        doAnswer(call -> {
+            queue.revokeInvitation(invitation);
+            worker.runDue();
+            verify(invitations, never()).revoke(invitation);
+            return null;
+        }).when(invitations).send(invitation);
 
-        assertThat(generation()).isEqualTo(2L);
+        worker.runDue();
+        assertThat(status()).isEqualTo("PENDING");
+        worker.runDue();
+
+        InOrder order = inOrder(invitations);
+        order.verify(invitations).send(invitation);
+        order.verify(invitations).revoke(invitation);
+        order.verifyNoMoreInteractions();
+        assertThat(status()).isEqualTo("DONE");
     }
 }

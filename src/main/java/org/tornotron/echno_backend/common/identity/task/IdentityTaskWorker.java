@@ -204,6 +204,8 @@ public class IdentityTaskWorker {
      * call, run now. Does nothing if another attempt has since taken the row.
      */
     private void releaseForReplacement(Task task) {
+        log.info("Discarded stale identity task result id={} kind={} generation={}",
+                task.id(), task.kind(), task.generation());
         jdbc.update("""
                 UPDATE identity_task SET claim_id = NULL, next_attempt_at = now()
                 WHERE id = ? AND claim_id = ? AND status = 'PENDING'
