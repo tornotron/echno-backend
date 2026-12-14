@@ -1,5 +1,8 @@
 package org.tornotron.echno_backend.leave;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,7 +75,8 @@ class LeaveBalanceRecalculationTest {
     @BeforeEach
     void setUp() {
         service = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService);
+                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService,
+                    new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
         controller = new LeaveBalanceController(service);
         webController = new LeaveBalanceControllerWeb(service);
 
@@ -113,7 +117,7 @@ class LeaveBalanceRecalculationTest {
                 .thenReturn(Optional.of(policy));
         when(policyRepository.findApplicablePolicies(eq(ORG), anyString(), anyInt()))
                 .thenReturn(List.of(policy));
-        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
                 .thenReturn(Optional.of(freshBalance));
         when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto());
     }
@@ -126,7 +130,9 @@ class LeaveBalanceRecalculationTest {
     @Test
     void theReadPathLeavesAFreshBalanceAlone() {
         // Not the defect, the baseline. The read is allowed to skip; the endpoint below is not.
+        when(leaveAccrualService.needsRecalculation(freshBalance)).thenReturn(false);
         controller.getEmployeeBalances(EMPLOYEE, null);
+        verify(leaveAccrualService).needsRecalculation(freshBalance);
 
         verify(leaveAccrualService, never()).recalculate(any());
     }

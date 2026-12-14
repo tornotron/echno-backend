@@ -93,32 +93,6 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
             @Param("policyId") Long policyId,
             @Param("year") Integer year);
 
-    /**
-     * Approved days in a year on requests that start before {@code before}: the leave that draws
-     * on carried-forward credit ahead of its expiry date. A request straddling the date counts in
-     * full, because it was booked while the carried credit was still spendable.
-     */
-    @Query("SELECT COALESCE(SUM(lr.totalDays), 0) FROM LeaveRequest lr " +
-           "WHERE lr.employee.id = :employeeId " +
-           "AND lr.leavePolicy.id = :policyId " +
-           "AND lr.status = 'APPROVED' " +
-           "AND YEAR(lr.startDate) = :year " +
-           "AND lr.startDate < :before")
-    Double sumApprovedDaysByEmployeePolicyYearStartingBefore(
-            @Param("employeeId") Long employeeId,
-            @Param("policyId") Long policyId,
-            @Param("year") Integer year,
-            @Param("before") LocalDate before);
-
-    @Query("""
-            SELECT COALESCE(SUM(lr.totalDays), 0) FROM LeaveRequest lr
-            WHERE lr.employee.id = :employeeId AND lr.leavePolicy.id = :policyId
-              AND lr.status IN ('APPROVED', 'PENDING_APPROVAL')
-              AND YEAR(lr.startDate) = :year AND lr.startDate < :before
-            """)
-    Double committedBeforeExpiry(@Param("employeeId") Long employeeId, @Param("policyId") Long policyId,
-                                 @Param("year") Integer year, @Param("before") LocalDate before);
-
     @Query("SELECT COALESCE(SUM(lr.totalDays), 0) FROM LeaveRequest lr " +
            "WHERE lr.employee.id = :employeeId " +
            "AND lr.leavePolicy.id = :policyId " +
