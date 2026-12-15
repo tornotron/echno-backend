@@ -29,8 +29,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
+import org.tornotron.echno_backend.common.exception.TooManyAttemptsException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
+import org.tornotron.echno_backend.common.ratelimit.InProcessAttemptBuckets;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
@@ -617,6 +619,94 @@ class AssistantServiceTest {
         assertThat(entry.latencyMs()).isGreaterThanOrEqualTo(0);
     }
 
+    @Test
+    void aUserPastTheirRateLimitIsRefusedBeforeTouchingTheModelOrLog() {
+        props.getLimits().setAsksPerUser(2);
+        AtomicInteger calls = new AtomicInteger();
+        var countingLlm = new org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient() {
+            @Override
+            public boolean isConfigured() {
+                return true;
+            }
+
+            @Override
+            public org.tornotron.echno_backend.modules.assistant.llm.LlmResponse chat(String system, String user) {
+                calls.incrementAndGet();
+                return fake.chat(system, user);
+            }
+        };
+        AssistantService limited = build(countingLlm, attendance, task);
+
+        assertThat(limited.ask(new AskRequest(ASK, null)).outcome()).isEqualTo(AskOutcome.ANSWERED);
+        assertThat(limited.ask(new AskRequest(ASK, null)).outcome()).isEqualTo(AskOutcome.ANSWERED);
+        int callsAfterTwo = calls.get();
+
+        assertThatThrownBy(() -> limited.ask(new AskRequest(ASK, null)))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThat(calls.get()).isEqualTo(callsAfterTwo);
+        verify(queryLog, times(2)).record(any());
+    }
+
+    @Test
+    void anOrganizationAtItsDailyTokenCapIsDeclinedBeforeAnyModelCall() {
+        props.getLimits().setOrgDailyTokenCap(1_000L);
+        when(queryLog.tokensUsedToday()).thenReturn(1_000L);
+        var model = mock(org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient.class);
+        when(model.isConfigured()).thenReturn(true);
+        AssistantService capped = build(model, attendance, task);
+
+        AskResponse response = capped.ask(new AskRequest(ASK, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(response.message()).contains("daily assistant token limit");
+        verify(model, never()).chat(any(), any());
+        verify(model, never()).chat(any(), any(), any());
+        assertThat(attendance.calls.get()).isZero();
+        assertThat(entry().outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(entry().promptTokens()).isZero();
+    }
+
+    @Test
+    void crossingTheDailyTokenCapDuringInterpretationStopsTheAnswerCall() {
+        props.getLimits().setOrgDailyTokenCap(100L);
+        when(queryLog.tokensUsedToday()).thenReturn(50L);
+        AtomicInteger chatCalls = new AtomicInteger();
+        var meteredLlm = new org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient() {
+            @Override
+            public boolean isConfigured() {
+                return true;
+            }
+
+            @Override
+            public org.tornotron.echno_backend.modules.assistant.llm.LlmResponse chat(String system, String user) {
+                chatCalls.incrementAndGet();
+                org.tornotron.echno_backend.modules.assistant.llm.LlmResponse base = fake.chat(system, user);
+                return new org.tornotron.echno_backend.modules.assistant.llm.LlmResponse(
+                        base.content(), 40, 20, "fake", "1");
+            }
+        };
+        AssistantService capped = build(meteredLlm, attendance, task);
+
+        AskResponse response = capped.ask(new AskRequest(ASK, null));
+
+        assertThat(chatCalls.get()).isEqualTo(1);
+        assertThat(attendance.calls.get()).isEqualTo(1);
+        assertThat(response.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(response.message()).contains("daily assistant token limit");
+        assertThat(entry().promptTokens()).isEqualTo(40);
+        assertThat(entry().completionTokens()).isEqualTo(20);
+    }
+
+    @Test
+    void zeroDailyTokenCapDisablesTheCeiling() {
+        props.getLimits().setOrgDailyTokenCap(0L);
+        when(queryLog.tokensUsedToday()).thenReturn(999_999_999L);
+
+        AskResponse response = service.ask(new AskRequest(ASK, null));
+
+        assertThat(response.outcome()).isEqualTo(AskOutcome.ANSWERED);
+    }
+
     // ---- helpers
 
     private AssistantService build(StubProvider... providers) {
@@ -634,7 +724,8 @@ class AssistantServiceTest {
         return new AssistantService(llm, new QuestionInterpreter(llm, CLOCK), new ScopeResolver(projects),
                 new ProviderPlanner(new ProviderRegistry(List.<AssistantProvider>of(providers))),
                 new ParallelRetriever(runner, props), new EvidenceAssembler(props), new GroundedAnswerer(llm),
-                new AnswerValidator(), queryLog, userContext, props, CLOCK);
+                new AnswerValidator(), queryLog, new AssistantAskLimiter(new InProcessAttemptBuckets(), props),
+                userContext, props, CLOCK);
     }
 
     private void projectNamed(String search, Long id, String name) {
