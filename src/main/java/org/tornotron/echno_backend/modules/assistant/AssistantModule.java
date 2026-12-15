@@ -34,8 +34,9 @@ public class AssistantModule implements EchnoModule {
 
     // The guards the controllers carry, one string each so the two twins cannot drift. Asking checks
     // the assistant:ask permission (what a member can see through it is still whatever the guard on
-    // each provider allows); the audit listing checks assistant:admin.
+    // each provider allows); ingestion checks assistant:ingest; the audit listing checks assistant:admin.
     public static final String ASK_GUARD = "@access.can('assistant', 'ask')";
+    public static final String INGEST_GUARD = "@access.can('assistant', 'ingest')";
     public static final String ADMIN_GUARD = "@access.can('assistant', 'admin')";
 
     static final List<String> PERMISSIONS = List.of(PERMISSION_ASK, PERMISSION_INGEST, PERMISSION_ADMIN);
