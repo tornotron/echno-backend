@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -324,6 +327,51 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
 
         assertThat(managers).hasSize(1).allSatisfy(r -> assertThat(r.question()).isEqualTo(ATTENDANCE_QUESTION));
         assertThat(members).hasSize(1).allSatisfy(r -> assertThat(r.question()).isEqualTo(TASK_QUESTION));
+    }
+
+    @Test
+    void dailyTokenUsageSumsOnlyTodayInThisOrganization() {
+        UUID yesterdayId = asTenant(orgA, () -> queryLog.record(new QueryLogService.Entry(
+                projectA, 1L, "Yesterday", null, List.of(), List.of(), AskOutcome.ANSWERED,
+                Map.of("message", "ok", "statements", List.of()), "fake", "1",
+                400_000, 100_000, 0, 0L, 10L)));
+        inCommittedTx(() -> entityManager.createNativeQuery("UPDATE assistant_query_log SET created_at = :ts WHERE id = :id")
+                .setParameter("ts", LocalDate.now(SITE_ZONE).atStartOfDay(SITE_ZONE).minusMinutes(1).toInstant())
+                .setParameter("id", yesterdayId)
+                .executeUpdate());
+
+        asTenant(orgB, () -> queryLog.record(new QueryLogService.Entry(
+                projectB, 2L, "Other org today", null, List.of(), List.of(), AskOutcome.ANSWERED,
+                Map.of("message", "ok", "statements", List.of()), "fake", "1",
+                300_000, 0, 0, 0L, 10L)));
+
+        asTenant(orgA, () -> queryLog.record(new QueryLogService.Entry(
+                projectA, 1L, "Today in A", null, List.of(), List.of(), AskOutcome.ANSWERED,
+                Map.of("message", "ok", "statements", List.of()), "fake", "1",
+                1_200, 300, 100, 0L, 10L)));
+
+        long tokensA = asTenant(orgA, () -> queryLog.tokensUsedToday());
+        QueryLogDto latestA = asTenant(orgA, () -> queryLog.all(0, 10).getContent().get(0));
+
+        assertThat(tokensA).isEqualTo(1_600L);
+        assertThat(latestA.embeddingTokens()).isEqualTo(100);
+    }
+
+    @Test
+    void reachingTheDailyTokenCapInOneOrganizationDeclinesItWithoutBlockingTheOther() {
+        asTenant(orgA, () -> queryLog.record(new QueryLogService.Entry(
+                projectA, 1L, "Heavy prior run", null, List.of(), List.of(), AskOutcome.ANSWERED,
+                Map.of("message", "ok", "statements", List.of()), "fake", "1",
+                200_000, 0, 0, 0L, 10L)));
+
+        AskResponse cappedForA = askAs(orgA, managerA, true, ATTENDANCE_QUESTION);
+        AskResponse allowedForB = askAs(orgB, managerB, true, ATTENDANCE_QUESTION);
+
+        assertThat(cappedForA.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(cappedForA.message()).contains("daily assistant token limit");
+        assertThat(cappedForA.cost().promptTokens()).isZero();
+
+        assertThat(allowedForB.outcome()).isEqualTo(AskOutcome.ANSWERED);
     }
 
     @Test

@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.tornotron.echno_backend.common.exception.TooManyAttemptsException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
@@ -86,6 +87,7 @@ public class AssistantService {
     private final GroundedAnswerer answerer;
     private final AnswerValidator validator;
     private final QueryLogService queryLog;
+    private final AssistantAskLimiter askLimiter;
     private final UserContextService userContext;
     private final AssistantProperties props;
     private final Clock clock;
@@ -93,7 +95,8 @@ public class AssistantService {
     public AssistantService(AssistantLlmClient llm, QuestionInterpreter interpreter, ScopeResolver scopeResolver,
                             ProviderPlanner planner, ParallelRetriever retriever, EvidenceAssembler assembler,
                             GroundedAnswerer answerer, AnswerValidator validator, QueryLogService queryLog,
-                            UserContextService userContext, AssistantProperties props, @AssistantClock Clock clock) {
+                            AssistantAskLimiter askLimiter, UserContextService userContext,
+                            AssistantProperties props, @AssistantClock Clock clock) {
         this.llm = llm;
         this.interpreter = interpreter;
         this.scopeResolver = scopeResolver;
@@ -103,6 +106,7 @@ public class AssistantService {
         this.answerer = answerer;
         this.validator = validator;
         this.queryLog = queryLog;
+        this.askLimiter = askLimiter;
         this.userContext = userContext;
         this.props = props;
         this.clock = clock;
@@ -140,6 +144,7 @@ public class AssistantService {
         final List<String> assumptions = new ArrayList<>();
         int promptTokens;
         int completionTokens;
+        int embeddingTokens;
         String model;
         String modelVersion;
         Map<String, Object> dropped;
@@ -164,12 +169,18 @@ public class AssistantService {
             model = usage.model();
             modelVersion = usage.modelVersion();
         }
+
+        void spendEmbeddings(int tokens) {
+            embeddingTokens += tokens;
+        }
     }
 
     public AskResponse ask(AskRequest request) {
         Long orgId = TenantContext.getCurrentOrgId();
+        Long userId = currentUserId();
+        askLimiter.chargeAsk(userId);
         long deadlineMillis = TimeUnit.SECONDS.toMillis(Math.max(1, props.getAskDeadlineSeconds()));
-        Run run = new Run(request.question().trim(), currentUserId(), deadlineMillis);
+        Run run = new Run(request.question().trim(), userId, deadlineMillis);
         try {
             if (!llm.isConfigured()) {
                 return finish(run, AskOutcome.UNAVAILABLE, "The assistant's language model is not configured.",
@@ -178,7 +189,7 @@ public class AssistantService {
             return pipeline(run, request, orgId);
         } catch (LlmUnavailableException e) {
             return finish(run, AskOutcome.UNAVAILABLE, e.getMessage(), List.of(), List.of(), List.of(), List.of(), List.of());
-        } catch (AccessDeniedException e) {
+        } catch (AccessDeniedException | TooManyAttemptsException e) {
             throw e;
         } catch (RuntimeException e) {
             log.error("The assistant could not complete a question", e);
@@ -188,6 +199,9 @@ public class AssistantService {
     }
 
     private AskResponse pipeline(Run run, AskRequest request, Long orgId) {
+        if (orgDailyTokenCapReached(run)) {
+            return tokenCapReached(run, List.of());
+        }
         Optional<PreviousScope> previous = request.previousQueryId() == null
                 ? Optional.empty() : queryLog.previousScope(request.previousQueryId(), run.userId);
 
@@ -271,6 +285,9 @@ public class AssistantService {
         if (run.expired()) {
             return timedOut(run);
         }
+        if (orgDailyTokenCapReached(run)) {
+            return tokenCapReached(run, lookedFor);
+        }
 
         List<ProviderDescriptor> descriptors = plan.selected().stream().map(AssistantProvider::describe).toList();
         GroundedAnswerer.Generated generated = answerer.answer(run.question, scopeSentence(run), run.assumptions,
@@ -318,6 +335,22 @@ public class AssistantService {
     private AskResponse timedOut(Run run) {
         return finish(run, AskOutcome.UNAVAILABLE, "This question took too long to answer. Try again in a moment.",
                 List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    private boolean orgDailyTokenCapReached(Run run) {
+        long cap = props.getLimits().getOrgDailyTokenCap();
+        if (cap <= 0) {
+            return false;
+        }
+        long usedToday = queryLog.tokensUsedToday();
+        long inFlight = (long) run.promptTokens + run.completionTokens + run.embeddingTokens;
+        return usedToday + inFlight >= cap;
+    }
+
+    private AskResponse tokenCapReached(Run run, List<String> lookedFor) {
+        return finish(run, AskOutcome.DECLINED,
+                "This organization has reached its daily assistant token limit. Try again tomorrow.",
+                List.of(), List.of(), List.of(), lookedFor, List.of());
     }
 
     /**
@@ -370,7 +403,8 @@ public class AssistantService {
                                List<EvidenceDto> evidence, List<String> clarification, List<String> lookedFor,
                                List<String> unavailable) {
         long micros = run.promptTokens * props.getCost().getPromptTokenMicros()
-                + run.completionTokens * props.getCost().getCompletionTokenMicros();
+                + run.completionTokens * props.getCost().getCompletionTokenMicros()
+                + run.embeddingTokens * props.getCost().getEmbeddingTokenMicros();
 
         Map<String, Object> scope = null;
         if (run.projectId != null) {
@@ -394,8 +428,8 @@ public class AssistantService {
         long latencyMs = (System.nanoTime() - run.startedNanos) / 1_000_000;
         UUID queryId = queryLog.record(new QueryLogService.Entry(run.projectId, run.userId, run.question, scope,
                 run.providers, evidence.stream().map(EvidenceDto::id).toList(), outcome, answer,
-                run.model, run.modelVersion, run.promptTokens, run.completionTokens, micros, latencyMs));
+                run.model, run.modelVersion, run.promptTokens, run.completionTokens, run.embeddingTokens, micros, latencyMs));
         return new AskResponse(queryId, outcome, message, statements, evidence, clarification, lookedFor,
-                List.copyOf(run.assumptions), unavailable, new CostDto(run.promptTokens, run.completionTokens, micros));
+                List.copyOf(run.assumptions), unavailable, new CostDto(run.promptTokens, run.completionTokens, run.embeddingTokens, micros));
     }
 }
