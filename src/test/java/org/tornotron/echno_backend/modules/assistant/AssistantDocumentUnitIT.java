@@ -150,7 +150,9 @@ class AssistantDocumentUnitIT extends AbstractIntegrationTest {
         assertThat(ddl).contains("VECTOR INDEX assistant_document_unit_embedding_idx "
                 + "(organization_id, project_id, embedding vector_l2_ops)");
         assertThat(ddl).contains("embedding VECTOR(1024) NOT NULL")
-                .contains("REFERENCES public.attachment(id) ON DELETE CASCADE");
+                .contains("REFERENCES public.attachment(id) ON DELETE CASCADE")
+                .contains("assistant_document_unit_org_attachment_idx")
+                .contains("assistant_document_unit_attachment_idx");
     }
 
     @Test
@@ -237,6 +239,29 @@ class AssistantDocumentUnitIT extends AbstractIntegrationTest {
 
         assertThat(countA).as("organization A's rows, including its organization-wide chunk").isEqualTo(4);
         assertThat(countB).isEqualTo(1);
+    }
+
+    @Test
+    void attachmentScopedReadsAndDeletesFollowTheOrgFilter() {
+        inCommittedTx(() -> {
+            enableOrgFilter(orgBId);
+            assertThat(repository.findByAttachmentId(attachmentA1Id)).isEmpty();
+            assertThat(repository.countByAttachmentId(attachmentA1Id)).isZero();
+            repository.deleteByAttachmentId(attachmentA1Id);
+            entityManager.flush();
+            disableOrgFilter();
+        });
+
+        inCommittedTx(() -> {
+            enableOrgFilter(orgAId);
+            assertThat(repository.findByAttachmentId(attachmentA1Id)).hasSize(2);
+            assertThat(repository.countByAttachmentId(attachmentA1Id)).isEqualTo(2);
+            repository.deleteByAttachmentId(attachmentA1Id);
+            entityManager.flush();
+            assertThat(repository.countByAttachmentId(attachmentA1Id)).isZero();
+            assertThat(repository.countByAttachmentId(attachmentA2Id)).isEqualTo(2);
+            disableOrgFilter();
+        });
     }
 
     @Test

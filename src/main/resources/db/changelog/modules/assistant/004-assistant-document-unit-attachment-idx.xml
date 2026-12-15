@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Indexes for attachment-scoped reads/deletes on assistant_document_unit and for the foreign
+        key cascade when an attachment is removed. Split into two changesets so each index builds
+        under its own precondition.
+    -->
+
+    <changeSet id="assistant-004-create-assistant_document_unit-org-attachment-idx" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not><indexExists tableName="assistant_document_unit" indexName="assistant_document_unit_org_attachment_idx"/></not>
+        </preConditions>
+        <sql>
+            CREATE INDEX assistant_document_unit_org_attachment_idx
+                ON assistant_document_unit (organization_id, attachment_id)
+        </sql>
+    </changeSet>
+
+    <changeSet id="assistant-004-create-assistant_document_unit-attachment-idx" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not><indexExists tableName="assistant_document_unit" indexName="assistant_document_unit_attachment_idx"/></not>
+        </preConditions>
+        <sql>
+            CREATE INDEX assistant_document_unit_attachment_idx
+                ON assistant_document_unit (attachment_id)
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>
