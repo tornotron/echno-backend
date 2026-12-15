@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,7 +53,10 @@ public class AssistantController {
             @ApiResponse(responseCode = "402",
                     description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
                     content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant"),
+            @ApiResponse(responseCode = "429",
+                    description = "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait.",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public AskResponse ask(@Valid @RequestBody AskRequest request) {
         return service.ask(request);
@@ -67,7 +71,10 @@ public class AssistantController {
             @ApiResponse(responseCode = "402",
                     description = "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse).",
                     content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
+            @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant"),
+            @ApiResponse(responseCode = "429",
+                    description = "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait.",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public PageResponse<QueryLogDto> queries(@Valid PageQuery20 page) {
         return PageResponse.of(service.history(page.getPageNo(), page.getPageSize()));
