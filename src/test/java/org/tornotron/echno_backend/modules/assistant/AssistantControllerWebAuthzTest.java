@@ -1,11 +1,14 @@
 package org.tornotron.echno_backend.modules.assistant;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +34,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
+import org.tornotron.echno_backend.common.exception.TooManyAttemptsException;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.modules.assistant.service.AssistantService;
 import org.tornotron.echno_backend.modules.assistant.web.AssistantController;
@@ -130,6 +134,18 @@ class AssistantControllerWebAuthzTest {
         mockMvc.perform(post("/api/v1/assistant/ask").contentType(MediaType.APPLICATION_JSON).content(QUESTION))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/assistant/web/audit")).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest(name = "on {0}")
+    @MethodSource("prefixes")
+    void anExceedingCallerReceivesTooManyRequestsWithRetryAfter(String prefix) throws Exception {
+        when(access.can("assistant", "ask")).thenReturn(true);
+        when(service.ask(any()))
+                .thenThrow(new TooManyAttemptsException("Too many assistant questions. Try again later.", Duration.ofSeconds(42)));
+
+        mockMvc.perform(json(post(prefix + "/ask"), QUESTION).with(memberOfOrgSeven()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "42"));
     }
 
     static Stream<String> prefixes() {
