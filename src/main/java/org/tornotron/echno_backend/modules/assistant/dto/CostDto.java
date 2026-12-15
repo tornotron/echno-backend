@@ -8,5 +8,11 @@ public record CostDto(
         int promptTokens,
         @Schema(description = "Tokens generated.")
         int completionTokens,
+        @Schema(description = "Tokens used for embeddings.")
+        int embeddingTokens,
         @Schema(description = "Estimated cost in millionths of the billing currency; zero when no price is configured.") long estimatedCostMicros
-) {}
+) {
+    public CostDto(int promptTokens, int completionTokens, long estimatedCostMicros) {
+        this(promptTokens, completionTokens, 0, estimatedCostMicros);
+    }
+}
