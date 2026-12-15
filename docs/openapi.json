@@ -41388,16 +41388,6 @@
             },
             "description": "Unprocessable Entity"
           },
-          "429": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait."
-          },
           "500": {
             "content": {
               "*/*": {
@@ -41833,16 +41823,6 @@
               }
             },
             "description": "Unprocessable Entity"
-          },
-          "429": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait."
           },
           "500": {
             "content": {

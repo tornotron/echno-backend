@@ -105,7 +105,11 @@ public class AssistantProperties {
         /** Maximum {@code ask} calls one user may start per {@link #userWindow}; zero disables it. */
         private int asksPerUser = 20;
 
-        /** Refill window for the per-user {@code ask} bucket. */
+        /**
+         * Refill window for the per-user {@code ask} bucket (at most 1h under the default
+         * {@code echno.attempts.window}; longer windows require updating Redis expiration or
+         * {@code InProcessAttemptBuckets} retention).
+         */
         private Duration userWindow = Duration.ofHours(1);
 
         /**
