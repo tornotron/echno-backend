@@ -210,7 +210,7 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
         LeaveCarryService carry = LeaveCarryFixture.carryService(
                 balanceRepository, transactionRepository, requestRepository, LocalDate.of(YEAR, 1, 1), clock);
         return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate);
+                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, clock);
     }
 
     private Callable<Void> readAs(LeaveBalanceService service, LeaveCarryFixture fixture) {

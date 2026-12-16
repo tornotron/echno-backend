@@ -68,10 +68,10 @@ final class LeaveCarryFixture {
     static LeaveBalanceService balanceService(
             LeaveBalanceRepository balances, LeavePolicyRepository policies, LeaveTransactionRepository transactions,
             EmployeeRepository employees, LeaveRequestRepository requests, AttendanceRepository attendance,
-            LeaveCarryService carry, TransactionRetryTemplate retryTemplate) {
+            LeaveCarryService carry, TransactionRetryTemplate retryTemplate, Clock clock) {
         return new LeaveBalanceService(balances, policies, transactions, employees,
                 mock(LeaveTransactionMapper.class), mock(LeaveBalanceMapper.class),
-                new LeaveAccrualService(balances, transactions, requests, attendance),
+                new LeaveAccrualService(balances, transactions, requests, attendance, clock),
                 carry, retryTemplate);
     }
 

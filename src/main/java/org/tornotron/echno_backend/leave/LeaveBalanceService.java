@@ -78,10 +78,10 @@ public class LeaveBalanceService {
      */
     public LeaveBalanceDto getOrCalculateBalance(Long employeeId, Long policyId, Integer year) {
         return retryTemplate.execute("LeaveBalanceService.getOrCalculateBalance",
-                () -> loadBalance(employeeId, policyId, year));
+                () -> loadBalance(employeeId, policyId, year, leaveAccrualService.calculationTime()));
     }
 
-    private LeaveBalanceDto loadBalance(Long employeeId, Long policyId, Integer year) {
+    private LeaveBalanceDto loadBalance(Long employeeId, Long policyId, Integer year, LocalDateTime startedAt) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
@@ -94,17 +94,17 @@ public class LeaveBalanceService {
         // policy by id used to bypass both and materialize a balance the employee can never draw
         // on. The same rule now answers here, so a maternity balance is never opened for a male
         // employee and the apply flow, which reads the balance through this, refuses too.
-        LeavePolicyEligibility.require(employee, policy);
-        year = resolveYear(policy, year);
+        LeavePolicyEligibility.require(employee, policy, startedAt);
+        year = resolveYear(policy, year, startedAt);
 
         if (isBeforeJoiningYear(employee, policy, year)) {
             return leaveBalanceMapper.toDto(zeroBalance(employee, policy, year));
         }
 
-        LeaveBalance balance = openBalance(employee, policy, year);
+        LeaveBalance balance = openBalance(employee, policy, year, startedAt);
 
-        if (leaveAccrualService.needsRecalculation(balance)) {
-            leaveAccrualService.recalculate(balance);
+        if (leaveAccrualService.needsRecalculation(balance, startedAt.toLocalDate())) {
+            leaveAccrualService.recalculate(balance, startedAt);
         }
 
         return leaveBalanceMapper.toDto(balance);
@@ -123,10 +123,10 @@ public class LeaveBalanceService {
      */
     public List<LeaveBalanceDto> getAllBalancesForEmployee(Long employeeId, Integer year) {
         return retryTemplate.execute("LeaveBalanceService.getAllBalancesForEmployee",
-                () -> loadBalances(employeeId, year));
+                () -> loadBalances(employeeId, year, leaveAccrualService.calculationTime()));
     }
 
-    private List<LeaveBalanceDto> loadBalances(Long employeeId, Integer year) {
+    private List<LeaveBalanceDto> loadBalances(Long employeeId, Integer year, LocalDateTime startedAt) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
@@ -134,10 +134,10 @@ public class LeaveBalanceService {
         List<LeavePolicy> policies = policyRepository.findApplicablePolicies(
                 employee.getOrganization().getId(),
                 employee.getGender(),
-                calculateServiceMonths(employee));
+                calculateServiceMonths(employee, startedAt.toLocalDate()));
 
         return policies.stream()
-                .map(policy -> getOrCalculateBalance(employeeId, policy.getId(), year))
+                .map(policy -> loadBalance(employeeId, policy.getId(), year, startedAt))
                 .collect(Collectors.toList());
     }
 
@@ -155,10 +155,10 @@ public class LeaveBalanceService {
      */
     public LeaveBalanceSummaryDto getBalanceSummary(Long employeeId, Integer year) {
         return retryTemplate.execute("LeaveBalanceService.getBalanceSummary",
-                () -> loadSummary(employeeId, year));
+                () -> loadSummary(employeeId, year, leaveAccrualService.calculationTime()));
     }
 
-    private LeaveBalanceSummaryDto loadSummary(Long employeeId, Integer year) {
+    private LeaveBalanceSummaryDto loadSummary(Long employeeId, Integer year, LocalDateTime startedAt) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
@@ -167,20 +167,20 @@ public class LeaveBalanceService {
         List<LeavePolicy> policies = policyRepository.findApplicablePolicies(
                 employee.getOrganization().getId(),
                 employee.getGender(),
-                calculateServiceMonths(employee));
+                calculateServiceMonths(employee, startedAt.toLocalDate()));
 
         // Initialize balances for all applicable policies (creates if not exists).
         // Pre-joining years return a transient zero balance — no row is persisted.
         List<LeaveBalance> balances = policies.stream()
                 .map(policy -> {
-                    int cycle = resolveYear(policy, year);
+                    int cycle = resolveYear(policy, year, startedAt);
                     if (isBeforeJoiningYear(employee, policy, cycle)) {
                         return zeroBalance(employee, policy, cycle);
                     }
-                    LeaveBalance balance = openBalance(employee, policy, cycle);
+                    LeaveBalance balance = openBalance(employee, policy, cycle, startedAt);
 
-                    if (leaveAccrualService.needsRecalculation(balance)) {
-                        leaveAccrualService.recalculate(balance);
+                    if (leaveAccrualService.needsRecalculation(balance, startedAt.toLocalDate())) {
+                        leaveAccrualService.recalculate(balance, startedAt);
                     }
                     return balance;
                 })
@@ -190,7 +190,7 @@ public class LeaveBalanceService {
         summary.setEmployeeId(employeeId);
         summary.setEmployeeName(employee.getEmployeeName());
         // A current summary may span several ending years. Each row identifies its own cycle.
-        summary.setYear(year != null ? year : leaveAccrualService.today().getYear());
+        summary.setYear(year != null ? year : startedAt.toLocalDate().getYear());
         summary.setBalances(balances.stream().map(leaveBalanceMapper::toDto).collect(Collectors.toList()));
         // Rounded again after the sum: adding several rounded figures can still land on a
         // value the double type cannot hold exactly, and this total goes straight to a screen.
@@ -214,10 +214,10 @@ public class LeaveBalanceService {
      */
     public LeaveBalanceDto recalculateBalance(Long employeeId, Long policyId, Integer year) {
         return retryTemplate.execute("LeaveBalanceService.recalculateBalance",
-                () -> rebuildBalance(employeeId, policyId, year));
+                () -> rebuildBalance(employeeId, policyId, year, leaveAccrualService.calculationTime()));
     }
 
-    private LeaveBalanceDto rebuildBalance(Long employeeId, Long policyId, Integer year) {
+    private LeaveBalanceDto rebuildBalance(Long employeeId, Long policyId, Integer year, LocalDateTime startedAt) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
@@ -226,13 +226,13 @@ public class LeaveBalanceService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Leave policy with ID " + policyId + " was not found in this organization"));
 
-        year = resolveYear(policy, year);
+        year = resolveYear(policy, year, startedAt);
         if (isBeforeJoiningYear(employee, policy, year)) {
             return leaveBalanceMapper.toDto(zeroBalance(employee, policy, year));
         }
-        LeaveBalance balance = openBalance(employee, policy, year);
+        LeaveBalance balance = openBalance(employee, policy, year, startedAt);
 
-        leaveAccrualService.recalculate(balance);
+        leaveAccrualService.recalculate(balance, startedAt);
         return leaveBalanceMapper.toDto(balance);
     }
 
@@ -260,10 +260,10 @@ public class LeaveBalanceService {
      */
     public List<LeaveBalanceDto> recalculateBalances(Long employeeId, Integer year) {
         return retryTemplate.execute("LeaveBalanceService.recalculateBalances",
-                () -> rebuildBalances(employeeId, year));
+                () -> rebuildBalances(employeeId, year, leaveAccrualService.calculationTime()));
     }
 
-    private List<LeaveBalanceDto> rebuildBalances(Long employeeId, Integer year) {
+    private List<LeaveBalanceDto> rebuildBalances(Long employeeId, Integer year, LocalDateTime startedAt) {
         Employee employee = employeeRepository.findByIdAndOrganizationId(employeeId, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
@@ -271,10 +271,10 @@ public class LeaveBalanceService {
         List<LeavePolicy> policies = policyRepository.findApplicablePolicies(
                 employee.getOrganization().getId(),
                 employee.getGender(),
-                calculateServiceMonths(employee));
+                calculateServiceMonths(employee, startedAt.toLocalDate()));
 
         return policies.stream()
-                .map(policy -> recalculateBalance(employeeId, policy.getId(), year))
+                .map(policy -> rebuildBalance(employeeId, policy.getId(), year, startedAt))
                 .collect(Collectors.toList());
     }
 
@@ -299,10 +299,11 @@ public class LeaveBalanceService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Leave policy with ID " + dto.getLeavePolicyId() + " was not found in this organization"));
 
-        int year = LeaveYear.endingYear(policy, leaveAccrualService.today());
+        LocalDateTime startedAt = leaveAccrualService.calculationTime();
+        int year = LeaveYear.endingYear(policy, startedAt.toLocalDate());
         // Lock the balance row so concurrent adjustments serialize (read-modify-write
         // on accrued/used would otherwise lose updates and could overdraw).
-        LeaveBalance balance = openBalance(employee, policy, year);
+        LeaveBalance balance = openBalance(employee, policy, year, startedAt);
 
         double balanceBefore = balance.getAvailableBalance();
         double balanceAfter = LeaveDays.round(balanceBefore + dto.getDays());
@@ -323,7 +324,7 @@ public class LeaveBalanceService {
         transaction.setDays(dto.getDays());
         transaction.setBalanceBefore(balanceBefore);
         transaction.setBalanceAfter(balanceAfter);
-        transaction.setTransactionDate(LocalDate.now());
+        transaction.setTransactionDate(startedAt.toLocalDate());
         transaction.setDescription(dto.getReason());
         transaction.setCreatedById(dto.getAdjustedById());
 
@@ -359,8 +360,8 @@ public class LeaveBalanceService {
                 .collect(Collectors.toList());
     }
 
-    private int resolveYear(LeavePolicy policy, Integer year) {
-        return year == null ? LeaveYear.endingYear(policy, leaveAccrualService.today()) : year;
+    private int resolveYear(LeavePolicy policy, Integer year, LocalDateTime startedAt) {
+        return year == null ? LeaveYear.endingYear(policy, startedAt.toLocalDate()) : year;
     }
 
     private boolean isBeforeJoiningYear(Employee employee, LeavePolicy policy, Integer year) {
@@ -384,8 +385,8 @@ public class LeaveBalanceService {
 
     /** A new cycle row can already exist from a preview. Settle its opening credit once,
      * after closing the last month of the cycle, before the first calculation in the new year. */
-    private LeaveBalance openBalance(Employee employee, LeavePolicy policy, Integer year) {
-        boolean reconcile = leaveCarryService.appliesTo(policy, year);
+    private LeaveBalance openBalance(Employee employee, LeavePolicy policy, Integer year, LocalDateTime startedAt) {
+        boolean reconcile = leaveCarryService.appliesTo(policy, year, startedAt.toLocalDate());
         var existing = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
                 employee.getId(), policy.getId(), year);
         LeaveBalance balance = existing.orElseGet(() -> {
@@ -396,10 +397,10 @@ public class LeaveBalanceService {
         });
         LocalDateTime last = balance.getLastCalculatedAt();
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
-        if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, leaveAccrualService.today()))) {
+        if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, startedAt.toLocalDate()))) {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
                     .ifPresent(previous -> {
-                        leaveAccrualService.closePreviousYear(previous);
+                        leaveAccrualService.closePreviousYear(previous, startedAt);
                         if (!reconcile && employee.getJoiningDate() != null
                                 && year > LeaveYear.endingYear(policy, employee.getJoiningDate().toLocalDate())) {
                             applyCarry(balance, previous);
@@ -407,7 +408,7 @@ public class LeaveBalanceService {
                     });
         }
         if (reconcile) {
-            leaveCarryService.reconcile(balance);
+            leaveCarryService.reconcile(balance, startedAt.toLocalDate());
         }
         return balance;
     }
@@ -430,12 +431,12 @@ public class LeaveBalanceService {
                 : null);
     }
 
-    private int calculateServiceMonths(Employee employee) {
+    private int calculateServiceMonths(Employee employee, LocalDate today) {
         LocalDateTime joiningDate = employee.getJoiningDate();
         if (joiningDate == null) {
             return 0;
         }
         return (int) java.time.temporal.ChronoUnit.MONTHS.between(
-                joiningDate.toLocalDate(), LocalDate.now());
+                joiningDate.toLocalDate(), today);
     }
 }

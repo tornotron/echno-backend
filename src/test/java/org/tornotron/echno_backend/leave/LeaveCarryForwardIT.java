@@ -78,7 +78,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         LeaveCarryService carry = LeaveCarryFixture.carryService(
                 balanceRepository, transactionRepository, requestRepository, expiryEffectiveFrom, clock);
         return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate);
+                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, clock);
     }
 
     private void read(LeaveBalanceService service) {

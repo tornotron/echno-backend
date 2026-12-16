@@ -146,7 +146,11 @@ public class LeaveCarryService {
      * lock: only while the feature is on, and only for the current or a later year.
      */
     public boolean appliesTo(LeavePolicy policy, int year) {
-        return enabled && year >= LeaveYear.endingYear(policy, today());
+        return appliesTo(policy, year, today());
+    }
+
+    boolean appliesTo(LeavePolicy policy, int year, LocalDate asOf) {
+        return enabled && year >= LeaveYear.endingYear(policy, asOf);
     }
 
     LocalDate today() {
@@ -159,14 +163,18 @@ public class LeaveCarryService {
      * year {@link #appliesTo} excludes. The caller holds the balance row's write lock.
      */
     public void reconcile(LeaveBalance balance) {
-        if (!appliesTo(balance.getLeavePolicy(), balance.getYear())) {
+        reconcile(balance, today());
+    }
+
+    void reconcile(LeaveBalance balance, LocalDate asOf) {
+        if (!appliesTo(balance.getLeavePolicy(), balance.getYear(), asOf)) {
             return;
         }
         LeavePolicy policy = balance.getLeavePolicy();
         int year = balance.getYear();
 
         double recorded = LeaveDays.round(nz(balance.getCarryForwardFromPrevious()));
-        double carry = carryInto(balance).orElse(recorded);
+        double carry = carryInto(balance, asOf).orElse(recorded);
         double alreadyExpired = expiredOnLedger(balance);
 
         double carryDifference = LeaveDays.round(carry - recorded);
@@ -182,11 +190,11 @@ public class LeaveCarryService {
         LocalDate expiryDate = expiryDate(policy, year, carry);
         balance.setCarryForwardExpiryDate(expiryDate);
 
-        double expired = expiredAmount(balance.getEmployee().getId(), policy.getId(), year, carry, expiryDate);
+        double expired = expiredAmount(balance.getEmployee().getId(), policy.getId(), year, carry, expiryDate, asOf);
         double expiryDifference = LeaveDays.round(expired - alreadyExpired);
         if (expiryDifference != 0.0) {
             post(balance, TransactionType.EXPIRY, -expiryDifference,
-                    expiryDate != null ? expiryDate : today(),
+                    expiryDate != null ? expiryDate : asOf,
                     expiryDifference > 0
                             ? "Unused carry-forward from " + (year - 1) + " expired"
                             : "Expired carry-forward from " + (year - 1) + " restored after its use changed");
@@ -228,7 +236,7 @@ public class LeaveCarryService {
      * The carry this year should hold, or empty when there is nothing to reconcile against (the
      * employee joined this year or has no joining date, or the previous year has no row).
      */
-    OptionalDouble carryInto(LeaveBalance balance) {
+    private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf) {
         Employee employee = balance.getEmployee();
         LeavePolicy policy = balance.getLeavePolicy();
         LocalDateTime joiningDate = employee.getJoiningDate();
@@ -253,7 +261,7 @@ public class LeaveCarryService {
         if (previousRow.isEmpty()) {
             return OptionalDouble.empty();
         }
-        double carry = Math.max(0.0, previousAvailable(previousRow.get()));
+        double carry = Math.max(0.0, previousAvailable(previousRow.get(), asOf));
         if (policy.getCarryForwardLimit() != null) {
             carry = Math.min(carry, policy.getCarryForwardLimit());
         }
@@ -265,13 +273,13 @@ public class LeaveCarryService {
      * expired, plus its stored accrual (which includes adjustment credits), less its approved
      * leave and adjustment debits. Nothing on that row is written.
      */
-    private double previousAvailable(LeaveBalance previous) {
+    private double previousAvailable(LeaveBalance previous, LocalDate asOf) {
         int year = previous.getYear();
         Long employeeId = previous.getEmployee().getId();
         Long policyId = previous.getLeavePolicy().getId();
 
         double carry = LeaveDays.round(nz(previous.getCarryForwardFromPrevious()));
-        double expired = expiredAmount(employeeId, policyId, year, carry, expiryDate(previous.getLeavePolicy(), year, carry));
+        double expired = expiredAmount(employeeId, policyId, year, carry, expiryDate(previous.getLeavePolicy(), year, carry), asOf);
         double approved = LeaveDays.round(nz(requestRepository.sumApprovedDaysByEmployeePolicyYear(
                 employeeId, policyId, year)));
         double adjustmentDebits = LeaveDays.round(nz(transactionRepository.sumAdjustmentDebits(previous.getId())));
@@ -293,9 +301,9 @@ public class LeaveCarryService {
      * date, nothing when the expiry date falls outside the year or before the cut-off, and
      * otherwise the carry less the approved leave in the year that starts before the expiry date.
      */
-    double expiredAmount(Long employeeId, Long policyId, int year, double carry, LocalDate expiryDate) {
+    private double expiredAmount(Long employeeId, Long policyId, int year, double carry, LocalDate expiryDate, LocalDate asOf) {
         if (carry <= 0.0 || expiryDate == null
-                || today().isBefore(expiryDate) || !enforced(expiryDate)) {
+                || asOf.isBefore(expiryDate) || !enforced(expiryDate)) {
             return 0.0;
         }
         double usedBeforeExpiry = LeaveDays.round(nz(requestRepository.sumDaysStartingBefore(
