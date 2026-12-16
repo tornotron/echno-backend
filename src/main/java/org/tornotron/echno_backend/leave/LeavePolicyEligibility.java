@@ -25,17 +25,21 @@ final class LeavePolicyEligibility {
     }
 
     static boolean appliesTo(Employee employee, LeavePolicy policy) {
-        return genderMatches(employee, policy) && serviceMet(employee, policy);
+        return genderMatches(employee, policy) && serviceMet(employee, policy, LocalDateTime.now());
     }
 
     static void require(Employee employee, LeavePolicy policy) {
+        require(employee, policy, LocalDateTime.now());
+    }
+
+    static void require(Employee employee, LeavePolicy policy, LocalDateTime startedAt) {
         if (!genderMatches(employee, policy)) {
             throw new InvalidRequestException(
                     "Leave policy '" + policy.getLeaveTypeName() + "' applies to "
                             + policy.getApplicableGenders().toLowerCase(Locale.ROOT)
                             + " employees, so it is not available to employee " + employee.getId());
         }
-        if (!serviceMet(employee, policy)) {
+        if (!serviceMet(employee, policy, startedAt)) {
             throw new InvalidRequestException(
                     "Leave policy '" + policy.getLeaveTypeName() + "' requires "
                             + policy.getMinServiceMonths() + " months of service, which employee "
@@ -52,13 +56,13 @@ final class LeavePolicyEligibility {
         return gender != null && applies.trim().equalsIgnoreCase(gender.trim());
     }
 
-    private static boolean serviceMet(Employee employee, LeavePolicy policy) {
+    private static boolean serviceMet(Employee employee, LeavePolicy policy, LocalDateTime startedAt) {
         Integer required = policy.getMinServiceMonths();
         if (required == null || required <= 0) {
             return true;
         }
         LocalDateTime joining = employee.getJoiningDate();
-        long served = joining == null ? 0 : ChronoUnit.MONTHS.between(joining, LocalDateTime.now());
+        long served = joining == null ? 0 : ChronoUnit.MONTHS.between(joining, startedAt);
         return served >= required;
     }
 }

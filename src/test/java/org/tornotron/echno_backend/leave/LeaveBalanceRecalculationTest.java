@@ -97,7 +97,7 @@ class LeaveBalanceRecalculationTest {
         policy.setAnnualQuota(12.0);
 
         LocalDate today = LocalDate.now();
-        when(leaveAccrualService.today()).thenReturn(today);
+        when(leaveAccrualService.calculationTime()).thenReturn(today.atStartOfDay());
         freshBalance = new LeaveBalance();
         freshBalance.setEmployee(employee);
         freshBalance.setOrganization(organization);
@@ -131,25 +131,25 @@ class LeaveBalanceRecalculationTest {
     @Test
     void theReadPathLeavesAFreshBalanceAlone() {
         // Not the defect, the baseline. The read is allowed to skip; the endpoint below is not.
-        when(leaveAccrualService.needsRecalculation(freshBalance)).thenReturn(false);
+        when(leaveAccrualService.needsRecalculation(freshBalance, freshBalance.getLastCalculatedAt().toLocalDate())).thenReturn(false);
         controller.getEmployeeBalances(EMPLOYEE, null);
-        verify(leaveAccrualService).needsRecalculation(freshBalance);
+        verify(leaveAccrualService).needsRecalculation(freshBalance, freshBalance.getLastCalculatedAt().toLocalDate());
 
-        verify(leaveAccrualService, never()).recalculate(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 
     @Test
     void recalculateRebuildsABalanceTheReadPathWouldHaveSkipped() {
         controller.recalculateBalances(EMPLOYEE, null);
 
-        verify(leaveAccrualService).recalculate(freshBalance);
+        verify(leaveAccrualService).recalculate(eq(freshBalance), any(LocalDateTime.class));
     }
 
     @Test
     void theWebTwinRebuildsItToo() {
         webController.recalculateBalances(EMPLOYEE, null);
 
-        verify(leaveAccrualService).recalculate(freshBalance);
+        verify(leaveAccrualService).recalculate(eq(freshBalance), any(LocalDateTime.class));
     }
 
     @Test
@@ -158,7 +158,7 @@ class LeaveBalanceRecalculationTest {
         controller.recalculateBalances(EMPLOYEE, 2019);
 
         verify(balanceRepository, never()).save(any());
-        verify(leaveAccrualService, never()).recalculate(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 
     @Test
