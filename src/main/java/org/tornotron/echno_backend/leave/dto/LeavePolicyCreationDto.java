@@ -39,6 +39,12 @@ public class LeavePolicyCreationDto {
     @Positive(message = "Annual quota must be positive")
     private Double annualQuota;
 
+    @Schema(description = "First month of the leave year, fixed at creation. Defaults to January. "
+            + "Balances use the ending year, so December 2026 through November 2027 is 2027.", example = "12")
+    @jakarta.validation.constraints.Min(1)
+    @jakarta.validation.constraints.Max(12)
+    private Integer leaveYearStartMonth;
+
     @Schema(description = "Days accrued per completed month, for policies that accrue monthly instead of "
             + "granting the full quota upfront.", example = "1.0")
     private Double accrualRatePerMonth;

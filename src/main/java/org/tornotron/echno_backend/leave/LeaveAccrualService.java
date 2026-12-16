@@ -82,10 +82,11 @@ public class LeaveAccrualService {
      * credits remain authoritative because repair never applies to a closed year.
      */
     void closePreviousYear(LeaveBalance previous) {
-        if (previous.getYear() == today().getYear() - 1
+        if (previous.getYear() == LeaveYear.endingYear(previous.getLeavePolicy(), today()) - 1
                 && previous.getLeavePolicy().getAccrualMethod() != AccrualMethod.IN_FULL_ON_QUALIFYING
                 && (previous.getLastCalculatedAt() == null
-                    || previous.getLastCalculatedAt().getYear() <= previous.getYear())) {
+                    || previous.getLastCalculatedAt().toLocalDate().isBefore(LeaveYear.of(
+                            previous.getLeavePolicy(), previous.getYear() + 1).start()))) {
             recalculate(previous);
         }
     }
@@ -97,9 +98,9 @@ public class LeaveAccrualService {
             return true;
         }
         LocalDate now = today();
-        return balance.getYear() == now.getYear() && (last.toLocalDate().isBefore(now)
+        return balance.getYear() == LeaveYear.endingYear(balance.getLeavePolicy(), now) && (last.toLocalDate().isBefore(now)
                 || balance.getLastCalculationMonth() == null
-                || balance.getLastCalculationMonth() < now.getMonthValue());
+                || balance.getLastCalculationMonth() < LeaveYear.of(balance.getLeavePolicy(), balance.getYear()).elapsed(now));
     }
 
     /**
@@ -117,8 +118,10 @@ public class LeaveAccrualService {
         // The last month this calculation covers. A future year covers none: a preview must not
         // stamp month 12, or every read once that year arrives would take the row as up to date
         // and skip its accrual for the whole year.
-        int currentMonth = year < now.getYear() ? 12 : year == now.getYear() ? now.getMonthValue() : 0;
-        int startMonth = getStartMonth(employee, year);
+        LeaveYear cycle = LeaveYear.of(policy, year);
+        int currentMonth = cycle.elapsed(now);
+        int startMonth = employee.getJoiningDate() == null ? 1
+                : Math.max(1, cycle.elapsed(employee.getJoiningDate().toLocalDate()));
 
         BigDecimal totalAccrued = BigDecimal.ZERO;
 
@@ -129,7 +132,9 @@ public class LeaveAccrualService {
             }
         } else {
             for (int month = startMonth; month <= currentMonth; month++) {
-                totalAccrued = totalAccrued.add(monthlyAccrual(balance, employee, policy, year, month, now));
+                LocalDate date = cycle.month(month);
+                totalAccrued = totalAccrued.add(monthlyAccrual(balance, employee, policy,
+                        date.getYear(), date.getMonthValue(), now));
             }
         }
 
@@ -196,7 +201,7 @@ public class LeaveAccrualService {
                 balance.getId(), TransactionType.ACCRUAL, month, year);
         BigDecimal posted = rows.stream().map(row -> BigDecimal.valueOf(row.getDays()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (!repairCurrentYear || year != today.getYear() || !monthEnd.isBefore(today)) {
+        if (!repairCurrentYear || balance.getYear() != LeaveYear.endingYear(policy, today) || !monthEnd.isBefore(today)) {
             return posted;
         }
         double expected = calculateMonthlyAccrual(employee, policy, year, month, today);
@@ -236,8 +241,8 @@ public class LeaveAccrualService {
                 balance.getId(), TransactionType.ACCRUAL));
         double difference = LeaveDays.round(expected - existing);
         if (difference != 0.0) {
-            createAccrualTransaction(balance, difference, year,
-                    qualifyingMonth != null ? qualifyingMonth : Math.max(startMonth, 1), null);
+            LocalDate date = LeaveYear.of(policy, year).month(qualifyingMonth != null ? qualifyingMonth : startMonth);
+            createAccrualTransaction(balance, difference, date.getYear(), date.getMonthValue(), null);
         }
         return expected;
     }
@@ -257,53 +262,17 @@ public class LeaveAccrualService {
     private Integer qualifyingMonth(Employee employee, LeavePolicy policy, Integer year, int startMonth, int currentMonth) {
         LocalDateTime joiningDate = employee.getJoiningDate();
         int minServiceMonths = policy.getMinServiceMonths() == null ? 0 : policy.getMinServiceMonths();
-        if (LocalDate.of(year, startMonth, 1).isAfter(today())) {
+        LeaveYear cycle = LeaveYear.of(policy, year);
+        LocalDate qualifiesOn = joiningDate == null ? cycle.start() : joiningDate.toLocalDate().plusMonths(minServiceMonths);
+        if (!qualifiesOn.isBefore(cycle.start().plusYears(1))) {
             return null;
         }
-        if (joiningDate == null) {
-            return startMonth;
-        }
-        LocalDate qualifiesOn = joiningDate.toLocalDate().plusMonths(minServiceMonths);
-        if (qualifiesOn.getYear() < year) {
-            return startMonth;
-        }
-        if (qualifiesOn.getYear() > year) {
-            return null;
-        }
-        int month = Math.max(qualifiesOn.getMonthValue(), startMonth);
-        if (month > currentMonth || LocalDate.of(year, month, 1).isAfter(today())) {
-            return null;
-        }
-        return month;
+        int month = Math.max(startMonth, cycle.elapsed(qualifiesOn));
+        return month <= currentMonth ? month : null;
     }
 
     private double fullQuota(LeavePolicy policy) {
         return policy.getAnnualQuota() == null ? 0.0 : policy.getAnnualQuota();
-    }
-
-    private int getStartMonth(Employee employee, Integer year) {
-        LocalDateTime joiningDate = employee.getJoiningDate();
-
-        // If no joining date, assume employee has been here since start of year
-        if (joiningDate == null) {
-            return 1;
-        }
-
-        int joiningYear = joiningDate.getYear();
-
-        // Employee joined before this year - start from January
-        if (joiningYear < year) {
-            return 1;
-        }
-
-        // Employee joins this year - start from their joining month
-        if (joiningYear == year) {
-            return joiningDate.getMonthValue();
-        }
-
-        // Employee joining date is in the future (data issue) - still allow from January
-        // This is lenient to handle data entry issues
-        return 1;
     }
 
     private double calculateMonthlyAccrual(Employee employee, LeavePolicy policy, Integer year, Integer month,
@@ -371,7 +340,7 @@ public class LeaveAccrualService {
 
         } catch (RuntimeException e) {
             // A failed attendance query is not evidence that attendance was deleted.
-            if (repairCurrentYear && year == today.getYear() && monthEnd.isBefore(today)) {
+            if (repairCurrentYear && LeaveYear.endingYear(policy, monthStart) == LeaveYear.endingYear(policy, today) && monthEnd.isBefore(today)) {
                 throw e;
             }
             // Preserve the existing fallback outside repair.

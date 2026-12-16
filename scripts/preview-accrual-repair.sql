@@ -5,19 +5,26 @@
 -- Repair recomputes every closed month using the current rate and surviving attendance.
 -- Compare the rounded target and posted totals, retaining sub-cent ledger precision.
 -- Rounding the signed difference would reverse an exact half-cent repair on the next run.
-WITH months AS (
-    SELECT b.id, b.employee_id, b.year, m,
-           make_date(b.year::int, m::int, 1) AS first_day,
-           p.annual_quota::decimal AS quota,
+WITH cycles AS (
+    SELECT b.id, b.employee_id,
+           make_date(b.year::int - CASE WHEN p.leave_year_start_month > 1 THEN 1 ELSE 0 END,
+                     p.leave_year_start_month::int, 1) AS starts,
+           e.joining_date, p.annual_quota::decimal AS quota,
            CASE WHEN p.accrual_rate_per_month > 0 THEN p.accrual_rate_per_month::decimal
                 ELSE greatest(0, p.annual_quota::decimal) / 12 END AS rate
     FROM leave_balance b
     JOIN leave_policy p ON p.id = b.leave_policy_id
     JOIN employee e ON e.id = b.employee_id
-    CROSS JOIN generate_series(1, extract(month FROM current_date)::int) AS g(m)
-    WHERE b.year = extract(year FROM current_date) AND p.accrual_method = 'MONTHLY'
-      AND (e.joining_date IS NULL OR extract(year FROM e.joining_date) <> b.year
-           OR m >= extract(month FROM e.joining_date))
+    WHERE p.accrual_method = 'MONTHLY'
+), dates AS (
+    SELECT c.*, (starts + n * interval '1 month')::date AS first_day
+    FROM cycles c CROSS JOIN generate_series(0, 11) AS g(n)
+    WHERE starts <= current_date AND current_date < starts + interval '1 year'
+), months AS (
+    SELECT id, employee_id, extract(year FROM first_day) AS year,
+           extract(month FROM first_day) AS m, first_day, quota, rate
+    FROM dates WHERE first_day <= current_date
+      AND (joining_date IS NULL OR joining_date < first_day + interval '1 month')
 ), ledger AS (
     SELECT x.*, sum(t.days::decimal) AS posted
     FROM months x LEFT JOIN leave_transaction t ON t.leave_balance_id = x.id
@@ -31,7 +38,7 @@ WITH months AS (
     GROUP BY first_day
 ), credits AS (
     SELECT l.id, l.quota, l.posted,
-           l.m < extract(month FROM current_date) AND l.posted IS NOT NULL AS repair,
+           l.first_day + interval '1 month' <= current_date AND l.posted IS NOT NULL AS repair,
            CASE WHEN count(*) FILTER (WHERE a.status <> 'ABSENT') = 0 THEN l.rate
                ELSE l.rate * sum(CASE WHEN a.status IN ('PRESENT','LATE') THEN 1
                              WHEN a.status = 'HALF_DAY' THEN 0.5 ELSE 0 END) / w.weekdays END AS expected

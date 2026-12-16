@@ -97,6 +97,7 @@ class LeaveBalanceRecalculationTest {
         policy.setAnnualQuota(12.0);
 
         LocalDate today = LocalDate.now();
+        when(leaveAccrualService.today()).thenReturn(today);
         freshBalance = new LeaveBalance();
         freshBalance.setEmployee(employee);
         freshBalance.setOrganization(organization);
