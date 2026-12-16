@@ -24,6 +24,7 @@ import org.tornotron.echno_backend.modules.inspections.dtos.NcrDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrRemarksRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.VerifyNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.pdf.NcrReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.NcrService;
 import org.tornotron.echno_backend.pdfGeneration.RenderedReport;
 
@@ -51,6 +52,7 @@ public class NcrControllerWeb {
 
     private final NcrService service;
     private final NcrReportPdfService reportService;
+    private final InspectionReads reads;
 
     @PostMapping
     @PreAuthorize("@access.can('ncrs', 'create')")
@@ -73,7 +75,7 @@ public class NcrControllerWeb {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
     @Operation(summary = "Get a non-conformance report by id")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "NCR found"),
@@ -85,7 +87,7 @@ public class NcrControllerWeb {
     }
 
     @GetMapping
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read')")
     @Operation(
             summary = "List non-conformance reports",
             description = "Returns a page of NCRs in the current tenant. Every parameter is an "
@@ -113,7 +115,7 @@ public class NcrControllerWeb {
                              @RequestParam(required = false) Boolean open,
                              Pageable pageable) {
         return service.findAll(projectId, inspectionId, type, status, siteEngineerId,
-                raisedById, verifiedById, closedById, open, pageable);
+                raisedById, verifiedById, closedById, open, reads.ncrsReached(), pageable);
     }
 
     @PostMapping("/{id}/assign")
@@ -259,7 +261,7 @@ public class NcrControllerWeb {
     }
 
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
     @Operation(
             summary = "Download a non-conformance report",
             description = "Renders one report with its full accountability trail: who raised it and "

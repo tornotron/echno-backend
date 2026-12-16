@@ -44,7 +44,7 @@ public class InspectionEventControllerWeb {
     private final DetectionVisibility detectionVisibility;
 
     @GetMapping("/api/v1/inspections/web/{id}/events")
-    @PreAuthorize("@access.can('inspections', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(
             summary = "Read an inspection's timeline",
             description = "Every event on the inspection and on its check points, defects, "
@@ -60,7 +60,7 @@ public class InspectionEventControllerWeb {
     }
 
     @GetMapping("/api/v1/ncrs/web/{id}/events")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
     @Operation(
             summary = "Read a non-conformance report's timeline",
             description = "Every event on the NCR and on the reinspections raised against it, "

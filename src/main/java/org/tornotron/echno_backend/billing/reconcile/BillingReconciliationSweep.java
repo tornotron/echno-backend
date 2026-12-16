@@ -110,6 +110,12 @@ public class BillingReconciliationSweep {
             }
         }
 
+        // Persist one timestamp for the batch so all ties keep the renewal-first priority.
+        // Interrupted passes may repeat work, but never mark unvisited rows as attempted.
+        if (!stale.isEmpty()) {
+            subscriptions.recordAttempts(gateway.providerId().name(), stale.stream().map(Subscription::getId).toList(), now);
+        }
+
         int retried = reconciliation.retryPending(Math.max(1, properties.getRetryBatch()));
         int compensated = compensations.retryDue(Math.max(1, properties.getRetryBatch()));
 

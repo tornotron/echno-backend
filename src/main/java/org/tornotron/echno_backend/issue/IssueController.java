@@ -46,15 +46,6 @@ public class IssueController {
         this.jsonPartBinder = jsonPartBinder;
     }
 
-//    @GetMapping
-//    @PreAuthorize("hasAuthority('issue:read') or hasAuthority('issue:admin')")
-//    public ResponseEntity<List<IssueDto>> readAllIssues(@RequestParam(defaultValue = "0") int pageNo,
-//                                                        @RequestParam(defaultValue = "10") int pageSize) {
-//        Page<IssueDto> issues = issueService.getAllIssues(pageNo,pageSize);
-//        return new ResponseEntity<>(issues.getContent(), HttpStatus.OK);
-//
-//    }
-
 
     @GetMapping("{id}")
     @PreAuthorize("@access.can('issues', 'read')")

@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.inspections;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.Set;
 import org.hibernate.Session;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.inspections.dtos.AssignNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateNcrRequest;
@@ -64,6 +66,7 @@ import java.util.UUID;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -203,7 +206,7 @@ class NcrServiceIT extends AbstractIntegrationTest {
             // the users are not org-scoped, so they are named by the ids seeded above.
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
             entityManager.createNativeQuery(
-                            "DELETE FROM users_table WHERE keycloak_id IN "
+                            "DELETE FROM users_table WHERE email IN "
                                     + "('kc-ncr-a','kc-ncr-qa','kc-ncr-b',"
                                     + "'kc-ncr-spare-1','kc-ncr-spare-2','kc-ncr-spare-3')")
                     .executeUpdate();
@@ -455,6 +458,22 @@ class NcrServiceIT extends AbstractIntegrationTest {
                 .getContent()).extracting(NcrDto::projectName)
                 .containsExactlyInAnyOrder("Tower B", "Annex D");
 
+        // A reader limited to some projects (a client or owner) gets only those, in the query, so
+        // the total agrees with the page; the inspections narrow the same way.
+        ProjectReach towerOnly = new ProjectReach(false, Set.of(projectId));
+        Page<NcrDto> reached = service.findAll(null, null, null, null, null, null, null, null, null, towerOnly,
+                pageable);
+        assertThat(reached.getContent()).extracting(NcrDto::id).containsExactly(onTower.id());
+        assertThat(reached.getTotalElements()).isEqualTo(1);
+        assertThat(service.findAll(other.getId(), null, null, null, null, null, null, null, null, towerOnly,
+                pageable).getTotalElements()).isZero();
+        assertThat(service.findAll(null, null, null, null, null, null, null, null, null, ProjectReach.none(),
+                pageable).getTotalElements()).isZero();
+        assertThat(inspectionService.findAll(null, null, null, null, null, null, null, null, towerOnly, pageable)
+                .getContent()).extracting(InspectionDto::id).containsExactly(inspection.id());
+        assertThat(inspectionService.findAll(null, null, null, null, null, null, null, null, ProjectReach.all(),
+                pageable).getTotalElements()).isEqualTo(2);
+
         InspectionDefectDto defect = inspectionService.findById(inspection.id()).defects().get(0);
         assertThat(defect.inspectionId()).isEqualTo(inspection.id());
         assertThat(defect.inspectionNumber()).isEqualTo(inspection.inspectionNumber());
@@ -697,7 +716,7 @@ class NcrServiceIT extends AbstractIntegrationTest {
 
     private Long userIdOf(String keycloakId) {
         return ((Number) entityManager
-                .createNativeQuery("SELECT id FROM users_table WHERE keycloak_id = :kc")
+                .createNativeQuery("SELECT id FROM users_table WHERE email = :kc")
                 .setParameter("kc", keycloakId)
                 .getSingleResult()).longValue();
     }
@@ -753,9 +772,10 @@ class NcrServiceIT extends AbstractIntegrationTest {
 
     private User persistUser(String keycloakId, String name) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
+        user.setEmail(keycloakId);
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
         return user;
     }
 

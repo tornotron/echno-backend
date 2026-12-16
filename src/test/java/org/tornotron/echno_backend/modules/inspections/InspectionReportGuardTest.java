@@ -30,13 +30,13 @@ class InspectionReportGuardTest {
     @Test
     void theInspectionReportIsARead() {
         assertThat(guardOn(InspectionControllerWeb.class, "downloadReport"))
-                .isEqualTo("@access.can('inspections', 'read')");
+                .isEqualTo(InspectionsGuardsTest.readInspection("#id"));
     }
 
     @Test
     void readingTheMarksOnAnInspectionIsARead() {
         assertThat(guardOn(InspectionControllerWeb.class, "listAnnotations"))
-                .isEqualTo("@access.can('inspections', 'read')");
+                .isEqualTo(InspectionsGuardsTest.readInspection("#id"));
     }
 
     @Test
@@ -48,7 +48,7 @@ class InspectionReportGuardTest {
     @Test
     void theNcrReportAndThePunchListAreReads() {
         assertThat(guardOn(NcrControllerWeb.class, "downloadReport"))
-                .isEqualTo("@access.can('ncrs', 'read')");
+                .isEqualTo(InspectionsGuardsTest.readNcr("#id"));
         assertThat(guardOn(NcrControllerWeb.class, "downloadPunchList"))
                 .isEqualTo("@access.can('ncrs', 'read')");
     }

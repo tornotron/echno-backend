@@ -607,6 +607,100 @@
         },
         "type": "object"
       },
+      "AskRequest": {
+        "description": "A question for the assistant, optionally leaning on the caller's previous one.",
+        "properties": {
+          "previousQueryId": {
+            "description": "The query id of the caller's own previous question, if this one follows on from it and was asked less than the follow-up window ago. Only its project is reused; nothing else is remembered.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "description": "The question, in plain words.",
+            "example": "How many people were on site at Tower B this week?",
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "AskResponse": {
+        "description": "The assistant's reply: an answer with citations, a question back, a decline that says what was looked for, an answer missing some sources, or notice that the model is unavailable.",
+        "properties": {
+          "assumptions": {
+            "description": "Defaults the assistant applied, for example the period it chose when none was given.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "clarification": {
+            "description": "What to ask the person back. Only for CLARIFY.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostDto"
+          },
+          "evidence": {
+            "description": "The evidence the statements cite.",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceDto"
+            },
+            "type": "array"
+          },
+          "lookedFor": {
+            "description": "What was searched, one line per provider. Used for ANSWERED (when any source returned empty), DECLINED, and DEGRADED.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "A sentence for the person: what was found, or why not.",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "ANSWERED",
+              "CLARIFY",
+              "DECLINED",
+              "DEGRADED",
+              "UNAVAILABLE"
+            ],
+            "type": "string"
+          },
+          "queryId": {
+            "description": "Id of the audit row for this question; pass it as previousQueryId to follow up.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "statements": {
+            "description": "The answer, facts first then inferences and recommendations. Empty unless ANSWERED or DEGRADED.",
+            "items": {
+              "$ref": "#/components/schemas/StatementDto"
+            },
+            "type": "array"
+          },
+          "unavailableSources": {
+            "description": "Sources that could not be read. Only for DEGRADED.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AssetCreationDto": {
         "description": "Payload to create or fully update a fixed asset in the organization's asset register, such as a piece of heavy equipment or a vehicle.",
         "properties": {
@@ -2411,29 +2505,6 @@
         },
         "type": "object"
       },
-      "AuthorizationSetupDto": {
-        "properties": {
-          "permissions": {
-            "items": {
-              "$ref": "#/components/schemas/PermissionDefinitionDto"
-            },
-            "type": "array"
-          },
-          "policies": {
-            "items": {
-              "$ref": "#/components/schemas/RolePolicyDefinitionDto"
-            },
-            "type": "array"
-          },
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/ResourceDefinitionDto"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "BalanceSheetReport": {
         "description": "Balance sheet as of a given date: assets, liabilities and equity, with their totals.",
         "properties": {
@@ -2451,7 +2522,7 @@
             "type": "array"
           },
           "balanced": {
-            "description": "Whether total assets equal total liabilities and equity.",
+            "description": "Whether total assets equal total liabilities and equity at ledger precision (four places), before display rounding.",
             "example": true,
             "type": "boolean"
           },
@@ -2470,27 +2541,27 @@
             "type": "array"
           },
           "retainedEarningsForPeriod": {
-            "description": "Retained earnings accumulated for the reporting period.",
+            "description": "Income less expense from the start of the current financial year (1 April) to the as-of date. Also shown as an equity line.",
             "example": 2500000.0,
             "type": "number"
           },
           "totalAssets": {
-            "description": "Sum of all asset account balances.",
+            "description": "Sum of all asset account balances, kept at ledger precision and rounded half-up to two places once.",
             "example": 1.85E7,
             "type": "number"
           },
           "totalEquity": {
-            "description": "Sum of all equity account balances, excluding retained earnings for the period.",
+            "description": "Sum of all equity lines, including unclosed prior earnings and retained earnings for the period, kept at ledger precision and rounded half-up to two places once.",
             "example": 9800000.0,
             "type": "number"
           },
           "totalLiabilities": {
-            "description": "Sum of all liability account balances.",
+            "description": "Sum of all liability account balances, kept at ledger precision and rounded half-up to two places once.",
             "example": 6200000.0,
             "type": "number"
           },
           "totalLiabilitiesAndEquity": {
-            "description": "Sum of total liabilities and total equity, expected to equal total assets.",
+            "description": "totalLiabilities + totalEquity as displayed, so the figures add up. Can differ from totalAssets by up to 0.01 from display rounding while balanced is true.",
             "example": 1.85E7,
             "type": "number"
           }
@@ -3197,7 +3268,8 @@
           "authorizedAs": {
             "description": "The capacity it was authorized in. Null until authorized, and on a payment authorized before this was kept.",
             "enum": [
-              "PROJECT_AUTHORIZER"
+              "PROJECT_AUTHORIZER",
+              "ROLE_PERMISSION"
             ],
             "type": [
               "string",
@@ -5834,59 +5906,6 @@
         },
         "type": "object"
       },
-      "ClientCreationDto": {
-        "properties": {
-          "adminUrl": {
-            "type": "string"
-          },
-          "baseUrl": {
-            "type": "string"
-          },
-          "bearerOnly": {
-            "type": "boolean"
-          },
-          "clientId": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "directAccessGrantsEnabled": {
-            "type": "boolean"
-          },
-          "implicitFlowEnabled": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          },
-          "publicClient": {
-            "type": "boolean"
-          },
-          "redirectUris": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "rootUrl": {
-            "type": "string"
-          },
-          "serviceAccountsEnabled": {
-            "type": "boolean"
-          },
-          "standardFlowEnabled": {
-            "type": "boolean"
-          },
-          "webOrigins": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "ClientIds": {
         "description": "Public client ids. None of them is a secret.",
         "properties": {
@@ -7854,6 +7873,25 @@
             "description": "Cost category name, unique within the tenant.",
             "example": "Materials",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CostDto": {
+        "description": "What answering this question cost in language-model tokens.",
+        "properties": {
+          "completionTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "estimatedCostMicros": {
+            "description": "Estimated cost in millionths of the billing currency; zero when no price is configured.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "promptTokens": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -11093,6 +11131,36 @@
         },
         "type": "object"
       },
+      "EvidenceDto": {
+        "description": "One piece of evidence an answer cites, with the values exactly as the source system holds them.",
+        "properties": {
+          "id": {
+            "example": "attendance:2026-10-05:project-42",
+            "type": "string"
+          },
+          "kind": {
+            "example": "attendance-day-summary",
+            "type": "string"
+          },
+          "providerId": {
+            "description": "The provider that supplied it.",
+            "example": "attendance",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "description": "Where to open it: a record, or a place in a document."
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvidenceValueSchema"
+            },
+            "description": "Field name to value, with the units each provider's description gives.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "EvidenceUploadDto": {
         "properties": {
           "evidenceId": {
@@ -11104,6 +11172,16 @@
           }
         },
         "type": "object"
+      },
+      "EvidenceValueSchema": {
+        "type": [
+          "object",
+          "string",
+          "number",
+          "integer",
+          "boolean",
+          "array"
+        ]
       },
       "ExpenseCreationDto": {
         "description": "Payload to create an expense. The expense number is generated by the server.",
@@ -14772,26 +14850,6 @@
         },
         "type": "object"
       },
-      "JsPolicyDefinitionDto": {
-        "properties": {
-          "code": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ],
-        "type": "object"
-      },
       "LabourCreationDto": {
         "description": "Payload to create a labour record for a worker engaged on daily wage, monthly, contract or piece-rate terms.",
         "properties": {
@@ -15566,7 +15624,7 @@
             "type": "number"
           },
           "year": {
-            "description": "Calendar year this balance applies to.",
+            "description": "Ending year of this policy’s leave cycle.",
             "example": 2026,
             "format": "int32",
             "type": "integer"
@@ -15614,7 +15672,7 @@
             "type": "number"
           },
           "year": {
-            "description": "Calendar year this summary applies to.",
+            "description": "Requested ending year, or the calendar year of a current summary. Each balance has its own ending year.",
             "example": 2026,
             "format": "int32",
             "type": "integer"
@@ -15885,6 +15943,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "leaveYearStartMonth": {
+            "description": "First month of the leave year, fixed at creation. Defaults to January. Balances use the ending year, so December 2026 through November 2027 is 2027.",
+            "example": 12,
+            "format": "int32",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
           "maxDaysPerRequest": {
             "description": "Largest number of days that can be requested at once.",
             "example": 15.0,
@@ -16080,6 +16146,14 @@
             "description": "Display name of the leave type.",
             "example": "Casual Leave",
             "type": "string"
+          },
+          "leaveYearStartMonth": {
+            "description": "First month of the leave year, fixed at creation. Defaults to January. Balances use the ending year, so December 2026 through November 2027 is 2027.",
+            "example": 12,
+            "format": "int32",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
           },
           "maxDaysPerRequest": {
             "description": "Largest number of days that can be requested at once. Null where the policy sets no per-request ceiling.",
@@ -22376,6 +22450,52 @@
         },
         "type": "object"
       },
+      "PageQueryLogDto": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/QueryLogDto"
+            },
+            "type": "array"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "numberOfElements": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageReceiptDto": {
         "properties": {
           "content": {
@@ -23236,45 +23356,6 @@
         },
         "required": [
           "paymentAmount"
-        ],
-        "type": "object"
-      },
-      "PermissionDefinitionDto": {
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "policies": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "resources": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "name",
-          "policies",
-          "resources",
-          "scopes"
         ],
         "type": "object"
       },
@@ -25826,6 +25907,147 @@
         },
         "type": "object"
       },
+      "QueryLogAnswerDto": {
+        "description": "The audited answer payload recorded for each asked question.",
+        "properties": {
+          "assumptions": {
+            "description": "Assumptions disclosed alongside the answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "clarification": {
+            "description": "Clarification questions returned for CLARIFY outcomes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dropped": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "description": "Counts of draft statements dropped by the validator, omitted before generation runs.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lookedFor": {
+            "description": "Sources searched, one entry per non-denied provider.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "A sentence for the person: what was found, or why not.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "Statements produced for the question, empty when clarified or declined.",
+            "items": {
+              "$ref": "#/components/schemas/StatementDto"
+            },
+            "type": "array"
+          },
+          "unavailableSources": {
+            "description": "Sources that could not be read for DEGRADED outcomes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "QueryLogDto": {
+        "description": "One audited question: what was asked, how it ended, what was looked at, and what it cost.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/QueryLogAnswerDto",
+            "description": "The statements, clarification or decline as shown to the person."
+          },
+          "completionTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "estimatedCostMicros": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "evidenceIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latencyMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "llmModel": {
+            "description": "Model id used for the call, or null if no model call ran.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "llmModelVersion": {
+            "description": "Model version reported by the client, or null if unset or uncalled.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "ANSWERED",
+              "CLARIFY",
+              "DECLINED",
+              "DEGRADED",
+              "UNAVAILABLE"
+            ],
+            "type": "string"
+          },
+          "projectId": {
+            "description": "Resolved project id, or null when the question did not resolve to a project.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "promptTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "providersSelected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "QueueVisionRunRequest": {
         "description": "Runs models on evidence images now. Name exactly one of inspectionId, observationId and attachmentIds.",
         "properties": {
@@ -27328,40 +27550,6 @@
         },
         "type": "object"
       },
-      "ResourceDefinitionDto": {
-        "properties": {
-          "displayName": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "type": {
-            "type": "string"
-          },
-          "uris": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "displayName",
-          "name"
-        ],
-        "type": "object"
-      },
       "Result": {
         "description": "One observation's outcome.",
         "properties": {
@@ -27940,43 +28128,6 @@
           "responseType",
           "status",
           "title"
-        ],
-        "type": "object"
-      },
-      "RoleCreationDto": {
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "RolePolicyDefinitionDto": {
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },
@@ -28837,6 +28988,41 @@
         },
         "type": "object"
       },
+      "SourceRef": {
+        "properties": {
+          "charEnd": {
+            "description": "End character offset on the page, or null for entity records.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "charStart": {
+            "description": "Start character offset on the page, or null for entity records.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "page": {
+            "description": "Page number in a document, or null for entity records.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SourceRefDto": {
         "properties": {
           "box": {
@@ -29187,6 +29373,28 @@
           "trade": {
             "description": "Catalogue code of the trade the starter is for.",
             "example": "reinforcement",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StatementDto": {
+        "description": "One sentence of an answer and the evidence it rests on.",
+        "properties": {
+          "evidenceIds": {
+            "description": "Ids of the evidence units that back it; each is in the response's evidence list.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "FACT is backed by the cited evidence; INFERENCE and RECOMMENDATION are the assistant's reading and advice, shown apart from the facts.",
+            "example": "FACT",
+            "type": "string"
+          },
+          "text": {
+            "description": "The sentence.",
             "type": "string"
           }
         },
@@ -38168,6 +38376,621 @@
         "summary": "Read how long an asset spent in each place",
         "tags": [
           "Assets (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/assistant/ask": {
+      "post": {
+        "description": "Answers from the organization's own records, as the caller: only what the caller may read reaches the answer. The outcome says whether it is an answer, a question back, a decline that names what was looked for, an answer missing some sources, or unavailable.",
+        "operationId": "AssistantController_ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            },
+            "description": "The reply, whatever its outcome"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The question is blank or too long"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse)."
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold assistant:ask in the current tenant"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Ask the assistant a question",
+        "tags": [
+          "Assistant"
+        ]
+      }
+    },
+    "/api/v1/assistant/queries": {
+      "get": {
+        "operationId": "AssistantController_queries",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageQueryLogDto"
+                }
+              }
+            },
+            "description": "A page of the caller's own audited questions"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse)."
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold assistant:ask in the current tenant"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List your own questions, newest first",
+        "tags": [
+          "Assistant"
+        ]
+      }
+    },
+    "/api/v1/assistant/web/ask": {
+      "post": {
+        "description": "Answers from the organization's own records, as the caller: only what the caller may read reaches the answer. The outcome says whether it is an answer, a question back, a decline that names what was looked for, an answer missing some sources, or unavailable.",
+        "operationId": "AssistantControllerWeb_ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            },
+            "description": "The reply, whatever its outcome"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The question is blank or too long"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse)."
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold assistant:ask in the current tenant"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Ask the assistant a question",
+        "tags": [
+          "Assistant (web)"
+        ]
+      }
+    },
+    "/api/v1/assistant/web/audit": {
+      "get": {
+        "description": "The audit trail: who asked what, which sources were read, how it ended and what it cost.",
+        "operationId": "AssistantControllerWeb_audit",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageQueryLogDto"
+                }
+              }
+            },
+            "description": "A page of audited questions"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse)."
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold assistant:admin in the current tenant"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List every question asked in the organization, newest first",
+        "tags": [
+          "Assistant (web)"
+        ]
+      }
+    },
+    "/api/v1/assistant/web/queries": {
+      "get": {
+        "operationId": "AssistantControllerWeb_queries",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageQueryLogDto"
+                }
+              }
+            },
+            "description": "A page of the caller's own audited questions"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Organization does not have an active Assistant entitlement when entitlement enforcement is enabled (advisory mode does not refuse)."
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold assistant:ask in the current tenant"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List your own questions, newest first",
+        "tags": [
+          "Assistant (web)"
         ]
       }
     },
@@ -86065,7 +86888,7 @@
     },
     "/api/v1/finance/journal-entries/web/reverse": {
       "post": {
-        "description": "Posts a reversing entry that negates the original entry, swapping its debits and credits, and records the supplied reason. The original entry is left in place and linked to its reversal. An entry that has already been reversed cannot be reversed again.",
+        "description": "Posts a reversing entry that negates a manually posted entry, swapping its debits and credits, and records the supplied reason. The original entry is left in place and linked to its reversal. An entry that has already been reversed cannot be reversed again. Only manual entries (source type MANUAL, or none) can be reversed here; entries generated by a document are refused. Reverse an invoice or construction invoice entry by cancelling that invoice. A payment entry has no void flow: correct it with a manual counter-entry (the same accounts and amounts with debits and credits swapped), which corrects the ledger only and does not change the paid amount or status of any invoice the payment was applied to. A reversal entry cannot itself be reversed; post the original amounts again instead.",
         "operationId": "JournalEntryControllerWeb_reverse",
         "parameters": [
           {
@@ -86107,7 +86930,7 @@
                 }
               }
             },
-            "description": "Entry cannot be reversed, for example it is already reversed"
+            "description": "Entry cannot be reversed: it was generated by a document (invoice, construction invoice, payment or reversal), is not POSTED, is already reversed, or the reason is blank or too long"
           },
           "402": {
             "content": {
@@ -111275,1213 +112098,6 @@
         ]
       }
     },
-    "/api/v1/keycloak/clients": {
-      "post": {
-        "description": "Registers a new confidential client in Keycloak from the given definition.",
-        "operationId": "KeycloakManagementController_createClient",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientCreationDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Client created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Create a Keycloak client",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/authorization": {
-      "post": {
-        "description": "Enables or disables fine-grained authorization services on the given client.",
-        "operationId": "KeycloakManagementController_enableAuthorization",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "enabled",
-            "required": true,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Authorization services updated"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Toggle client authorization services",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/authorization-setup": {
-      "post": {
-        "description": "Creates resources, policies and permissions for a client in one call, from a single combined definition.",
-        "operationId": "KeycloakManagementController_createWholeAuthorizationSetup",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AuthorizationSetupDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Authorization setup created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Create a full authorization setup",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/permissions": {
-      "post": {
-        "description": "Ties a resource to one or more policies to form an enforceable permission.",
-        "operationId": "KeycloakManagementController_addPermission",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PermissionDefinitionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Permission created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add an authorization permission",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/policies": {
-      "post": {
-        "description": "Registers a policy that grants access to callers holding the given roles.",
-        "operationId": "KeycloakManagementController_addPolicy",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolePolicyDefinitionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Policy created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add a role-based authorization policy",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/policies/js": {
-      "post": {
-        "description": "Registers a policy whose decision logic is a JavaScript rule evaluated by Keycloak.",
-        "operationId": "KeycloakManagementController_addJsPolicy",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JsPolicyDefinitionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Policy created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add a JS-scripted authorization policy",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/resources": {
-      "post": {
-        "description": "Registers a protected resource under the client's authorization services.",
-        "operationId": "KeycloakManagementController_addResource",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResourceDefinitionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Resource created"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add an authorization resource",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/roles": {
-      "post": {
-        "description": "Creates a new role scoped to the given Keycloak client.",
-        "operationId": "KeycloakManagementController_addClientRole",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleCreationDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Role added"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "A field failed validation"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add a client role",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/clients/{clientId}/users/{userId}/roles": {
-      "post": {
-        "description": "Grants the named client role to the given Keycloak user.",
-        "operationId": "KeycloakManagementController_assignRoleToUser",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "clientId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "roleName",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Role assigned"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No client, user or role with the given identifiers"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Assign a client role to a user",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
-    "/api/v1/keycloak/roles": {
-      "post": {
-        "description": "Creates one or more realm-level roles from a map of role name to description.",
-        "operationId": "KeycloakManagementController_addRealmRoles",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Realm roles added"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller lacks the required role in the current tenant"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add realm roles",
-        "tags": [
-          "Keycloak Management"
-        ]
-      }
-    },
     "/api/v1/keycloakGroup/web/assign": {
       "post": {
         "description": "Adds the given user's Keycloak identity to the current tenant's Keycloak organization group.",
@@ -115563,7 +115179,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}": {
       "get": {
-        "description": "Returns every leave policy balance held by the employee for the given year, defaulting to the current year when none is given.",
+        "description": "Returns every leave policy balance held by the employee for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceController_getEmployeeBalances",
         "parameters": [
           {
@@ -115688,7 +115304,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}/policy/{policyId}": {
       "get": {
-        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, defaulting to the current year when none is given.",
+        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceController_getSpecificBalance",
         "parameters": [
           {
@@ -115819,7 +115435,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result, defaulting to the current year when none is given. Unlike a read, which recomputes only when a month has turned since the balance was last touched, this recomputes unconditionally: used and pending days are rebuilt from the leave requests, manual adjustments are folded back in from the ledger, and any monthly accrual the balance is missing is posted. A monthly accrual already recorded is taken as it stands, and the opening balance carried forward from the previous year is not recomputed.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
         "operationId": "LeaveBalanceController_recalculateBalances",
         "parameters": [
           {
@@ -116182,7 +115798,7 @@
     },
     "/api/v1/leave-balances/web": {
       "get": {
-        "description": "Returns every leave policy balance held by the employee for the given year, defaulting to the current year when none is given.",
+        "description": "Returns every leave policy balance held by the employee for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceControllerWeb_getEmployeeBalances",
         "parameters": [
           {
@@ -116419,7 +116035,7 @@
     },
     "/api/v1/leave-balances/web/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result, defaulting to the current year when none is given. Unlike a read, which recomputes only when a month has turned since the balance was last touched, this recomputes unconditionally: used and pending days are rebuilt from the leave requests, manual adjustments are folded back in from the ledger, and any monthly accrual the balance is missing is posted. A monthly accrual already recorded is taken as it stands, and the opening balance carried forward from the previous year is not recomputed.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
         "operationId": "LeaveBalanceControllerWeb_recalculateBalances",
         "parameters": [
           {
@@ -116544,7 +116160,7 @@
     },
     "/api/v1/leave-balances/web/specific": {
       "get": {
-        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, defaulting to the current year when none is given.",
+        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceControllerWeb_getSpecificBalance",
         "parameters": [
           {
@@ -176098,6 +175714,14 @@
       "name": "Assets (Mobile)"
     },
     {
+      "description": "Mobile surface of the Assistant: ask a question about your projects and read your own history.",
+      "name": "Assistant"
+    },
+    {
+      "description": "Web twin of the Assistant surface, with the organization's audit listing for callers granted assistant:admin (not assigned to any baseline role by default).",
+      "name": "Assistant (web)"
+    },
+    {
       "description": "Files attached to a task, project, issue or other entity. Covers the direct multipart upload path and the two-step presign/register path for large files that go straight to object storage, plus reading and deleting attachments by entity. Access is gated by tenant membership.",
       "name": "Attachments"
     },
@@ -176376,10 +176000,6 @@
     {
       "description": "Bridges the platform's users and employees to Keycloak's organization group and role model: adding a user to the current tenant's Keycloak organization, and assigning or removing an employee's org role. Restricted to a system admin.",
       "name": "Keycloak Groups"
-    },
-    {
-      "description": "Low-level Keycloak administration: registering clients, realm and client roles, authorization services, resources, policies and permissions. These calls talk directly to the Keycloak admin API and are restricted to a system admin.",
-      "name": "Keycloak Management"
     },
     {
       "description": "Contract and daily-wage workforce records for the organization: masons, bar benders, electricians and similar site labour, with employment type, skill level, pay rate and bank details. Endpoints cover creating a labour record, listing, lookup by id, partial update and deletion. Each needs the labour permission it uses: labour:read for the reads, and labour:create, labour:edit or labour:delete for the changes.",

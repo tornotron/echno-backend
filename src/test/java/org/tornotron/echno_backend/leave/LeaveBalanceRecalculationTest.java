@@ -1,5 +1,8 @@
 package org.tornotron.echno_backend.leave;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,8 +12,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
-import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
-import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.leave.dto.LeaveBalanceDto;
@@ -64,7 +65,6 @@ class LeaveBalanceRecalculationTest {
     @Mock private LeaveTransactionMapper leaveTransactionMapper;
     @Mock private LeaveBalanceMapper leaveBalanceMapper;
     @Mock private LeaveAccrualService leaveAccrualService;
-    @Mock private TransactionRetryTemplate retryTemplate;
 
     private LeaveBalanceService service;
     private LeaveBalanceController controller;
@@ -76,8 +76,7 @@ class LeaveBalanceRecalculationTest {
     void setUp() {
         service = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
                 employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService,
-                // The carry reconciliation off, as shipped; the plain runner calls the work directly.
-                LeaveCarryService.disabled(), retryTemplate, new TransactionalWorkRunner());
+                    LeaveCarryService.disabled(), new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
         controller = new LeaveBalanceController(service);
         webController = new LeaveBalanceControllerWeb(service);
 
@@ -98,6 +97,7 @@ class LeaveBalanceRecalculationTest {
         policy.setAnnualQuota(12.0);
 
         LocalDate today = LocalDate.now();
+        when(leaveAccrualService.today()).thenReturn(today);
         freshBalance = new LeaveBalance();
         freshBalance.setEmployee(employee);
         freshBalance.setOrganization(organization);
@@ -118,7 +118,7 @@ class LeaveBalanceRecalculationTest {
                 .thenReturn(Optional.of(policy));
         when(policyRepository.findApplicablePolicies(eq(ORG), anyString(), anyInt()))
                 .thenReturn(List.of(policy));
-        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
                 .thenReturn(Optional.of(freshBalance));
         when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto());
     }
@@ -131,7 +131,9 @@ class LeaveBalanceRecalculationTest {
     @Test
     void theReadPathLeavesAFreshBalanceAlone() {
         // Not the defect, the baseline. The read is allowed to skip; the endpoint below is not.
+        when(leaveAccrualService.needsRecalculation(freshBalance)).thenReturn(false);
         controller.getEmployeeBalances(EMPLOYEE, null);
+        verify(leaveAccrualService).needsRecalculation(freshBalance);
 
         verify(leaveAccrualService, never()).recalculate(any());
     }

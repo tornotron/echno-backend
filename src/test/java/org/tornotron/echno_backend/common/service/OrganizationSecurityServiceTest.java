@@ -65,19 +65,10 @@ class OrganizationSecurityServiceTest {
     }
 
     @Test
-    void isMemberOrAdmin_trueForMemberOrGlobalAdminOfAnyOrg() {
-        authWith("ORG_MEMBER_5");
-        assertThat(svc.isMemberOrAdmin(5L)).isTrue();
-
-        SecurityContextHolder.clearContext();
+    void isMember_isNotGrantedByTheOldGlobalAdminPermission() {
+        // organization:admin came from the token's permission claim, which is no longer read.
         authWith("organization:admin");
-        assertThat(svc.isMemberOrAdmin(999L)).isTrue();
-    }
-
-    @Test
-    void isMemberOrAdmin_falseWhenNeitherMemberNorAdmin() {
-        authWith("ORG_MEMBER_7");
-        assertThat(svc.isMemberOrAdmin(5L)).isFalse();
+        assertThat(svc.isMember(999L)).isFalse();
     }
 
     @Test

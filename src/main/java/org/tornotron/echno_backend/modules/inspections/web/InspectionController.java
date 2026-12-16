@@ -9,6 +9,7 @@ import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
 
 /**
@@ -29,7 +30,9 @@ import org.tornotron.echno_backend.modules.inspections.service.InspectionService
 )
 public class InspectionController extends InspectionControllerWeb {
 
-    public InspectionController(InspectionService service, DefectAnnotationService annotationService, InspectionEvidenceService evidenceService, InspectionReportPdfService reportService) {
-        super(service, annotationService, evidenceService, reportService);
+    public InspectionController(InspectionService service, DefectAnnotationService annotationService,
+                                InspectionEvidenceService evidenceService, InspectionReportPdfService reportService,
+                                InspectionReads reads) {
+        super(service, annotationService, evidenceService, reportService, reads);
     }
 }

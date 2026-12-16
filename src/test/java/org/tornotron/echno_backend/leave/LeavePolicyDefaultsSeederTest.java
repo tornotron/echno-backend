@@ -55,6 +55,13 @@ class LeavePolicyDefaultsSeederTest {
                 .containsExactly("CL", "SL", "EL", "ML", "PL");
         assertThat(saved.getAllValues()).allSatisfy(p -> assertThat(p.getOrganization()).isSameAs(organization));
 
+        LeavePolicy casual = saved.getAllValues().getFirst();
+        assertThat(casual.getLeaveYearStartMonth()).isEqualTo(12);
+        assertThat(casual.getCarryForwardLimit()).isZero();
+        LeavePolicy earned = saved.getAllValues().get(2);
+        assertThat(earned.getCarryForwardLimit()).isNull();
+        assertThat(earned.getCarryForwardExpiryMonths()).isNull();
+
         LeavePolicy paternity = saved.getAllValues().get(4);
         assertThat(paternity.getLeaveTypeName()).isEqualTo("Paternity Leave");
         assertThat(paternity.getAnnualQuota()).isEqualTo(7.0);

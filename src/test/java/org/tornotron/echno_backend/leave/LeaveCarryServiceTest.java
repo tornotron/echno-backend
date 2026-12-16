@@ -112,14 +112,14 @@ class LeaveCarryServiceTest {
 
         service.reconcile(balance);
 
-        assertThat(service.appliesTo(YEAR)).isFalse();
+        assertThat(service.appliesTo(balance.getLeavePolicy(), YEAR)).isFalse();
         verifyNoInteractions(balanceRepository, transactionRepository, requestRepository);
         assertThat(balance.getOpeningBalance()).isEqualTo(3.0);
     }
 
     @Test
     void theShippedDisabledInstanceNeverApplies() {
-        assertThat(LeaveCarryService.disabled().appliesTo(YEAR)).isFalse();
+        assertThat(LeaveCarryService.disabled().appliesTo(balance.getLeavePolicy(), YEAR)).isFalse();
         assertThat(LeaveCarryService.disabled().isEnabled()).isFalse();
     }
 
@@ -130,7 +130,7 @@ class LeaveCarryServiceTest {
 
         service.reconcile(balance);
 
-        assertThat(service.appliesTo(YEAR - 1)).isFalse();
+        assertThat(service.appliesTo(balance.getLeavePolicy(), YEAR - 1)).isFalse();
         verifyNoInteractions(balanceRepository, transactionRepository, requestRepository);
     }
 
@@ -230,5 +230,67 @@ class LeaveCarryServiceTest {
         assertThat(LeaveCarryService.expiryDate(policy, YEAR, 0.0)).isNull();
         policy.setCarryForwardExpiryMonths(null);
         assertThat(LeaveCarryService.expiryDate(policy, YEAR, 5.0)).isNull();
+    }
+
+    @Test
+    void continuousLeaveIgnoresLegacyExpiryAndKeepsAllAvailableDays() {
+        LeavePolicy policy = balance.getLeavePolicy();
+        policy.setCarryForwardLimit(null);
+        policy.setCarryForwardExpiryMonths(null);
+        LeaveBalance previous = new LeaveBalance();
+        previous.setId(10L);
+        previous.setEmployee(balance.getEmployee());
+        previous.setLeavePolicy(policy);
+        previous.setYear(YEAR - 1);
+        previous.setAccrued(10.0);
+        previous.setCarryForwardFromPrevious(7.0);
+        previous.setCarryForwardExpiryDate(EXPIRY.minusYears(1));
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(7L, 3L, YEAR - 1))
+                .thenReturn(Optional.of(previous));
+        when(requestRepository.sumApprovedDaysByEmployeePolicyYear(7L, 3L, YEAR - 1)).thenReturn(2.0);
+        service(true, EXPIRY.minusYears(2), 7, 1).reconcile(balance);
+        assertThat(balance.getOpeningBalance()).isEqualTo(15.0);
+        assertThat(balance.getCarryForwardExpiryDate()).isNull();
+        verify(requestRepository, never()).sumDaysStartingBefore(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void zeroLimitRemovesStaleCreditEvenWithoutAPredecessor() {
+        balance.getLeavePolicy().setCarryForwardLimit(0.0);
+        service(true, EXPIRY, 7, 1).reconcile(balance);
+        assertThat(balance.getOpeningBalance()).isZero();
+        assertThat(balance.getCarryForwardFromPrevious()).isZero();
+        assertThat(balance.getCarryForwardExpiryDate()).isNull();
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void decemberStartsTheNextCycleAndOnlyExplicitExpiryUsesAMonthOffset() {
+        LeavePolicy policy = balance.getLeavePolicy();
+        policy.setLeaveYearStartMonth(12);
+        LeaveCarryService service = service(true, EXPIRY, 12, 1);
+        assertThat(service.appliesTo(policy, YEAR)).isFalse();
+        assertThat(service.appliesTo(policy, YEAR + 1)).isTrue();
+        assertThat(LeaveCarryService.expiryDate(policy, YEAR + 1, 5)).isEqualTo(LocalDate.of(YEAR + 1, 3, 1));
+    }
+
+    @Test
+    void aMissingCycleDoesNotEraseContinuousCreditOrInventAccrual() {
+        LeavePolicy policy = balance.getLeavePolicy();
+        policy.setCarryForwardLimit(null);
+        policy.setCarryForwardExpiryMonths(null);
+        LeaveBalance earlier = new LeaveBalance();
+        earlier.setId(9L);
+        earlier.setEmployee(balance.getEmployee());
+        earlier.setLeavePolicy(policy);
+        earlier.setYear(YEAR - 2);
+        earlier.setAccrued(6.5);
+        earlier.setCarryForwardFromPrevious(2.0);
+        when(balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                7L, 3L, YEAR)).thenReturn(Optional.of(earlier));
+        when(requestRepository.sumApprovedDaysByEmployeePolicyYear(7L, 3L, YEAR - 2)).thenReturn(1.0);
+        service(true, EXPIRY, 6, 10).reconcile(balance);
+        assertThat(balance.getOpeningBalance()).isEqualTo(7.5);
+        verify(balanceRepository, never()).save(earlier);
     }
 }

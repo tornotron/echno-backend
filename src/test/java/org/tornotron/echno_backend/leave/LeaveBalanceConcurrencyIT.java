@@ -1,5 +1,11 @@
 package org.tornotron.echno_backend.leave;
 
+import org.tornotron.echno_backend.leave.enums.LeaveStatus;
+import org.tornotron.echno_backend.leave.enums.TransactionType;
+import java.time.Clock;
+import java.time.LocalDate;
+import static org.tornotron.echno_backend.leave.LeaveCarryFixture.YEAR;
+import static org.tornotron.echno_backend.leave.LeaveCarryFixture.clockOn;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -18,17 +24,15 @@ import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
-import org.tornotron.echno_backend.leave.enums.LeaveStatus;
-import org.tornotron.echno_backend.leave.enums.TransactionType;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.tornotron.echno_backend.user.User;
 
-import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.tornotron.echno_backend.leave.mapper.LeaveBalanceMapper;
+import org.tornotron.echno_backend.leave.mapper.LeaveTransactionMapper;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -37,22 +41,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.tornotron.echno_backend.leave.LeaveCarryFixture.YEAR;
-import static org.tornotron.echno_backend.leave.LeaveCarryFixture.clockOn;
+import static org.mockito.Mockito.mock;
 
 /**
  * Concurrency test for the leave-balance mutation lock against a real CockroachDB.
  * Several threads adjust the same balance at once; without the pessimistic write
  * lock that {@code adjustBalance} now takes, they read the same accrued value and
  * write over each other, erasing adjustments. With the lock they serialize.
- *
- * <p>The carry cases run the real read path, {@link LeaveBalanceService#getOrCalculateBalance},
- * with the carry reconciliation switched on, which takes the same lock before it posts a
- * CARRY_FORWARD or EXPIRY row. Concurrent first reads must all succeed and post each row once,
- * and an approval racing a read must neither fail nor lose either side's change. The approval is
- * mirrored here, in the order {@code LeaveApprovalService} now takes its locks (the request, then
- * the balance before anything reads or writes it), because the service itself needs the whole
- * notification and calendar graph.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -71,7 +66,6 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private AttendanceRepository attendanceRepository;
     @Autowired private TransactionRetryTemplate retryTemplate;
-    @Autowired private TransactionalWorkRunner workRunner;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -80,51 +74,7 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void concurrentAdjustments_doNotLoseUpdates() throws Exception {
         int year = 2026;
-        long[] ids = new TransactionTemplate(txManager).execute(status -> {
-            Organization org = new Organization();
-            org.setOrganizationName("Leave Org");
-            org.setOrganizationAddress("addr");
-            org.setOrganizationEmail("leave@example.test");
-            org.setOrganizationPhone("0000000000");
-            entityManager.persist(org);
-
-            User user = new User();
-            user.setKeycloakId("kc-leave");
-            user.setName("leave-user");
-            entityManager.persist(user);
-
-            Employee employee = new Employee();
-            employee.setOrganization(org);
-            employee.setUser(user);
-            employee.setEmployeeName("leave-user");
-            employee.setGender("U");
-            employee.setPhoneNumber("0000000000");
-            employee.setEmailAddress("leave@emp.test");
-            employee.setDateOfBirth(LocalDateTime.of(1990, 1, 1, 0, 0));
-            entityManager.persist(employee);
-
-            LeavePolicy policy = new LeavePolicy();
-            policy.setOrganization(org);
-            policy.setLeaveTypeCode("AL");
-            policy.setLeaveTypeName("Annual Leave");
-            policy.setAnnualQuota(20.0);
-            policy.setCreatedAt(LocalDateTime.now());
-            policy.setUpdatedAt(LocalDateTime.now());
-            entityManager.persist(policy);
-
-            LeaveBalance balance = new LeaveBalance();
-            balance.setOrganization(org);
-            balance.setEmployee(employee);
-            balance.setLeavePolicy(policy);
-            balance.setYear(year);
-            balance.setAccrued(0.0);
-            balance.setCreatedAt(LocalDateTime.now());
-            entityManager.persist(balance);
-
-            entityManager.flush();
-            return new long[] {employee.getId(), policy.getId()};
-        });
-
+        long[] ids = seed(year);
         long employeeId = ids[0];
         long policyId = ids[1];
         int threads = 4;
@@ -158,13 +108,6 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
         assertThat(finalBalance.getAccrued()).isEqualTo(threads * increment);
     }
 
-    private LeaveBalanceService carryEnabledService(Clock clock) {
-        LeaveCarryService carry = LeaveCarryFixture.carryService(
-                balanceRepository, transactionRepository, requestRepository, LocalDate.of(YEAR, 1, 1), clock);
-        return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, workRunner);
-    }
-
     /** Runs every task at once behind a start gate and waits for all of them, rethrowing a failure. */
     private static void race(List<Callable<Void>> tasks) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
@@ -184,6 +127,90 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private long[] seed(int year) {
+        return new TransactionTemplate(txManager).execute(status -> {
+            Organization org = new Organization();
+            org.setOrganizationName("Leave Org");
+            org.setOrganizationAddress("addr");
+            org.setOrganizationEmail("leave-" + year + "@example.test");
+            org.setOrganizationPhone("0000000000");
+            entityManager.persist(org);
+
+            User user = new User();
+            user.setName("leave-user");
+            entityManager.persist(user);
+
+            Employee employee = new Employee();
+            employee.setOrganization(org);
+            employee.setUser(user);
+            employee.setEmployeeName("leave-user");
+            employee.setGender("U");
+            employee.setPhoneNumber("0000000000");
+            employee.setEmailAddress("leave-" + year + "@emp.test");
+            employee.setJoiningDate(LocalDateTime.of(year, 1, 1, 0, 0));
+            employee.setDateOfBirth(LocalDateTime.of(1990, 1, 1, 0, 0));
+            entityManager.persist(employee);
+
+            LeavePolicy policy = new LeavePolicy();
+            policy.setOrganization(org);
+            policy.setLeaveTypeCode("AL");
+            policy.setLeaveTypeName("Annual Leave");
+            policy.setAnnualQuota(20.0);
+            policy.setCreatedAt(LocalDateTime.now());
+            policy.setUpdatedAt(LocalDateTime.now());
+            entityManager.persist(policy);
+
+            LeaveBalance balance = new LeaveBalance();
+            balance.setOrganization(org);
+            balance.setEmployee(employee);
+            balance.setLeavePolicy(policy);
+            balance.setYear(year);
+            balance.setAccrued(0.0);
+            balance.setCreatedAt(LocalDateTime.now());
+            entityManager.persist(balance);
+
+            entityManager.flush();
+            return new long[] {employee.getId(), policy.getId(), org.getId()};
+        });
+
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentJanuaryReadsCreateOneBalanceAndCloseDecemberOnce() throws Exception {
+        int year = 2025;
+        long[] ids = seed(year - 1);
+        java.time.Clock clock = java.time.Clock.fixed(java.time.Instant.parse("2025-01-02T12:00:00Z"),
+                java.time.ZoneOffset.UTC);
+        LeaveBalanceService service = new LeaveBalanceService(balanceRepository, policyRepository,
+                transactionRepository, employeeRepository, mock(LeaveTransactionMapper.class),
+                mock(LeaveBalanceMapper.class), new LeaveAccrualService(balanceRepository, transactionRepository,
+                requestRepository, attendanceRepository, clock), LeaveCarryService.disabled(), retryTemplate);
+        Callable<Void> read = () -> {
+            TenantContext.setCurrentOrgId(ids[2]);
+            try {
+                service.getOrCalculateBalance(ids[0], ids[1], year);
+            } finally {
+                TenantContext.clear();
+            }
+            return null;
+        };
+        race(List.of(read, read));
+        LeaveBalance opened = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(ids[0], ids[1], year)
+                .orElseThrow();
+        assertThat(opened.getOpeningBalance()).isEqualTo(20.0);
+        LeaveBalance previous = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(ids[0], ids[1], year - 1)
+                .orElseThrow();
+        assertThat(transactionRepository.findByBalanceAndTypeAndMonthYear(previous.getId(),
+                org.tornotron.echno_backend.leave.enums.TransactionType.ACCRUAL, 12, year - 1)).hasSize(1);
+    }
+    private LeaveBalanceService carryEnabledService(Clock clock) {
+        LeaveCarryService carry = LeaveCarryFixture.carryService(
+                balanceRepository, transactionRepository, requestRepository, LocalDate.of(YEAR, 1, 1), clock);
+        return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
+                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate);
     }
 
     private Callable<Void> readAs(LeaveBalanceService service, LeaveCarryFixture fixture) {

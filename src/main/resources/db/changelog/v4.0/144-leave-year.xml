@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="144-leave-year" author="echno">
+        <sql>ALTER TABLE leave_policy ADD COLUMN leave_year_start_month INT NOT NULL DEFAULT 1
+            CHECK (leave_year_start_month BETWEEN 1 AND 12)</sql>
+        <rollback><sql>ALTER TABLE leave_policy DROP COLUMN leave_year_start_month</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

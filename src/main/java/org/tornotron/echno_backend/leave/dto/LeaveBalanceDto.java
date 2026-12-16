@@ -21,7 +21,7 @@ public class LeaveBalanceDto {
     @Schema(description = "Leave policy this balance is tracked under.")
     private LeavePolicySimpleDto leavePolicy;
 
-    @Schema(description = "Calendar year this balance applies to.", example = "2026")
+    @Schema(description = "Ending year of this policy’s leave cycle.", example = "2026")
     private Integer year;
 
     @Schema(description = "Balance carried into the year before any accrual.", example = "2.0")

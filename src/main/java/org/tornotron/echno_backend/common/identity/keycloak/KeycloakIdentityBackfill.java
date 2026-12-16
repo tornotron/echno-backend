@@ -10,9 +10,13 @@ import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.startup.StartupTask;
 
 /**
- * Gives every existing user and organization its identity row under the Keycloak issuer, from what
- * {@code users_table.keycloak_id} and the organization's id already say. It asks Keycloak nothing:
- * an organization's group is named from its id, so this holds with Keycloak down.
+ * Gives every existing organization its identity row under the Keycloak issuer, from the
+ * organization's id. It asks Keycloak nothing: an organization's group is named from its id, so this
+ * holds with Keycloak down.
+ *
+ * <p>It used to give every user theirs from {@code users_table.keycloak_id} as well. That half has
+ * run on every environment and went with the column (build plan step 33); a user's identity row is
+ * now written when the account is linked, and nowhere else.
  *
  * <p>Works in batches ordered by id, each its own transaction, and writes only what is missing, so a
  * rerun changes nothing and a run that stops part way is finished by the next.
@@ -43,31 +47,8 @@ public class KeycloakIdentityBackfill implements StartupTask {
 
     @Override
     public void run() {
-        int users = backfillUsers();
         int organizations = backfillOrganizations();
-        log.info("Identity backfill added {} user and {} organization rows", users, organizations);
-    }
-
-    private int backfillUsers() {
-        int added = 0;
-        long after = 0;
-        while (true) {
-            List<Long> batch = nextIds(
-                    "SELECT id FROM users_table WHERE id > ? AND keycloak_id IS NOT NULL ORDER BY id LIMIT ?", after);
-            if (batch.isEmpty()) {
-                return added;
-            }
-            long from = batch.getFirst();
-            long to = batch.getLast();
-            added += transactions.execute("KeycloakIdentityBackfill.users", () -> jdbc.update("""
-                    INSERT INTO user_identity (id, provider, issuer, subject, user_id)
-                    SELECT gen_random_uuid(), ?, ?, u.keycloak_id, u.id
-                    FROM users_table u
-                    WHERE u.id BETWEEN ? AND ? AND u.keycloak_id IS NOT NULL
-                    ON CONFLICT (issuer, subject) DO NOTHING
-                    """, mapper.provider(), mapper.issuer(), from, to));
-            after = to;
-        }
+        log.info("Identity backfill added {} organization rows", organizations);
     }
 
     private int backfillOrganizations() {

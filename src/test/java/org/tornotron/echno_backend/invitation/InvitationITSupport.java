@@ -109,7 +109,7 @@ abstract class InvitationITSupport extends AbstractIntegrationTest {
 
     @BeforeEach
     void anOrganization() {
-        fixtures = new AccessFixtures(em);
+        fixtures = new AccessFixtures(em, new FakeIdentityTokenMapper());
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             return;  // A test that commits sets up its own rows.
         }
@@ -145,7 +145,7 @@ abstract class InvitationITSupport extends AbstractIntegrationTest {
                 .map(role -> new SimpleGrantedAuthority("ORG_" + organization.getId() + "_ROLE_" + role))
                 .toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                person.getUser().getKeycloakId(), null, authorities));
+                person.getUser().getEmail(), null, authorities));
         manager = person.getId();
         return person;
     }

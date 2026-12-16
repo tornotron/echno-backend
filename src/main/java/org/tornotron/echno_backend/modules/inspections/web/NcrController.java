@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.pdf.NcrReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.NcrService;
 
 /**
@@ -27,7 +28,7 @@ import org.tornotron.echno_backend.modules.inspections.service.NcrService;
 )
 public class NcrController extends NcrControllerWeb {
 
-    public NcrController(NcrService service, NcrReportPdfService reportService) {
-        super(service, reportService);
+    public NcrController(NcrService service, NcrReportPdfService reportService, InspectionReads reads) {
+        super(service, reportService, reads);
     }
 }

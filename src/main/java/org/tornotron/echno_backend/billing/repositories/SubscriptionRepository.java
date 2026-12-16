@@ -3,6 +3,8 @@ package org.tornotron.echno_backend.billing.repositories;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
 import org.tornotron.echno_backend.billing.Subscription;
 import org.tornotron.echno_backend.billing.enums.SubscriptionStatus;
@@ -52,14 +54,19 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
                 Instant.now());
     }
 
+    /** Record failed attempts too. A slower overlapping pass cannot move the timestamp backwards. */
+    @Modifying
+    @Transactional
+    @Query(value = """
+            UPDATE subscription SET last_reconcile_attempt_at = :attemptedAt
+            WHERE provider = :provider AND id IN (:ids)
+              AND (last_reconcile_attempt_at IS NULL OR last_reconcile_attempt_at < :attemptedAt)
+            """, nativeQuery = true)
+    int recordAttempts(@Param("provider") String provider, @Param("ids") List<Long> ids,
+                       @Param("attemptedAt") Instant attemptedAt);
+
     /**
-     * Provider-backed rows the reconciliation sweep should ask the provider about: a live row
-     * whose period has ended, any PAST_DUE row, and a row left INCOMPLETE since before the
-     * given cut-off. Oldest period end first, so a capped pass takes the longest-stale rows;
-     * the cap is the page size.
-     */
-    /**
-     * Provider-backed rows the hourly sweep re-reads from the provider, ordered so that the
+     * Never-attempted rows first, then the oldest pass. Within the same pass the
      * rows that need repair come first: a failed renewal, then a live row whose period lapsed,
      * then a recent cancellation to confirm, and only then abandoned checkouts. Abandoned
      * checkouts used to sort first by period end and, past a few dozen, filled the per-pass cap
@@ -75,11 +82,11 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
            "OR (s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.CANCELED " +
            "AND s.canceledAt > :canceledAfter " +
            "AND (s.cancellationReason IS NULL OR s.cancellationReason NOT LIKE 'Superseded by%'))) " +
-           "ORDER BY CASE " +
+           "ORDER BY s.lastReconcileAttemptAt ASC NULLS FIRST, CASE " +
            "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.PAST_DUE THEN 0 " +
            "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.INCOMPLETE THEN 3 " +
            "WHEN s.status = org.tornotron.echno_backend.billing.enums.SubscriptionStatus.CANCELED THEN 2 " +
-           "ELSE 1 END ASC, s.currentPeriodEnd ASC")
+           "ELSE 1 END ASC, s.currentPeriodEnd ASC, s.id ASC")
     List<Subscription> findStaleProviderSubscriptions(
             @Param("provider") ProviderId provider,
             @Param("liveStatuses") List<SubscriptionStatus> liveStatuses,

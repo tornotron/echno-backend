@@ -52,8 +52,6 @@ class RoleGuardRatchetTest {
      * its controller goes; do not add one to get a new guard past this test.
      */
     static final Map<String, String> ALLOWED = Map.of(
-            "KeycloakManagementController",
-            "Keycloak's own administration, absent under WorkOS, removed with Keycloak",
             "ObservationIntakeController",
             "machine logins: a producer is a service account with no employee row, and the matrix answers "
                     + "through an employee");

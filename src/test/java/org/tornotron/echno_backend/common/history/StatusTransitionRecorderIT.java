@@ -174,7 +174,6 @@ class StatusTransitionRecorderIT extends AbstractIntegrationTest {
 
     private User persistUser(String name, String keycloakId) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
         user.setName(name);
         em.persist(user);
         return user;

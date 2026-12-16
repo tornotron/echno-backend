@@ -76,6 +76,10 @@ public class Subscription {
      */
     private Instant pastDueSince;
 
+    // Only the sweep writes this metadata. A webhook saving an older snapshot must not reset it.
+    @Column(name = "last_reconcile_attempt_at", insertable = false, updatable = false)
+    private Instant lastReconcileAttemptAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

@@ -17,6 +17,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.workprogress.domain.ProgressInspection;
 
 @Repository
@@ -30,10 +31,17 @@ public interface ProgressInspectionRepository
 
     // Paged, newest first. A Specification rather than "(:x IS NULL OR ...)" in JPQL, which
     // CockroachDB cannot type.
-    default Page<ProgressInspection> findPage(Long orgId, Long projectId, Long wbsElementId, Pageable pageable) {
+    // Narrowed to the projects the reader reaches, in the query, so the page and its total agree.
+    default Page<ProgressInspection> findPage(Long orgId, ProjectReach reach, Long projectId, Long wbsElementId,
+                                              Pageable pageable) {
         Specification<ProgressInspection> spec = (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
             where.add(cb.equal(root.get("organization").get("id"), orgId));
+            if (!reach.everything()) {
+                where.add(reach.projectIds().isEmpty()
+                        ? cb.disjunction()
+                        : root.get("projectId").in(reach.projectIds()));
+            }
             if (projectId != null) {
                 where.add(cb.equal(root.get("projectId"), projectId));
             }

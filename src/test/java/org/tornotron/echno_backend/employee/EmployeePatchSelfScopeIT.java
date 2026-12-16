@@ -38,6 +38,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -301,7 +302,7 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
         authenticateAsPersonnel("hr-admin");
 
         Long ownId = em.createQuery(
-                        "select e.id from Employee e where e.user.keycloakId = :kc", Long.class)
+                        "select e.id from Employee e where e.user.email = :kc", Long.class)
                 .setParameter("kc", adminKeycloakId)
                 .getSingleResult();
 
@@ -389,9 +390,10 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
 
     private Employee persistEmployee(Organization organization, String name, String keycloakId) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
+        user.setEmail(keycloakId);
         user.setName(name);
         em.persist(user);
+        TestIdentities.link(em, user, keycloakId);
 
         Employee employee = new Employee();
         employee.setOrganization(organization);

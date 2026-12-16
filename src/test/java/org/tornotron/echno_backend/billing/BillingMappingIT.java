@@ -291,7 +291,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
     /**
      * Evicting at the point of the write is not enough on its own: between that eviction and
      * the commit, a concurrent read still sees the old row and caches it for the rest of the
-     * TTL, so a user who has just changed plan keeps the old entitlement for five minutes.
+     * expiry, so a user who has just changed plan keeps the old entitlement until it expires.
      *
      * <p>A race is not reproducible, so the concurrent read is stood in for by a
      * synchronization that repopulates the cache during the same commit, which puts the entry
@@ -309,7 +309,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void beforeCommit(boolean readOnly) {
-                    subscriptionCache.put(SUBSCRIBED_ORG, concurrentlyCachedRow);
+                    subscriptionCache.put(SUBSCRIBED_ORG, concurrentlyCachedRow, subscriptionCache.epoch());
                 }
             });
         });

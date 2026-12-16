@@ -14,6 +14,10 @@ public interface LeaveBalanceRepository extends JpaRepository<LeaveBalance, Long
 
     Optional<LeaveBalance> findByEmployeeIdAndLeavePolicyIdAndYear(Long employeeId, Long policyId, Integer year);
 
+    /** Last recorded credit when no row was opened during an intervening cycle. */
+    Optional<LeaveBalance> findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+            Long employeeId, Long policyId, Integer year);
+
     /**
      * Loads a leave balance with a pessimistic write lock (SELECT ... FOR UPDATE)
      * so concurrent adjustments to the same balance serialize instead of reading
@@ -31,7 +35,7 @@ public interface LeaveBalanceRepository extends JpaRepository<LeaveBalance, Long
      * Creates the employee's row for a policy and year with every figure at its column default
      * (zero), unless the row already exists. Two transactions opening the same row at once both
      * succeed: the second waits for the first and then inserts nothing, where a plain insert
-     * would fail the second on the unique constraint. Used by the carry reconciliation path,
+     * would fail the second on the unique constraint. Used by the balance read path,
      * which then takes the row lock and computes the figures itself.
      *
      * @return 1 when this call created the row, 0 when it already existed.

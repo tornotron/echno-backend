@@ -77,6 +77,7 @@ import java.util.UUID;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
+import org.tornotron.echno_backend.support.TestIdentities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -191,7 +192,7 @@ class ReinspectionServiceIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
             entityManager.createNativeQuery(
-                            "DELETE FROM users_table WHERE keycloak_id IN ('kc-rei-qa','kc-rei-spare')")
+                            "DELETE FROM users_table WHERE email IN ('kc-rei-qa','kc-rei-spare')")
                     .executeUpdate();
             deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
         });
@@ -538,9 +539,10 @@ class ReinspectionServiceIT extends AbstractIntegrationTest {
 
     private User persistUser(String keycloakId, String name) {
         User user = new User();
-        user.setKeycloakId(keycloakId);
+        user.setEmail(keycloakId);
         user.setName(name);
         entityManager.persist(user);
+        TestIdentities.link(entityManager, user, user.getEmail());
         return user;
     }
 

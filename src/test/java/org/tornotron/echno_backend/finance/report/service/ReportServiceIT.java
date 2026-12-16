@@ -18,8 +18,11 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
 import org.tornotron.echno_backend.finance.ledger.AccountType;
+import org.tornotron.echno_backend.finance.ledger.JournalStatus;
 import org.tornotron.echno_backend.finance.ledger.domain.Account;
+import org.tornotron.echno_backend.finance.ledger.domain.JournalEntry;
 import org.tornotron.echno_backend.finance.ledger.dtos.PostJournalRequest;
+import org.tornotron.echno_backend.finance.ledger.dtos.ReverseJournalRequest;
 import org.tornotron.echno_backend.finance.ledger.mapper.JournalEntryMapperImpl;
 import org.tornotron.echno_backend.finance.ledger.service.JournalPostingService;
 import org.tornotron.echno_backend.finance.report.dtos.BalanceSheetReport;
@@ -39,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Integration tests for the financial-report aggregation against a real CockroachDB.
- * The reports read POSTED journal activity with native SQL, so they only exercise
+ * The reports read POSTED and REVERSED journal activity with native SQL, so they only exercise
  * meaningfully over real rows. A two-entry fixture (a sale funded to cash, then an
  * expense paid from cash) drives all three reports so the normal-balance arithmetic,
  * the retained-earnings roll-up, and the balance checks are pinned end to end.
@@ -184,6 +187,152 @@ class ReportServiceIT extends AbstractIntegrationTest {
         assertThat(report.retainedEarningsForPeriod()).isEqualByComparingTo("700");
         assertThat(report.totalEquity()).isEqualByComparingTo("700");
         assertThat(report.totalLiabilitiesAndEquity()).isEqualByComparingTo("700");
+        assertThat(report.balanced()).isTrue();
+    }
+
+    @Test
+    void reversalKeepsTheOriginalInHistoricalReportsAndNetsToZeroToday() {
+        LocalDate before = today.minusMonths(1);
+        BigDecimal tbBefore = reportService.trailBalanceReport(before).totalDebit();
+        BigDecimal plBefore = reportService.profitAndLoss(before, before).netProfit();
+        BigDecimal assetsBefore = reportService.balanceSheet(before).totalAssets();
+        BigDecimal assetsToday = reportService.balanceSheet(today).totalAssets();
+        BigDecimal plToDate = reportService.profitAndLoss(before, today).netProfit();
+
+        var entry = journalPostingService.postInternal(new PostJournalRequest(before, "Prior sale", null,
+                List.of(line(cashId, "100", "0"), line(revenueId, "0", "100"))), "MANUAL", null);
+        journalPostingService.reverse(entry.getId(), new ReverseJournalRequest("cancel"));
+        entityManager.flush();
+
+        // As of the original's date the reversal has not happened yet, so the sale still shows.
+        assertThat(reportService.trailBalanceReport(before).totalDebit())
+                .isEqualByComparingTo(tbBefore.add(new BigDecimal("100")));
+        assertThat(reportService.profitAndLoss(before, before).netProfit())
+                .isEqualByComparingTo(plBefore.add(new BigDecimal("100")));
+        assertThat(reportService.balanceSheet(before).totalAssets())
+                .isEqualByComparingTo(assetsBefore.add(new BigDecimal("100")));
+        // Once the reversal is in range the pair nets to zero.
+        assertThat(reportService.balanceSheet(today).totalAssets()).isEqualByComparingTo(assetsToday);
+        assertThat(reportService.profitAndLoss(before, today).netProfit()).isEqualByComparingTo(plToDate);
+    }
+
+    @Test
+    void reversalInTheSamePeriodNetsToZeroInAllThreeReports() {
+        TrialBalanceReport tbBefore = reportService.trailBalanceReport(today);
+        ProfitAndLossReport plBefore = reportService.profitAndLoss(today.minusDays(1), today);
+        BalanceSheetReport bsBefore = reportService.balanceSheet(today);
+
+        // Original and reversal both fall today, inside every report's window.
+        var entry = journalPostingService.postInternal(new PostJournalRequest(today, "Same-day sale", null,
+                List.of(line(cashId, "250", "0"), line(revenueId, "0", "250"))), "MANUAL", null);
+        journalPostingService.reverse(entry.getId(), new ReverseJournalRequest("Booked in error"));
+        entityManager.flush();
+
+        TrialBalanceReport tb = reportService.trailBalanceReport(today);
+        assertThat(tb.totalDebit()).isEqualByComparingTo(tbBefore.totalDebit());
+        assertThat(tb.totalCredit()).isEqualByComparingTo(tbBefore.totalCredit());
+        assertThat(row(tb, "1000").debitBalance()).isEqualByComparingTo(row(tbBefore, "1000").debitBalance());
+        assertThat(row(tb, "4000").creditBalance()).isEqualByComparingTo(row(tbBefore, "4000").creditBalance());
+        assertThat(tb.balanced()).isTrue();
+
+        ProfitAndLossReport pl = reportService.profitAndLoss(today.minusDays(1), today);
+        assertThat(pl.totalIncome()).isEqualByComparingTo(plBefore.totalIncome());
+        assertThat(pl.netProfit()).isEqualByComparingTo(plBefore.netProfit());
+
+        BalanceSheetReport bs = reportService.balanceSheet(today);
+        assertThat(bs.totalAssets()).isEqualByComparingTo(bsBefore.totalAssets());
+        assertThat(bs.totalEquity()).isEqualByComparingTo(bsBefore.totalEquity());
+        assertThat(bs.retainedEarningsForPeriod()).isEqualByComparingTo(bsBefore.retainedEarningsForPeriod());
+        assertThat(bs.balanced()).isTrue();
+    }
+
+    @Test
+    void draftEntriesStayOutOfAllThreeReports() {
+        TrialBalanceReport tbBefore = reportService.trailBalanceReport(today);
+        ProfitAndLossReport plBefore = reportService.profitAndLoss(today.minusDays(1), today);
+        BalanceSheetReport bsBefore = reportService.balanceSheet(today);
+
+        JournalEntry draft = journalPostingService.postInternal(new PostJournalRequest(today, "Draft sale", null,
+                List.of(line(cashId, "400", "0"), line(revenueId, "0", "400"))), "MANUAL", null);
+        draft.setStatus(JournalStatus.DRAFT);
+        entityManager.flush();
+
+        TrialBalanceReport tb = reportService.trailBalanceReport(today);
+        assertThat(tb.totalDebit()).isEqualByComparingTo(tbBefore.totalDebit());
+        assertThat(row(tb, "1000").debitBalance()).isEqualByComparingTo(row(tbBefore, "1000").debitBalance());
+
+        ProfitAndLossReport pl = reportService.profitAndLoss(today.minusDays(1), today);
+        assertThat(pl.totalIncome()).isEqualByComparingTo(plBefore.totalIncome());
+        assertThat(pl.netProfit()).isEqualByComparingTo(plBefore.netProfit());
+
+        BalanceSheetReport bs = reportService.balanceSheet(today);
+        assertThat(bs.totalAssets()).isEqualByComparingTo(bsBefore.totalAssets());
+        assertThat(bs.totalEquity()).isEqualByComparingTo(bsBefore.totalEquity());
+        assertThat(bs.balanced()).isTrue();
+    }
+
+    @Test
+    void displayedTotalsFootFromTheDisplayedSectionTotals() {
+        Organization org = entityManager.getReference(Organization.class, orgId);
+        Account payable = persistAccount(org, "2000", "Payable", AccountType.LIABILITY);
+        Account capital = persistAccount(org, "3000", "Capital", AccountType.EQUITY);
+        entityManager.flush();
+        BalanceSheetReport baseline = reportService.balanceSheet(today);
+
+        // Two half-paisa credits against one paisa of cash. Each section rounds half-up on its own.
+        post(today, line(cashId, "0.01", "0"),
+                line(payable.getId(), "0", "0.005"), line(capital.getId(), "0", "0.005"));
+        entityManager.flush();
+
+        BalanceSheetReport report = reportService.balanceSheet(today);
+        assertThat(report.totalAssets())
+                .isEqualByComparingTo(baseline.totalAssets().add(new BigDecimal("0.01")));
+        assertThat(report.totalLiabilities())
+                .isEqualByComparingTo(baseline.totalLiabilities().add(new BigDecimal("0.01")));
+        assertThat(report.totalEquity())
+                .isEqualByComparingTo(baseline.totalEquity().add(new BigDecimal("0.01")));
+        // The bottom line is the sum of the two displayed totals, not the combined sum rounded
+        // once, so it shows a paisa more than total assets ...
+        assertThat(report.totalLiabilitiesAndEquity())
+                .isEqualByComparingTo(report.totalLiabilities().add(report.totalEquity()))
+                .isEqualByComparingTo(report.totalAssets().add(new BigDecimal("0.01")));
+        // ... while the sheet still balances, because that check runs at ledger precision.
+        assertThat(report.balanced()).isTrue();
+    }
+
+    @Test
+    void priorEarningsAppearExactlyOnceWithOrWithoutAClosingEntry() {
+        LocalDate april = LocalDate.of(today.getYear() - 1, 4, 1);
+        LocalDate march = april.minusDays(1);
+        post(march, line(cashId, "100", "0"), line(revenueId, "0", "100"));
+        entityManager.flush();
+        assertThat(reportService.balanceSheet(march).retainedEarningsForPeriod()).isEqualByComparingTo("100");
+        var open = reportService.balanceSheet(april);
+        assertThat(open.totalEquity()).isEqualByComparingTo("100");
+        assertThat(open.retainedEarningsForPeriod()).isZero();
+        assertThat(open.balanced()).isTrue();
+
+        Account retained = persistAccount(entityManager.getReference(Organization.class, orgId),
+                "3100", "Retained", AccountType.EQUITY);
+        entityManager.flush();
+        post(march, line(revenueId, "100", "0"), line(retained.getId(), "0", "100"));
+        entityManager.flush();
+        var closed = reportService.balanceSheet(april);
+        assertThat(closed.totalEquity()).isEqualByComparingTo("100");
+        assertThat(closed.balanced()).isTrue();
+    }
+
+    @Test
+    void equityCombinesBothYearsBeforeRoundingToCents() {
+        LocalDate april = LocalDate.of(today.getYear() - 1, 4, 1);
+        post(april.minusDays(1), line(cashId, "0.0098", "0"), line(revenueId, "0", "0.0098"));
+        post(april, line(expenseId, "0.0049", "0"), line(cashId, "0", "0.0049"));
+        entityManager.flush();
+
+        var report = reportService.balanceSheet(april);
+        assertThat(report.totalAssets()).isZero();
+        assertThat(report.totalEquity()).isZero();
+        assertThat(report.totalLiabilitiesAndEquity()).isZero();
         assertThat(report.balanced()).isTrue();
     }
 

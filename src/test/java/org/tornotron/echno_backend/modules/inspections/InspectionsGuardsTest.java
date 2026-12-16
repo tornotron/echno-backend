@@ -47,13 +47,13 @@ class InspectionsGuardsTest {
     /** Keyed by controller and handler, as {@link #key} names them; valued by the whole guard. */
     static final Map<String, String> GUARD_BY_HANDLER = Map.ofEntries(
             Map.entry("InspectionControllerWeb#create", can("inspections", "create")),
-            Map.entry("InspectionControllerWeb#get", can("inspections", "read")),
-            Map.entry("InspectionControllerWeb#list", can("inspections", "read")),
+            Map.entry("InspectionControllerWeb#get", readInspection("#id")),
+            Map.entry("InspectionControllerWeb#list", onAnyProject("inspections")),
             Map.entry("InspectionControllerWeb#update", can("inspections", "edit")),
-            Map.entry("InspectionControllerWeb#listAnnotations", can("inspections", "read")),
+            Map.entry("InspectionControllerWeb#listAnnotations", readInspection("#id")),
             Map.entry("InspectionControllerWeb#replaceAnnotations", can("inspections", "edit")),
-            Map.entry("InspectionControllerWeb#downloadReport", can("inspections", "read")),
-            Map.entry("InspectionControllerWeb#readEvidence", can("inspections", "read")),
+            Map.entry("InspectionControllerWeb#downloadReport", readInspection("#id")),
+            Map.entry("InspectionControllerWeb#readEvidence", readInspection("#id")),
             Map.entry("InspectionControllerWeb#attachEvidence", can("inspections", "create")),
             Map.entry("InspectionControllerWeb#presignEvidence", can("inspections", "create")),
             Map.entry("InspectionControllerWeb#registerEvidence", can("inspections", "create")),
@@ -66,25 +66,25 @@ class InspectionsGuardsTest {
             Map.entry("ObservationControllerWeb#readEvidence", can("inspections", "read") + MAY_SEE),
             Map.entry("ObservationControllerWeb#presignEvidence", can("inspections", "create") + MAY_SEE),
             Map.entry("ObservationControllerWeb#registerEvidence", can("inspections", "create") + MAY_SEE),
-            Map.entry("InspectionEventControllerWeb#inspectionTimeline", can("inspections", "read")),
-            Map.entry("InspectionEventControllerWeb#ncrTimeline", can("ncrs", "read")),
+            Map.entry("InspectionEventControllerWeb#inspectionTimeline", readInspection("#id")),
+            Map.entry("InspectionEventControllerWeb#ncrTimeline", readNcr("#id")),
             Map.entry("InspectionEventControllerWeb#search", can("inspections", "read")),
-            Map.entry("InspectionEventController#inspectionTimeline", can("inspections", "read")),
-            Map.entry("InspectionEventController#ncrTimeline", can("ncrs", "read")),
+            Map.entry("InspectionEventController#inspectionTimeline", readInspection("#id")),
+            Map.entry("InspectionEventController#ncrTimeline", readNcr("#id")),
             Map.entry("InspectionEventController#search", can("inspections", "read")),
             Map.entry("ReinspectionControllerWeb#scheduleForNcr", signOff("#ncrId")),
-            Map.entry("ReinspectionControllerWeb#listForNcr", can("ncrs", "read")),
+            Map.entry("ReinspectionControllerWeb#listForNcr", readNcr("#ncrId")),
             Map.entry("ReinspectionControllerWeb#scheduleForDefect", can("inspections", "create")),
-            Map.entry("ReinspectionControllerWeb#get", can("inspections", "read")),
+            Map.entry("ReinspectionControllerWeb#get", readReinspection("#id")),
             Map.entry("ReinspectionControllerWeb#recordOutcome", OUTCOME),
             Map.entry("ReinspectionController#scheduleForNcr", signOff("#ncrId")),
-            Map.entry("ReinspectionController#listForNcr", can("ncrs", "read")),
+            Map.entry("ReinspectionController#listForNcr", readNcr("#ncrId")),
             Map.entry("ReinspectionController#scheduleForDefect", can("inspections", "create")),
-            Map.entry("ReinspectionController#get", can("inspections", "read")),
+            Map.entry("ReinspectionController#get", readReinspection("#id")),
             Map.entry("ReinspectionController#recordOutcome", OUTCOME),
             Map.entry("NcrControllerWeb#create", can("ncrs", "create")),
-            Map.entry("NcrControllerWeb#get", can("ncrs", "read")),
-            Map.entry("NcrControllerWeb#list", can("ncrs", "read")),
+            Map.entry("NcrControllerWeb#get", readNcr("#id")),
+            Map.entry("NcrControllerWeb#list", onAnyProject("ncrs")),
             Map.entry("NcrControllerWeb#assign", can("ncrs", "edit")),
             Map.entry("NcrControllerWeb#markCorrectiveActionComplete", can("ncrs", "report-corrective-action")),
             Map.entry("NcrControllerWeb#verify", signOff("#id")),
@@ -92,7 +92,7 @@ class InspectionsGuardsTest {
             Map.entry("NcrControllerWeb#reopen", signOff("#id")),
             Map.entry("NcrControllerWeb#close", signOff("#id")),
             Map.entry("NcrControllerWeb#downloadPunchList", can("ncrs", "read")),
-            Map.entry("NcrControllerWeb#downloadReport", can("ncrs", "read")),
+            Map.entry("NcrControllerWeb#downloadReport", readNcr("#id")),
             Map.entry("ChecklistTemplateControllerWeb#create", can("inspection-checklists", "create")),
             Map.entry("ChecklistTemplateControllerWeb#get", can("inspection-checklists", "read")),
             Map.entry("ChecklistTemplateControllerWeb#list", can("inspection-checklists", "read")),
@@ -134,6 +134,26 @@ class InspectionsGuardsTest {
 
     static String can(String area, String action) {
         return "@access.can('" + area + "', '" + action + "')";
+    }
+
+    /**
+     * A read on an area told apart by project: the caller reads on some project, and the record
+     * addressed is on one of theirs (or the list narrows to them).
+     */
+    static String onAnyProject(String area) {
+        return "@access.canOnAnyProject('" + area + "', 'read')";
+    }
+
+    static String readInspection(String parameter) {
+        return onAnyProject("inspections") + " and @inspectionReads.mayReadInspection(" + parameter + ")";
+    }
+
+    static String readNcr(String parameter) {
+        return onAnyProject("ncrs") + " and @inspectionReads.mayReadNcr(" + parameter + ")";
+    }
+
+    static String readReinspection(String parameter) {
+        return onAnyProject("inspections") + " and @inspectionReads.mayReadReinspection(" + parameter + ")";
     }
 
     static String signOff(String ncrParameter) {

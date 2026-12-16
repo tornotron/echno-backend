@@ -11,6 +11,7 @@ import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.employee.EmployeeService;
@@ -82,6 +83,7 @@ public class DevFixtureProvisioner {
     private final EmployeeService employeeService;
     private final IdentityProvider identityProvider;
     private final IdentityLinks identityLinks;
+    private final UserIdentityLookup userIdentityLookup;
     private final OrganizationOnboardingSeeder onboardingSeeder;
 
     /**
@@ -121,12 +123,24 @@ public class DevFixtureProvisioner {
      * Finds or creates the user row the Keycloak account resolves to. The profile fields are filled
      * in because {@code joinOrganization} copies name, gender, phone, email and date of birth onto
      * the employee row, where all five are NOT NULL.
+     *
+     * <p>The user row and its identity link are written one after the other, so a pass that failed
+     * between them leaves a fixture user no account resolves to. The next pass finds that row by its
+     * address and links it, where a fresh insert would only fail on the unique address.
      */
     private User ensureUser(String keycloakUserId, String displayName, String email) {
-        return userRepository.findUserByKeycloakId(keycloakUserId)
+        return userIdentityLookup.userId(keycloakUserId)
+                .flatMap(userRepository::findById)
+                .or(() -> userRepository.findUserByEmail(email)
+                        .filter(orphan -> userIdentityLookup.accountOf(orphan).isEmpty())
+                        .map(orphan -> {
+                            identityLinks.linkUser(new ExternalUserId(keycloakUserId), orphan.getId());
+                            log.warn("Linked the dev fixture user row (id {}) that an earlier pass left "
+                                    + "without an account", orphan.getId());
+                            return orphan;
+                        }))
                 .orElseGet(() -> {
                     User user = new User();
-                    user.setKeycloakId(keycloakUserId);
                     user.setName(displayName);
                     user.setEmail(email);
                     user.setGender(DEV_USER_GENDER);

@@ -9,7 +9,9 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,12 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.modules.access.api.AccessFilter;
+import org.tornotron.echno_backend.modules.access.api.AccessGrants;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.modules.access.api.AccessScope;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
+import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
 
@@ -51,7 +58,8 @@ class AccessGuardTest {
 
         @Bean("access")
         AccessGuard access(CurrentAccessSubject current, AccessService service) {
-            return new AccessGuard(current, service);
+            // The progress area stands in for one told apart by project.
+            return new AccessGuard(current, service, area -> area.equals("progress"));
         }
 
         @Bean
@@ -183,6 +191,57 @@ class AccessGuardTest {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private static final AccessPermission PROGRESS_READ = AccessPermission.of("progress:read");
+
+    private static AccessGrants heldAcrossTheOrganization(AccessScope scope) {
+        return new AccessGrants(Map.of("progress:read", Set.of(scope)), Map.of());
+    }
+
+    @Test
+    void aPlainGuardOnAnAreaToldApartByProjectCountsOnlyAGrantOnAllRecordsAcrossTheOrganization() {
+        when(access.check(ALICE, PROGRESS_READ)).thenReturn(true);
+
+        when(access.grantsFor(ALICE)).thenReturn(heldAcrossTheOrganization(AccessScope.ALL));
+        assertThat(guard.can("progress", "read")).isTrue();
+
+        when(access.grantsFor(ALICE)).thenReturn(heldAcrossTheOrganization(AccessScope.ASSIGNED_PROJECTS));
+        assertThat(guard.can("progress", "read")).as("limited to the projects they are on").isFalse();
+
+        when(access.grantsFor(ALICE)).thenReturn(new AccessGrants(Map.of(),
+                Map.of(3L, Map.of("progress:read", Set.of(AccessScope.ALL)))));
+        assertThat(guard.can("progress", "read")).as("held on one project").isFalse();
+    }
+
+    @Test
+    void canOnAsksAboutARecordOnTheProjectInTheRequestsOrganization() {
+        when(access.check(ALICE, PROGRESS_READ, RecordFacts.of(7L, 3L))).thenReturn(true);
+
+        assertThat(guard.canOn(3L, "progress", "read")).isTrue();
+        assertThat(guard.canOn(4L, "progress", "read")).isFalse();
+        assertThat(guard.canOn(null, "progress", "read")).isFalse();
+        assertThat(guard.canOn(3L, "Progress", "read")).isFalse();
+    }
+
+    @Test
+    void theProjectsReachedAreTheProjectsTheFilterAdmitsWhole() {
+        when(access.filter(ALICE, PROGRESS_READ)).thenReturn(new AccessFilter(7L, false, Set.of(3L),
+                new AccessFilter.Links(Set.of(1L), null, null, null), null));
+
+        ProjectReach reach = guard.projectsReached("progress", "read");
+        assertThat(reach.everything()).isFalse();
+        assertThat(reach.projectIds()).containsExactly(3L);
+        assertThat(reach.admits(null)).as("a record outside any project").isFalse();
+        assertThat(guard.canOnAnyProject("progress", "read")).isTrue();
+
+        when(access.filter(ALICE, PROGRESS_READ)).thenReturn(new AccessFilter(7L, false, null,
+                new AccessFilter.Links(Set.of(1L), null, null, null), null));
+        assertThat(guard.canOnAnyProject("progress", "read"))
+                .as("an own-records grant admits nothing on an area whose records name no owner").isFalse();
+
+        when(access.filter(ALICE, PROGRESS_READ)).thenReturn(AccessFilter.all(7L));
+        assertThat(guard.projectsReached("progress", "read").admits(null)).isTrue();
     }
 
     @Test

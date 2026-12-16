@@ -59,7 +59,9 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-detections.csv",
             "db/data/access/role-template-grants-starting-roles.csv",
             "db/data/access/role-template-grants-procurement-indents.csv",
-            "db/data/access/role-template-grants-assistant.csv");
+            "db/data/access/role-template-grants-assistant.csv",
+            "db/data/access/role-template-grants-client-schedule-progress.csv",
+            "db/data/access/role-template-grants-client-inspections.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -186,8 +188,9 @@ class AccessRoleTemplateSeedTest {
     /**
      * The access table the product owner approved on 7 Dec 2026 for the four roles with no old
      * counterpart, as grants on top of the baseline (access-031), plus the procurement manager's indent
-     * read (access-032). Each key is held with scope all, except the client or owner's project read,
-     * which reaches only the projects they are on.
+     * read (access-032) and the client or owner's schedule, progress and quality reads (access-034 and
+     * access-035). Each key is held with scope all, except the client or owner's reads, which reach only
+     * the projects they are on.
      */
     private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
             "management-director", allOf("projects:create", "projects:edit",
@@ -210,7 +213,9 @@ class AccessRoleTemplateSeedTest {
                     "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",
                     "finance:delete", "finance:approve", "finance:configure",
                     "payables:read", "payables:create", "payables:edit", "documents:read-reports"),
-            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS"));
+            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
+                    "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
+                    "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();
@@ -437,10 +442,11 @@ class AccessRoleTemplateSeedTest {
     @Test
     void eachInspectionJobKeepsItsOwnRoles() {
         // Before the matrix each inspection job had its own role list, and the sign-offs went by the
-        // report's discipline.
+        // report's discipline. The client or owner reads inspections and reports on its own projects
+        // only (access-035).
         Map<String, Set<String>> holders = Map.ofEntries(
                 Map.entry("inspections:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
-                        "safety-officer", "site-engineer", "management-director")),
+                        "safety-officer", "site-engineer", "management-director", "client-owner")),
                 Map.entry("inspections:create", Set.of("system-admin", "project-manager", "qa-qc-engineer",
                         "safety-officer")),
                 Map.entry("inspections:edit", Set.of("system-admin", "project-manager", "qa-qc-engineer",
@@ -456,7 +462,7 @@ class AccessRoleTemplateSeedTest {
                 Map.entry("inspection-checklists:create", Set.of("system-admin", "qa-qc-engineer")),
                 Map.entry("inspection-checklists:edit", Set.of("system-admin", "qa-qc-engineer")),
                 Map.entry("ncrs:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
-                        "safety-officer", "site-engineer", "management-director")),
+                        "safety-officer", "site-engineer", "management-director", "client-owner")),
                 Map.entry("ncrs:create", Set.of("system-admin", "qa-qc-engineer", "safety-officer")),
                 Map.entry("ncrs:edit", Set.of("system-admin", "qa-qc-engineer", "safety-officer")),
                 Map.entry("ncrs:report-corrective-action", Set.of("system-admin", "site-engineer")),

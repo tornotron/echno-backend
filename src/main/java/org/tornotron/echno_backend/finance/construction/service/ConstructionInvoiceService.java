@@ -478,7 +478,7 @@ public class ConstructionInvoiceService {
             inv.setReversalJournalEntryId(cancelledAr.reversalJournalEntryId());
         } else if (inv.getStatus() == ConstructionInvoiceStatus.APPROVED && inv.getJournalEntryId() != null) {
             JournalEntry reversal = journalRepo.findByIdWithLines(inv.getJournalEntryId())
-                    .map(je -> postingService.reverse(je.getId(), new ReverseJournalRequest(reason)).id())
+                    .map(je -> postingService.reverseOwned(je.getId(), new ReverseJournalRequest(reason), SOURCE_TYPE, inv.getId()).id())
                     .map(reversalId -> journalRepo.findScopedById(reversalId).orElseThrow())
                     .orElseThrow(() -> new InvalidRequestException(
                             "The original journal entry for construction invoice "

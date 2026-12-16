@@ -93,20 +93,6 @@ public class OrganizationController {
         OrganizationCreationDto dto = jsonPartBinder.read(data, OrganizationCreationDto.class);
         return ResponseEntity.status(HttpStatus.CREATED).body(service.addOrganization(dto,attachments));
     }
-    /**
-     * Retrieves a paginated list of all organizations.
-     *
-     * @param pageNo   The page number to retrieve (default is 0).
-     * @param pageSize The number of organizations per page (default is 10).
-     * @return A {@link ResponseEntity} containing the list of organization DTOs and HTTP status 200 (OK).
-     */
-//    @GetMapping
-//    @PreAuthorize("hasAuthority('organization:read') or hasAuthority('organization:admin')")
-//    public ResponseEntity<List<OrganizationDto>> readAllOrganizations(@RequestParam(defaultValue = "0") int pageNo,
-//                                                                      @RequestParam(defaultValue = "10") int pageSize) {
-//        Page<OrganizationDto> organizations = service.getAllOrganization(pageNo, pageSize);
-//        return new ResponseEntity<>(organizations.getContent(), HttpStatus.OK);
-//    }
 
     /**
      * Retrieves all organizations created by a specific user.
@@ -158,19 +144,6 @@ public class OrganizationController {
         OrganizationDto organization = service.getAnOrganization(id);
         return new ResponseEntity<>(organization, HttpStatus.OK);
     }
-
-    /**
-     * Partially updates an existing organization.
-     *
-     * @param updates A map of fields to update.
-     * @param id      The ID of the organization to update.
-     * @return A {@link ResponseEntity} with the updated organization's simple DTO and HTTP status 200 (OK).
-     */
-//    @PatchMapping("{id}")
-//    @PreAuthorize("hasAuthority('organization:update') or hasAuthority('organization:admin')")
-//    public ResponseEntity<OrganizationSimpleDto> partialUpdateAnOrganization(@RequestBody Map<String, Object> updates, @PathVariable Long id) {
-//        return ResponseEntity.status(HttpStatus.OK).body(service.partialUpdateAnOrganization(updates, id));
-//    }
 
     /**
      * Updates multiple organizations in a batch.

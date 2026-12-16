@@ -56,7 +56,6 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private AttendanceRepository attendanceRepository;
     @Autowired private TransactionRetryTemplate retryTemplate;
-    @Autowired private TransactionalWorkRunner workRunner;
     @Autowired private PlatformTransactionManager txManager;
 
     @PersistenceContext
@@ -79,7 +78,7 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         LeaveCarryService carry = LeaveCarryFixture.carryService(
                 balanceRepository, transactionRepository, requestRepository, expiryEffectiveFrom, clock);
         return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, workRunner);
+                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate);
     }
 
     private void read(LeaveBalanceService service) {
@@ -270,5 +269,33 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         assertThat(row.getCarryForwardFromPrevious()).isEqualTo(5.0);
         assertThat(row.getOpeningBalance()).isEqualTo(5.0);
         assertThat(fixture.ledger(row.getId(), TransactionType.CARRY_FORWARD)).containsExactly(5.0);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void usageQueriesAgreeOnTheDecemberBoundary() {
+        long policyId = new TransactionTemplate(txManager).execute(tx -> {
+            LeavePolicy policy = new LeavePolicy();
+            policy.setOrganization(entityManager.find(
+                    org.tornotron.echno_backend.organization.Organization.class, fixture.organizationId));
+            policy.setLeaveTypeCode("CL");
+            policy.setLeaveTypeName("Casual Leave");
+            policy.setLeaveYearStartMonth(12);
+            policy.setAnnualQuota(12.0);
+            policy.setCarryForwardLimit(0.0);
+            entityManager.persist(policy);
+            entityManager.flush();
+            return policy.getId();
+        });
+        LocalDate start = LocalDate.of(YEAR, 12, 1);
+        fixture.request(policyId, "OLD", start.minusDays(1), start.minusDays(1), 1.0, LeaveStatus.APPROVED);
+        fixture.request(policyId, "NEW", start, start.plusDays(1), 2.0, LeaveStatus.APPROVED);
+        fixture.request(policyId, "HOLD", start.plusMonths(1), start.plusMonths(1), 1.0, LeaveStatus.PENDING_APPROVAL);
+        Long employee = fixture.employeeId;
+        assertThat(requestRepository.sumApprovedDaysByEmployeePolicyYear(employee, policyId, YEAR)).isEqualTo(1.0);
+        assertThat(requestRepository.sumApprovedDaysByEmployeePolicyYear(employee, policyId, YEAR + 1)).isEqualTo(2.0);
+        assertThat(requestRepository.sumPendingDaysByEmployeePolicyYear(employee, policyId, YEAR + 1)).isEqualTo(1.0);
+        assertThat(requestRepository.sumDaysStartingBefore(employee, policyId, YEAR + 1,
+                start.plusMonths(2), COMMITTED, null)).isEqualTo(3.0);
     }
 }

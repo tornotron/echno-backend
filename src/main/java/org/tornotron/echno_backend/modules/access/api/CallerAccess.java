@@ -14,6 +14,23 @@ package org.tornotron.echno_backend.modules.access.api;
  */
 public interface CallerAccess {
 
-    /** Whether the caller may do {@code action} in {@code area}; false without a caller. */
+    /**
+     * Whether the caller may do {@code action} in {@code area}; false without a caller. On an area
+     * told apart by project ({@link ScopeAwareArea#byProject}) only a grant held across the
+     * organization on all records counts.
+     */
     boolean can(String area, String action);
+
+    /**
+     * Whether the caller may do {@code action} in {@code area} on one project of the request's
+     * organization, counting a grant held on that project or limited to the projects the caller is
+     * on. False without a caller or a project.
+     */
+    boolean canOn(Long projectId, String area, String action);
+
+    /**
+     * The projects whose records the caller may act on this way in {@code area}, for a list to
+     * narrow to. Nothing without a caller.
+     */
+    ProjectReach projectsReached(String area, String action);
 }

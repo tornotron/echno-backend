@@ -115,6 +115,7 @@ public class LeavePolicyService {
         policy.setLeaveTypeName(dto.getLeaveTypeName());
         policy.setDescription(dto.getDescription());
         policy.setAnnualQuota(dto.getAnnualQuota());
+        applyIfPresent(dto.getLeaveYearStartMonth(), policy::setLeaveYearStartMonth);
         policy.setAccrualRatePerMonth(dto.getAccrualRatePerMonth());
         policy.setCarryForwardLimit(dto.getCarryForwardLimit());
         policy.setCarryForwardExpiryMonths(dto.getCarryForwardExpiryMonths());
@@ -476,6 +477,7 @@ public class LeavePolicyService {
         duplicate.setDescription(source.getDescription());
         duplicate.setAnnualQuota(source.getAnnualQuota());
         duplicate.setAccrualRatePerMonth(source.getAccrualRatePerMonth());
+        duplicate.setLeaveYearStartMonth(source.getLeaveYearStartMonth());
         duplicate.setCarryForwardLimit(source.getCarryForwardLimit());
         duplicate.setCarryForwardExpiryMonths(source.getCarryForwardExpiryMonths());
         duplicate.setMaxDaysPerRequest(source.getMaxDaysPerRequest());

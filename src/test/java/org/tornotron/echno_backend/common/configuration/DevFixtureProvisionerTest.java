@@ -11,7 +11,9 @@ import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
+import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.employee.EmployeeService;
@@ -63,6 +65,8 @@ class DevFixtureProvisionerTest {
     private IdentityLinks identityLinks;
     @Mock
     private OrganizationOnboardingSeeder onboardingSeeder;
+    @Mock
+    private UserIdentityLookup userIdentityLookup;
 
     @InjectMocks
     private DevFixtureProvisioner provisioner;
@@ -75,7 +79,6 @@ class DevFixtureProvisionerTest {
     private static User user(Long id) {
         User user = new User();
         user.setId(id);
-        user.setKeycloakId(KEYCLOAK_ID);
         user.setName(DISPLAY_NAME);
         user.setEmail(EMAIL);
         return user;
@@ -99,7 +102,7 @@ class DevFixtureProvisionerTest {
 
     @Test
     void provisionsBothHalvesOfTheIdentityInItsOwnOrganization() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.empty());
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
             saved.setId(7L);
@@ -118,11 +121,11 @@ class DevFixtureProvisionerTest {
 
         provisioner.provision(KEYCLOAK_ID, DISPLAY_NAME, EMAIL);
 
-        // The user row is the link the application resolves a JWT subject by.
+        // The identity row is the link the application resolves a JWT subject by.
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
         User savedUser = userCaptor.getValue();
-        assertThat(savedUser.getKeycloakId()).isEqualTo(KEYCLOAK_ID);
+        verify(identityLinks).linkUser(new ExternalUserId(KEYCLOAK_ID), 7L);
         assertThat(savedUser.getEmail()).isEqualTo(EMAIL);
         // joinOrganization copies these onto NOT NULL employee columns, so they cannot be left null.
         assertThat(savedUser.getName()).isNotBlank();
@@ -152,7 +155,8 @@ class DevFixtureProvisionerTest {
      */
     @Test
     void setsTheTenantForTheRoleAssignmentAndRestoresItAfterwards() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(user(7L)));
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.of(7L));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L)));
         when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
                 .thenReturn(Optional.of(organization(42L)));
         Employee employee = new Employee();
@@ -172,10 +176,34 @@ class DevFixtureProvisionerTest {
                 .isNull();
     }
 
+    /**
+     * A pass that saved the user row and then failed to link it leaves a row no account resolves
+     * to. The next pass links that row, where inserting another would fail on the unique address.
+     */
+    @Test
+    void linksAFixtureUserAnEarlierPassLeftWithoutAnAccount() {
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+        User orphan = user(7L);
+        when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(orphan));
+        when(userIdentityLookup.accountOf(orphan)).thenReturn(Optional.empty());
+        when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
+                .thenReturn(Optional.of(organization(42L)));
+        Employee employee = new Employee();
+        employee.setId(19L);
+        when(employeeRepository.findByUserIdAndOrganizationId(7L, 42L)).thenReturn(Optional.of(employee));
+        when(employeeService.assignOrgRoleAsSystem(19L, OrgRole.SYSTEM_ADMIN)).thenReturn(employeeDto(19L));
+
+        provisioner.provision(KEYCLOAK_ID, DISPLAY_NAME, EMAIL);
+
+        verify(identityLinks).linkUser(new ExternalUserId(KEYCLOAK_ID), 7L);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
     /** A restart must repair the fixture, not duplicate it. */
     @Test
     void isIdempotentWhenEverythingAlreadyExists() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(user(7L)));
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.of(7L));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L)));
         when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
                 .thenReturn(Optional.of(organization(42L)));
         Employee employee = new Employee();
@@ -202,7 +230,8 @@ class DevFixtureProvisionerTest {
      */
     @Test
     void refusesAnOrganizationOfTheSameNameThatIsNotTheFixtures() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(user(7L)));
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.of(7L));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L)));
         Organization somebodyElses = new Organization();
         somebodyElses.setId(3L);
         somebodyElses.setOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME);
@@ -226,7 +255,8 @@ class DevFixtureProvisionerTest {
      */
     @Test
     void createsTheMissingGroupWhenTheOrganizationRowSurvivedAFailedRun() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(user(7L)));
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.of(7L));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L)));
         when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
                 .thenReturn(Optional.of(organization(42L)));
         when(employeeRepository.findByUserIdAndOrganizationId(7L, 42L)).thenReturn(Optional.empty());
@@ -247,7 +277,8 @@ class DevFixtureProvisionerTest {
      */
     @Test
     void carriesOnWhenTheGroupAlreadyExists() {
-        when(userRepository.findUserByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(user(7L)));
+        when(userIdentityLookup.userId(KEYCLOAK_ID)).thenReturn(Optional.of(7L));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L)));
         when(organizationRepository.findOrganizationByOrganizationName(DevFixtureProvisioner.DEV_ORG_NAME))
                 .thenReturn(Optional.of(organization(42L)));
         when(employeeRepository.findByUserIdAndOrganizationId(7L, 42L)).thenReturn(Optional.empty());

@@ -70,15 +70,11 @@ class MembershipAuthoritiesIT extends AbstractIntegrationTest {
     @BeforeEach
     void anEmployeeLinkedToAnAccount() {
         fixtures = new AccessFixtures(em.getEntityManager());
-        membership = new MembershipAuthorities(jdbc, KEYCLOAK);
+        membership = new MembershipAuthorities(jdbc);
         organization = fixtures.organization("Membership");
         person = fixtures.employee(organization, "membership-person");
         em.flush();
-        subject = person.getUser().getKeycloakId();
-        jdbc.update("""
-                INSERT INTO user_identity (id, provider, issuer, subject, user_id)
-                VALUES (gen_random_uuid(), ?, ?, ?, ?)
-                """, KEYCLOAK.provider(), KEYCLOAK.issuer(), subject, person.getUser().getId());
+        subject = person.getUser().getEmail();
         principal = new Principal(KEYCLOAK.issuer(), subject, null, SignInMethod.UNKNOWN);
     }
 
@@ -192,19 +188,23 @@ class MembershipAuthoritiesIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aUserTheBackfillMissedStillResolvesUnderKeycloak() {
+    void anAccountWithNoIdentityRowIsNobody() {
+        // users_table.keycloak_id is no longer read, so an account only user_identity does not
+        // record resolves to no user under every provider, Keycloak included.
         Employee unlinked = fixtures.employee(organization, "membership-unlinked");
         em.flush();
-        Principal old = new Principal(KEYCLOAK.issuer(), unlinked.getUser().getKeycloakId(), null, SignInMethod.UNKNOWN);
+        jdbc.update("DELETE FROM user_identity WHERE user_id = ?", unlinked.getUser().getId());
+        Principal old = new Principal(KEYCLOAK.issuer(), unlinked.getUser().getEmail(), null, SignInMethod.UNKNOWN);
 
-        assertThat(membership.read(old).userId()).isEqualTo(unlinked.getUser().getId());
+        assertThat(membership.read(old).userId()).isNull();
+        assertThat(membership.read(old).authorities()).isEmpty();
     }
 
     @Test
-    void anotherProviderDoesNotLookInTheOldColumn() {
-        Principal old = new Principal(OTHER_PROVIDER.issuer(), subject, null, SignInMethod.UNKNOWN);
+    void anotherIssuerDoesNotFindTheAccount() {
+        Principal elsewhere = new Principal(OTHER_PROVIDER.issuer(), subject, null, SignInMethod.UNKNOWN);
 
-        assertThat(new MembershipAuthorities(jdbc, OTHER_PROVIDER).read(old).userId()).isNull();
+        assertThat(membership.read(elsewhere).userId()).isNull();
     }
 
     @Test
@@ -213,7 +213,7 @@ class MembershipAuthoritiesIT extends AbstractIntegrationTest {
         addRole("SYSTEM_ADMIN");
         addRole("HR_ADMIN");
 
-        new MembershipAuthorities(counting, KEYCLOAK).read(principal);
+        new MembershipAuthorities(counting).read(principal);
 
         verify(counting, times(1)).query(anyString(), any(RowCallbackHandler.class), any(Object[].class));
     }

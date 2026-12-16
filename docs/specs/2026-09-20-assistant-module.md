@@ -178,9 +178,12 @@ public record EvidenceUnit(
 
 Rules that make entitlement hold by construction:
 
-- `retrieve` runs inside the caller's request thread, so `TenantContext` is already set and the
-  services it calls are `@Transactional`, which turns `orgFilter` on. A provider never opens its
-  own transaction with a different tenant and never uses `@WithoutTenant`.
+- `retrieve` runs either inside the caller's request thread or on a bounded retrieval worker
+  thread. On a worker thread, the worker installs the caller's `SecurityContext` before calling
+  `TenantScopedJobRunner.callForTenantInTransaction` and restores the thread's prior security
+  context in `finally`, while the runner establishes the tenant id and opens the transaction
+  (section 7), so `orgFilter` is enabled and `@PreAuthorize` sees the same authorities. A provider
+  never opens its own transaction with a different tenant and never uses `@WithoutTenant`.
 - `@PreAuthorize` in Echno sits on controllers, not services. A provider is a Spring bean called
   from the pipeline, so its `retrieve` method carries the same guard expression as the controller
   endpoint it mirrors (for attendance, the project-attendance read; for tasks, the project task
@@ -306,9 +309,11 @@ metadata match; adding a provider changes nothing in the planner. A provider fla
 intent needs it (FR-31).
 
 **Retrieve.** Selected providers run in parallel on a bounded executor. Each task captures the
-caller's `SecurityContext` and the tenant id and re-establishes both on the worker thread through
-`TenantScopedJobRunner.callForTenantInTransaction`, so `orgFilter` and `@PreAuthorize` see the same
-user on every thread. The plain `callForTenant` pins the tenant but opens no transaction, and
+caller's `SecurityContext` and the tenant id; on the worker thread, the task installs the
+caller's `SecurityContext` (and restores the thread's prior context in `finally`) before calling
+`TenantScopedJobRunner.callForTenantInTransaction`, which establishes the tenant scope and opens
+the transaction so `orgFilter` and `@PreAuthorize` see the same user on every thread. The plain
+`callForTenant` pins the tenant but opens no transaction, and
 `orgFilter` is only enabled when one opens, so a provider reading through it would see every
 organisation's rows (#877); `TenantJobTransactionBoundaryTest` fails the build on that shape. A provider that throws becomes `Unavailable`; a timeout does the same.
 
@@ -339,11 +344,13 @@ unavailable, named), `UNAVAILABLE` (the model itself was unreachable; BR-18).
 - Every controller method carries `@PreAuthorize`; the class carries
   `@RequireSubscription(feature = AssistantModule.FEATURE_KEY)`. `EndpointAuthorizationTest`
   and the entitlement test from the review checklist cover both.
-- Permissions: `assistant:ask` (any member, so the guard is
-  `@orgSecurity.isMemberOfCurrentTenant()`), `assistant:ingest` (project manager, system admin),
-  `assistant:admin` (system admin). What a member can see through `ask` is still whatever the
-  mirrored guards on each provider allow, so the permission adds nothing above the existing
-  model; it only names the surface.
+- Permissions: `assistant:ask` (guard `@access.can('assistant', 'ask')`), `assistant:ingest`
+  (guard `@access.can('assistant', 'ingest')`), `assistant:admin` (guard
+  `@access.can('assistant', 'admin')`). Grants come from `access-033`: the employee baseline gets
+  `assistant:read` and `assistant:ask`, while `assistant:ingest` and `assistant:admin` are granted
+  to no role yet and an organization can grant them on its Roles & Permissions screen. What a member
+  can see through `ask` is still whatever the mirrored guards on each provider allow, so the
+  permission adds nothing above the existing model; it only names the surface.
 - The document provider's ingest endpoint takes an `attachmentId` and loads it through
   `AttachmentService`, which is tenant-scoped, so a foreign id is a 404 before any file is read.
 - No secret is read by the module. `AssistantLlmProperties` binds `echno.assistant.llm.api-key`

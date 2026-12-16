@@ -68,11 +68,11 @@ final class LeaveCarryFixture {
     static LeaveBalanceService balanceService(
             LeaveBalanceRepository balances, LeavePolicyRepository policies, LeaveTransactionRepository transactions,
             EmployeeRepository employees, LeaveRequestRepository requests, AttendanceRepository attendance,
-            LeaveCarryService carry, TransactionRetryTemplate retryTemplate, TransactionalWorkRunner runner) {
+            LeaveCarryService carry, TransactionRetryTemplate retryTemplate) {
         return new LeaveBalanceService(balances, policies, transactions, employees,
                 mock(LeaveTransactionMapper.class), mock(LeaveBalanceMapper.class),
                 new LeaveAccrualService(balances, transactions, requests, attendance),
-                carry, retryTemplate, runner);
+                carry, retryTemplate);
     }
 
     /**
@@ -92,7 +92,6 @@ final class LeaveCarryFixture {
             entityManager.persist(org);
 
             User user = new User();
-            user.setKeycloakId("kc-carry-" + tag);
             user.setName("carry-" + tag);
             entityManager.persist(user);
 

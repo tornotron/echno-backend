@@ -597,7 +597,7 @@ public class LeaveApprovalService {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
                             request.getEmployee().getId(),
                             request.getLeavePolicy().getId(),
-                            request.getStartDate().getYear())
+                            LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()))
                     .ifPresent(balance -> {
                         double bookableAfterRelease = LeaveDays.round(balance.getBookableBalance() + heldDays);
                         if (charge.chargedDays() > bookableAfterRelease) {
@@ -620,11 +620,11 @@ public class LeaveApprovalService {
         balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
                 request.getEmployee().getId(),
                 request.getLeavePolicy().getId(),
-                request.getStartDate().getYear());
+                LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()));
     }
 
     private void transferPendingToUsed(LeaveRequest request, double heldDays) {
-        int year = request.getStartDate().getYear();
+        int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
 
         balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                         request.getEmployee().getId(),
@@ -638,7 +638,7 @@ public class LeaveApprovalService {
     }
 
     private void restorePendingBalance(LeaveRequest request) {
-        int year = request.getStartDate().getYear();
+        int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
 
         balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                         request.getEmployee().getId(),
@@ -651,7 +651,7 @@ public class LeaveApprovalService {
     }
 
     private void createDeductionTransaction(LeaveRequest request) {
-        int year = request.getStartDate().getYear();
+        int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
 
         balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                         request.getEmployee().getId(),

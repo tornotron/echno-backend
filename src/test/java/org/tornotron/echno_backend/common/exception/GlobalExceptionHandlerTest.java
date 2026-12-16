@@ -194,14 +194,29 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void authorizationDenied_fallsBackToSpringsMessageWhenNoExpressionIsAttached() {
+    void authorizationDenied_namesTheMatrixPermissionAndWhereItIsNeeded() {
+        // Almost every guard is an access matrix guard now; before this they all fell back to
+        // Spring's bare "Access Denied".
+        ProblemDetail pd = handler.handleAuthorizationDeniedException(
+                deniedBy("@access.canOn(#projectId, 'tasks', 'create')"),
+                requestWithPath("uri=/api/v1/task/web"));
+
+        assertThat(pd.getDetail())
+                .isEqualTo("You do not have permission for this action. "
+                        + "This action requires the 'tasks:create' permission on this project.");
+        assertThat(pd.getProperties()).containsEntry("requiredPermissions", List.of("tasks:create"));
+        assertThat(pd.getProperties()).doesNotContainKey("requiredAuthorities");
+    }
+
+    @Test
+    void authorizationDenied_saysOnlyThatItWasRefusedWhenNoExpressionIsAttached() {
         // A denial raised by an AuthorizationManager written in Java carries no expression, so
         // there is nothing to name and nothing should be invented.
         ProblemDetail pd = handler.handleAuthorizationDeniedException(
                 new AuthorizationDeniedException("Access Denied"), requestWithPath("uri=/api/v1/x"));
 
         assertThat(pd.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
-        assertThat(pd.getDetail()).isEqualTo("Access Denied");
+        assertThat(pd.getDetail()).isEqualTo("You do not have permission for this action.");
         assertThat(pd.getProperties()).doesNotContainKey("requiredOrganizationRoles");
     }
 

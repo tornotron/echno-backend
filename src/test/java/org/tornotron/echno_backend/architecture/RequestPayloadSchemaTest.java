@@ -86,11 +86,7 @@ class RequestPayloadSchemaTest {
      * <p>Keyed by the method's full name so an entry cannot quietly cover a method it was not
      * written for, and checked for staleness below so a fixed entry does not sit here forever.
      */
-    private static final Map<String, String> ALLOWED = Map.of(
-            "org.tornotron.echno_backend.keycloak.KeycloakManagementController"
-                    + ".addRealmRoles(java.util.Map)",
-            "the keys are the realm role names being created, which the caller chooses, so the "
-                    + "body is genuinely a map and not a fixed set of fields");
+    private static final Map<String, String> ALLOWED = Map.of();
 
     @ArchTest
     static void everyStringPayloadPartDeclaresItsSchema(JavaClasses productionClasses) {

@@ -19,6 +19,7 @@ import org.tornotron.echno_backend.expense.ExpenseController;
 import org.tornotron.echno_backend.expense.ExpenseControllerWeb;
 import org.tornotron.echno_backend.expense.ExpenseService;
 import org.tornotron.echno_backend.modules.inspections.pdf.NcrReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionSecurityService;
 import org.tornotron.echno_backend.modules.inspections.service.NcrService;
 import org.tornotron.echno_backend.modules.inspections.service.ReinspectionService;
@@ -63,6 +64,9 @@ class MobilePathAuthzTest {
 
     @MockitoBean(name = "inspectionSecurity")
     private InspectionSecurityService inspectionSecurity;
+
+    @MockitoBean(name = "inspectionReads")
+    private InspectionReads inspectionReads;
 
     // Named to match the @access bean the expense guards reference, now on the access matrix.
     @MockitoBean(name = "access")
@@ -151,7 +155,8 @@ class MobilePathAuthzTest {
 
     @Test
     void aReaderGetsAReinspectionOnTheMobilePath() throws Exception {
-        when(access.can("inspections", "read")).thenReturn(true);
+        when(access.canOnAnyProject("inspections", "read")).thenReturn(true);
+        when(inspectionReads.mayReadReinspection(NCR)).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/inspections/reinspections/{id}", NCR).with(jwt()))
                 .andExpect(status().isOk());
@@ -159,7 +164,17 @@ class MobilePathAuthzTest {
 
     @Test
     void aCallerWhoCannotReadIsRefusedAReinspectionOnTheMobilePath() throws Exception {
-        when(access.can("inspections", "read")).thenReturn(false);
+        when(access.canOnAnyProject("inspections", "read")).thenReturn(false);
+        when(inspectionReads.mayReadReinspection(NCR)).thenReturn(true);
+
+        mockMvc.perform(get("/api/v1/inspections/reinspections/{id}", NCR).with(jwt()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aReaderIsRefusedAReinspectionOnAProjectTheyDoNotReach() throws Exception {
+        when(access.canOnAnyProject("inspections", "read")).thenReturn(true);
+        when(inspectionReads.mayReadReinspection(NCR)).thenReturn(false);
 
         mockMvc.perform(get("/api/v1/inspections/reinspections/{id}", NCR).with(jwt()))
                 .andExpect(status().isForbidden());

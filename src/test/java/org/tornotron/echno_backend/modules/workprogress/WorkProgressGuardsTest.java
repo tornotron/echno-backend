@@ -148,7 +148,10 @@ class WorkProgressGuardsTest {
         PERMISSION_BY_HANDLER.forEach((handler, permission) -> {
             String[] parts = permission.split(":");
             assertThat(guards.get(handler)).as(handler)
-                    .isEqualTo("@access.can('" + parts[0] + "', '" + parts[1] + "')");
+                    .isEqualTo(permission.equals("progress:read")
+                            // Narrowed in the service to the projects the reader reaches (ProgressAccess).
+                            ? "@access.canOnAnyProject('progress', 'read')"
+                            : "@access.can('" + parts[0] + "', '" + parts[1] + "')");
         });
     }
 

@@ -9,7 +9,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.common.enums.OrgRole;
-import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.common.identity.Principal;
 
 /**
@@ -32,15 +31,8 @@ public class MembershipAuthorities {
 
     static final String PLATFORM_ADMIN = "ROLE_platform-admin";
 
-    private static final String BY_IDENTITY = "SELECT user_id FROM user_identity WHERE issuer = ? AND subject = ?";
-    private static final String OR_BY_OLD_COLUMN = """
-             UNION ALL
-             SELECT id FROM users_table
-             WHERE keycloak_id = ?
-               AND NOT EXISTS (SELECT 1 FROM user_identity WHERE issuer = ? AND subject = ?)
-            """;
     private static final String READ = """
-            WITH me (user_id) AS (%s)
+            WITH me (user_id) AS (SELECT user_id FROM user_identity WHERE issuer = ? AND subject = ?)
             SELECT me.user_id, e.organization_id, r.role, a.user_id IS NOT NULL AS platform_admin
             FROM me
             LEFT JOIN employee e ON e.user_id = me.user_id AND e.status IN ('active', 'onLeave', 'probation')
@@ -57,23 +49,15 @@ public class MembershipAuthorities {
     }
 
     private final JdbcTemplate jdbc;
-    private final boolean mayFallBack;
 
-    public MembershipAuthorities(JdbcTemplate jdbc, IdentityTokenMapper mapper) {
+    public MembershipAuthorities(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.mayFallBack = mapper.subjectMayBeInKeycloakIdColumn();
     }
 
     public Membership read(Principal principal) {
         Long[] user = new Long[1];
         Set<GrantedAuthority> authorities = new HashSet<>();
-        String issuer = principal.issuer();
-        String subject = principal.subject();
-        Object[] arguments = mayFallBack
-                ? new Object[] {issuer, subject, subject, issuer, subject}
-                : new Object[] {issuer, subject};
-        String identity = mayFallBack ? BY_IDENTITY + OR_BY_OLD_COLUMN : BY_IDENTITY;
-        jdbc.query(READ.formatted(identity), rows -> {
+        jdbc.query(READ, rows -> {
             user[0] = rows.getLong("user_id");
             if (rows.getBoolean("platform_admin")) {
                 authorities.add(new SimpleGrantedAuthority(PLATFORM_ADMIN));
@@ -83,7 +67,7 @@ public class MembershipAuthorities {
                 authorities.add(new SimpleGrantedAuthority("ORG_MEMBER_" + organization));
                 addRole(authorities, organization, rows.getString("role"));
             }
-        }, arguments);
+        }, principal.issuer(), principal.subject());
         return new Membership(user[0], authorities);
     }
 

@@ -88,7 +88,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
            "WHERE lr.employee.id = :employeeId " +
            "AND lr.leavePolicy.id = :policyId " +
            "AND lr.status = 'APPROVED' " +
-           "AND YEAR(lr.startDate) = :year")
+           "AND YEAR(lr.startDate) + CASE WHEN lr.leavePolicy.leaveYearStartMonth > 1 " +
+           "AND MONTH(lr.startDate) >= lr.leavePolicy.leaveYearStartMonth THEN 1 ELSE 0 END = :year")
     Double sumApprovedDaysByEmployeePolicyYear(
             @Param("employeeId") Long employeeId,
             @Param("policyId") Long policyId,
@@ -108,7 +109,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
            "WHERE lr.employee.id = :employeeId " +
            "AND lr.leavePolicy.id = :policyId " +
            "AND lr.status IN :statuses " +
-           "AND YEAR(lr.startDate) = :year " +
+           "AND YEAR(lr.startDate) + CASE WHEN lr.leavePolicy.leaveYearStartMonth > 1 " +
+           "AND MONTH(lr.startDate) >= lr.leavePolicy.leaveYearStartMonth THEN 1 ELSE 0 END = :year " +
            "AND lr.startDate < :before " +
            "AND (:excludeRequestId IS NULL OR lr.id <> :excludeRequestId)")
     Double sumDaysStartingBefore(
@@ -123,7 +125,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
            "WHERE lr.employee.id = :employeeId " +
            "AND lr.leavePolicy.id = :policyId " +
            "AND lr.status = 'PENDING_APPROVAL' " +
-           "AND YEAR(lr.startDate) = :year")
+           "AND YEAR(lr.startDate) + CASE WHEN lr.leavePolicy.leaveYearStartMonth > 1 " +
+           "AND MONTH(lr.startDate) >= lr.leavePolicy.leaveYearStartMonth THEN 1 ELSE 0 END = :year")
     Double sumPendingDaysByEmployeePolicyYear(
             @Param("employeeId") Long employeeId,
             @Param("policyId") Long policyId,

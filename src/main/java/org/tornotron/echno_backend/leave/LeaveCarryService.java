@@ -36,13 +36,12 @@ import java.util.OptionalDouble;
  * <ul>
  *   <li>Only the current year and later years are reconciled. A closed year is never rewritten by
  *       a read: restating one is a deliberate year-end action, not a side effect.</li>
- *   <li>The previous year's row is only read, never recalculated or written. Its available figure
+ *   <li>After the accrual service closes the preceding cycle, reconciliation only reads it. Its available figure
  *       is rebuilt in memory from its stored accrual, its request rows and its manual adjustment
  *       debits, with its own carry expiry computed the same way, one level deep: the carry
  *       recorded on that row is taken as it stands rather than walking further back.</li>
- *   <li>A previous-year row that does not exist is not invented, and an employee who joined in
- *       this year or has no joining date carries nothing, as before; in both cases the carry
- *       already recorded is left alone.</li>
+ *   <li>Continuous policies use the last recorded balance across gaps. A reset policy carries
+ *       zero. Otherwise missing history leaves the existing snapshot unchanged.</li>
  *   <li>The figures are rebuilt, not adjusted in place. {@code carryForwardFromPrevious} is set to
  *       the computed carry and {@code openingBalance} to that carry plus the sum of the EXPIRY rows
  *       on the balance (EXPIRY rows are debits). A forced recalculation therefore repairs an
@@ -54,9 +53,9 @@ import java.util.OptionalDouble;
  *       run posts nothing.</li>
  * </ul>
  *
- * <h2>Rules awaiting product sign-off (#1120)</h2>
- * All four live in {@link #expiredAmount} and {@link #bookableFrom}; a different decision changes
- * only those two methods.
+ * <h2>Only policies with an explicit, within-cycle expiry (#1120)</h2>
+ * A zero limit resets the balance. An absent limit and expiry gives an uninterrupted balance
+ * without tracking which credits are consumed first. Only a configured expiry uses these rules.
  * <ol>
  *   <li>Carried credit is consumed first: approved leave that starts before the expiry date draws
  *       on the carry before new accrual, so only the part of the carry such leave did not consume
@@ -146,8 +145,8 @@ public class LeaveCarryService {
      * Whether a balance for {@code year} is reconciled here, and so has to be read under its row
      * lock: only while the feature is on, and only for the current or a later year.
      */
-    public boolean appliesTo(int year) {
-        return enabled && year >= today().getYear();
+    public boolean appliesTo(LeavePolicy policy, int year) {
+        return enabled && year >= LeaveYear.endingYear(policy, today());
     }
 
     LocalDate today() {
@@ -160,7 +159,7 @@ public class LeaveCarryService {
      * year {@link #appliesTo} excludes. The caller holds the balance row's write lock.
      */
     public void reconcile(LeaveBalance balance) {
-        if (!appliesTo(balance.getYear())) {
+        if (!appliesTo(balance.getLeavePolicy(), balance.getYear())) {
             return;
         }
         LeavePolicy policy = balance.getLeavePolicy();
@@ -172,7 +171,7 @@ public class LeaveCarryService {
 
         double carryDifference = LeaveDays.round(carry - recorded);
         if (carryDifference != 0.0) {
-            post(balance, TransactionType.CARRY_FORWARD, carryDifference, LocalDate.of(year, 1, 1),
+            post(balance, TransactionType.CARRY_FORWARD, carryDifference, LeaveYear.of(policy, year).start(),
                     recorded == 0.0
                             ? "Carried forward from " + (year - 1)
                             : "Carry-forward from " + (year - 1) + " reconciled with its current balance");
@@ -212,7 +211,7 @@ public class LeaveCarryService {
     public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
                                LocalDate start, Long excludeRequestId) {
         double bookable = nz(balance.getBookable());
-        if (!enabled || balance.getYear() == null || !appliesTo(balance.getYear())) {
+        if (!enabled || balance.getYear() == null) {
             return bookable;
         }
         LocalDate expiry = balance.getCarryForwardExpiryDate();
@@ -234,11 +233,23 @@ public class LeaveCarryService {
         LeavePolicy policy = balance.getLeavePolicy();
         LocalDateTime joiningDate = employee.getJoiningDate();
         int year = balance.getYear();
-        if (joiningDate == null || year <= joiningDate.getYear()) {
+        // Zero carry is a reset, even for a legacy snapshot whose predecessor is absent.
+        if (policy.getCarryForwardLimit() != null && policy.getCarryForwardLimit() <= 0) {
+            return OptionalDouble.of(0);
+        }
+        if (joiningDate == null || year <= LeaveYear.endingYear(policy, joiningDate.toLocalDate())) {
             return OptionalDouble.empty();
         }
         Optional<LeaveBalance> previousRow = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                 employee.getId(), policy.getId(), year - 1);
+        // Unused continuous credit survives a cycle with no balance row. Do not invent
+        // monthly credits for the gap or import a balance from before this employment.
+        if (previousRow.isEmpty() && policy.getCarryForwardLimit() == null
+                && policy.getCarryForwardExpiryMonths() == null) {
+            previousRow = balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                    employee.getId(), policy.getId(), year)
+                    .filter(row -> row.getYear() >= LeaveYear.endingYear(policy, joiningDate.toLocalDate()));
+        }
         if (previousRow.isEmpty()) {
             return OptionalDouble.empty();
         }
@@ -260,7 +271,7 @@ public class LeaveCarryService {
         Long policyId = previous.getLeavePolicy().getId();
 
         double carry = LeaveDays.round(nz(previous.getCarryForwardFromPrevious()));
-        double expired = expiredAmount(employeeId, policyId, year, carry, previous.getCarryForwardExpiryDate());
+        double expired = expiredAmount(employeeId, policyId, year, carry, expiryDate(previous.getLeavePolicy(), year, carry));
         double approved = LeaveDays.round(nz(requestRepository.sumApprovedDaysByEmployeePolicyYear(
                 employeeId, policyId, year)));
         double adjustmentDebits = LeaveDays.round(nz(transactionRepository.sumAdjustmentDebits(previous.getId())));
@@ -270,10 +281,11 @@ public class LeaveCarryService {
 
     /** First day the carried credit is unavailable, or null when nothing is carried or it never expires. */
     static LocalDate expiryDate(LeavePolicy policy, int year, double carry) {
-        if (carry <= 0.0 || policy.getCarryForwardExpiryMonths() == null) {
+        if (carry <= 0.0 || policy.getCarryForwardExpiryMonths() == null
+                || policy.getCarryForwardExpiryMonths() >= 12 || policy.getCarryForwardExpiryMonths() < 0) {
             return null;
         }
-        return LocalDate.of(year, 1, 1).plusMonths(policy.getCarryForwardExpiryMonths());
+        return LeaveYear.of(policy, year).start().plusMonths(policy.getCarryForwardExpiryMonths());
     }
 
     /**
@@ -282,7 +294,7 @@ public class LeaveCarryService {
      * otherwise the carry less the approved leave in the year that starts before the expiry date.
      */
     double expiredAmount(Long employeeId, Long policyId, int year, double carry, LocalDate expiryDate) {
-        if (carry <= 0.0 || expiryDate == null || expiryDate.getYear() != year
+        if (carry <= 0.0 || expiryDate == null
                 || today().isBefore(expiryDate) || !enforced(expiryDate)) {
             return 0.0;
         }

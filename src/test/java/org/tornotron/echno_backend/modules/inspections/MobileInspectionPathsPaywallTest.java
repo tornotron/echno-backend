@@ -10,6 +10,7 @@ import org.tornotron.echno_backend.billing.services.SubscriptionService;
 import org.tornotron.echno_backend.common.exception.SubscriptionAccessDeniedException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
@@ -63,7 +64,7 @@ class MobileInspectionPathsPaywallTest {
         InspectionService service = mock(InspectionService.class);
         InspectionController controller = gated(new InspectionController(service,
                 mock(DefectAnnotationService.class), mock(InspectionEvidenceService.class),
-                mock(InspectionReportPdfService.class)));
+                mock(InspectionReportPdfService.class), mock(InspectionReads.class)));
         TenantContext.setCurrentOrgId(DARK_ORG);
 
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
