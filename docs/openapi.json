@@ -15624,7 +15624,7 @@
             "type": "number"
           },
           "year": {
-            "description": "Calendar year this balance applies to.",
+            "description": "Ending year of this policy’s leave cycle.",
             "example": 2026,
             "format": "int32",
             "type": "integer"
@@ -15672,7 +15672,7 @@
             "type": "number"
           },
           "year": {
-            "description": "Calendar year this summary applies to.",
+            "description": "Requested ending year, or the calendar year of a current summary. Each balance has its own ending year.",
             "example": 2026,
             "format": "int32",
             "type": "integer"
@@ -15943,6 +15943,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "leaveYearStartMonth": {
+            "description": "First month of the leave year, fixed at creation. Defaults to January. Balances use the ending year, so December 2026 through November 2027 is 2027.",
+            "example": 12,
+            "format": "int32",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
           "maxDaysPerRequest": {
             "description": "Largest number of days that can be requested at once.",
             "example": 15.0,
@@ -16138,6 +16146,14 @@
             "description": "Display name of the leave type.",
             "example": "Casual Leave",
             "type": "string"
+          },
+          "leaveYearStartMonth": {
+            "description": "First month of the leave year, fixed at creation. Defaults to January. Balances use the ending year, so December 2026 through November 2027 is 2027.",
+            "example": 12,
+            "format": "int32",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
           },
           "maxDaysPerRequest": {
             "description": "Largest number of days that can be requested at once. Null where the policy sets no per-request ceiling.",
@@ -115163,7 +115179,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}": {
       "get": {
-        "description": "Returns every leave policy balance held by the employee for the given year, defaulting to the current year when none is given.",
+        "description": "Returns every leave policy balance held by the employee for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceController_getEmployeeBalances",
         "parameters": [
           {
@@ -115288,7 +115304,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}/policy/{policyId}": {
       "get": {
-        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, defaulting to the current year when none is given.",
+        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceController_getSpecificBalance",
         "parameters": [
           {
@@ -115419,7 +115435,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result, defaulting to the current year when none is given. Unlike a read, which recomputes only when a month has turned since the balance was last touched, this recomputes unconditionally: used and pending days are rebuilt from the leave requests, manual adjustments are folded back in from the ledger, and any monthly accrual the balance is missing is posted. A monthly accrual already recorded is taken as it stands, and the opening balance carried forward from the previous year is not recomputed.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
         "operationId": "LeaveBalanceController_recalculateBalances",
         "parameters": [
           {
@@ -115782,7 +115798,7 @@
     },
     "/api/v1/leave-balances/web": {
       "get": {
-        "description": "Returns every leave policy balance held by the employee for the given year, defaulting to the current year when none is given.",
+        "description": "Returns every leave policy balance held by the employee for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceControllerWeb_getEmployeeBalances",
         "parameters": [
           {
@@ -116019,7 +116035,7 @@
     },
     "/api/v1/leave-balances/web/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result, defaulting to the current year when none is given. Unlike a read, which recomputes only when a month has turned since the balance was last touched, this recomputes unconditionally: used and pending days are rebuilt from the leave requests, manual adjustments are folded back in from the ledger, and any monthly accrual the balance is missing is posted. A monthly accrual already recorded is taken as it stands, and the opening balance carried forward from the previous year is not recomputed.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
         "operationId": "LeaveBalanceControllerWeb_recalculateBalances",
         "parameters": [
           {
@@ -116144,7 +116160,7 @@
     },
     "/api/v1/leave-balances/web/specific": {
       "get": {
-        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, defaulting to the current year when none is given.",
+        "description": "Returns, or calculates on demand, the employee's balance under the given leave policy for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted.",
         "operationId": "LeaveBalanceControllerWeb_getSpecificBalance",
         "parameters": [
           {

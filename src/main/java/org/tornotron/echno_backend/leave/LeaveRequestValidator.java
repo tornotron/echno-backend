@@ -274,7 +274,10 @@ public class LeaveRequestValidator {
                     "Leave policy '" + policy.getLeaveTypeName() + "' does not allow half-day leave");
         }
 
-        int year = dto.getStartDate().getYear();
+        int year = LeaveYear.endingYear(policy, dto.getStartDate());
+        if (dto.getEndDate() != null && year != LeaveYear.endingYear(policy, dto.getEndDate())) {
+            throw new InvalidRequestException("Split the request at the leave year boundary");
+        }
         var balanceDto = balanceService.getOrCalculateBalance(
                 employee.getId(), policy.getId(), year);
 
