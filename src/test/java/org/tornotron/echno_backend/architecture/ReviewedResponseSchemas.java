@@ -322,7 +322,7 @@ final class ReviewedResponseSchemas {
      * {@code v4.0/039}) is still in the table but no longer mapped: single approval retired it.
      *
      * <ul>
-     *   <li>{@code LeavePolicyDto} is nullable on 15 of its 27 properties, which is the schema's
+     *   <li>{@code LeavePolicyDto} is nullable on 15 of its 28 properties, which is the schema's
      *       shape rather than an omission. A policy carries one column for each rule an
      *       organization may choose not to set, and most organizations set few of them. The
      *       three enum rules added by #838 ({@code accrualMethod},
@@ -335,7 +335,7 @@ final class ReviewedResponseSchemas {
      *       column of their own.
      *   <li>{@code LeaveBalanceSummaryDto} has nothing in its nullable half. It is assembled
      *       field by field in {@code LeaveBalanceService.getBalanceSummary}, the totals are
-     *       {@code LeaveDays.round} over a stream sum, and the controller defaults {@code year}
+     *       {@code LeaveDays.round} over a stream sum, and the service defaults {@code year}
      *       to the current year when the request omits it.
      *   <li>Three names are null because the mapper ignores them and no service fills them in:
      *       {@code delegatedFromName} and {@code createdByName} are structurally always null, and
@@ -643,7 +643,7 @@ final class ReviewedResponseSchemas {
                                 "displayOrder", "isPaid", "maxDaysPerRequest", "minDaysPerRequest",
                                 "minServiceMonths", "requiresAttachment", "supportingDocumentNote"),
                         Set.of("accrualMethod", "annualQuota", "approverRole", "createdAt", "id",
-                                "isActive", "leaveTypeCode", "leaveTypeName",
+                                "isActive", "leaveTypeCode", "leaveTypeName", "leaveYearStartMonth",
                                 "organizationId", "organizationName",
                                 "updatedAt", "weekendHolidayTreatment")),
                 new ReviewedSchema(

@@ -61,8 +61,11 @@ public class LeavePolicyDefaultsSeeder {
 
     /** The five default policies, fresh instances each call so a save cannot alias a template. */
     static List<LeavePolicy> defaults() {
+        LeavePolicy casual = policy("CL", "Casual Leave", "Short-notice leave for personal matters.", 12.0, 0);
+        casual.setLeaveYearStartMonth(12);
+        casual.setCarryForwardLimit(0.0);
         return List.of(
-                policy("CL", "Casual Leave", "Short-notice leave for personal matters.", 12.0, 0),
+                casual,
                 policy("SL", "Sick Leave", "Leave for illness or medical care.", 12.0, 1),
                 policy("EL", "Earned Leave", "Planned leave earned with service.", 15.0, 2),
                 entitlement("ML", "Maternity Leave", "Leave for childbirth and recovery.", 182.0, "FEMALE",

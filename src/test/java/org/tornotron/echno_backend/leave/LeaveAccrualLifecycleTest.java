@@ -325,6 +325,53 @@ class LeaveAccrualLifecycleTest {
 
     // --- fixture -----------------------------------------------------------------------------
 
+    @Test
+    void casualLeaveResetsOnDecemberFirstAndPostsDecemberInItsCalendarMonth() {
+        LeavePolicy casual = policy(1.0, 12.0);
+        casual.setLeaveYearStartMonth(12);
+        casual.setCarryForwardLimit(0.0);
+        World world = new World(casual, LocalDate.of(2026, 11, 30));
+        assertThat(world.read(2026).getAvailableBalance()).isEqualTo(12.0);
+        assertThat(world.read(2027).getAvailableBalance()).isZero();
+        world.today(LocalDate.of(2026, 12, 1));
+        assertThat(world.read(2027).getAvailableBalance()).isEqualTo(1.0);
+        world.today(LocalDate.of(2027, 1, 1));
+        assertThat(world.read(2027).getAvailableBalance()).isEqualTo(2.0);
+        assertThat(world.read(2027).getLastCalculationMonth()).isEqualTo(2);
+        assertThat(world.ledger).filteredOn(row -> row.getReferenceYear() == 2026
+                && row.getReferenceMonth() == 12).hasSize(1);
+    }
+
+    @Test
+    void unpaidQuotaRenewsOncePerCycleWithoutCarryingThePreviousAllocation() {
+        LeavePolicy unpaid = policy(null, 30.0);
+        unpaid.setLeaveYearStartMonth(12);
+        unpaid.setIsPaid(false);
+        unpaid.setCarryForwardLimit(0.0);
+        unpaid.setAccrualMethod(org.tornotron.echno_backend.leave.enums.AccrualMethod.IN_FULL_ON_QUALIFYING);
+        World world = new World(unpaid, LocalDate.of(2026, 11, 30));
+        assertThat(world.read(2026).getAvailableBalance()).isEqualTo(30.0);
+        assertThat(world.read(2027).getAvailableBalance()).isZero();
+        world.today(LocalDate.of(2026, 12, 1));
+        assertThat(world.read(2027).getAvailableBalance()).isEqualTo(30.0);
+        world.today(LocalDate.of(2027, 1, 1));
+        assertThat(world.forceRecalculation(2027).getAvailableBalance()).isEqualTo(30.0);
+        assertThat(world.ledger).hasSize(2);
+    }
+
+    @Test
+    void earnedLeaveRemainsOneUncappedBalanceAtRollover() {
+        LeavePolicy earned = policy(1.0, 12.0);
+        earned.setLeaveYearStartMonth(12);
+        World world = new World(earned, LocalDate.of(2026, 11, 30));
+        assertThat(world.read(2026).getAvailableBalance()).isEqualTo(12.0);
+        world.today(LocalDate.of(2026, 12, 1));
+        assertThat(world.read(2027).getAvailableBalance()).isEqualTo(13.0);
+        assertThat(world.read(2027).getCarryForwardExpiryDate()).isNull();
+        world.today(LocalDate.of(2027, 12, 1));
+        assertThat(world.read(2028).getAvailableBalance()).isEqualTo(25.0);
+    }
+
     private static LeavePolicy policy(Double ratePerMonth, Double annualQuota) {
         Organization organization = new Organization();
         organization.setId(ORG);
@@ -430,7 +477,7 @@ class LeaveAccrualLifecycleTest {
 
             when(requestRepository.sumApprovedDaysByEmployeePolicyYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
                     .thenAnswer(call -> approved.stream()
-                            .filter(a -> a.start().getYear() == call.<Integer>getArgument(2))
+                            .filter(a -> LeaveYear.endingYear(policy, a.start()) == call.<Integer>getArgument(2))
                             .mapToDouble(Approved::days).sum());
             when(requestRepository.sumPendingDaysByEmployeePolicyYear(anyLong(), anyLong(), anyInt()))
                     .thenAnswer(call -> pending);
