@@ -48,8 +48,10 @@ WITH cycles AS (
     GROUP BY l.id, l.quota, l.posted, l.m, l.first_day, l.rate, w.weekdays
 ), totals AS (
     SELECT id, round(least(quota, sum(coalesce(posted, expected))), 2) AS repair_off,
-           round(least(quota, sum(CASE WHEN repair THEN posted + round(expected, 2) - round(posted, 2)
-                                       ELSE coalesce(posted, expected) END)), 2) AS repair_on
+           round(least(quota, sum(CASE
+                 WHEN repair AND round(expected, 2) = 0 AND round(posted, 2) <> 0 THEN 0
+                 WHEN repair THEN posted + round(expected, 2) - round(posted, 2)
+                 ELSE coalesce(posted, expected) END)), 2) AS repair_on
     FROM credits GROUP BY id, quota
 )
 SELECT id AS balance_id, repair_off, repair_on, repair_on - repair_off AS delta_days,

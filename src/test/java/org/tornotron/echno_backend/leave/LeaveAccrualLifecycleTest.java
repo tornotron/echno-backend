@@ -323,6 +323,68 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.accrualRows(2026, 1)).extracting(LeaveTransaction::getDays).containsExactly(0.125);
     }
 
+    @Test
+    void crossingMidnightDuringARebuildLeavesThePreviewEligibleForRollover() {
+        World world = new World(policy(1.0, null), LocalDate.of(2026, 12, 31));
+        world.read(2026);
+        LeaveBalance preview = world.read(2027);
+        preview.setOpeningBalance(2.0);
+        world.clock.advanceAfterRead = LocalDate.of(2027, 1, 1);
+        assertThat(world.forceRecalculation(2027).getLastCalculationMonth()).isZero();
+        assertThat(world.read(2027).getOpeningBalance()).isEqualTo(12.0);
+        assertThat(world.accrualRows(2026, 12)).hasSize(1);
+    }
+
+    @Test
+    void quotaDerivedRateDoesNotRoundDownAtHalfACent() {
+        World world = new World(policy(null, 0.42), LocalDate.of(2026, 6, 2), true);
+        world.employee.setJoiningDate(LocalDateTime.of(2026, 5, 1, 9, 0));
+        world.presentDaysUpTo(LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), 3);
+        LeaveBalance row = world.existingRow(2026, 0, 0, 0);
+        world.ledgerRow(row, TransactionType.ACCRUAL, 0.01, 2026, 5, LocalDateTime.of(2026, 5, 2, 9, 0));
+        world.ledgerRow(row, TransactionType.ACCRUAL, 0.20, 2026, 6, LocalDateTime.of(2026, 6, 1, 9, 0));
+        assertThat(world.forceRecalculation(2026).getAccrued()).isEqualTo(0.21);
+        assertThat(world.accrualRows(2026, 5)).hasSize(1);
+    }
+
+    @Test
+    void repairingAHalfCentToZeroClearsTheRawPostingOnce() {
+        World world = new World(policy(0.0, 0.0), LocalDate.of(2026, 2, 2), true);
+        LeaveBalance row = world.existingRow(2026, 0, 0.01, 0);
+        world.ledgerRow(row, TransactionType.ACCRUAL, 0.005, 2026, 1, LocalDateTime.of(2026, 1, 3, 9, 0));
+        for (int pass = 0; pass < 3; pass++) {
+            assertThat(world.forceRecalculation(2026).getAccrued()).isZero();
+            assertThat(world.accrualRows(2026, 1)).extracting(LeaveTransaction::getDays)
+                    .containsExactly(0.005, -0.005);
+        }
+    }
+
+    @Test
+    void successiveCorrectionsAdvanceThePostedBalance() {
+        World world = new World(policy(1.0, null), LocalDate.of(2026, 3, 1), true);
+        LeaveBalance row = world.existingRow(2026, 17, 4, 0);
+        for (int month = 1; month <= 2; month++) {
+            world.ledgerRow(row, TransactionType.ACCRUAL, 2, 2026, month, LocalDateTime.of(2026, month, 1, 9, 0));
+        }
+        world.forceRecalculation(2026);
+        assertThat(world.ledger.subList(2, 4)).extracting(LeaveTransaction::getBalanceBefore)
+                .containsExactly(21.0, 20.0);
+        assertThat(world.ledger.subList(2, 4)).extracting(LeaveTransaction::getBalanceAfter)
+                .containsExactly(20.0, 19.0);
+    }
+
+    @Test
+    void closingTheLastMonthExcludesItsEstimateFromHistory() {
+        World world = new World(policy(15.0, null), LocalDate.of(2027, 1, 1));
+        world.employee.setJoiningDate(LocalDateTime.of(2026, 11, 1, 9, 0));
+        LeaveBalance prior = world.existingRow(2026, 0, 28, 0);
+        world.ledgerRow(prior, TransactionType.ACCRUAL, 23, 2026, 11, LocalDateTime.of(2026, 12, 1, 9, 0));
+        world.read(2027);
+        LeaveTransaction close = world.accrualRows(2026, 12).getFirst();
+        assertThat(close.getBalanceBefore()).isEqualTo(23.0);
+        assertThat(close.getBalanceAfter()).isEqualTo(38.0);
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     @Test
@@ -386,6 +448,7 @@ class LeaveAccrualLifecycleTest {
     /** A clock a test can move between reads. */
     private static final class MovableClock extends Clock {
         private Instant instant;
+        private LocalDate advanceAfterRead;
 
         MovableClock(LocalDate today) {
             set(today);
@@ -397,7 +460,14 @@ class LeaveAccrualLifecycleTest {
 
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
         @Override public Clock withZone(ZoneId zone) { return this; }
-        @Override public Instant instant() { return instant; }
+        @Override public Instant instant() {
+            Instant result = instant;
+            if (advanceAfterRead != null) {
+                set(advanceAfterRead);
+                advanceAfterRead = null;
+            }
+            return result;
+        }
     }
 
     private record Approved(LocalDate start, double days) {}
