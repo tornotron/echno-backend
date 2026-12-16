@@ -1,13 +1,11 @@
 package org.tornotron.echno_backend.modules.assistant.llm;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * The one door to a language model. The pipeline asks it for text and reads the answer as JSON
  * itself, so a different endpoint, or the fake the tests use, changes nothing around it.
- *
- * <p>Embeddings are not here yet: nothing in the ask path embeds a question until documents are
- * ingested, and the method arrives with that work.
  */
 public interface AssistantLlmClient {
 
@@ -30,5 +28,27 @@ public interface AssistantLlmClient {
      */
     default LlmResponse chat(String system, String user, Duration timeout) {
         return chat(system, user);
+    }
+
+    /**
+     * Embeds a list of texts into vector representations.
+     *
+     * @param texts the texts to embed
+     * @return a list of float arrays corresponding to the input texts
+     * @throws LlmUnavailableException when the embeddings endpoint could not be reached or failed
+     */
+    default List<float[]> embed(List<String> texts) {
+        return List.of();
+    }
+
+    /**
+     * Embeds a single text string into a vector representation.
+     */
+    default float[] embed(String text) {
+        if (text == null || text.isBlank()) {
+            return new float[0];
+        }
+        List<float[]> res = embed(List.of(text));
+        return res.isEmpty() ? new float[0] : res.get(0);
     }
 }
