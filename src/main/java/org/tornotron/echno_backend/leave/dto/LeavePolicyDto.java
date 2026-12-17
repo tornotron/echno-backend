@@ -34,6 +34,12 @@ public class LeavePolicyDto {
     @Schema(description = "Total days granted per year under this policy.", example = "12.0")
     private Double annualQuota;
 
+    @Schema(description = "First month of the leave year, fixed at creation. Defaults to January. "
+            + "Balances use the ending year, so December 2026 through November 2027 is 2027.", example = "12")
+    @jakarta.validation.constraints.Min(1)
+    @jakarta.validation.constraints.Max(12)
+    private Integer leaveYearStartMonth;
+
     @Schema(nullable = true, description = "Days accrued per completed month. Null for policies that grant "
             + "the full quota upfront instead of accruing monthly.", example = "1.0")
     private Double accrualRatePerMonth;

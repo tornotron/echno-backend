@@ -14,7 +14,7 @@ public class LeaveBalanceSummaryDto {
     @Schema(description = "Name of the employee this summary belongs to.", example = "Ravi Kumar")
     private String employeeName;
 
-    @Schema(description = "Calendar year this summary applies to.", example = "2026")
+    @Schema(description = "Requested ending year, or the calendar year of a current summary. Each balance has its own ending year.", example = "2026")
     private Integer year;
 
     @Schema(description = "Per-policy balances making up this summary.")

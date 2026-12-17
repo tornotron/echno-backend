@@ -1,5 +1,8 @@
 package org.tornotron.echno_backend.leave;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,7 +75,8 @@ class LeaveBalanceRecalculationTest {
     @BeforeEach
     void setUp() {
         service = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
-                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService);
+                employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService,
+                    new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
         controller = new LeaveBalanceController(service);
         webController = new LeaveBalanceControllerWeb(service);
 
@@ -92,7 +96,8 @@ class LeaveBalanceRecalculationTest {
         policy.setOrganization(organization);
         policy.setAnnualQuota(12.0);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.of(2026, 6, 15);
+        when(leaveAccrualService.calculationTime()).thenReturn(today.atStartOfDay());
         freshBalance = new LeaveBalance();
         freshBalance.setEmployee(employee);
         freshBalance.setOrganization(organization);
@@ -104,7 +109,7 @@ class LeaveBalanceRecalculationTest {
         freshBalance.setPending(0.0);
         freshBalance.setCarryForwardFromPrevious(0.0);
         // Already recomputed this month, which is exactly what makes the read path skip it.
-        freshBalance.setLastCalculatedAt(LocalDateTime.now());
+        freshBalance.setLastCalculatedAt(today.atStartOfDay());
         freshBalance.setLastCalculationMonth(today.getMonthValue());
 
         when(employeeRepository.findByIdAndOrganizationId(EMPLOYEE, ORG))
@@ -113,7 +118,7 @@ class LeaveBalanceRecalculationTest {
                 .thenReturn(Optional.of(policy));
         when(policyRepository.findApplicablePolicies(eq(ORG), anyString(), anyInt()))
                 .thenReturn(List.of(policy));
-        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
                 .thenReturn(Optional.of(freshBalance));
         when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto());
     }
@@ -126,23 +131,25 @@ class LeaveBalanceRecalculationTest {
     @Test
     void theReadPathLeavesAFreshBalanceAlone() {
         // Not the defect, the baseline. The read is allowed to skip; the endpoint below is not.
+        when(leaveAccrualService.needsRecalculation(freshBalance, freshBalance.getLastCalculatedAt().toLocalDate())).thenReturn(false);
         controller.getEmployeeBalances(EMPLOYEE, null);
+        verify(leaveAccrualService).needsRecalculation(freshBalance, freshBalance.getLastCalculatedAt().toLocalDate());
 
-        verify(leaveAccrualService, never()).recalculate(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 
     @Test
     void recalculateRebuildsABalanceTheReadPathWouldHaveSkipped() {
         controller.recalculateBalances(EMPLOYEE, null);
 
-        verify(leaveAccrualService).recalculate(freshBalance);
+        verify(leaveAccrualService).recalculate(eq(freshBalance), any(LocalDateTime.class));
     }
 
     @Test
     void theWebTwinRebuildsItToo() {
         webController.recalculateBalances(EMPLOYEE, null);
 
-        verify(leaveAccrualService).recalculate(freshBalance);
+        verify(leaveAccrualService).recalculate(eq(freshBalance), any(LocalDateTime.class));
     }
 
     @Test
@@ -150,8 +157,9 @@ class LeaveBalanceRecalculationTest {
         // The employee joined in 2024. 2019 has no row and must not gain one.
         controller.recalculateBalances(EMPLOYEE, 2019);
 
+        verify(balanceRepository, never()).insertIfAbsent(any(), any(), any(), any());
         verify(balanceRepository, never()).save(any());
-        verify(leaveAccrualService, never()).recalculate(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 
     @Test
@@ -159,5 +167,8 @@ class LeaveBalanceRecalculationTest {
         List<LeaveBalanceDto> balances = controller.recalculateBalances(EMPLOYEE, 2019).getBody();
 
         assertThat(balances).hasSize(1);
+        verify(balanceRepository, never()).insertIfAbsent(any(), any(), any(), any());
+        verify(balanceRepository, never()).save(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 }
