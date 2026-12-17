@@ -49,7 +49,9 @@ WITH cycles AS (
 ), totals AS (
     SELECT id, round(least(quota, sum(coalesce(posted, expected))), 2) AS repair_off,
            round(least(quota, sum(CASE
-                 WHEN repair AND round(expected, 2) = 0 AND round(posted, 2) <> 0 THEN 0
+                 WHEN repair AND round(expected, 2) <> round(posted, 2)
+                    AND (round(expected, 2) = 0 OR round(posted + round(expected, 2) - round(posted, 2), 2)
+                         <> round(expected, 2)) THEN round(expected, 2)
                  WHEN repair THEN posted + round(expected, 2) - round(posted, 2)
                  ELSE coalesce(posted, expected) END)), 2) AS repair_on
     FROM credits GROUP BY id, quota
