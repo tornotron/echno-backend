@@ -34,8 +34,8 @@ import java.util.OptionalDouble;
  *
  * <h2>Scope of a reconciliation</h2>
  * <ul>
- *   <li>Only the current year and later years are reconciled. A closed year is never rewritten by
- *       a read: restating one is a deliberate year-end action, not a side effect.</li>
+ *   <li>Current and future cycles reconcile on read. Historical openings settle only when first
+ *       initialized or when a preview reaches its first real calculation.</li>
  *   <li>After the accrual service closes the preceding cycle, reconciliation only reads it. Its available figure
  *       is rebuilt in memory from its stored accrual, its request rows and its manual adjustment
  *       debits, with its own carry expiry computed the same way, one level deep: the carry
@@ -170,6 +170,14 @@ public class LeaveCarryService {
         if (!appliesTo(balance.getLeavePolicy(), balance.getYear(), asOf)) {
             return;
         }
+        settleOpening(balance, asOf);
+    }
+
+    /** Also used for an uninitialized historical row before its first real calculation. */
+    void settleOpening(LeaveBalance balance, LocalDate asOf) {
+        if (!enabled) {
+            return;
+        }
         LeavePolicy policy = balance.getLeavePolicy();
         int year = balance.getYear();
 
@@ -206,30 +214,35 @@ public class LeaveCarryService {
         balanceRepository.save(balance);
     }
 
-    /**
-     * The days a request starting on {@code start} may book, given the balance read for its year.
-     *
-     * <p>Leave that starts on or after the expiry date cannot draw on carried credit that will
-     * have expired by then, so while the expiry is still ahead the unused part of the carry is
-     * taken off the bookable figure. "Unused" counts approved and pending requests that start
-     * before the expiry date (rule 3: a spanning request counts in full), leaving out the request
-     * being edited. Once the expiry date has passed {@link #reconcile} has already posted it and
-     * the opening balance carries the effect, so the stored figure stands.
-     */
+    /** Use the opening actually reflected in the snapshot, even across midnight. */
     public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
                                LocalDate start, Long excludeRequestId) {
-        double bookable = nz(balance.getBookable());
-        if (!enabled || balance.getYear() == null) {
+        return capacity(nz(balance.getBookable()), employeeId, policyId, balance.getYear(),
+                balance.getCarryForwardExpiryDate(), nz(balance.getCarryForwardFromPrevious()),
+                nz(balance.getOpeningBalance()), start, excludeRequestId);
+    }
+
+    double approvalCapacity(LeaveBalance balance, LeaveRequest request, double heldDays) {
+        return capacity(LeaveDays.round(balance.getBookableBalance() + heldDays),
+                request.getEmployee().getId(), request.getLeavePolicy().getId(), balance.getYear(),
+                balance.getCarryForwardExpiryDate(), nz(balance.getCarryForwardFromPrevious()),
+                nz(balance.getOpeningBalance()), request.getStartDate(), request.getId());
+    }
+
+    private double capacity(double bookable, Long employeeId, Long policyId, Integer year,
+                            LocalDate expiry, double carried, double opening, LocalDate start, Long excludeId) {
+        if (!enabled || year == null || expiry == null || !enforced(expiry)) {
             return bookable;
         }
-        LocalDate expiry = balance.getCarryForwardExpiryDate();
-        if (expiry == null || !enforced(expiry) || start.isBefore(expiry) || !today().isBefore(expiry)) {
-            return bookable;
+        // Undo only expiry already reflected in this balance. Pending days are already
+        // deducted from bookable. A pre-expiry approval restores the credit it consumes.
+        double gross = LeaveDays.round(bookable + Math.max(0, carried - opening));
+        if (start.isBefore(expiry)) {
+            return gross;
         }
         double committed = LeaveDays.round(nz(requestRepository.sumDaysStartingBefore(
-                employeeId, policyId, balance.getYear(), expiry, COMMITTED, excludeRequestId)));
-        double unused = Math.max(0.0, LeaveDays.round(nz(balance.getCarryForwardFromPrevious()) - committed));
-        return LeaveDays.round(bookable - unused);
+                employeeId, policyId, year, expiry, COMMITTED, excludeId)));
+        return LeaveDays.round(gross - Math.max(0, LeaveDays.round(carried - committed)));
     }
 
     /**

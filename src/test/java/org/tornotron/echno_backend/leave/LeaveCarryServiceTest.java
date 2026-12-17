@@ -102,6 +102,7 @@ class LeaveCarryServiceTest {
         dto.setYear(YEAR);
         dto.setBookable(bookable);
         dto.setCarryForwardFromPrevious(carried);
+        dto.setOpeningBalance(carried);
         dto.setCarryForwardExpiryDate(expiry);
         return dto;
     }
@@ -199,7 +200,9 @@ class LeaveCarryServiceTest {
     void onceTheExpiryHasPassedTheStoredFigureAlreadyCarriesIt() {
         LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 4, 1);
 
-        double bookable = service.bookableFrom(read(10.0, 5.0, EXPIRY), 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
+        LeaveBalanceDto snapshot = read(10.0, 5.0, EXPIRY);
+        snapshot.setOpeningBalance(0.0);
+        double bookable = service.bookableFrom(snapshot, 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
 
         assertThat(bookable).isEqualTo(10.0);
     }
@@ -208,7 +211,9 @@ class LeaveCarryServiceTest {
     void aGrandfatheredExpiryDoesNotLimitBookings() {
         LeaveCarryService service = service(true, LocalDate.of(YEAR, 6, 1), 2, 10);
 
-        double bookable = service.bookableFrom(read(10.0, 5.0, EXPIRY), 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
+        LeaveBalanceDto snapshot = read(10.0, 5.0, EXPIRY);
+        snapshot.setOpeningBalance(0.0);
+        double bookable = service.bookableFrom(snapshot, 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
 
         assertThat(bookable).isEqualTo(10.0);
     }
@@ -217,7 +222,9 @@ class LeaveCarryServiceTest {
     void switchedOffABookingSeesTheStoredFigure() {
         LeaveCarryService service = service(false, null, 2, 10);
 
-        double bookable = service.bookableFrom(read(10.0, 5.0, EXPIRY), 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
+        LeaveBalanceDto snapshot = read(10.0, 5.0, EXPIRY);
+        snapshot.setOpeningBalance(0.0);
+        double bookable = service.bookableFrom(snapshot, 7L, 3L, LocalDate.of(YEAR, 5, 4), null);
 
         assertThat(bookable).isEqualTo(10.0);
     }
@@ -292,5 +299,23 @@ class LeaveCarryServiceTest {
         service(true, EXPIRY, 6, 10).reconcile(balance);
         assertThat(balance.getOpeningBalance()).isEqualTo(7.5);
         verify(balanceRepository, never()).save(earlier);
+    }
+
+    @Test
+    void afterMidnightTheSnapshotStillIncludesUnexpiredOpeningCredit() {
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 4, 1);
+        LeaveBalanceDto snapshot = read(9, 5, EXPIRY);
+        assertThat(service.bookableFrom(snapshot, 7L, 3L, EXPIRY, null)).isEqualTo(4);
+    }
+
+    @Test
+    void backdatedBookingCanUseExpiredCreditWithoutCountingItTwice() {
+        LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 4, 2);
+        LeaveBalanceDto snapshot = read(4, 5, EXPIRY);
+        snapshot.setOpeningBalance(0.0);
+        assertThat(service.bookableFrom(snapshot, 7L, 3L, EXPIRY.minusDays(5), null)).isEqualTo(9);
+        assertThat(service.bookableFrom(snapshot, 7L, 3L, EXPIRY, null)).isEqualTo(4);
+        snapshot.setOpeningBalance(2.0);
+        assertThat(service.bookableFrom(snapshot, 7L, 3L, EXPIRY.minusDays(5), null)).isEqualTo(7);
     }
 }

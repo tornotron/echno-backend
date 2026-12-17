@@ -96,7 +96,7 @@ class LeaveBalanceRecalculationTest {
         policy.setOrganization(organization);
         policy.setAnnualQuota(12.0);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.of(2026, 6, 15);
         when(leaveAccrualService.calculationTime()).thenReturn(today.atStartOfDay());
         freshBalance = new LeaveBalance();
         freshBalance.setEmployee(employee);
@@ -109,7 +109,7 @@ class LeaveBalanceRecalculationTest {
         freshBalance.setPending(0.0);
         freshBalance.setCarryForwardFromPrevious(0.0);
         // Already recomputed this month, which is exactly what makes the read path skip it.
-        freshBalance.setLastCalculatedAt(LocalDateTime.now());
+        freshBalance.setLastCalculatedAt(today.atStartOfDay());
         freshBalance.setLastCalculationMonth(today.getMonthValue());
 
         when(employeeRepository.findByIdAndOrganizationId(EMPLOYEE, ORG))
@@ -157,6 +157,7 @@ class LeaveBalanceRecalculationTest {
         // The employee joined in 2024. 2019 has no row and must not gain one.
         controller.recalculateBalances(EMPLOYEE, 2019);
 
+        verify(balanceRepository, never()).insertIfAbsent(any(), any(), any(), any());
         verify(balanceRepository, never()).save(any());
         verify(leaveAccrualService, never()).recalculate(any(), any());
     }
@@ -166,5 +167,8 @@ class LeaveBalanceRecalculationTest {
         List<LeaveBalanceDto> balances = controller.recalculateBalances(EMPLOYEE, 2019).getBody();
 
         assertThat(balances).hasSize(1);
+        verify(balanceRepository, never()).insertIfAbsent(any(), any(), any(), any());
+        verify(balanceRepository, never()).save(any());
+        verify(leaveAccrualService, never()).recalculate(any(), any());
     }
 }

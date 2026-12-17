@@ -70,7 +70,7 @@ class LeaveApprovalServiceTest {
                 notificationService,
                 leaveRequestMapper,
                 leaveRequestValidator,
-                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class));
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class), LeaveCarryService.disabled());
     }
 
     private Organization organization() {

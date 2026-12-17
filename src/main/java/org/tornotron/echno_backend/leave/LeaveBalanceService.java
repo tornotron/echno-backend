@@ -396,8 +396,21 @@ public class LeaveBalanceService {
                     employee.getId(), policy.getId(), year).orElseThrow();
         });
         LocalDateTime last = balance.getLastCalculatedAt();
+        // An earlier attempt may have waited for a newer calculation to release the lock.
+        if (last != null && last.isAfter(startedAt)) {
+            return balance;
+        }
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
-        if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, startedAt.toLocalDate()))) {
+        int current = LeaveYear.endingYear(policy, startedAt.toLocalDate());
+        if (leaveCarryService.isEnabled() && year <= current && (preview || reconcile)) {
+            closeUnfinishedPredecessors(balance, startedAt);
+            if (preview && !reconcile) {
+                // A historical read can create the new nearest predecessor across a gap.
+                // Give it its opening before marking its first calculation complete.
+                leaveCarryService.settleOpening(balance, startedAt.toLocalDate());
+                leaveAccrualService.recalculate(balance, startedAt);
+            }
+        } else if (existing.isEmpty() || (preview && year == current)) {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
                     .ifPresent(previous -> {
                         leaveAccrualService.closePreviousYear(previous, startedAt);
@@ -411,6 +424,43 @@ public class LeaveBalanceService {
             leaveCarryService.reconcile(balance, startedAt.toLocalDate());
         }
         return balance;
+    }
+
+    /** Lock newest first. Settle only unfinished cycles, oldest first, without creating gaps. */
+    private void closeUnfinishedPredecessors(LeaveBalance balance, LocalDateTime startedAt) {
+        LeavePolicy policy = balance.getLeavePolicy();
+        Long employeeId = balance.getEmployee().getId();
+        int year = balance.getYear();
+        var unfinished = new java.util.ArrayDeque<LeaveBalance>();
+        while (true) {
+            var previous = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                    employeeId, policy.getId(), year - 1);
+            if (previous.isEmpty() && policy.getCarryForwardLimit() == null
+                    && policy.getCarryForwardExpiryMonths() == null) {
+                previous = balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                        employeeId, policy.getId(), year).flatMap(row ->
+                        balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                                employeeId, policy.getId(), row.getYear()));
+            }
+            if (previous.isEmpty()) {
+                break;
+            }
+            LeaveBalance row = previous.get();
+            year = row.getYear();
+            LocalDateTime last = row.getLastCalculatedAt();
+            if (last != null && !last.toLocalDate().isBefore(LeaveYear.of(policy, year).start())) {
+                if (last.toLocalDate().isBefore(LeaveYear.of(policy, year + 1).start())
+                        && policy.getAccrualMethod() != org.tornotron.echno_backend.leave.enums.AccrualMethod.IN_FULL_ON_QUALIFYING) {
+                    leaveAccrualService.recalculate(row, startedAt);
+                }
+                break;
+            }
+            unfinished.push(row);
+        }
+        for (LeaveBalance row : unfinished) {
+            leaveCarryService.settleOpening(row, startedAt.toLocalDate());
+            leaveAccrualService.recalculate(row, startedAt);
+        }
     }
 
     public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,

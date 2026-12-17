@@ -98,7 +98,7 @@ public class LeaveBalanceController {
             description = "Rebuilds every policy balance held by the employee for the given year and "
                     + "returns the result. Omit the ending year for each policy’s current cycle. "
                     + "A rebuild refreshes usage, pending days and adjustments. Monthly estimates "
-                    + "are posted only after month close. Repair of posted accruals is opt-in."
+                    + "are posted only after month close. Repair of posted monthly credits is opt-in. Full grants reconcile on recalculation."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Balances recalculated"),

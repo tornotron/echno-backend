@@ -6,7 +6,7 @@ cycles AS (
     SELECT b.*, coalesce(b.carry_forward_from_previous, 0)::decimal AS gross,
            make_date(b.year::int - CASE WHEN p.leave_year_start_month > 1 THEN 1 ELSE 0 END,
                      p.leave_year_start_month::int, 1) AS starts,
-           p.carry_forward_expiry_months AS months, p.carry_forward_limit AS cap, e.joining_date
+           p.accrual_method, p.carry_forward_expiry_months AS months, p.carry_forward_limit AS cap, e.joining_date
     FROM leave_balance b JOIN leave_policy p ON p.id = b.leave_policy_id
     JOIN employee e ON e.id = b.employee_id
 ), balances AS (
@@ -33,7 +33,11 @@ cycles AS (
     FROM balances b JOIN usage_totals u ON u.id = b.id CROSS JOIN config c
     LEFT JOIN ledger l ON l.leave_balance_id = b.id
 ), projected AS (
-    SELECT b.*, CASE WHEN b.cap <= 0 THEN 0 WHEN prev.id IS NULL OR b.joining_date IS NULL
+    SELECT b.*, prev.id AS predecessor_id,
+           prev.id IS NOT NULL AND (prev.last_calculated_at IS NULL OR prev.last_calculated_at < prev.starts
+              OR (prev.accrual_method = 'MONTHLY' AND prev.last_calculated_at < prev.starts + interval '1 year'))
+              AS requires_close,
+           CASE WHEN b.cap <= 0 THEN 0 WHEN prev.id IS NULL OR b.joining_date IS NULL
                           OR b.joining_date >= b.starts THEN b.gross
         ELSE round(least(b.cap::decimal, greatest(0, prev.gross + prev.accrued::decimal
           - prev.used_days - prev.debits
@@ -45,12 +49,13 @@ cycles AS (
            AND b.joining_date < prev.starts + interval '1 year'))
     WHERE b.starts + interval '1 year' > current_date
 ), result AS (
-    SELECT id, opening_balance::decimal AS old_opening, gross, expiry_sum, new_carry,
+    SELECT id, predecessor_id, requires_close, opening_balance::decimal AS old_opening, gross, expiry_sum, new_carry,
            CASE WHEN due THEN least(new_carry, consumed) ELSE new_carry END AS new_opening
     FROM projected
 )
-SELECT id AS balance_id, old_opening, new_opening, new_opening - old_opening AS delta_days,
+-- Flagged deltas are provisional. Close these predecessors on the staging copy and rerun.
+SELECT id AS balance_id, predecessor_id, requires_close, old_opening, new_opening, new_opening - old_opening AS delta_days,
        new_carry - gross AS carry_delta, new_opening - new_carry - expiry_sum AS expiry_delta,
        old_opening - gross - expiry_sum AS existing_drift, count(*) OVER () AS affected_balances
-FROM result WHERE new_opening <> old_opening OR new_carry <> gross OR old_opening <> gross + expiry_sum
+FROM result WHERE requires_close OR new_opening <> old_opening OR new_carry <> gross OR old_opening <> gross + expiry_sum
 ORDER BY delta_days, id;

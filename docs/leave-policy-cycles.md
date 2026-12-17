@@ -5,10 +5,11 @@ The calculation uses settings, never the spelling of a leave code.
 
 | Policy | Accrual method | Carry limit | Carry expiry months | Start month |
 | --- | --- | --- | --- | --- |
-| Earned | Company rate or annual quota | null (unlimited) | null | Company choice |
+| Earned | MONTHLY | null (unlimited) | null | Company choice |
 | Casual | MONTHLY | 0 | null | 12 |
 | Unpaid | IN_FULL_ON_QUALIFYING, isPaid=false | 0 | null | 12 |
 
+Every policy requires annualQuota. For monthly accrual, set accrualRatePerMonth or use the annual quota divided by twelve.
 Set the unpaid annual quota explicitly. Thirty days is an example, not a default entitlement.
 The earned quota caps each cycle’s new accrual only. The employee spends one available balance.
 Encashment eligibility is a separate decision and does not limit carry.
@@ -22,3 +23,14 @@ Existing policies retain January and their configured limits. Newly seeded casua
 December and zero carry. Do not change the start month of an active policy in place. Before
 moving existing policies, review opening credits, pending requests, approvals and adjustments
 with the company and plan a separate audited migration. Do not enable bulk repair on that basis.
+
+## Deployment and recovery
+
+Deploy cycle-aware readers and writers together before creating a non-January policy.
+Pause policy creation and leave writes during recovery. Check for affected policies with
+`SELECT id FROM leave_policy WHERE leave_year_start_month <> 1`. If any exist, keep
+cycle-aware writers in service and roll forward. Disabling repair or reconciliation does
+not change the year keys. The migration rollback refuses to drop the month while such
+policies exist. Never deploy a calendar-only binary over those rows. Returning to calendar
+years requires a separate reviewed conversion of requests, balances and linked transactions,
+including a comparison of each employee's approved, held and available days against a backup.

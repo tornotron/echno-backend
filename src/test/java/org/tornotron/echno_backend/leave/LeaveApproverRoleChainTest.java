@@ -62,7 +62,7 @@ class LeaveApproverRoleChainTest {
     void setUp() {
         service = new LeaveApprovalService(approvalRepository, requestRepository, balanceRepository,
                 transactionRepository, employeeRepository, currentEmployeeService, leaveAccess,
-                calendarService, notificationService, leaveRequestMapper, leaveRequestValidator, roleHolders);
+                calendarService, notificationService, leaveRequestMapper, leaveRequestValidator, roleHolders, LeaveCarryService.disabled());
         org = new Organization();
         org.setId(1L);
         manager = employee(10L);

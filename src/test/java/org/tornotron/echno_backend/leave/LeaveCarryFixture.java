@@ -32,10 +32,8 @@ import static org.mockito.Mockito.mock;
  * Only the two DTO mappers are mocks: the tests read the figures back from the database, never
  * from the DTO.
  *
- * <p>The year under test is the real current year, because the accrual service (left as it is by
- * this change) reads the system clock to decide whether a balance needs recalculating. Balances
- * the tests create already carry this month's calculation stamp, so the accrual service leaves
- * them alone and the figures asserted are the carry service's alone.
+ * <p>Both services use the same fixed clock. The prior balance is settled at the
+ * start of this cycle, before the reads under test.
  */
 final class LeaveCarryFixture {
 
@@ -222,7 +220,7 @@ final class LeaveCarryFixture {
         balance.setPending(0.0);
         // Stamped as calculated through December: the accrual service's read check skips the row,
         // whatever month the suite runs in.
-        balance.setLastCalculatedAt(LocalDateTime.now());
+        balance.setLastCalculatedAt(LocalDateTime.of(YEAR, 1, 1, 0, 0));
         balance.setLastCalculationMonth(12);
         balance.setCreatedAt(LocalDateTime.now());
         return balance;
