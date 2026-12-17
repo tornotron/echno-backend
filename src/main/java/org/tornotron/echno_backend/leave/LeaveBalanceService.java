@@ -392,6 +392,10 @@ public class LeaveBalanceService {
                     employee.getId(), policy.getId(), year).orElseThrow();
         });
         LocalDateTime last = balance.getLastCalculatedAt();
+        // An earlier attempt may have waited for a newer calculation to release the lock.
+        if (last != null && last.isAfter(startedAt)) {
+            return balance;
+        }
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
         if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, startedAt.toLocalDate()))) {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
