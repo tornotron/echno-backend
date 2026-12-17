@@ -55,6 +55,9 @@ public class LeavePolicy implements TenantScopedEntity {
     @Column(name = "description", length = 500)
     private String description;
 
+    @Column(name = "leave_year_start_month", nullable = false, updatable = false)
+    private int leaveYearStartMonth = 1;
+
     @Column(name = "annual_quota", nullable = false)
     private Double annualQuota;
 

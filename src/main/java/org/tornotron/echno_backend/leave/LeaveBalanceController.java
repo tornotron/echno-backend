@@ -13,7 +13,6 @@ import org.tornotron.echno_backend.leave.dto.LeaveBalanceDto;
 import org.tornotron.echno_backend.leave.dto.LeaveBalanceSummaryDto;
 import org.tornotron.echno_backend.leave.dto.LeaveTransactionDto;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -42,7 +41,7 @@ public class LeaveBalanceController {
     @Operation(
             summary = "List an employee's leave balances",
             description = "Returns every leave policy balance held by the employee for the given year, "
-                    + "defaulting to the current year when none is given."
+                    + "using the leave cycle ending in that year or each policy’s current cycle if omitted."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Balances returned"),
@@ -52,8 +51,7 @@ public class LeaveBalanceController {
     public ResponseEntity<List<LeaveBalanceDto>> getEmployeeBalances(
             @PathVariable Long employeeId,
             @RequestParam(required = false) Integer year) {
-        int targetYear = year != null ? year : LocalDate.now().getYear();
-        return ResponseEntity.ok(balanceService.getAllBalancesForEmployee(employeeId, targetYear));
+        return ResponseEntity.ok(balanceService.getAllBalancesForEmployee(employeeId, year));
     }
 
     @GetMapping("/employee/{employeeId}/policy/{policyId}")
@@ -61,7 +59,7 @@ public class LeaveBalanceController {
     @Operation(
             summary = "Get an employee's balance for one policy",
             description = "Returns, or calculates on demand, the employee's balance under the given leave "
-                    + "policy for the given year, defaulting to the current year when none is given."
+                    + "policy for the given year, using the leave cycle ending in that year or each policy’s current cycle if omitted."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Balance returned"),
@@ -72,8 +70,7 @@ public class LeaveBalanceController {
             @PathVariable Long employeeId,
             @PathVariable Long policyId,
             @RequestParam(required = false) Integer year) {
-        int targetYear = year != null ? year : LocalDate.now().getYear();
-        return ResponseEntity.ok(balanceService.getOrCalculateBalance(employeeId, policyId, targetYear));
+        return ResponseEntity.ok(balanceService.getOrCalculateBalance(employeeId, policyId, year));
     }
 
     @GetMapping("/employee/{employeeId}/summary")
@@ -91,8 +88,7 @@ public class LeaveBalanceController {
     public ResponseEntity<LeaveBalanceSummaryDto> getBalanceSummary(
             @PathVariable Long employeeId,
             @RequestParam(required = false) Integer year) {
-        int targetYear = year != null ? year : LocalDate.now().getYear();
-        return ResponseEntity.ok(balanceService.getBalanceSummary(employeeId, targetYear));
+        return ResponseEntity.ok(balanceService.getBalanceSummary(employeeId, year));
     }
 
     @PostMapping("/employee/{employeeId}/recalculate")
@@ -100,13 +96,9 @@ public class LeaveBalanceController {
     @Operation(
             summary = "Recalculate an employee's leave balances",
             description = "Rebuilds every policy balance held by the employee for the given year and "
-                    + "returns the result, defaulting to the current year when none is given. Unlike a "
-                    + "read, which recomputes only when a month has turned since the balance was last "
-                    + "touched, this recomputes unconditionally: used and pending days are rebuilt from the "
-                    + "leave requests, manual adjustments are folded back in from the ledger, and any "
-                    + "monthly accrual the balance is missing is posted. A monthly accrual already recorded "
-                    + "is taken as it stands, and the opening balance carried forward from the previous "
-                    + "year is not recomputed."
+                    + "returns the result. Omit the ending year for each policy’s current cycle. "
+                    + "A rebuild refreshes usage, pending days and adjustments. Monthly estimates "
+                    + "are posted only after month close. Repair of posted monthly credits is opt-in. Full grants reconcile on recalculation."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Balances recalculated"),
@@ -116,8 +108,7 @@ public class LeaveBalanceController {
     public ResponseEntity<List<LeaveBalanceDto>> recalculateBalances(
             @PathVariable Long employeeId,
             @RequestParam(required = false) Integer year) {
-        int targetYear = year != null ? year : LocalDate.now().getYear();
-        return ResponseEntity.ok(balanceService.recalculateBalances(employeeId, targetYear));
+        return ResponseEntity.ok(balanceService.recalculateBalances(employeeId, year));
     }
 
     @PostMapping("/adjust")

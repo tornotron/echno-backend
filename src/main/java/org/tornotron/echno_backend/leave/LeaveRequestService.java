@@ -670,7 +670,7 @@ public class LeaveRequestService {
     }
 
     private void updatePendingBalance(LeaveRequest request, boolean add) {
-        int year = request.getStartDate().getYear();
+        int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
 
         balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                         request.getEmployee().getId(),
@@ -687,7 +687,7 @@ public class LeaveRequestService {
     }
 
     private void restoreUsedBalance(LeaveRequest request) {
-        int year = request.getStartDate().getYear();
+        int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
 
         balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
                         request.getEmployee().getId(),
