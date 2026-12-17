@@ -115435,7 +115435,7 @@
     },
     "/api/v1/leave-balances/employee/{employeeId}/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted monthly credits is opt-in. Full grants reconcile on recalculation.",
         "operationId": "LeaveBalanceController_recalculateBalances",
         "parameters": [
           {
@@ -116035,7 +116035,7 @@
     },
     "/api/v1/leave-balances/web/recalculate": {
       "post": {
-        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted accruals is opt-in.",
+        "description": "Rebuilds every policy balance held by the employee for the given year and returns the result. Omit the ending year for each policy’s current cycle. A rebuild refreshes usage, pending days and adjustments. Monthly estimates are posted only after month close. Repair of posted monthly credits is opt-in. Full grants reconcile on recalculation.",
         "operationId": "LeaveBalanceControllerWeb_recalculateBalances",
         "parameters": [
           {

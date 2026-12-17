@@ -385,6 +385,48 @@ class LeaveAccrualLifecycleTest {
         assertThat(close.getBalanceAfter()).isEqualTo(38.0);
     }
 
+    @Test
+    void quotaCapsHistoryWithoutDiscardingRawCredits() {
+        World world = new World(policy(8.0, 12.0), LocalDate.of(2026, 4, 2));
+        assertThat(world.read(2026).getAccrued()).isEqualTo(12.0);
+        assertThat(world.ledger).extracting(LeaveTransaction::getDays).containsExactly(8.0, 8.0, 8.0);
+        assertThat(world.ledger).extracting(LeaveTransaction::getBalanceBefore).containsExactly(0.0, 8.0, 12.0);
+        assertThat(world.ledger).extracting(LeaveTransaction::getBalanceAfter).containsExactly(8.0, 12.0, 12.0);
+    }
+
+    @Test
+    void anOlderRebuildCannotReplaceANewerStampOrAccrual() {
+        World world = new World(policy(1.0, null), LocalDate.of(2027, 1, 1));
+        LeaveBalance current = world.read(2027);
+        LocalDateTime stamp = current.getLastCalculatedAt();
+        world.today(LocalDate.of(2026, 12, 31));
+        assertThat(world.forceRecalculation(2027).getAccrued()).isEqualTo(1.0);
+        assertThat(current.getLastCalculatedAt()).isEqualTo(stamp);
+    }
+
+    @Test
+    void negativeHalfCentRepairsToPositiveTargetInOnePass() {
+        World world = new World(policy(0.5, 12.0), LocalDate.of(2026, 2, 2), true);
+        LeaveBalance row = world.existingRow(2026, 0, 0, 0);
+        world.ledgerRow(row, TransactionType.ACCRUAL, -1.005, 2026, 1, LocalDateTime.of(2026, 1, 2, 9, 0));
+        for (int i = 0; i < 3; i++) {
+            world.forceRecalculation(2026);
+            assertThat(world.accrualSum(2026, 1)).isEqualTo(0.5);
+            assertThat(world.accrualRows(2026, 1)).hasSize(2);
+        }
+    }
+
+    @Test
+    void decimalProrationStaysBelowTheHalfCentUntilRepairRoundsIt() {
+        World world = new World(policy(0.015384615384615384, 1.0), LocalDate.of(2027, 3, 2), true);
+        world.presentDaysUpTo(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28), 7);
+        world.attendance.getFirst().setStatus(AttendanceStatus.HALF_DAY);
+        LeaveBalance row = world.existingRow(2027, 0, 0, 0);
+        world.ledgerRow(row, TransactionType.ACCRUAL, 0.02, 2027, 2, LocalDateTime.of(2027, 2, 1, 9, 0));
+        world.forceRecalculation(2027);
+        assertThat(world.accrualSum(2027, 2)).isZero();
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     @Test

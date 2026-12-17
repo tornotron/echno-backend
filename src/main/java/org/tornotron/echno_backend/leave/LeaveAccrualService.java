@@ -111,6 +111,9 @@ public class LeaveAccrualService {
     }
 
     void recalculate(LeaveBalance balance, LocalDateTime startedAt) {
+        if (balance.getLastCalculatedAt() != null && balance.getLastCalculatedAt().isAfter(startedAt)) {
+            return;
+        }
         Employee employee = balance.getEmployee();
         LeavePolicy policy = balance.getLeavePolicy();
         Integer year = balance.getYear();
@@ -147,7 +150,8 @@ public class LeaveAccrualService {
         Double posted = transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.ACCRUAL);
         double existing = posted == null ? 0.0 : posted;
         double used = LeaveDays.round(LeaveDays.round(usedDays) + adjustmentDebits);
-        PostedBalance history = new PostedBalance(balance.getOpeningBalance() + existing + adjustmentCredits - used);
+        PostedBalance history = new PostedBalance(balance.getOpeningBalance(), existing,
+                adjustmentCredits, used, policy.getAnnualQuota());
         BigDecimal totalAccrued = BigDecimal.ZERO;
 
         if (policy.getAccrualMethod() == AccrualMethod.IN_FULL_ON_QUALIFYING) {
@@ -197,13 +201,13 @@ public class LeaveAccrualService {
         LocalDate monthEnd = YearMonth.of(year, month).atEndOfMonth();
         if (!hasAccrualTransaction(balance.getId(), month, year)) {
             if (!monthEnd.isBefore(today)) {
-                return BigDecimal.valueOf(calculateMonthlyAccrual(employee, policy, year, month, today));
+                return calculateMonthlyAccrual(employee, policy, year, month, today);
             }
-            double monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month, today);
-            if (monthlyAccrual > 0) {
-                createAccrualTransaction(balance, history, monthlyAccrual, year, month, null);
+            BigDecimal monthlyAccrual = calculateMonthlyAccrual(employee, policy, year, month, today);
+            if (monthlyAccrual.signum() > 0) {
+                createAccrualTransaction(balance, history, monthlyAccrual.doubleValue(), year, month, null);
             }
-            return BigDecimal.valueOf(monthlyAccrual);
+            return monthlyAccrual;
         }
         List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
                 balance.getId(), TransactionType.ACCRUAL, month, year);
@@ -212,15 +216,17 @@ public class LeaveAccrualService {
         if (!repairCurrentYear || balance.getYear() != LeaveYear.endingYear(policy, today) || !monthEnd.isBefore(today)) {
             return posted;
         }
-        double expected = calculateMonthlyAccrual(employee, policy, year, month, today);
+        BigDecimal expected = calculateMonthlyAccrual(employee, policy, year, month, today);
         // Rounding a signed half-cent delta alternates between +0.01 and -0.01.
         // Compare the two reported amounts instead. Keep the original ledger precision.
-        BigDecimal target = BigDecimal.valueOf(expected).setScale(LeaveDays.SCALE, RoundingMode.HALF_UP);
+        BigDecimal target = expected.setScale(LeaveDays.SCALE, RoundingMode.HALF_UP);
         BigDecimal difference = target.subtract(posted.setScale(LeaveDays.SCALE, RoundingMode.HALF_UP));
         if (difference.signum() != 0) {
-            // A cent debit against +0.005 would leave -0.005 and reverse on every rebuild.
-            if (target.signum() == 0) {
-                difference = posted.negate();
+            // HALF_UP ties change direction across zero. Preserve residual precision only
+            // when the resulting ledger amount actually rounds to the target.
+            if (posted.add(difference).setScale(LeaveDays.SCALE, RoundingMode.HALF_UP).compareTo(target) != 0
+                    || target.signum() == 0) {
+                difference = target.subtract(posted);
             }
             createAccrualTransaction(balance, history, difference.doubleValue(), year, month,
                     "Accrual for " + YearMonth.of(year, month)
@@ -286,7 +292,7 @@ public class LeaveAccrualService {
         return policy.getAnnualQuota() == null ? 0.0 : policy.getAnnualQuota();
     }
 
-    private double calculateMonthlyAccrual(Employee employee, LeavePolicy policy, Integer year, Integer month,
+    private BigDecimal calculateMonthlyAccrual(Employee employee, LeavePolicy policy, Integer year, Integer month,
                                            LocalDate today) {
         // Calculate the default monthly accrual
         BigDecimal defaultMonthlyAccrual;
@@ -297,7 +303,7 @@ public class LeaveAccrualService {
                     .divide(BigDecimal.valueOf(12), MathContext.DECIMAL128);
         } else {
             // No valid quota configured - return 0
-            return 0.0;
+            return BigDecimal.ZERO;
         }
 
         // For past months or if attendance tracking isn't being used, return full accrual
@@ -306,7 +312,7 @@ public class LeaveAccrualService {
 
         // If the month hasn't started yet, no accrual
         if (monthStart.isAfter(today)) {
-            return 0.0;
+            return BigDecimal.ZERO;
         }
 
         try {
@@ -315,7 +321,7 @@ public class LeaveAccrualService {
 
             // If no attendance data exists, give full accrual (attendance-based accrual is optional)
             if (records == null || records.isEmpty()) {
-                return defaultMonthlyAccrual.doubleValue();
+                return defaultMonthlyAccrual;
             }
 
             // Count days with actual attendance records (non-ABSENT status)
@@ -336,7 +342,7 @@ public class LeaveAccrualService {
 
             if (daysWithAttendanceRecords == 0) {
                 // No attendance tracking - give full accrual
-                return defaultMonthlyAccrual.doubleValue();
+                return defaultMonthlyAccrual;
             }
 
             double effectiveDays = daysPresent + (halfDays * 0.5);
@@ -344,11 +350,11 @@ public class LeaveAccrualService {
             long totalWorkingDays = calculateWorkingDaysInMonth(year, month);
 
             if (totalWorkingDays == 0) {
-                return defaultMonthlyAccrual.doubleValue();
+                return defaultMonthlyAccrual;
             }
 
             return defaultMonthlyAccrual.multiply(BigDecimal.valueOf(effectiveDays))
-                    .divide(BigDecimal.valueOf(totalWorkingDays), MathContext.DECIMAL128).doubleValue();
+                    .divide(BigDecimal.valueOf(totalWorkingDays), MathContext.DECIMAL128);
 
         } catch (RuntimeException e) {
             // A failed attendance query is not evidence that attendance was deleted.
@@ -356,7 +362,7 @@ public class LeaveAccrualService {
                 throw e;
             }
             // Preserve the existing fallback outside repair.
-            return defaultMonthlyAccrual.doubleValue();
+            return defaultMonthlyAccrual;
         }
     }
 
@@ -381,10 +387,19 @@ public class LeaveAccrualService {
     }
 
     private static final class PostedBalance {
-        private BigDecimal value;
+        private final BigDecimal base;
+        private final BigDecimal quota;
+        private BigDecimal raw;
 
-        PostedBalance(double initial) {
-            value = BigDecimal.valueOf(initial);
+        PostedBalance(double opening, double existing, double adjustments, double used, Double annualQuota) {
+            base = BigDecimal.valueOf(opening).add(BigDecimal.valueOf(adjustments)).subtract(BigDecimal.valueOf(used));
+            raw = BigDecimal.valueOf(existing);
+            quota = annualQuota == null ? null : BigDecimal.valueOf(annualQuota);
+        }
+
+        double available() {
+            return base.add(quota == null ? raw : raw.min(quota))
+                    .setScale(LeaveDays.SCALE, RoundingMode.HALF_UP).doubleValue();
         }
     }
 
@@ -397,9 +412,9 @@ public class LeaveAccrualService {
         transaction.setLeaveBalance(balance);
         transaction.setTransactionType(TransactionType.ACCRUAL);
         transaction.setDays(days);
-        transaction.setBalanceBefore(history.value.doubleValue());
-        history.value = history.value.add(BigDecimal.valueOf(days));
-        transaction.setBalanceAfter(history.value.doubleValue());
+        transaction.setBalanceBefore(history.available());
+        history.raw = history.raw.add(BigDecimal.valueOf(days));
+        transaction.setBalanceAfter(history.available());
         transaction.setTransactionDate(LocalDate.of(year, month, 1));
         transaction.setReferenceMonth(month);
         transaction.setReferenceYear(year);
