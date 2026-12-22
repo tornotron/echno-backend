@@ -1,0 +1,5 @@
+id,template_id,permission_key,scope
+7a588de5-91bd-5b5c-92f0-a36c0bab4377,ed34dfe6-5468-5f6e-b6ed-ef6eefccfce2,people-dashboard:read,ALL
+ef70eed9-ab51-570a-9b36-8d1c9ecdd326,eed8ef8b-48a6-5997-8302-df4fe971bfd1,people-dashboard:read,ALL
+f12ec7d9-66a6-5609-a53d-88c387c31dff,72096a60-e745-5225-9939-2da6cf2a93f3,people-dashboard:read,ALL
+70a1a1e4-7eff-57f3-a0ad-43059fa5b001,0f205e55-9cf3-5a43-8fda-c0d6c92e5bef,people-dashboard:read,ASSIGNED_PROJECTS

@@ -65,6 +65,7 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-client-inspections.csv",
             "db/data/access/role-template-grants-client-documents.csv",
             "db/data/access/role-template-grants-client-reports.csv",
+            "db/data/access/role-template-grants-people-dashboard.csv",
             "db/data/access/role-template-grants-default-roles.csv",
             "db/data/access/role-template-grants-payment-reversals.csv",
             "db/data/access/role-template-grants-client-remarks.csv");

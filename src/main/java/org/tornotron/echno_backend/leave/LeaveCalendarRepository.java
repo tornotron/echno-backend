@@ -4,7 +4,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.tornotron.echno_backend.people.service.LeaveDayFact;
+
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Long> {
@@ -71,4 +74,9 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
     List<Long> findEmployeeIdsOnLeave(
             @Param("orgId") Long organizationId,
             @Param("date") LocalDate date);
+
+    /** Every approved leave day on the given dates, whole or half, for the People dashboard. */
+    @Query("SELECT new org.tornotron.echno_backend.people.service.LeaveDayFact(lc.leaveDate, lc.employee.id, lc.dayType) "
+            + "FROM LeaveCalendar lc WHERE lc.organization.id = :orgId AND lc.leaveDate IN :dates")
+    List<LeaveDayFact> findLeaveDayFacts(@Param("orgId") Long orgId, @Param("dates") Collection<LocalDate> dates);
 }
