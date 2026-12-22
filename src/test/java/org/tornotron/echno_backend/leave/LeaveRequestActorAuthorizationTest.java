@@ -71,6 +71,7 @@ class LeaveRequestActorAuthorizationTest {
     @Mock private LeaveAccess leaveAccess;
     @Mock private CurrentEmployeeService currentEmployeeService;
     @Mock private TransactionRetryTemplate retryTemplate;
+    @Mock private LeaveCalendarService calendarService;
 
     @BeforeEach
     void setTenant() {
@@ -97,7 +98,8 @@ class LeaveRequestActorAuthorizationTest {
                 leaveAccess,
                 currentEmployeeService,
                 retryTemplate,
-                LeaveCarryService.disabled());
+                LeaveCarryService.disabled(),
+                calendarService);
     }
 
     private Organization organization() {

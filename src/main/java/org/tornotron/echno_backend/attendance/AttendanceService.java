@@ -322,6 +322,11 @@ public class AttendanceService {
 
         LocalDate attendanceDate = dto.eventTimestamp().toLocalDate();
 
+        // An absence the sweep wrote because nobody had clocked in yet was a guess, and turning up
+        // late answers it. It gives way to the clock-in on whichever project that is. An absence
+        // a person marked still stands, and refuses the clock-in below.
+        attendanceRepository.deleteAutoMarkedAbsences(orgId, employee.getId(), attendanceDate);
+
         if (attendanceRepository.findByEmployeeIdAndAttendanceDateAndProjectId(
                 employee.getId(), attendanceDate, project.getId()).isPresent()) {
             throw new ValidationException(
@@ -840,6 +845,10 @@ public class AttendanceService {
         Project project = projectRepository.findByIdAndOrganization_Id(projectId,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Project with ID " + projectId + " was not found in this organization"));
+
+        // The sweep's guess gives way to the person's decision, wherever the sweep put it, so the
+        // day carries one absence rather than two.
+        attendanceRepository.deleteAutoMarkedAbsences(orgId, employeeId, date);
 
         Attendance attendance = attendanceRepository
                 .findByEmployeeIdAndAttendanceDateAndProjectId(employeeId, date, projectId)

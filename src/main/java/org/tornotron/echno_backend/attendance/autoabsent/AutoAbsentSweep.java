@@ -1,0 +1,90 @@
+package org.tornotron.echno_backend.attendance.autoabsent;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.tornotron.echno_backend.attendance.AttendanceSettingsRepository;
+import org.tornotron.echno_backend.attendance.service.AttendanceDayMarker;
+import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
+import org.tornotron.echno_backend.common.multitenancy.WithoutTenant;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+/**
+ * Marks absent the employees who were expected at work and did not clock in, once their shift
+ * start plus the attendance settings' {@code autoMarkAbsentAfterHours} has passed.
+ *
+ * <p>What counts as expected, which project the row goes on, and how a late clock-in replaces
+ * the row are {@link AttendanceDayMarker}'s business; this class finds the organizations and runs
+ * one pass for each under its own tenant.
+ *
+ * <p>{@code @Scheduled} elects no leader, so on N replicas the pass runs N times. That is safe:
+ * the row is written with {@code ON CONFLICT DO NOTHING} on the employee, date and project, so
+ * the second replica's write finds the first's and does nothing.
+ *
+ * <p>The current time is worked out here in the configured zone and handed down; nothing compares
+ * a stored timestamp with the database's {@code now()}.
+ */
+@Slf4j
+@Component
+@ConditionalOnProperty(name = "echno.attendance.auto-absent.enabled", havingValue = "true")
+public class AutoAbsentSweep {
+
+    private final AttendanceSettingsRepository settingsRepository;
+    private final AttendanceDayMarker dayMarker;
+    private final TenantScopedJobRunner tenantScopedJobRunner;
+    private final AutoAbsentSweepProperties properties;
+
+    public AutoAbsentSweep(AttendanceSettingsRepository settingsRepository,
+                           AttendanceDayMarker dayMarker,
+                           TenantScopedJobRunner tenantScopedJobRunner,
+                           AutoAbsentSweepProperties properties) {
+        this.settingsRepository = settingsRepository;
+        this.dayMarker = dayMarker;
+        this.tenantScopedJobRunner = tenantScopedJobRunner;
+        this.properties = properties;
+    }
+
+    /**
+     * One pass. Nothing here throws: Spring stops rescheduling a {@code @Scheduled} method that
+     * throws, and a sweep that silently stopped is worse than one bad pass.
+     */
+    @Scheduled(cron = "${echno.attendance.auto-absent.cron:0 */30 * * * *}",
+            zone = "${echno.attendance.auto-absent.zone:Asia/Kolkata}")
+    @WithoutTenant("The auto-absent sweep belongs to no organization: it exists to find which "
+            + "organizations have attendance settings, reads their ids and nothing else at that level, "
+            + "and establishes a tenant per organization before reading an employee or a day")
+    public void sweep() {
+        try {
+            runPass(LocalDateTime.now(ZoneId.of(properties.getZone())));
+        } catch (Exception e) {
+            log.error("Auto-absent sweep pass failed: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * One pass over every organization at the given wall time.
+     *
+     * @return How many absences were written, for the log line.
+     */
+    public int runPass(LocalDateTime now) {
+        List<Long> organizations = settingsRepository.findOrganizationIdsWithActiveSettings();
+        int marked = 0;
+        int failed = 0;
+        for (Long orgId : organizations) {
+            try {
+                marked += tenantScopedJobRunner.callForTenantInTransaction(orgId, () -> dayMarker.markAbsentees(now));
+            } catch (Exception e) {
+                // One organization's pass must not cost every other organization theirs.
+                failed++;
+                log.error("Auto-absent sweep could not mark organization {}: {}", orgId, e.getMessage(), e);
+            }
+        }
+        log.info("Auto-absent sweep at {} looked at {} organization(s): {} absence(s) marked, {} failed",
+                now, organizations.size(), marked, failed);
+        return marked;
+    }
+}

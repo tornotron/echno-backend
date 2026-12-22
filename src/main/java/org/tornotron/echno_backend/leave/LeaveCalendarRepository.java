@@ -63,4 +63,12 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
     long countEmployeesOnLeaveByOrgAndDate(
             @Param("orgId") Long organizationId,
             @Param("date") LocalDate date);
+
+    /** Every employee in the organization with approved leave on the date, whole day or half. */
+    @Query("SELECT DISTINCT lc.employee.id FROM LeaveCalendar lc " +
+           "WHERE lc.organization.id = :orgId " +
+           "AND lc.leaveDate = :date")
+    List<Long> findEmployeeIdsOnLeave(
+            @Param("orgId") Long organizationId,
+            @Param("date") LocalDate date);
 }

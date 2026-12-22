@@ -1,8 +1,10 @@
 package org.tornotron.echno_backend.leave;
 
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import org.tornotron.echno_backend.attendance.service.AttendanceDayMarker;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.leave.mapper.LeaveCalendarMapper;
@@ -25,16 +27,19 @@ public class LeaveCalendarService {
     private final EmployeeRepository employeeRepository;
     private final LeaveCalendarMapper leaveCalendarMapper;
     private final CurrentEmployeeService currentEmployeeService;
+    private final AttendanceDayMarker attendanceDayMarker;
 
     public LeaveCalendarService(
             LeaveCalendarRepository calendarRepository,
             EmployeeRepository employeeRepository,
             LeaveCalendarMapper leaveCalendarMapper,
-            CurrentEmployeeService currentEmployeeService) {
+            CurrentEmployeeService currentEmployeeService,
+            @Lazy AttendanceDayMarker attendanceDayMarker) {
         this.calendarRepository = calendarRepository;
         this.employeeRepository = employeeRepository;
         this.leaveCalendarMapper = leaveCalendarMapper;
         this.currentEmployeeService = currentEmployeeService;
+        this.attendanceDayMarker = attendanceDayMarker;
     }
 
     /**
@@ -66,11 +71,26 @@ public class LeaveCalendarService {
         }
 
         calendarRepository.saveAll(entries);
+
+        // The leave's whole working days go on attendance as LEAVE, so the day reads as leave
+        // there too rather than as a day with no record.
+        attendanceDayMarker.recordLeave(request);
     }
 
     @Transactional
     public void deleteCalendarEntries(Long requestId) {
         calendarRepository.deleteByLeaveRequestId(requestId);
+    }
+
+    /**
+     * Takes a leave's days back off the calendar and off attendance, for a leave that is no longer
+     * being taken.
+     */
+    @Transactional
+    public void releaseLeaveDays(LeaveRequest request) {
+        request.getCalendarEntries().clear();
+        calendarRepository.deleteByLeaveRequestId(request.getId());
+        attendanceDayMarker.releaseLeave(request.getId());
     }
 
     /**

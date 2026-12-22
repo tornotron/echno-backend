@@ -160,6 +160,29 @@ public class Attendance implements TenantScopedEntity {
     @Column(name = "remarks")
     private String remarks;
 
+    /**
+     * Whether the auto-absent sweep wrote this row because nobody clocked in, rather than a person
+     * or a clock-in. Such a row is the system's guess: a clock-in later that day replaces it, and a
+     * correction on another project takes it over. It is cleared once anyone acts on the row.
+     */
+    @Builder.Default
+    @Column(name = "auto_marked", nullable = false)
+    private Boolean autoMarked = false;
+
+    /**
+     * Whether this is an absence the sweep wrote that nobody has acted on since: still ABSENT, and
+     * with no clock event, correction, movement or attachment attached.
+     */
+    @Transient
+    public boolean isUntouchedAutoAbsence() {
+        return Boolean.TRUE.equals(autoMarked)
+                && status == AttendanceStatus.ABSENT
+                && (clockEvents == null || clockEvents.isEmpty())
+                && (regularizations == null || regularizations.isEmpty())
+                && (movements == null || movements.isEmpty())
+                && (attachments == null || attachments.isEmpty());
+    }
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organization_id", nullable = false)
     private Organization organization;

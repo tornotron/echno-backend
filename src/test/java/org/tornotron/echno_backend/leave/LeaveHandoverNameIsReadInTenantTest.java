@@ -65,6 +65,7 @@ class LeaveHandoverNameIsReadInTenantTest {
     @Mock private LeaveAccess leaveAccess;
     @Mock private CurrentEmployeeService currentEmployeeService;
     @Mock private TransactionRetryTemplate retryTemplate;
+    @Mock private LeaveCalendarService calendarService;
 
     private LeaveRequestService service;
 
@@ -83,7 +84,8 @@ class LeaveHandoverNameIsReadInTenantTest {
                 leaveAccess,
                 currentEmployeeService,
                 retryTemplate,
-                LeaveCarryService.disabled());
+                LeaveCarryService.disabled(),
+                calendarService);
 
         LeaveRequest request = new LeaveRequest();
         request.setId(REQUEST_ID);
