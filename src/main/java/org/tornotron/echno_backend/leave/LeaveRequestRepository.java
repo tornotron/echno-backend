@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.leave;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -65,6 +66,36 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
     List<LeaveRequest> findByOrganizationId(Long organizationId);
 
     Page<LeaveRequest> findByOrganizationId(Long organizationId, Pageable pageable);
+
+    /**
+     * The organization's requests, optionally of one status, that overlap the window: the leave
+     * ends on or after {@code from} and starts on or before {@code to}. The caller always passes
+     * both dates, putting a far past or far future date in place of an open end, so no date is
+     * ever bound as null.
+     */
+    @Query("SELECT lr FROM LeaveRequest lr " +
+           "WHERE lr.organization.id = :orgId " +
+           "AND (:status IS NULL OR lr.status = :status) " +
+           "AND lr.endDate >= :from " +
+           "AND lr.startDate <= :to")
+    Page<LeaveRequest> findByOrganizationFiltered(
+            @Param("orgId") Long organizationId,
+            @Param("status") LeaveStatus status,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            Pageable pageable);
+
+    @Query("SELECT lr FROM LeaveRequest lr " +
+           "WHERE lr.organization.id = :orgId " +
+           "AND (:status IS NULL OR lr.status = :status) " +
+           "AND lr.endDate >= :from " +
+           "AND lr.startDate <= :to")
+    List<LeaveRequest> findByOrganizationFiltered(
+            @Param("orgId") Long organizationId,
+            @Param("status") LeaveStatus status,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            Sort sort);
 
     List<LeaveRequest> findByCurrentApproverId(Long approverId);
 

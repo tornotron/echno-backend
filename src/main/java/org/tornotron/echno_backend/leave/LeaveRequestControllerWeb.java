@@ -127,14 +127,21 @@ public class LeaveRequestControllerWeb {
     @PreAuthorize("@access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
             summary = "List the current tenant's leave requests",
-            description = "Returns every leave request raised within the caller's current tenant."
+            description = "Returns every leave request raised within the caller's current tenant, "
+                    + "optionally narrowed to one status and to the requests that overlap a date "
+                    + "window. 'from' keeps requests ending on or after it; 'to' keeps requests "
+                    + "starting on or before it."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Requests returned"),
+            @ApiResponse(responseCode = "400", description = "Unknown status, or 'from' is after 'to'"),
             @ApiResponse(responseCode = "403", description = "Caller may not read leave")
     })
-    public ResponseEntity<List<LeaveRequestDto>> getOrganizationRequests() {
-        return ResponseEntity.ok(requestService.getRequestsByOrganization());
+    public ResponseEntity<List<LeaveRequestDto>> getOrganizationRequests(
+            @RequestParam(required = false) LeaveStatus status,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to) {
+        return ResponseEntity.ok(requestService.getRequestsByOrganization(status, from, to));
     }
 
     @GetMapping("/approver")

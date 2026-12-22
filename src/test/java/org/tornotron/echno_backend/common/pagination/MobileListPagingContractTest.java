@@ -151,7 +151,7 @@ class MobileListPagingContractTest {
 
     @Test
     void theLastPageSaysItIsTheLast() throws Exception {
-        when(leaveRequestService.getRequestsByOrganization(2, 2))
+        when(leaveRequestService.getRequestsByOrganization(2, 2, null, null, null))
                 .thenReturn(new PageImpl<>(List.of(LeaveRequestDto.builder().build()), PageRequest.of(2, 2), 5));
 
         mockMvc.perform(get("/api/v1/leave-requests/organization-id/100")

@@ -151,13 +151,20 @@ public interface EmployeeRepository extends JpaRepository<Employee,Long> {
                  OR LOWER(e.phoneNumber) LIKE :search
                  OR LOWER(e.employeeId) LIKE :search) AND
               (:status IS NULL OR e.status = :status) AND
-              (:department IS NULL OR e.department = :department)
+              (:department IS NULL OR e.department = :department) AND
+              (:managerId IS NULL OR e.manager.id = :managerId)
             """)
     Page<Employee> search(
             @Param("search") String search,
             @Param("status") EmployeeStatus status,
             @Param("department") String department,
+            @Param("managerId") Long managerId,
             Pageable pageable);
+
+    /** {@link #search(String, EmployeeStatus, String, Long, Pageable)} with no manager filter. */
+    default Page<Employee> search(String search, EmployeeStatus status, String department, Pageable pageable) {
+        return search(search, status, department, null, pageable);
+    }
 
     /**
      * Paginated employee search for the picker feed, which any tenant member may

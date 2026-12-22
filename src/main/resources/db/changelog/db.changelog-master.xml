@@ -555,4 +555,6 @@
     <include file="db/changelog/v4.0/160-document-number-format.xml"/>
     <!-- v4.0 - Remarks a client or owner leaves on a task, inspection or bill, and the setting that lets one hold its item -->
     <include file="db/changelog/v4.0/166-client-remark.xml"/>
+    <!-- v4.0 - People dashboard reads: attendance by organization and date, employees by organization and status -->
+    <include file="db/changelog/v4.0/155-people-dashboard-indexes.xml"/>
 </databaseChangeLog>

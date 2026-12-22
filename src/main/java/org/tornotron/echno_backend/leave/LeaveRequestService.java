@@ -288,8 +288,44 @@ public class LeaveRequestService {
      */
     @Transactional(readOnly = true)
     public Page<LeaveRequestDto> getRequestsByOrganization(int pageNo, int pageSize) {
-        return requestRepository.findByOrganizationId(TenantContext.getCurrentOrgId(), newestFirst(pageNo, pageSize))
+        return getRequestsByOrganization(pageNo, pageSize, null, null, null);
+    }
+
+    /**
+     * One page of the current organization's leave requests, newest first, narrowed by any filter
+     * given.
+     *
+     * @param status Only requests in this status, or null for any.
+     * @param from Only requests that end on or after this date, or null for no lower bound.
+     * @param to Only requests that start on or before this date, or null for no upper bound.
+     * @throws InvalidRequestException if {@code from} is after {@code to}.
+     */
+    @Transactional(readOnly = true)
+    public Page<LeaveRequestDto> getRequestsByOrganization(int pageNo, int pageSize, LeaveStatus status,
+                                                           LocalDate from, LocalDate to) {
+        requireOrderedWindow(from, to);
+        return requestRepository.findByOrganizationFiltered(TenantContext.getCurrentOrgId(), status,
+                        windowStart(from), windowEnd(to), newestFirst(pageNo, pageSize))
                 .map(leaveRequestMapper::toDto);
+    }
+
+    /** A date before any leave, standing in for an open lower bound. */
+    private static final LocalDate EARLIEST = LocalDate.of(1900, 1, 1);
+    /** A date after any leave, standing in for an open upper bound. */
+    private static final LocalDate LATEST = LocalDate.of(9999, 12, 31);
+
+    private static LocalDate windowStart(LocalDate from) {
+        return from != null ? from : EARLIEST;
+    }
+
+    private static LocalDate windowEnd(LocalDate to) {
+        return to != null ? to : LATEST;
+    }
+
+    private static void requireOrderedWindow(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new InvalidRequestException("'from' (" + from + ") must not be after 'to' (" + to + ")");
+        }
     }
 
     /**
@@ -328,6 +364,25 @@ public class LeaveRequestService {
     @Transactional(readOnly = true)
     public List<LeaveRequestDto> getRequestsByOrganization() {
         return requestRepository.findByOrganizationId(TenantContext.getCurrentOrgId())
+                .stream()
+                .map(leaveRequestMapper::toDto)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Every leave request in the current organization, newest first, narrowed by any filter given.
+     * See {@link #getRequestsByOrganization(int, int, LeaveStatus, LocalDate, LocalDate)} for the
+     * filters.
+     */
+    @Transactional(readOnly = true)
+    public List<LeaveRequestDto> getRequestsByOrganization(LeaveStatus status, LocalDate from, LocalDate to) {
+        if (status == null && from == null && to == null) {
+            return getRequestsByOrganization();
+        }
+        requireOrderedWindow(from, to);
+        return requestRepository.findByOrganizationFiltered(TenantContext.getCurrentOrgId(), status,
+                        windowStart(from), windowEnd(to),
+                        Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")))
                 .stream()
                 .map(leaveRequestMapper::toDto)
                 .collect(Collectors.toList());
