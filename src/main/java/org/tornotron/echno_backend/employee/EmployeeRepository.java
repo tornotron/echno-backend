@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.organization.Organization;
+import org.tornotron.echno_backend.people.service.HeadcountMember;
 import org.tornotron.echno_backend.user.User;
 
 import java.util.Collection;
@@ -128,6 +129,25 @@ public interface EmployeeRepository extends JpaRepository<Employee,Long> {
                                       @Param("ids") Collection<Long> ids);
 
     /** An employee id and the name to print for it. */
+    /**
+     * The organization's employees in the given statuses, for the People dashboard's headcount.
+     */
+    @Query("SELECT new org.tornotron.echno_backend.people.service.HeadcountMember(e.id, e.status, e.joiningDate) "
+            + "FROM Employee e WHERE e.organization.id = :orgId AND e.status IN :statuses")
+    List<HeadcountMember> findHeadcountMembers(@Param("orgId") Long orgId,
+                                               @Param("statuses") Collection<EmployeeStatus> statuses);
+
+    /**
+     * The employees in the given statuses assigned to any of the given projects, each once, for the
+     * People dashboard of a caller whose reach is limited to those projects.
+     */
+    @Query("SELECT DISTINCT new org.tornotron.echno_backend.people.service.HeadcountMember(e.id, e.status, e.joiningDate) "
+            + "FROM Project p JOIN p.employees e "
+            + "WHERE p.organization.id = :orgId AND p.id IN :projectIds AND e.status IN :statuses")
+    List<HeadcountMember> findHeadcountMembersOnProjects(@Param("orgId") Long orgId,
+                                                         @Param("projectIds") Collection<Long> projectIds,
+                                                         @Param("statuses") Collection<EmployeeStatus> statuses);
+
     interface EmployeeName {
         Long getId();
 

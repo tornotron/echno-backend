@@ -10,9 +10,11 @@ import org.springframework.data.repository.query.Param;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
 import org.tornotron.echno_backend.attendance.service.ProjectAssignment;
+import org.tornotron.echno_backend.people.service.ClockInFact;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.project.enums.ProjectCreationStatus;
 
+import org.tornotron.echno_backend.attendance.enums.ClockEventType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -175,4 +177,20 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>,
                                 @Param("shiftTimingId") Long shiftTimingId,
                                 @Param("remarks") String remarks,
                                 @Param("now") LocalDateTime now);
+
+    /**
+     * Every morning clock-in on the given dates, one fact per clock-in, for the People dashboard.
+     * Each fact says whether the same attendance row has an evening clock-out, which is how the
+     * dashboard tells who is still on site.
+     */
+    @Query("SELECT new org.tornotron.echno_backend.people.service.ClockInFact(a.attendanceDate, a.employeeId, "
+            + "a.projectId, c.isWithinGeofence, "
+            + "CASE WHEN EXISTS (SELECT o.id FROM ClockEvent o WHERE o.attendance = a AND o.eventType = :clockOut) "
+            + "THEN true ELSE false END) "
+            + "FROM Attendance a JOIN a.clockEvents c "
+            + "WHERE a.organization.id = :orgId AND a.attendanceDate IN :dates AND c.eventType = :clockIn")
+    List<ClockInFact> findClockInFacts(@Param("orgId") Long orgId,
+                                       @Param("dates") Collection<LocalDate> dates,
+                                       @Param("clockIn") ClockEventType clockIn,
+                                       @Param("clockOut") ClockEventType clockOut);
 }

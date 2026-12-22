@@ -134,6 +134,11 @@ public final class AccessCatalog {
             // is a named action rather than edit, which would have to come with create.
             new Area("leave-policies", "Leave Policies", "People", List.of("maintain")),
             area("leave-regularisation", "Attendance Regularisation", "People"),
+            // The People dashboard's figures: headcount, on site and attendance. The system admin, HR
+            // admin and management director read them across the organization, while the project
+            // manager reads on site and attendance for their own projects, so the area is told apart by
+            // project (PeopleDashboardAccess). Only read means anything here.
+            area("people-dashboard", "People Dashboard", "People"),
             // Every member reads, files, renames and removes an attachment, while the organization's PDF
             // report is the system admin's, the HR admin's and the project manager's, so it is a named read.
             new Area("documents", "Documents", "Docs", List.of("read-reports")),

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The People dashboard (people-dashboard:read). The system admin, HR admin and management
+        director read every figure across the organization. The project manager reads the on-site and
+        attendance figures for the projects they are on (ASSIGNED_PROJECTS); the area registers as
+        told apart by project (PeopleDashboardAccess), so a plain guard on it counts only the
+        organization-wide grant, and the dashboard narrows itself to the projects a limited grant
+        reaches. Everybody else may still call the endpoint and sees their own pending approvals.
+
+        A file of its own because 008 loads role-template-grants.csv with no runOnChange. The
+        reconciler carries the templates to every role made from them on the next boot.
+    -->
+
+    <changeSet id="access-040-people-dashboard" author="hrishikesh">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM access_role_template_grant
+                WHERE permission_key = 'people-dashboard:read'
+            </sqlCheck>
+        </preConditions>
+        <loadData tableName="access_role_template_grant" file="db/data/access/role-template-grants-people-dashboard.csv" separator=",">
+            <column name="id" type="UUID"/>
+            <column name="template_id" type="UUID"/>
+            <column name="permission_key" type="STRING"/>
+            <column name="scope" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+</databaseChangeLog>
