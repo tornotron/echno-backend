@@ -121,6 +121,16 @@ public record LeaveRequestDto(
         LocalDateTime updatedAt,
 
         @Schema(description = "Approval actions recorded against this request, in the order they occurred.")
-        List<LeaveApprovalDto> approvals
+        List<LeaveApprovalDto> approvals,
+
+        @Schema(description = "Whether this leave's policy asks for a supporting document over these dates, so it "
+                + "cannot be submitted until one is attached to the draft. True when the policy requires an "
+                + "attachment and either sets no day threshold or the leave runs longer than the threshold in "
+                + "calendar days.", example = "true")
+        boolean attachmentRequired,
+
+        @Schema(nullable = true, description = "How many supporting documents are attached. Returned by the single "
+                + "request read; null on list reads, which do not count them.", example = "1")
+        Integer attachmentCount
 ) {
 }

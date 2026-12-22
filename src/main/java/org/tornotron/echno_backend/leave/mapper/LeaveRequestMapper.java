@@ -27,6 +27,9 @@ public interface LeaveRequestMapper {
     @Mapping(source = "currentApprover.id", target = "currentApproverId")
     @Mapping(source = "currentApprover.employeeName", target = "currentApproverName")
     @Mapping(target = "handoverToName", ignore = true)
+    @Mapping(target = "attachmentRequired",
+            expression = "java(org.tornotron.echno_backend.leave.LeaveRequestDocuments.isRequired(request))")
+    @Mapping(target = "attachmentCount", ignore = true)
     LeaveRequestDto toDto(LeaveRequest request);
 
     @Mapping(source = "leaveRequest.id", target = "leaveRequestId")

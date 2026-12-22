@@ -63,6 +63,21 @@ public class AttachmentService {
     /** The folder a task's files go in, which is how a task owner is told apart. */
     private static final String TASK_FOLDER = "task";
 
+    /** The entity type a leave request's supporting documents are filed under. */
+    public static final String LEAVE_REQUEST_ENTITY_TYPE = "LEAVE_REQUEST";
+
+    /**
+     * Entity types whose files only their own module's endpoints may touch.
+     *
+     * <p>The generic attachment endpoints check the caller's {@code documents} permission and
+     * nothing about the record, and every employee holds that permission, so any employee could
+     * list, add to or delete any record's files by naming its type and id. That is acceptable for
+     * a project photo and not for a medical certificate on somebody's leave request. A type listed
+     * here is refused by the generic endpoints and served by its module, which checks who is
+     * asking against the record itself.
+     */
+    public static final Set<String> MODULE_ONLY_ENTITY_TYPES = Set.of(LEAVE_REQUEST_ENTITY_TYPE);
+
     private final AttachmentRepository attachmentRepository;
     private final FileStorageService fileStorageService;
     private final ProjectRepository projectRepository;
@@ -335,6 +350,39 @@ public class AttachmentService {
                 .stream()
                 .map(attachmentMapper::toDto)
                 .toList();
+    }
+
+    /**
+     * Refuses an entity type the generic attachment endpoints may not touch.
+     *
+     * @param entityType The type named in the request path
+     * @throws InvalidRequestException if the type's files are only reachable through its module
+     */
+    public void requireOpenToGenericApi(String entityType) {
+        if (isModuleOnly(entityType)) {
+            throw new InvalidRequestException("Attachments of type " + entityType
+                    + " are managed through their own module's endpoints, not the generic attachment API");
+        }
+    }
+
+    /**
+     * Refuses an attachment, by id, that the generic attachment endpoints may not touch. Answers
+     * as though it did not exist, so the generic API does not confirm which ids are leave files.
+     *
+     * @param attachmentId The attachment named in the request path
+     * @throws ResourceNotFoundException if the attachment is filed under a module-only type
+     */
+    @Transactional(readOnly = true)
+    public void requireReachableFromGenericApi(Long attachmentId) {
+        attachmentRepository.findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
+                .filter(attachment -> isModuleOnly(attachment.getEntityType()))
+                .ifPresent(attachment -> {
+                    throw new ResourceNotFoundException("Attachment with ID " + attachmentId + " was not found");
+                });
+    }
+
+    private static boolean isModuleOnly(String entityType) {
+        return entityType != null && MODULE_ONLY_ENTITY_TYPES.stream().anyMatch(entityType::equalsIgnoreCase);
     }
 
     /**
