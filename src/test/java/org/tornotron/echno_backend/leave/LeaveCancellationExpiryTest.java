@@ -66,6 +66,7 @@ class LeaveCancellationExpiryTest {
     @Mock private CurrentEmployeeService currentEmployeeService;
     @Mock private TransactionRetryTemplate retryTemplate;
     @Mock private LeaveCalendarService calendarService;
+    @Mock private LeaveRequestDocumentService documentService;
 
     private LeaveRequest request;
     private LeaveBalance balance;
@@ -131,7 +132,7 @@ class LeaveCancellationExpiryTest {
         return new LeaveRequestService(requestRepository, documentNumberAllocator, policyRepository,
                 balanceRepository, employeeRepository, approvalService, leaveRequestValidator,
                 leaveRequestMapper, leaveAccess, currentEmployeeService, retryTemplate, carry,
-                calendarService);
+                calendarService, documentService);
     }
 
     private LeaveCarryService enabled() {

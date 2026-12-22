@@ -65,12 +65,13 @@ public class AttachmentControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Attachments created"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No attachments part was sent"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No attachments part was sent, or the entity type is managed by its own module (LEAVE_REQUEST)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to attachments")
     })
     public ResponseEntity<List<AttachmentDto>> creatAttachment(@RequestParam(value = "attachments",required = true)List<MultipartFile> attachments,
                                                          @PathVariable String entityType,
                                                          @PathVariable Long entityId)  {
+        attachmentService.requireOpenToGenericApi(entityType);
         return ResponseEntity.status(HttpStatus.CREATED).body(attachmentService.uploadAttachments(attachments, entityType, entityId,
                         AttachmentOwner.of(entityType, entityId).folder())
                 .stream()
@@ -105,13 +106,14 @@ public class AttachmentControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Presigned upload URLs returned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A field failed validation"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to attachments")
     })
     public ResponseEntity<List<PresignedUpload>> presignUploads(
             @RequestBody List<UploadRequest> uploads,
             @PathVariable String entityType,
             @PathVariable Long entityId) {
+        attachmentService.requireOpenToGenericApi(entityType);
         return ResponseEntity.ok(attachmentService.presignUploads(
                 uploads, entityType, entityId,
                 AttachmentOwner.of(entityType, entityId).folder()));
@@ -127,13 +129,14 @@ public class AttachmentControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Attachments registered"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A referenced object is missing from storage, or a field failed validation"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A referenced object is missing from storage, a field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to attachments")
     })
     public ResponseEntity<List<AttachmentDto>> registerUploads(
             @RequestBody List<RegisterUploadRequest> uploads,
             @PathVariable String entityType,
             @PathVariable Long entityId) {
+        attachmentService.requireOpenToGenericApi(entityType);
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 attachmentService.registerUploads(
                         uploads, entityType, entityId,
@@ -164,10 +167,12 @@ public class AttachmentControllerWeb {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Attachments returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The entity type is managed by its own module (LEAVE_REQUEST)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read attachments")
     })
     public ResponseEntity<List<AttachmentDto>> readAttachments(@PathVariable String entityType,
                                                                @PathVariable Long entityId) {
+        attachmentService.requireOpenToGenericApi(entityType);
         return ResponseEntity.status(HttpStatus.OK).body(clientDocuments.readable(entityType, entityId));
     }
 
@@ -189,6 +194,7 @@ public class AttachmentControllerWeb {
     public ResponseEntity<AttachmentDto> updateDocumentMetadata(
             @PathVariable Long attachmentId,
             @Valid @RequestBody AttachmentDocumentMetadataDto metadata) {
+        attachmentService.requireReachableFromGenericApi(attachmentId);
         return ResponseEntity.ok(attachmentService.updateDocumentMetadata(attachmentId, metadata));
     }
 
@@ -209,6 +215,7 @@ public class AttachmentControllerWeb {
     public ResponseEntity<AttachmentDto> updateSharing(
             @PathVariable Long attachmentId,
             @Valid @RequestBody AttachmentSharingDto sharing) {
+        attachmentService.requireReachableFromGenericApi(attachmentId);
         return ResponseEntity.ok(attachmentService.setSharedWithClient(attachmentId, sharing.sharedWithClient()));
     }
 
@@ -224,6 +231,7 @@ public class AttachmentControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No attachment with the given id")
     })
     public ResponseEntity<ApiResponse> deleteAttachment(@PathVariable Long attachmentId) {
+        attachmentService.requireReachableFromGenericApi(attachmentId);
         attachmentService.deleteAttachment(attachmentId);
         return ResponseEntity.status(HttpStatus.OK).body(new ApiResponse("Deleted Attachment"));
     }

@@ -62,6 +62,7 @@ public class LeaveRequestService {
     private final TransactionRetryTemplate retryTemplate;
     private final LeaveCarryService carryService;
     private final LeaveCalendarService calendarService;
+    private final LeaveRequestDocumentService documentService;
 
     public LeaveRequestService(
             LeaveRequestRepository requestRepository,
@@ -76,7 +77,8 @@ public class LeaveRequestService {
             CurrentEmployeeService currentEmployeeService,
             TransactionRetryTemplate retryTemplate,
             LeaveCarryService carryService,
-            @Lazy LeaveCalendarService calendarService) {
+            @Lazy LeaveCalendarService calendarService,
+            LeaveRequestDocumentService documentService) {
         this.requestRepository = requestRepository;
         this.documentNumberAllocator = documentNumberAllocator;
         this.policyRepository = policyRepository;
@@ -90,6 +92,7 @@ public class LeaveRequestService {
         this.retryTemplate = retryTemplate;
         this.carryService = carryService;
         this.calendarService = calendarService;
+        this.documentService = documentService;
     }
 
     /**
@@ -156,6 +159,7 @@ public class LeaveRequestService {
                         "Leave policy with ID " + dto.leavePolicyId() + " was not found in this organization"));
 
         leaveRequestValidator.validate(employee, policy, dto, null);
+        documentService.requireNoDocumentsToSubmitImmediately(policy, dto);
 
         LeaveCharge charge = leaveRequestValidator.charge(
                 policy,
@@ -223,7 +227,9 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Leave request with ID " + requestId + " was not found in this organization"));
         approvalService.requireMayReadRequest(request);
-        LeaveRequestDto dto = leaveRequestMapper.toDto(request);
+        LeaveRequestDto dto = leaveRequestMapper.toDto(request).toBuilder()
+                .attachmentCount(documentService.count(request))
+                .build();
         // Scoped, like every other employee lookup in this service. handoverToId is a plain
         // scalar that no write path checks against the tenant, so it can name an employee of
         // another organization; findById asks for that row by primary key, which is the one
@@ -568,6 +574,7 @@ public class LeaveRequestService {
                 request.getLeavePolicy(),
                 createDtoFromRequest(request),
                 request.getId());
+        documentService.requireDocumentsToSubmit(request);
 
         // A draft may be older than the policy's current treatment, so the charge is settled at
         // the moment the request is submitted and the balance hold is taken.

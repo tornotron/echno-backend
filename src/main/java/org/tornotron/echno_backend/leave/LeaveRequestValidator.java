@@ -136,6 +136,19 @@ public class LeaveRequestValidator {
             HalfDayType startType,
             LocalDate endDate,
             HalfDayType endType) {
+        return calendarDays(startDate, startType, endDate, endType);
+    }
+
+    /**
+     * The calendar-day span of {@link #calculateTotalDays}, without needing an instance: the
+     * attachment rule in {@link LeaveRequestDocuments} counts the same way and is read from the
+     * mapper, which has no validator to call.
+     */
+    static double calendarDays(
+            LocalDate startDate,
+            HalfDayType startType,
+            LocalDate endDate,
+            HalfDayType endType) {
 
         if (startDate.isAfter(endDate)) {
             throw new InvalidRequestException(
