@@ -291,6 +291,15 @@ echno:
     # Review scripts/preview-accrual-repair.sql before enabling corrections to posted
     # monthly credits. Only closed months in the current year are eligible.
     repair-current-year-accruals: ${ECHNO_LEAVE_REPAIR_CURRENT_YEAR_ACCRUALS:false}
+  # Auto-absent sweep (AutoAbsentSweep). Off by default: it writes ABSENT days people see on their
+  # attendance. When on, every half hour it marks absent anyone expected at work who has not clocked
+  # in by their shift start plus the attendance settings' autoMarkAbsentAfterHours. Shift times are
+  # read in this zone for every organization, since no organization records a zone of its own yet.
+  attendance:
+    auto-absent:
+      enabled: ${ECHNO_ATTENDANCE_AUTO_ABSENT_ENABLED:false}
+      cron: ${ECHNO_ATTENDANCE_AUTO_ABSENT_CRON:0 */30 * * * *}
+      zone: ${ECHNO_ATTENDANCE_AUTO_ABSENT_ZONE:Asia/Kolkata}
   identity:
     # Which identity provider adapter runs. Unset means keycloak, so an environment that has never
     # heard of this setting keeps working. fake runs only under the test and local profiles. The

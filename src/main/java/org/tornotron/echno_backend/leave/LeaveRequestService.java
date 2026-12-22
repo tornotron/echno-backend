@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.leave;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.payload.PartialUpdateKeys;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +61,7 @@ public class LeaveRequestService {
     private final CurrentEmployeeService currentEmployeeService;
     private final TransactionRetryTemplate retryTemplate;
     private final LeaveCarryService carryService;
+    private final LeaveCalendarService calendarService;
 
     public LeaveRequestService(
             LeaveRequestRepository requestRepository,
@@ -73,7 +75,8 @@ public class LeaveRequestService {
             LeaveAccess leaveAccess,
             CurrentEmployeeService currentEmployeeService,
             TransactionRetryTemplate retryTemplate,
-            LeaveCarryService carryService) {
+            LeaveCarryService carryService,
+            @Lazy LeaveCalendarService calendarService) {
         this.requestRepository = requestRepository;
         this.documentNumberAllocator = documentNumberAllocator;
         this.policyRepository = policyRepository;
@@ -86,6 +89,7 @@ public class LeaveRequestService {
         this.currentEmployeeService = currentEmployeeService;
         this.retryTemplate = retryTemplate;
         this.carryService = carryService;
+        this.calendarService = calendarService;
     }
 
     /**
@@ -619,6 +623,10 @@ public class LeaveRequestService {
             updatePendingBalance(saved, false);
         } else if (previousStatus == LeaveStatus.APPROVED) {
             restoreUsedBalance(saved);
+            // An approved request has its days on the leave calendar, which is what "on leave on
+            // a date" is read from, and its whole days on attendance as LEAVE. A cancelled leave
+            // is no longer taken, so both come off.
+            calendarService.releaseLeaveDays(saved);
         }
 
         return leaveRequestMapper.toDto(saved);

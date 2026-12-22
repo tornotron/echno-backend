@@ -191,6 +191,22 @@ public class RegularizationCalendarService {
         Optional<Attendance> existing = dayRecords.stream()
                 .filter(a -> project.getId().equals(a.getProjectId()))
                 .findFirst();
+        if (existing.isEmpty()) {
+            // An absence the sweep wrote sits on the employee's home project, which need not be
+            // the one they were at. The correction takes that row over rather than adding a second
+            // row beside it, so the day still counts once.
+            existing = dayRecords.stream()
+                    .filter(Attendance::isUntouchedAutoAbsence)
+                    .findFirst()
+                    .map(auto -> {
+                        auto.setProjectId(project.getId());
+                        auto.setProjectName(project.getProjectName());
+                        return auto;
+                    });
+        }
+        // Once someone is correcting the day, it is no longer the sweep's guess.
+        existing.filter(a -> Boolean.TRUE.equals(a.getAutoMarked()))
+                .ifPresent(a -> attendanceRepository.save(withAutoMarkCleared(a)));
 
         Set<ClockEventType> present = existing
                 .map(a -> a.getClockEvents().stream()
@@ -346,6 +362,11 @@ public class RegularizationCalendarService {
                 .movements(new ArrayList<>())
                 .build();
         return attendanceRepository.save(draft);
+    }
+
+    private static Attendance withAutoMarkCleared(Attendance attendance) {
+        attendance.setAutoMarked(false);
+        return attendance;
     }
 
     private static ClockEventCreationDto event(ClockEventType type, LocalDateTime at, Long projectId) {

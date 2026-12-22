@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        People module, phase 2. The auto-absent sweep writes an ABSENT day for an employee who did
+        not clock in. That row is the system's guess, not an administrator's decision, so a late
+        clock-in replaces it rather than being refused. This flag is what tells the two apart.
+        Every existing row was written by a person or a clock-in, so false is right for all of them.
+    -->
+    <changeSet id="156-attendance-auto-marked" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="attendance" columnName="auto_marked"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="attendance">
+            <column name="auto_marked" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

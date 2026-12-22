@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.attendance;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,4 +15,17 @@ public interface AttendanceSettingsRepository extends JpaRepository<AttendanceSe
     Optional<AttendanceSettings> findByOrganizationIdAndProjectIdAndIsActiveTrue(Long organizationId, Long projectId);
 
     List<AttendanceSettings> findByOrganizationIdAndIsActiveTrue(Long organizationId);
+
+    /**
+     * Every organization, not switched off, with active attendance settings of any kind. Read
+     * across tenants on purpose, by the auto-absent sweep, to find which organizations to visit;
+     * it reads ids and nothing else.
+     */
+    @Query("""
+            SELECT DISTINCT s.organization.id FROM AttendanceSettings s
+            WHERE s.isActive = true
+              AND (s.organization.isActive IS NULL OR s.organization.isActive = true)
+            ORDER BY s.organization.id ASC
+            """)
+    List<Long> findOrganizationIdsWithActiveSettings();
 }

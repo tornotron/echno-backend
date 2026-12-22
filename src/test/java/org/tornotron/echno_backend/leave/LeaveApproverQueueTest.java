@@ -62,6 +62,7 @@ class LeaveApproverQueueTest {
     @Mock private LeaveAccess leaveAccess;
     @Mock private CurrentEmployeeService currentEmployeeService;
     @Mock private TransactionRetryTemplate retryTemplate;
+    @Mock private LeaveCalendarService calendarService;
 
     @BeforeEach
     void setTenant() {
@@ -86,7 +87,8 @@ class LeaveApproverQueueTest {
                 leaveAccess,
                 currentEmployeeService,
                 retryTemplate,
-                LeaveCarryService.disabled());
+                LeaveCarryService.disabled(),
+                calendarService);
     }
 
     private void signedInAsTheLineManager() {
