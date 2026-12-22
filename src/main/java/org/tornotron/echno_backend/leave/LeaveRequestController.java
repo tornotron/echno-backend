@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.leave;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -138,6 +139,7 @@ public class LeaveRequestController {
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Requests returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Unknown status, or 'from' is after 'to'"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave, or lacks the required role in it")
     })
     // organizationId is bound for the guard rather than for the service. The published path
@@ -149,9 +151,15 @@ public class LeaveRequestController {
     // keep the segment at all is a contract decision; no client calls this route today, both
     // reach the /web twin. See issue #700.
     public ResponseEntity<PageResponse<LeaveRequestDto>> getOrganizationRequests(
-            @PathVariable Long organizationId, @Valid @ParameterObject PageQuery pageQuery) {
+            @PathVariable Long organizationId, @Valid @ParameterObject PageQuery pageQuery,
+            @Parameter(description = "Only requests in this status")
+            @RequestParam(required = false) LeaveStatus status,
+            @Parameter(description = "Only requests ending on or after this date (yyyy-MM-dd)")
+            @RequestParam(required = false) LocalDate from,
+            @Parameter(description = "Only requests starting on or before this date (yyyy-MM-dd)")
+            @RequestParam(required = false) LocalDate to) {
         return ResponseEntity.ok(PageResponse.of(requestService.getRequestsByOrganization(
-                pageQuery.getPageNo(), pageQuery.getPageSize())));
+                pageQuery.getPageNo(), pageQuery.getPageSize(), status, from, to)));
     }
 
     @GetMapping("/pending-approvals")

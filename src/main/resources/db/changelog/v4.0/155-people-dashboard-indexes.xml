@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        People module: the reads the people dashboard makes. Attendance is read for one
+        organization on one date (or a short run of dates), and employees for one organization by
+        status. The existing single-column indexes on organization_id, attendance_date and status
+        each leave the other column to a scan.
+    -->
+    <changeSet id="155-attendance-organization-date" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="attendance" indexName="idx_attendance_organization_date"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="attendance" indexName="idx_attendance_organization_date">
+            <column name="organization_id"/>
+            <column name="attendance_date"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="155-employee-organization-status" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="employee" indexName="idx_employee_organization_status"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="employee" indexName="idx_employee_organization_status">
+            <column name="organization_id"/>
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

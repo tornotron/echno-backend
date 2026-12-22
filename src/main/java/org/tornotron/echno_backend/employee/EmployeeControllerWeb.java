@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.common.enums.OrgRole;
+import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeLookupDto;
@@ -108,18 +109,22 @@ public class EmployeeControllerWeb {
     @Operation(
             summary = "List employees, paginated and filtered",
             description = "Returns a single page of employees, optionally filtered by a free-text "
-                    + "search on name, employment status, or department."
+                    + "search on name, employment status, department, or the manager they report "
+                    + "to directly."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of employees returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Unknown employment status"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read employee records")
     })
     public ResponseEntity<PageResponse<EmployeeDto>> readAllEmployeesPaginated(
             @Valid @ParameterObject PageQuery pageQuery,
             @RequestParam(required = false) String search,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String department) {
-        return new ResponseEntity<>(PageResponse.of(employeeService.displayAllEmployees(pageQuery.getPageNo(), pageQuery.getPageSize(), search, status, department)), HttpStatus.OK);
+            @RequestParam(required = false) EmployeeStatus status,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) Long managerId) {
+        return new ResponseEntity<>(PageResponse.of(employeeService.displayAllEmployees(pageQuery.getPageNo(),
+                pageQuery.getPageSize(), search, status, department, managerId)), HttpStatus.OK);
     }
 
     /**

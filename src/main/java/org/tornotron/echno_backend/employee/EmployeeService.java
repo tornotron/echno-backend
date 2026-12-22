@@ -325,11 +325,24 @@ public class EmployeeService {
      */
     @Transactional(readOnly = true)
     public Page<EmployeeDto> displayAllEmployees(int pageNo, int pageSize, String search, String status, String department) {
+        EmployeeStatus statusTerm = (status == null || status.isBlank()) ? null : EmployeeStatus.valueOf(status);
+        return displayAllEmployees(pageNo, pageSize, search, statusTerm, department, null);
+    }
+
+    /**
+     * Retrieves a page of employees, ordered alphabetically by name, with the status already bound
+     * as an enum (an unknown status is refused by the binder as a 400) and an optional manager
+     * filter.
+     *
+     * @param managerId Only the employees who report directly to this employee, or null for anyone.
+     */
+    @Transactional(readOnly = true)
+    public Page<EmployeeDto> displayAllEmployees(int pageNo, int pageSize, String search, EmployeeStatus status,
+                                                 String department, Long managerId) {
         Pageable pageable = PageRequest.of(pageNo, pageSize, BY_NAME);
         String searchTerm = (search == null || search.isBlank()) ? null : "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
         String departmentTerm = (department == null || department.isBlank()) ? null : department;
-        EmployeeStatus statusTerm = (status == null || status.isBlank()) ? null : EmployeeStatus.valueOf(status);
-        return employeeRepository.search(searchTerm, statusTerm, departmentTerm, pageable)
+        return employeeRepository.search(searchTerm, status, departmentTerm, managerId, pageable)
                 .map(employee -> employeeMapper.toDto(employee));
     }
 
