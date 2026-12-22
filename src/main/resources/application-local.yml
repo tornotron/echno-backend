@@ -54,7 +54,7 @@ keycloak:
   issuer-uri: http://localhost:8180/realms/echno-realm
   client-id: echno-backend
   secret: echno-backend-dev-secret
-  redirect-uri: http://localhost:8080/*,http://localhost:8080/webjars/*
+  redirect-uri: http://localhost:8080/*,http://localhost:8080/webjars/*,https://oauth.apidog.io/v1/browser-callback
   web-origin: http://localhost:8080
   frontend:
     client-id: echno-web
