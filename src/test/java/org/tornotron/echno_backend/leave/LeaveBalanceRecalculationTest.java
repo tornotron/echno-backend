@@ -76,7 +76,7 @@ class LeaveBalanceRecalculationTest {
     void setUp() {
         service = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
                 employeeRepository, leaveTransactionMapper, leaveBalanceMapper, leaveAccrualService,
-                    new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
+                    LeaveCarryService.disabled(), new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
         controller = new LeaveBalanceController(service);
         webController = new LeaveBalanceControllerWeb(service);
 

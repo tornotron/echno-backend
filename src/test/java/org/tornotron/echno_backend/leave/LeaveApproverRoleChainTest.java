@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.leave;
 
+import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,7 +63,7 @@ class LeaveApproverRoleChainTest {
     void setUp() {
         service = new LeaveApprovalService(approvalRepository, requestRepository, balanceRepository,
                 transactionRepository, employeeRepository, currentEmployeeService, leaveAccess,
-                calendarService, notificationService, leaveRequestMapper, leaveRequestValidator, roleHolders);
+                calendarService, notificationService, leaveRequestMapper, leaveRequestValidator, roleHolders, LeaveCarryService.disabled(), mock(LeaveAccrualService.class));
         org = new Organization();
         org.setId(1L);
         manager = employee(10L);

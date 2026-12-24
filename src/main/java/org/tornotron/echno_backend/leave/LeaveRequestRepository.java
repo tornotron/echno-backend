@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.tornotron.echno_backend.leave.enums.LeaveStatus;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -93,6 +94,32 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
             @Param("employeeId") Long employeeId,
             @Param("policyId") Long policyId,
             @Param("year") Integer year);
+
+    /**
+     * Days on one employee's requests under one policy, in the given statuses, that start in
+     * {@code year} before {@code before}: the leave that draws on carried-forward credit ahead of
+     * its expiry date. A request that starts before the date and ends after it counts in full,
+     * because it was booked while the carried credit was still spendable. With
+     * {@code excludeRequestId} the request being edited is left out; pass null to count all.
+     *
+     * <p>{@link LeaveCarryService} asks for APPROVED only when it posts an expiry, and for
+     * APPROVED and PENDING_APPROVAL when it decides what a new booking may still use.
+     */
+    @Query("SELECT COALESCE(SUM(lr.totalDays), 0) FROM LeaveRequest lr " +
+           "WHERE lr.employee.id = :employeeId " +
+           "AND lr.leavePolicy.id = :policyId " +
+           "AND lr.status IN :statuses " +
+           "AND YEAR(lr.startDate) + CASE WHEN lr.leavePolicy.leaveYearStartMonth > 1 " +
+           "AND MONTH(lr.startDate) >= lr.leavePolicy.leaveYearStartMonth THEN 1 ELSE 0 END = :year " +
+           "AND lr.startDate < :before " +
+           "AND (:excludeRequestId IS NULL OR lr.id <> :excludeRequestId)")
+    Double sumDaysStartingBefore(
+            @Param("employeeId") Long employeeId,
+            @Param("policyId") Long policyId,
+            @Param("year") Integer year,
+            @Param("before") LocalDate before,
+            @Param("statuses") Collection<LeaveStatus> statuses,
+            @Param("excludeRequestId") Long excludeRequestId);
 
     @Query("SELECT COALESCE(SUM(lr.totalDays), 0) FROM LeaveRequest lr " +
            "WHERE lr.employee.id = :employeeId " +

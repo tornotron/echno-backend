@@ -417,6 +417,20 @@ class LeaveAccrualLifecycleTest {
     }
 
     @Test
+    void februaryCreditMatchesLedgerOnFirstCalculationAndReplay() {
+        LeavePolicy march = policy(0.015384615384615384, 1.0);
+        march.setLeaveYearStartMonth(3);
+        World world = new World(march, LocalDate.of(2027, 3, 2), false);
+        world.employee.setJoiningDate(LocalDateTime.of(2027, 2, 1, 9, 0));
+        world.presentDaysUpTo(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28), 7);
+        world.attendance.getFirst().setStatus(AttendanceStatus.HALF_DAY);
+        world.existingRow(2027, 0, 0, 0);
+        assertThat(world.forceRecalculation(2027).getAccrued()).isEqualTo(0.01);
+        assertThat(world.forceRecalculation(2027).getAccrued()).isEqualTo(0.01);
+        assertThat(world.accrualRows(2027, 2)).hasSize(1);
+    }
+
+    @Test
     void decimalProrationStaysBelowTheHalfCentUntilRepairRoundsIt() {
         World world = new World(policy(0.015384615384615384, 1.0), LocalDate.of(2027, 3, 2), true);
         world.presentDaysUpTo(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28), 7);
@@ -425,6 +439,31 @@ class LeaveAccrualLifecycleTest {
         world.ledgerRow(row, TransactionType.ACCRUAL, 0.02, 2027, 2, LocalDateTime.of(2027, 2, 1, 9, 0));
         world.forceRecalculation(2027);
         assertThat(world.accrualSum(2027, 2)).isZero();
+    }
+
+    @Test
+    void historicalReadAcrossAGapDoesNotLoseEarlierContinuousCredit() {
+        World world = new World(policy(1.0, null), LocalDate.of(2028, 1, 2), false, true);
+        LeaveBalance base = world.existingRow(2025, 0, 38, 0);
+        base.setLastCalculatedAt(LocalDateTime.of(2026, 1, 2, 0, 0));
+        assertThat(world.read(2028).getOpeningBalance()).isEqualTo(38);
+        assertThat(world.read(2027).getOpeningBalance()).isEqualTo(38);
+        assertThat(world.read(2028).getOpeningBalance()).isEqualTo(50);
+        assertThat(world.balances).doesNotContainKey(2026);
+    }
+
+    @Test
+    void closeSettlesAnUnreadPreviewButDoesNotRewriteSettledOpenings() {
+        World world = new World(policy(1.0, null), LocalDate.of(2028, 1, 2), false, true);
+        LeaveBalance base = world.existingRow(2026, 0, 38, 0);
+        base.setLastCalculatedAt(LocalDateTime.of(2027, 1, 1, 0, 0));
+        LeaveBalance preview = world.existingRow(2027, 28, 0, 0);
+        preview.setCarryForwardFromPrevious(28.0);
+        preview.setLastCalculatedAt(LocalDateTime.of(2026, 12, 10, 0, 0));
+        assertThat(world.read(2028).getOpeningBalance()).isEqualTo(50);
+        assertThat(preview.getOpeningBalance()).isEqualTo(38);
+        base.setAccrued(60.0);
+        assertThat(world.read(2028).getOpeningBalance()).isEqualTo(50);
     }
 
     // --- fixture -----------------------------------------------------------------------------
@@ -554,6 +593,10 @@ class LeaveAccrualLifecycleTest {
         }
 
         World(LeavePolicy policy, LocalDate today, boolean repair) {
+            this(policy, today, repair, false);
+        }
+
+        World(LeavePolicy policy, LocalDate today, boolean repair, boolean reconcile) {
             this.clock = new MovableClock(today);
             this.policy = policy;
             Organization organization = policy.getOrganization();
@@ -572,6 +615,12 @@ class LeaveAccrualLifecycleTest {
 
             when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
                     .thenAnswer(call -> Optional.ofNullable(balances.get(call.<Integer>getArgument(2))));
+            when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(eq(EMPLOYEE), eq(POLICY), anyInt()))
+                    .thenAnswer(call -> Optional.ofNullable(balances.get(call.<Integer>getArgument(2))));
+            when(balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                    eq(EMPLOYEE), eq(POLICY), anyInt())).thenAnswer(call -> balances.values().stream()
+                            .filter(row -> row.getYear() < call.<Integer>getArgument(2))
+                            .max(java.util.Comparator.comparing(LeaveBalance::getYear)));
             when(balanceRepository.insertIfAbsent(eq(EMPLOYEE), eq(POLICY), eq(ORG), anyInt()))
                     .thenAnswer(call -> {
                         existingRow(call.getArgument(3), 0.0, 0.0, 0.0);
@@ -634,6 +683,8 @@ class LeaveAccrualLifecycleTest {
             balanceService = new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
                     employeeRepository, mock(LeaveTransactionMapper.class), mock(LeaveBalanceMapper.class),
                     accrualService,
+                    new LeaveCarryService(balanceRepository, transactionRepository, requestRepository,
+                            reconcile, LocalDate.of(2020, 1, 1), clock),
                     new TransactionRetryTemplate(new TransactionalWorkRunner(), new SimpleMeterRegistry(), 1, 0, 0));
             TenantContext.setCurrentOrgId(ORG);
         }
