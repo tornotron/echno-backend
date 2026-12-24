@@ -453,6 +453,33 @@ class LeaveAccrualLifecycleTest {
     }
 
     @Test
+    void futureReadSettlesHistoricalPreviewWithoutCreatingMissingCycle() {
+        World world = new World(policy(1.0, null), LocalDate.of(2028, 1, 2), false, true);
+        LeaveBalance base = world.existingRow(2026, 0, 38, 0);
+        base.setLastCalculatedAt(LocalDateTime.of(2027, 1, 1, 0, 0));
+        LeaveBalance preview = world.existingRow(2027, 28, 0, 0);
+        preview.setCarryForwardFromPrevious(28.0);
+        preview.setLastCalculatedAt(LocalDateTime.of(2026, 12, 10, 0, 0));
+        assertThat(world.read(2029).getOpeningBalance()).isEqualTo(50);
+        assertThat(world.read(2029).getAccrued()).isZero();
+        assertThat(world.balances).doesNotContainKey(2028);
+    }
+
+    @Test
+    void closingCreditsEntitlementQualifiedAfterLastReadOnce() {
+        LeavePolicy full = policy(null, 12.0);
+        full.setAccrualMethod(org.tornotron.echno_backend.leave.enums.AccrualMethod.IN_FULL_ON_QUALIFYING);
+        full.setMinServiceMonths(3);
+        World world = new World(full, LocalDate.of(2026, 2, 1), false, true);
+        world.employee.setJoiningDate(LocalDate.of(2026, 1, 1).atStartOfDay());
+        world.existingRow(2026, 0, 0, 0).setLastCalculatedAt(LocalDateTime.of(2026, 2, 1, 9, 0));
+        world.today(LocalDate.of(2027, 1, 2));
+        assertThat(world.read(2027).getOpeningBalance()).isEqualTo(12);
+        assertThat(world.read(2027).getOpeningBalance()).isEqualTo(12);
+        assertThat(world.accrualRows(2026, 4)).hasSize(1);
+    }
+
+    @Test
     void closeSettlesAnUnreadPreviewButDoesNotRewriteSettledOpenings() {
         World world = new World(policy(1.0, null), LocalDate.of(2028, 1, 2), false, true);
         LeaveBalance base = world.existingRow(2026, 0, 38, 0);

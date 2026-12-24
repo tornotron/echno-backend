@@ -404,7 +404,7 @@ public class LeaveBalanceService {
         }
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
         int current = LeaveYear.endingYear(policy, startedAt.toLocalDate());
-        if (leaveCarryService.isEnabled() && year <= current && (preview || reconcile)) {
+        if (leaveCarryService.isEnabled() && (preview || reconcile)) {
             leaveAccrualService.closeUnfinishedPredecessors(balance, startedAt, leaveCarryService);
             if (preview && !reconcile) {
                 // A historical read can create the new nearest predecessor across a gap.
