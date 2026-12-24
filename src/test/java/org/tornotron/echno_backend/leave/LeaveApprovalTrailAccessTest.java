@@ -94,7 +94,7 @@ class LeaveApprovalTrailAccessTest {
                 notificationService,
                 leaveRequestMapper,
                 leaveRequestValidator,
-                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class));
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class), LeaveCarryService.disabled(), org.mockito.Mockito.mock(LeaveAccrualService.class));
     }
 
     private Employee employee(Long id) {

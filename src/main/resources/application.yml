@@ -284,6 +284,10 @@ keycloak:
 
 echno:
   leave:
+    carry-reconciliation:
+      enabled: ${ECHNO_LEAVE_CARRY_RECONCILIATION_ENABLED:false}
+      # Required when enabled. Expiries before this ISO date are left alone.
+      expiry-effective-from: ${ECHNO_LEAVE_CARRY_RECONCILIATION_EXPIRY_EFFECTIVE_FROM:}
     # Review scripts/preview-accrual-repair.sql before enabling corrections to posted
     # monthly credits. Only closed months in the current year are eligible.
     repair-current-year-accruals: ${ECHNO_LEAVE_REPAIR_CURRENT_YEAR_ACCRUALS:false}

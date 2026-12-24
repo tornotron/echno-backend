@@ -58,7 +58,7 @@ class LeaveApprovalChargeSettlementTest {
         service = new LeaveApprovalService(approvalRepository, requestRepository, balanceRepository,
                 transactionRepository, employeeRepository, currentEmployeeService, leaveAccess,
                 calendarService, notificationService, leaveRequestMapper, leaveRequestValidator,
-                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class));
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class), LeaveCarryService.disabled(), org.mockito.Mockito.mock(LeaveAccrualService.class));
 
         Organization org = new Organization();
         org.setId(1L);
@@ -159,5 +159,93 @@ class LeaveApprovalChargeSettlementTest {
                 .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
                 .hasMessageContaining("11.0 days are available");
         assertThat(request.getTotalDays()).isEqualTo(4.0);
+    }
+
+    private final org.tornotron.echno_backend.attendance.AttendanceRepository attendance =
+            org.mockito.Mockito.mock(org.tornotron.echno_backend.attendance.AttendanceRepository.class);
+
+    private LeaveBalance decemberEstimate(double estimate, int presentDays) {
+        withReconciliation(4);
+        balance.setAccrued(0.0);
+        balance.setUsed(0.0);
+        request.getEmployee().setJoiningDate(LocalDate.of(2025, 12, 1).atStartOfDay());
+        request.getLeavePolicy().setAccrualRatePerMonth(23.0);
+        LeaveBalance previous = new LeaveBalance();
+        previous.setId(9L);
+        previous.setYear(2025);
+        previous.setEmployee(request.getEmployee());
+        previous.setLeavePolicy(request.getLeavePolicy());
+        previous.setLastCalculatedAt(LocalDate.of(2025, 12, 15).atStartOfDay());
+        previous.setAccrued(estimate);
+        previous.setOpeningBalance(0.0);
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
+                .thenReturn(Optional.of(previous));
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
+                .thenReturn(Optional.of(previous));
+        var day = new org.tornotron.echno_backend.attendance.Attendance();
+        day.setStatus(org.tornotron.echno_backend.attendance.enums.AttendanceStatus.PRESENT);
+        when(attendance.findByEmployeeIdAndAttendanceDateBetween(anyLong(), any(), any()))
+                .thenReturn(java.util.Collections.nCopies(presentDays, day));
+        return previous;
+    }
+
+    @Test
+    void approvalClosesDecemberBeforeRejectingAnUnderfundedEstimate() {
+        LeaveBalance previous = decemberEstimate(2, 5);
+        approveAsSoleApprover();
+        assertThat(previous.getAccrued()).isEqualTo(5.0);
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.APPROVED);
+    }
+
+    @Test
+    void approvalCannotSpendAnInflatedDecemberEstimate() {
+        LeaveBalance previous = decemberEstimate(5, 2);
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::approveAsSoleApprover)
+                .hasMessageContaining("2.0 days are available");
+        assertThat(previous.getAccrued()).isEqualTo(2.0);
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.PENDING_APPROVAL);
+    }
+
+    private void withReconciliation(double charged) {
+        var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-02-01T00:00:00Z"), java.time.ZoneOffset.UTC);
+        var carry = new LeaveCarryService(balanceRepository, transactionRepository, requestRepository, true,
+                LocalDate.of(2026, 1, 1), clock);
+        service = new LeaveApprovalService(approvalRepository, requestRepository, balanceRepository,
+                transactionRepository, employeeRepository, currentEmployeeService, leaveAccess,
+                calendarService, notificationService, leaveRequestMapper, leaveRequestValidator,
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class), carry,
+                new LeaveAccrualService(balanceRepository, transactionRepository, requestRepository, attendance, clock));
+        balance.setYear(2026);
+        balance.setId(10L);
+        balance.setLeavePolicy(request.getLeavePolicy());
+        balance.setEmployee(request.getEmployee());
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2026))
+                .thenReturn(Optional.of(balance));
+        when(leaveRequestValidator.charge(any(), any(), any(), any(), any()))
+                .thenReturn(new LeaveCharge(charged, charged, 0, WeekendHolidayTreatment.SANDWICH));
+    }
+
+    @Test
+    void unchangedHoldMustStillBeFundedAtApproval() {
+        withReconciliation(4);
+        balance.setAccrued(3.0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::approveAsSoleApprover)
+                .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
+                .hasMessageContaining("2.0 days are available");
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.PENDING_APPROVAL);
+        assertThat(balance.getPending()).isEqualTo(4);
+    }
+
+    @Test
+    void aLargerChargeCannotSpendCarryThatExpiresBeforeLeaveStarts() {
+        withReconciliation(5);
+        balance.setAccrued(5.0);
+        balance.setCarryForwardFromPrevious(5.0);
+        balance.setOpeningBalance(5.0);
+        request.getLeavePolicy().setCarryForwardExpiryMonths(3);
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::approveAsSoleApprover)
+                .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
+                .hasMessageContaining("4.0 days are available");
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.PENDING_APPROVAL);
     }
 }
