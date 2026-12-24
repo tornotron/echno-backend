@@ -45,6 +45,7 @@ class DocumentsAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("AttachmentControllerWeb#registerUploads", MEMBERS),
             entry("AttachmentControllerWeb#readAttachments", MEMBERS),
             entry("AttachmentControllerWeb#updateDocumentMetadata", MEMBERS),
+            entry("AttachmentControllerWeb#updateSharing", MEMBERS),
             entry("AttachmentControllerWeb#deleteAttachment", MEMBERS),
             entry("ReportController#pdfReport", REPORT_READERS));
 

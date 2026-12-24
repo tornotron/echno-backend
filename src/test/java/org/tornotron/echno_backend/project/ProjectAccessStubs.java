@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.modules.access.api.AccessFilter;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 
 /**
  * A {@link ProjectAccess} for tests about something other than access: the caller may do anything to
@@ -36,6 +37,7 @@ public final class ProjectAccessStubs {
             return AccessFilter.all(organizationId == null ? NO_ORGANIZATION : organizationId);
         });
         lenient().when(access.allows(any(), any())).thenReturn(true);
+        lenient().when(access.documentsReached()).thenReturn(ProjectReach.all());
         return access;
     }
 

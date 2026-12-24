@@ -208,6 +208,7 @@ public class AttachmentService {
                     dto.setDocumentType(attachment.getDocumentType());
                     dto.setIssuedOn(attachment.getIssuedOn());
                     dto.setExpiresOn(attachment.getExpiresOn());
+                    dto.setSharedWithClient(attachment.isSharedWithClient());
                     AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto);
                     return dto;
                 }).toList();
@@ -235,6 +236,25 @@ public class AttachmentService {
         attachment.setDocumentType(metadata.getDocumentType());
         attachment.setIssuedOn(metadata.getIssuedOn());
         attachment.setExpiresOn(metadata.getExpiresOn());
+        return attachmentMapper.toDto(attachmentRepository.save(attachment));
+    }
+
+    /**
+     * Shares a file with the client or owner of its project, or stops sharing it. A client or owner
+     * reads only shared files, on the projects they are a member of.
+     *
+     * @param attachmentId The attachment to share or unshare
+     * @param shared       Whether the client or owner may read it
+     * @return The updated attachment as a DTO
+     * @throws ResourceNotFoundException if no such attachment exists in the caller's organization
+     */
+    @Transactional
+    public AttachmentDto setSharedWithClient(Long attachmentId, boolean shared) {
+        Attachment attachment = attachmentRepository
+                .findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Attachment with ID " + attachmentId + " was not found in this organization"));
+        attachment.setSharedWithClient(shared);
         return attachmentMapper.toDto(attachmentRepository.save(attachment));
     }
 

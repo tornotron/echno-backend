@@ -61,7 +61,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-procurement-indents.csv",
             "db/data/access/role-template-grants-assistant.csv",
             "db/data/access/role-template-grants-client-schedule-progress.csv",
-            "db/data/access/role-template-grants-client-inspections.csv");
+            "db/data/access/role-template-grants-client-inspections.csv",
+            "db/data/access/role-template-grants-client-documents.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -215,7 +216,8 @@ class AccessRoleTemplateSeedTest {
                     "payables:read", "payables:create", "payables:edit", "documents:read-reports"),
             "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
                     "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
-                    "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS"));
+                    "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
+                    "documents:read", "ASSIGNED_PROJECTS"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();

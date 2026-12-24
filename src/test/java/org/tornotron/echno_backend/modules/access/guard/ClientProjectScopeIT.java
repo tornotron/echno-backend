@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.tornotron.echno_backend.common.enums.OrgRole;
+import org.tornotron.echno_backend.common.service.DocumentsAccess;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
@@ -22,15 +23,16 @@ import org.tornotron.echno_backend.project.Project;
 import org.tornotron.echno_backend.wbs.WbsAccess;
 
 /**
- * A client or owner reads the schedule, progress, inspections and non-conformance reports of the
- * projects they are a member of and of no other, through the real engine and the starting role's own
- * grants (access-031, access-034, access-035), while staff keep reading every project.
+ * A client or owner reads the schedule, progress, inspections, non-conformance reports and shared
+ * documents of the projects they are a member of and of no other, through the real engine and the
+ * starting role's own grants (access-031, access-034, access-035, access-036), while staff keep
+ * reading every project.
  *
  * <p>The guard is the real {@code @access} bean over the real engine; only the caller is stood in,
  * since there is no request here. A plain guard on these areas is the one every write and every
  * unconverted handler keeps, so it is asserted to refuse the client too.
  */
-@Import({WbsAccess.class, ProgressAccess.class, InspectionAreas.class})
+@Import({WbsAccess.class, ProgressAccess.class, InspectionAreas.class, DocumentsAccess.class})
 class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
     @Autowired
@@ -41,7 +43,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
     /** Every area the client or owner reads by project. */
     private static final String[] AREAS = {WbsAccess.AREA, ProgressAccess.AREA, InspectionReads.INSPECTIONS,
-            InspectionReads.NCRS};
+            InspectionReads.NCRS, DocumentsAccess.AREA};
 
     private Project theirs;
     private Project another;
@@ -106,6 +108,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         }
         assertThat(guard.can(WbsAccess.AREA, "edit")).isTrue();
         assertThat(guard.can(ProgressAccess.AREA, "create")).isTrue();
+        assertThat(guard.can(DocumentsAccess.AREA, "edit")).isTrue();
     }
 
     private void assertReadsOnlyTheirProject(AccessGuard guard) {
@@ -120,6 +123,9 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         }
         assertThat(guard.can(WbsAccess.AREA, "edit")).isFalse();
         assertThat(guard.can(ProgressAccess.AREA, "create")).isFalse();
+        // Sharing a file, and every other write on documents, stays staff only.
+        assertThat(guard.can(DocumentsAccess.AREA, "edit")).isFalse();
+        assertThat(guard.can(DocumentsAccess.AREA, "read-reports")).isFalse();
     }
 
     private void member(Project project, Employee person) {

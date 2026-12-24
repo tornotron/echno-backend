@@ -123,6 +123,13 @@ public class Attachment implements TenantScopedEntity {
     private LocalDate expiresOn;
 
     /**
+     * Whether the client or owner of the file's project may read it. False until someone on the
+     * staff shares it: a client or owner reads only shared files, on the projects they are a member of.
+     */
+    @Column(name = "shared_with_client", nullable = false)
+    private boolean sharedWithClient;
+
+    /**
      * Timestamp when the attachment was created.
      */
     @Column(name = "created_at", nullable = false)

@@ -13,12 +13,14 @@ import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
 import org.tornotron.echno_backend.common.dto.AttachmentDocumentMetadataDto;
 import org.tornotron.echno_backend.common.dto.AttachmentOwner;
+import org.tornotron.echno_backend.common.dto.AttachmentSharingDto;
 import org.tornotron.echno_backend.common.dto.PresignedUpload;
 import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.common.service.ClientDocuments;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 
 import java.time.Duration;
@@ -44,10 +46,13 @@ public class AttachmentControllerWeb {
 
     private final AttachmentService attachmentService;
     private final FileStorageService fileStorageService;
+    private final ClientDocuments clientDocuments;
 
-    public AttachmentControllerWeb(AttachmentService attachmentService, FileStorageService fileStorageService) {
+    public AttachmentControllerWeb(AttachmentService attachmentService, FileStorageService fileStorageService,
+                                   ClientDocuments clientDocuments) {
         this.attachmentService = attachmentService;
         this.fileStorageService = fileStorageService;
+        this.clientDocuments = clientDocuments;
     }
 
     @PreAuthorize("@access.can('documents', 'create')")
@@ -78,6 +83,7 @@ public class AttachmentControllerWeb {
                     dto.setFileName(attachment.getOriginalFilename());
                     dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
                     dto.setCreatedAt(attachment.getCreatedAt().toString());
+                    dto.setSharedWithClient(attachment.isSharedWithClient());
                     return dto;
                 }).toList());
     }
@@ -142,16 +148,19 @@ public class AttachmentControllerWeb {
                             dto.setFileName(attachment.getOriginalFilename());
                             dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
                             dto.setCreatedAt(attachment.getCreatedAt().toString());
+                            dto.setSharedWithClient(attachment.isSharedWithClient());
                             return dto;
                         }).toList());
     }
 
-    @PreAuthorize("@access.can('documents', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('documents', 'read')")
     @GetMapping("/entityId/{entityId}/entityType/{entityType}")
     @Operation(
             summary = "List attachments for an entity",
-            description = "Returns every attachment recorded against the given entity id and type, "
-                    + "each with a time-limited download URL."
+            description = "Returns the attachments recorded against the given entity id and type, "
+                    + "each with a time-limited download URL. Staff get every one. A client or owner "
+                    + "gets only the files shared with the client, filed on a project they are a member "
+                    + "of or on one of its tasks."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Attachments returned"),
@@ -159,7 +168,7 @@ public class AttachmentControllerWeb {
     })
     public ResponseEntity<List<AttachmentDto>> readAttachments(@PathVariable String entityType,
                                                                @PathVariable Long entityId) {
-        return ResponseEntity.status(HttpStatus.OK).body(attachmentService.getAttachments(entityType,entityId));
+        return ResponseEntity.status(HttpStatus.OK).body(clientDocuments.readable(entityType, entityId));
     }
 
     @PreAuthorize("@access.can('documents', 'edit')")
@@ -181,6 +190,26 @@ public class AttachmentControllerWeb {
             @PathVariable Long attachmentId,
             @Valid @RequestBody AttachmentDocumentMetadataDto metadata) {
         return ResponseEntity.ok(attachmentService.updateDocumentMetadata(attachmentId, metadata));
+    }
+
+    @PreAuthorize("@access.can('documents', 'edit')")
+    @PatchMapping("/attachmentId/{attachmentId}/sharing")
+    @Operation(
+            summary = "Share a file with the client, or stop sharing it",
+            description = "Sets whether the client or owner of the file's project may read it. Files "
+                    + "start unshared. A client or owner reads only shared files, on the projects they "
+                    + "are a member of."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Sharing recorded"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "sharedWithClient is missing"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to attachments"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No attachment with the given id in the caller's organization")
+    })
+    public ResponseEntity<AttachmentDto> updateSharing(
+            @PathVariable Long attachmentId,
+            @Valid @RequestBody AttachmentSharingDto sharing) {
+        return ResponseEntity.ok(attachmentService.setSharedWithClient(attachmentId, sharing.sharedWithClient()));
     }
 
     @PreAuthorize("@access.can('documents', 'delete')")

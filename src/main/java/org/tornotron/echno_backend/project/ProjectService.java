@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.project;
 
+import org.tornotron.echno_backend.common.service.ClientDocuments;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import lombok.extern.slf4j.Slf4j;
@@ -252,7 +254,8 @@ public class ProjectService {
         Page<Project> projects = visible.everything()
                 ? repository.findAll(pageable)
                 : repository.findAll(ProjectAccess.admittedBy(visible), pageable);
-        return projects.map(project -> projectMapper.toDto(project));
+        ProjectReach documents = projectAccess.documentsReached();
+        return projects.map(project -> withVisibleDocuments(projectMapper.toDto(project), documents));
     }
 
     /**
@@ -273,8 +276,9 @@ public class ProjectService {
         int page = Math.max(pageNo, 0);
         int size = Math.clamp(pageSize, 1, UnpagedResultCap.MAX_ROWS);
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        ProjectReach documents = projectAccess.documentsReached();
         return searchVisible(searchPattern(search), pageable)
-                .map(project -> projectMapper.toDto(project));
+                .map(project -> withVisibleDocuments(projectMapper.toDto(project), documents));
     }
 
     /**
@@ -377,7 +381,24 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public ProjectDto getAProject(Long id) {
-        return projectMapper.toDto(requireProject(id, AccessPermission.READ));
+        return withVisibleDocuments(projectMapper.toDto(requireProject(id, AccessPermission.READ)),
+                projectAccess.documentsReached());
+    }
+
+    /**
+     * Narrows the files a project's details carry, its own and its tasks', to those the caller may
+     * read: all of them for staff, only the shared ones for a client or owner on the project (#1144).
+     */
+    private static ProjectDto withVisibleDocuments(ProjectDto dto, ProjectReach documents) {
+        if (documents.everything()) {
+            return dto;
+        }
+        dto.setAttachments(ClientDocuments.visible(dto.getAttachments(), dto.getId(), documents));
+        if (dto.getTasks() != null) {
+            dto.getTasks().forEach(task ->
+                    task.setAttachments(ClientDocuments.visible(task.getAttachments(), dto.getId(), documents)));
+        }
+        return dto;
     }
 
     /**
@@ -924,9 +945,10 @@ public class ProjectService {
         List<Project> projects = visible.everything()
                 ? repository.findByEmployees_IdAndOrganization_Id(employeeId, TenantContext.getCurrentOrgId())
                 : repository.findAll(withMember(employeeId).and(ProjectAccess.admittedBy(visible)));
+        ProjectReach documents = projectAccess.documentsReached();
         return projects
                 .stream()
-                .map(project -> projectMapper.toDto(project))
+                .map(project -> withVisibleDocuments(projectMapper.toDto(project), documents))
                 .collect(Collectors.toList());
     }
 
