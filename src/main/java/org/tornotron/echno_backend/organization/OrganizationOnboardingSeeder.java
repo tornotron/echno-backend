@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.attendance.service.AttendanceDefaultsSeeder;
 import org.tornotron.echno_backend.category.WorkCategorySeeder;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.budget.service.CostCategorySeeder;
@@ -15,8 +16,9 @@ import org.tornotron.echno_backend.leave.LeavePolicyDefaultsSeeder;
 
 /**
  * Seeds the per-organization defaults a freshly created organization needs to be usable: the
- * chart of accounts, the budget cost categories, the finance-settings row, and the default leave
- * types (Casual, Sick, Earned, Maternity, Paternity).
+ * chart of accounts, the budget cost categories, the finance-settings row, the default leave
+ * types (Casual, Sick, Earned, Maternity, Paternity), the work categories, and the attendance
+ * settings with their default shift.
  *
  * <p>Every step is idempotent (each underlying seeder skips an org that already has the data) and
  * independently guarded: a failure in one seed is logged and the remaining seeds still run, so a
@@ -41,6 +43,7 @@ public class OrganizationOnboardingSeeder {
     private final FinanceSettingsService financeSettingsService;
     private final LeavePolicyDefaultsSeeder leavePolicyDefaultsSeeder;
     private final WorkCategorySeeder workCategorySeeder;
+    private final AttendanceDefaultsSeeder attendanceDefaultsSeeder;
     private final PlatformTransactionManager transactionManager;
 
     /**
@@ -52,7 +55,8 @@ public class OrganizationOnboardingSeeder {
         COST_CATEGORIES("cost categories"),
         FINANCE_SETTINGS("finance settings"),
         LEAVE_POLICIES("leave policies"),
-        WORK_CATEGORIES("work categories");
+        WORK_CATEGORIES("work categories"),
+        ATTENDANCE_SETTINGS("attendance settings");
 
         private final String label;
 
@@ -131,6 +135,7 @@ public class OrganizationOnboardingSeeder {
             case FINANCE_SETTINGS -> financeSettingsService.getOrCreate();
             case LEAVE_POLICIES -> leavePolicyDefaultsSeeder.seedDefaults();
             case WORK_CATEGORIES -> workCategorySeeder.seedDefaults();
+            case ATTENDANCE_SETTINGS -> attendanceDefaultsSeeder.seedDefaults();
         }
     }
 

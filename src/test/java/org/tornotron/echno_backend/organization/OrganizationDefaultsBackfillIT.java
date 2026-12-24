@@ -15,6 +15,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.attendance.service.AttendanceDefaultsSeeder;
 import org.tornotron.echno_backend.category.WorkCategorySeeder;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
@@ -47,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({OrganizationDefaultsBackfill.class, OrganizationOnboardingSeeder.class, ChartOfAccountsSeeder.class,
         CostCategorySeeder.class, FinanceSettingsService.class, LeavePolicyDefaultsSeeder.class,
-        WorkCategorySeeder.class, TenantEntityHelper.class, JpaAuditingConfig.class, StartupTaskState.class,
+        WorkCategorySeeder.class, AttendanceDefaultsSeeder.class, TenantEntityHelper.class, JpaAuditingConfig.class, StartupTaskState.class,
         TransactionRetryTemplate.class, TransactionalWorkRunner.class, OrganizationDefaultsBackfillIT.Metrics.class})
 class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
 
@@ -83,7 +84,7 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM startup_task_state WHERE name = ?", OrganizationDefaultsBackfill.NAME);
         for (Long organization : created) {
             for (String table : List.of("work_subcategory", "category", "cost_category", "accounts",
-                    "finance_settings", "leave_policy")) {
+                    "finance_settings", "leave_policy", "attendance_settings", "shift_timing")) {
                 jdbc.update("DELETE FROM " + table + " WHERE organization_id = ?", organization);
             }
             jdbc.update("DELETE FROM organization WHERE id = ?", organization);
@@ -106,6 +107,8 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
         assertThat(rows("cost_category", organization)).as("cost categories").isEqualTo(5);
         assertThat(rows("finance_settings", organization)).as("finance settings").isEqualTo(1);
         assertThat(rows("category", organization)).as("work categories").isPositive();
+        assertThat(rows("attendance_settings", organization)).as("attendance settings").isEqualTo(1);
+        assertThat(rows("shift_timing", organization)).as("default shift").isEqualTo(1);
     }
 
     @Test

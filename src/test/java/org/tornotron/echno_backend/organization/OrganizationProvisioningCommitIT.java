@@ -11,6 +11,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.attendance.service.AttendanceDefaultsSeeder;
 import org.tornotron.echno_backend.category.WorkCategorySeeder;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
@@ -38,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({OrganizationProvisioning.class, OrganizationOnboardingSeeder.class, ChartOfAccountsSeeder.class,
         CostCategorySeeder.class, FinanceSettingsService.class, LeavePolicyDefaultsSeeder.class,
-        WorkCategorySeeder.class, TenantEntityHelper.class, JpaAuditingConfig.class})
+        WorkCategorySeeder.class, AttendanceDefaultsSeeder.class, TenantEntityHelper.class, JpaAuditingConfig.class})
 class OrganizationProvisioningCommitIT extends AbstractIntegrationTest {
 
     @Autowired
