@@ -3,6 +3,9 @@ package org.tornotron.echno_backend.organization;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.category.WorkCategorySeeder;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.budget.service.CostCategorySeeder;
@@ -38,6 +41,7 @@ public class OrganizationOnboardingSeeder {
     private final FinanceSettingsService financeSettingsService;
     private final LeavePolicyDefaultsSeeder leavePolicyDefaultsSeeder;
     private final WorkCategorySeeder workCategorySeeder;
+    private final PlatformTransactionManager transactionManager;
 
     /**
      * Seeds the finance defaults for the given organization. Sets the tenant context to that
@@ -50,14 +54,31 @@ public class OrganizationOnboardingSeeder {
      * @param organizationId the id of the newly created organization to seed.
      */
     public void seedFinanceDefaults(Long organizationId) {
+        seed(organizationId, false);
+    }
+
+    /**
+     * The same seeding, for a caller whose transaction has just committed (a
+     * {@code TransactionSynchronization#afterCommit} callback). The committed transaction's
+     * resources are still bound to the thread there, so a seeder that only joins the current
+     * transaction would write into one that never commits again and lose everything it seeded.
+     * Each step therefore runs in a new transaction of its own.
+     *
+     * @param organizationId the id of the newly created, already committed organization.
+     */
+    public void seedFinanceDefaultsAfterCommit(Long organizationId) {
+        seed(organizationId, true);
+    }
+
+    private void seed(Long organizationId, boolean ownTransactions) {
         Long previous = TenantContext.getCurrentOrgId();
         TenantContext.setCurrentOrgId(organizationId);
         try {
-            runQuietly("chart of accounts", organizationId, () -> chartOfAccountsSeeder.seedDefaults());
-            runQuietly("cost categories", organizationId, () -> costCategorySeeder.seedDefaults());
-            runQuietly("finance settings", organizationId, () -> financeSettingsService.getOrCreate());
-            runQuietly("leave policies", organizationId, () -> leavePolicyDefaultsSeeder.seedDefaults());
-            runQuietly("work categories", organizationId, () -> workCategorySeeder.seedDefaults());
+            runQuietly("chart of accounts", organizationId, ownTransactions, () -> chartOfAccountsSeeder.seedDefaults());
+            runQuietly("cost categories", organizationId, ownTransactions, () -> costCategorySeeder.seedDefaults());
+            runQuietly("finance settings", organizationId, ownTransactions, () -> financeSettingsService.getOrCreate());
+            runQuietly("leave policies", organizationId, ownTransactions, () -> leavePolicyDefaultsSeeder.seedDefaults());
+            runQuietly("work categories", organizationId, ownTransactions, () -> workCategorySeeder.seedDefaults());
         } finally {
             if (previous == null) {
                 TenantContext.clear();
@@ -71,9 +92,15 @@ public class OrganizationOnboardingSeeder {
      * Runs one seed step, logging and swallowing any failure so the remaining steps still run. Each
      * seeder is transactional in its own right, so a failed step rolls back only its own work.
      */
-    private void runQuietly(String what, Long organizationId, Runnable seed) {
+    private void runQuietly(String what, Long organizationId, boolean ownTransaction, Runnable seed) {
         try {
-            seed.run();
+            if (ownTransaction) {
+                TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+                transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                transaction.executeWithoutResult(status -> seed.run());
+            } else {
+                seed.run();
+            }
         } catch (Exception e) {
             log.error("Failed to seed {} for organization {}: {}", what, organizationId, e.getMessage(), e);
         }

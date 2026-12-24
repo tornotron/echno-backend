@@ -101,6 +101,6 @@ class OrganizationServiceOnboardingTest {
         verify(employeeService).assignOrgRoleAsSystem(CREATOR_EMPLOYEE_ID, OrgRole.SYSTEM_ADMIN);
         // The org's finance defaults are seeded for the newly created org id. Without an active
         // transaction in this unit test the seeding runs inline rather than after commit.
-        verify(onboardingSeeder).seedFinanceDefaults(NEW_ORG_ID);
+        verify(onboardingSeeder).seedFinanceDefaultsAfterCommit(NEW_ORG_ID);
     }
 }

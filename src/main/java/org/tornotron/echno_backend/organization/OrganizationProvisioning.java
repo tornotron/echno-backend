@@ -51,7 +51,7 @@ public class OrganizationProvisioning {
         startingRoles.ensureStartingRoles(saved.getId());
         // Seeded after this transaction commits, so a seed failure is logged and skipped rather than
         // rolling the organization back, and each idempotent seeder sees the committed organization.
-        afterCommit(() -> onboardingSeeder.seedFinanceDefaults(saved.getId()));
+        afterCommit(() -> onboardingSeeder.seedFinanceDefaultsAfterCommit(saved.getId()));
         return saved;
     }
 
