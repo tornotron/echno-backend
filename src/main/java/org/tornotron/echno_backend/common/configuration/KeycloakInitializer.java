@@ -39,6 +39,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
@@ -93,6 +94,21 @@ public class KeycloakInitializer {
     // never a real one; overridable per environment. Default is a placeholder for local use.
     @Value("${keycloak.dev-user.password:echno-dev}")
     private String devUserPassword;
+
+    // The realm's outgoing mail server, which Keycloak uses for invitations and password resets. Set
+    // only where the realm should send mail (the lab stagings point it at their mail catcher); with
+    // the host blank the realm's own SMTP settings are left exactly as they are.
+    @Value("${keycloak.smtp.host:}")
+    private String smtpHost;
+
+    @Value("${keycloak.smtp.port:25}")
+    private int smtpPort;
+
+    @Value("${keycloak.smtp.from:}")
+    private String smtpFrom;
+
+    @Value("${keycloak.smtp.from-display-name:Echno}")
+    private String smtpFromDisplayName;
 
     // Public browser client used for local development (mirrors the real web client but redirects to
     // localhost), and the throwaway account that logs into it.
@@ -259,6 +275,8 @@ public class KeycloakInitializer {
         ensureCompositeJobRoles();
         // Ensure the local-dev client + account when explicitly enabled (non-prod only)
         ensureDevClient();
+        // Point the realm's mail at the configured server, when one is configured
+        syncRealmSmtp();
     }
 
     /**
@@ -653,6 +671,40 @@ public class KeycloakInitializer {
         }
     }
 
+    /**
+     * Sets the realm's SMTP server from keycloak.smtp.*, so invitations reach a mailbox. Plain SMTP with
+     * no authentication or TLS: the only intended server is a mail catcher on the same private network.
+     * A blank host leaves the realm untouched, so an environment that configured mail by hand keeps it.
+     */
+    void syncRealmSmtp() {
+        if (smtpHost == null || smtpHost.isBlank()) {
+            return;
+        }
+        if (smtpFrom == null || smtpFrom.isBlank()) {
+            log.error("keycloak.smtp.host is set but keycloak.smtp.from is blank; realm SMTP left as it was");
+            return;
+        }
+        Map<String, String> wanted = new HashMap<>();
+        wanted.put("host", smtpHost.trim());
+        wanted.put("port", Integer.toString(smtpPort));
+        wanted.put("from", smtpFrom.trim());
+        wanted.put("fromDisplayName", smtpFromDisplayName == null ? "" : smtpFromDisplayName.trim());
+        wanted.put("auth", "false");
+        wanted.put("ssl", "false");
+        wanted.put("starttls", "false");
+        try {
+            RealmRepresentation realm = admin.realm(REALM_ID).toRepresentation();
+            if (wanted.equals(realm.getSmtpServer())) {
+                return;
+            }
+            realm.setSmtpServer(wanted);
+            admin.realm(REALM_ID).update(realm);
+            log.info("Realm '{}' now sends mail through {}:{}", REALM_ID, wanted.get("host"), smtpPort);
+        } catch (Exception e) {
+            log.error("Failed to set the realm's SMTP server: {}", e.getMessage());
+        }
+    }
+
     // Legacy realm role from the earlier custom-flow approach; now unused and cleaned up on reconcile.
     private static final String MFA_ROLE = "require-mfa";
     // Alias of the custom browser flow from the earlier approach; now deleted on reconcile.
@@ -1020,6 +1072,7 @@ public class KeycloakInitializer {
         reportOrgRoleHoldersWithoutMembership();
         ensureCompositeJobRoles();
         ensureDevClient();
+        syncRealmSmtp();
     }
 
     /**
