@@ -285,6 +285,13 @@ Throw ResourceNotFoundException
 
 At least one org-wide settings record **must** exist before any attendance can be recorded.
 
+**Defaults:** a new organization gets them at onboarding (`AttendanceDefaultsSeeder`): a "General Shift"
+(09:00–18:00, lunch 13:00–14:00, the entity's grace, full, half-day and overtime hours) and org-wide settings
+named "Organization default" with that shift as their default and the entity's declared values (two
+check-in/out cycles, photo on check-in, geolocation required, 100 m radius, self-regularization with
+approval). Organizations created before that are seeded at startup by `AttendanceDefaultsBackfill`, but only
+when they have no attendance settings at all, so a setup made by hand is never touched.
+
 **Key behaviors driven by settings:**
 - Geolocation required → check-in/clock events without lat/lng are rejected
 - Photo required on check-in → `photoUrl` must not be blank

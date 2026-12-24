@@ -9,6 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.tornotron.echno_backend.attendance.AttendanceSettings;
+import org.tornotron.echno_backend.attendance.AttendanceSettingsRepository;
+import org.tornotron.echno_backend.attendance.ShiftTimingRepository;
+import org.tornotron.echno_backend.attendance.service.AttendanceDefaultsSeeder;
 import org.tornotron.echno_backend.category.CategoryRepository;
 import org.tornotron.echno_backend.category.WorkCategorySeeder;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
@@ -25,6 +29,8 @@ import org.tornotron.echno_backend.leave.LeavePolicyRepository;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
+import java.time.LocalTime;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -38,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({OrganizationOnboardingSeeder.class, ChartOfAccountsSeeder.class, CostCategorySeeder.class,
         FinanceSettingsService.class, LeavePolicyDefaultsSeeder.class, WorkCategorySeeder.class,
-        TenantEntityHelper.class,
+        AttendanceDefaultsSeeder.class, TenantEntityHelper.class,
         JpaAuditingConfig.class})
 class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
 
@@ -59,6 +65,12 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
 
     @Autowired
     private CategoryRepository workCategoryRepo;
+
+    @Autowired
+    private AttendanceSettingsRepository attendanceSettingsRepo;
+
+    @Autowired
+    private ShiftTimingRepository shiftTimingRepo;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -101,6 +113,14 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
         assertThat(workCategoryCount()).isEqualTo(28);
         // And the standard sub-categories under them, for the task form's second dropdown.
         assertThat(workSubcategoryCount()).isEqualTo(215);
+        // Organization-wide attendance settings with the default shift, so a check-in can go ahead.
+        AttendanceSettings attendance =
+                attendanceSettingsRepo.findByOrganizationIdAndProjectIdIsNullAndIsActiveTrue(orgId).orElseThrow();
+        assertThat(attendance.getSettingName()).isEqualTo(AttendanceDefaultsSeeder.DEFAULT_SETTINGS_NAME);
+        assertThat(attendance.getCheckInOutCycles()).isEqualTo(2);
+        assertThat(attendance.getDefaultShiftTiming().getShiftName())
+                .isEqualTo(AttendanceDefaultsSeeder.DEFAULT_SHIFT_NAME);
+        assertThat(attendance.getDefaultShiftTiming().getStartTime()).isEqualTo(LocalTime.of(9, 0));
 
         long accountsAfterFirst = accountRepo.count();
 
@@ -114,6 +134,8 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
         assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(5);
         assertThat(workCategoryCount()).isEqualTo(28);
         assertThat(workSubcategoryCount()).isEqualTo(215);
+        assertThat(attendanceSettingsRepo.findByOrganizationIdAndIsActiveTrue(orgId)).hasSize(1);
+        assertThat(shiftTimingRepo.findByOrganizationId(orgId)).hasSize(1);
     }
 
     private long workSubcategoryCount() {

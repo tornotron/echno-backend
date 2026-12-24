@@ -49,7 +49,8 @@ public class OrganizationDefaultsBackfill implements StartupTask {
             Default.COST_CATEGORIES, "cost_category",
             Default.FINANCE_SETTINGS, "finance_settings",
             Default.LEAVE_POLICIES, "leave_policy",
-            Default.WORK_CATEGORIES, "category"));
+            Default.WORK_CATEGORIES, "category",
+            Default.ATTENDANCE_SETTINGS, "attendance_settings"));
 
     /** What a run did: per organization, the kinds it filled, and the ones that failed. */
     public record Result(Map<Long, List<Default>> filled, Map<Long, List<Default>> failed) {}
@@ -93,10 +94,15 @@ public class OrganizationDefaultsBackfill implements StartupTask {
 
     /** {@link #backfillAll} for the named organizations only. */
     public Result backfill(List<Long> organizations) {
+        return backfill(organizations, List.of(Default.values()));
+    }
+
+    /** {@link #backfillAll} for the named organizations and kinds only, the kinds in the order given. */
+    Result backfill(List<Long> organizations, List<Default> kinds) {
         Map<Long, List<Default>> filled = new LinkedHashMap<>();
         Map<Long, List<Default>> failed = new LinkedHashMap<>();
         for (Long organization : organizations) {
-            for (Default kind : Default.values()) {
+            for (Default kind : kinds) {
                 List<Default> failedHere = failed.getOrDefault(organization, List.of());
                 if (kind == Default.COST_CATEGORIES && failedHere.contains(Default.CHART_OF_ACCOUNTS)) {
                     // The heads map to the chart's expense accounts by code. Seeded without the
