@@ -205,6 +205,21 @@ class KeycloakInitializerScopedAdminIT {
         // Reconcile completed: a composite job role (H-1) was created through the scoped admin.
         assertThat(master.realm(TEST_REALM).roles().get(COMPOSITE_JOB_ROLE).toRepresentation()).isNotNull();
 
+        // An account created through the admin API with no roles, as a Keycloak invitation creates
+        // one, still holds 'user', which the role-based Default Policy requires (#1149).
+        UserRepresentation invited = new UserRepresentation();
+        invited.setUsername("invited-" + System.nanoTime() + "@example.test");
+        invited.setEmail(invited.getUsername());
+        invited.setEnabled(true);
+        String invitedId;
+        try (Response response = master.realm(TEST_REALM).users().create(invited)) {
+            assertThat(response.getStatus()).isEqualTo(201);
+            invitedId = CreatedResponseUtil.getCreatedId(response);
+        }
+        assertThat(master.realm(TEST_REALM).users().get(invitedId).roles().realmLevel().listEffective())
+                .extracting(RoleRepresentation::getName)
+                .contains("user");
+
         // The scoped client can independently obtain a client_credentials token with the config secret.
         assertThatCode(() -> {
             String token = fetchScopedToken(INIT_SECRET);

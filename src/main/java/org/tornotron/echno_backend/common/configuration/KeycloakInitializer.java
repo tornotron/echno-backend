@@ -271,6 +271,8 @@ public class KeycloakInitializer {
         assignServiceAccountRoles();
         // Ensure authorization setup (JS policy, resource, permission) exists
         ensureAuthorizationSetup();
+        // Every account the realm creates from now on carries the role the Default Policy asks for
+        ensureDefaultRolesIncludeUser();
         // Ensure the H-1 composite job roles exist and carry their granular children
         ensureCompositeJobRoles();
         // Ensure the local-dev client + account when explicitly enabled (non-prod only)
@@ -1068,6 +1070,7 @@ public class KeycloakInitializer {
         initKeycloakUsers();
         assignServiceAccountRoles();
         ensureAuthorizationSetup();
+        ensureDefaultRolesIncludeUser();
         ensureAdminMfa();
         reportOrgRoleHoldersWithoutMembership();
         ensureCompositeJobRoles();
@@ -1739,6 +1742,38 @@ public class KeycloakInitializer {
                     log.error("Failed to create permission '{}'. Status: {}, Body: {}", permissionName, response.getStatus(), body);
                 }
             }
+        }
+    }
+
+    /**
+     * Makes {@code user} a composite of the realm's default role ({@code default-roles-<realm>}).
+     * Keycloak gives that role to every account it creates, whichever way the account comes in: the
+     * admin API (a Keycloak invitation), self-registration, or an identity broker. A realm whose
+     * Default Policy is the role policy created above refuses every token without {@code user} or
+     * {@code admin}, so an account created without the role could sign in but use nothing (#1149).
+     * {@link #ensureUsersHaveBaseRole} only covers the accounts present at startup.
+     *
+     * <p>Idempotent: the composite is added only when it is missing, and nothing is ever removed.
+     */
+    void ensureDefaultRolesIncludeUser() {
+        try {
+            RealmResource realm = admin.realm(REALM_ID);
+            RoleRepresentation defaultRole = realm.toRepresentation().getDefaultRole();
+            if (defaultRole == null || defaultRole.getName() == null) {
+                log.warn("Realm '{}' names no default role; new accounts will not get the 'user' role", REALM_ID);
+                return;
+            }
+            RoleResource defaults = realm.roles().get(defaultRole.getName());
+            boolean present = defaults.getRealmRoleComposites().stream()
+                    .anyMatch(role -> "user".equals(role.getName()));
+            if (present) {
+                return;
+            }
+            RoleRepresentation userRole = realm.roles().get("user").toRepresentation();
+            defaults.addComposites(List.of(userRole));
+            log.info("Added the 'user' realm role to the default role '{}'", defaultRole.getName());
+        } catch (Exception e) {
+            log.error("Failed to add the 'user' realm role to the realm's default role: {}", e.getMessage(), e);
         }
     }
 
