@@ -251,6 +251,14 @@ keycloak:
     # Password for the dev account when the dev client is enabled. Public dev credential only, never a
     # real one; override per environment via KEYCLOAK_DEV_USER_PASSWORD.
     password: ${KEYCLOAK_DEV_USER_PASSWORD:echno-dev}
+  # The realm's outgoing mail server, reconciled onto the realm on every deploy when the host is set.
+  # Plain SMTP, no authentication or TLS: meant for a mail catcher on the stack's private network.
+  # Left blank, the realm keeps whatever SMTP settings it already has.
+  smtp:
+    host: ${KEYCLOAK_SMTP_HOST:}
+    port: ${KEYCLOAK_SMTP_PORT:25}
+    from: ${KEYCLOAK_SMTP_FROM:}
+    from-display-name: ${KEYCLOAK_SMTP_FROM_DISPLAY_NAME:Echno}
   # Realm-scoped initializer client (H-3). Steady-state startup reconcile authenticates as this
   # confidential service account (realm-admin on the application realm only) instead of the master
   # credential. The master credential (keycloak-initializer.*) is now used only to bootstrap a fresh
