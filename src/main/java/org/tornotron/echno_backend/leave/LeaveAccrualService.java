@@ -96,8 +96,7 @@ public class LeaveAccrualService {
             year = row.getYear();
             LocalDateTime last = row.getLastCalculatedAt();
             if (last != null && !last.toLocalDate().isBefore(LeaveYear.of(policy, year).start())) {
-                if (last.toLocalDate().isBefore(LeaveYear.of(policy, year + 1).start())
-                        && policy.getAccrualMethod() != org.tornotron.echno_backend.leave.enums.AccrualMethod.IN_FULL_ON_QUALIFYING) {
+                if (last.toLocalDate().isBefore(LeaveYear.of(policy, year + 1).start())) {
                     recalculate(row, startedAt);
                 }
                 break;

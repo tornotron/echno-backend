@@ -553,6 +553,14 @@ public class LeaveApprovalService {
                     "Cannot approve leave without a balance for the requested cycle"));
             accrualService.closeUnfinishedPredecessors(balance, startedAt, carryService);
             carryService.reconcile(balance, asOf);
+            if (balance.getYear() == LeaveYear.endingYear(balance.getLeavePolicy(), asOf)
+                    && accrualService.needsRecalculation(balance, asOf)) {
+                // Automatic approval can see a pending request before its hold is taken.
+                // Keep the locked hold total until transferPendingToUsed releases it.
+                Double pending = balance.getPending();
+                accrualService.recalculate(balance, startedAt);
+                balance.setPending(pending);
+            }
         }
 
         // The policy's weekend and holiday treatment is applied to a pending request at the

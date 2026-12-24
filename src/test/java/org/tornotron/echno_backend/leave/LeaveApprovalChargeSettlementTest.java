@@ -216,6 +216,8 @@ class LeaveApprovalChargeSettlementTest {
                 org.mockito.Mockito.mock(org.tornotron.echno_backend.modules.access.api.AccessRoleHolders.class), carry,
                 new LeaveAccrualService(balanceRepository, transactionRepository, requestRepository, attendance, clock));
         balance.setYear(2026);
+        balance.setLastCalculatedAt(LocalDate.of(2026, 2, 1).atStartOfDay());
+        balance.setLastCalculationMonth(2);
         balance.setId(10L);
         balance.setLeavePolicy(request.getLeavePolicy());
         balance.setEmployee(request.getEmployee());
@@ -223,6 +225,24 @@ class LeaveApprovalChargeSettlementTest {
                 .thenReturn(Optional.of(balance));
         when(leaveRequestValidator.charge(any(), any(), any(), any(), any()))
                 .thenReturn(new LeaveCharge(charged, charged, 0, WeekendHolidayTreatment.SANDWICH));
+    }
+
+    @Test
+    void approvalRefreshesStaleAttendanceAndReleasesOnlyItsOwnHold() {
+        withReconciliation(4);
+        balance.setLastCalculatedAt(LocalDate.of(2026, 1, 15).atStartOfDay());
+        balance.setAccrued(1.0);
+        balance.setPending(5.0);
+        request.getLeavePolicy().setAccrualRatePerMonth(22.0);
+        request.getLeavePolicy().setAnnualQuota(5.0);
+        var day = new org.tornotron.echno_backend.attendance.Attendance();
+        day.setStatus(org.tornotron.echno_backend.attendance.enums.AttendanceStatus.PRESENT);
+        when(attendance.findByEmployeeIdAndAttendanceDateBetween(anyLong(), any(), any()))
+                .thenReturn(java.util.Collections.nCopies(5, day));
+        approveAsSoleApprover();
+        assertThat(balance.getAccrued()).isEqualTo(5.0);
+        assertThat(balance.getPending()).isEqualTo(1.0);
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.APPROVED);
     }
 
     @Test
