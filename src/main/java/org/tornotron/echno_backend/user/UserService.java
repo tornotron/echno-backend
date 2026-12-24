@@ -113,17 +113,30 @@ public class UserService {
             user.setGender(userRegistrationDto.getGender());
             user.setDateOfBirth(userRegistrationDto.getDateOfBirth());
             user.setEmail(userRegistrationDto.getEmail());
-            try {
-                user.setRole(UserRole.valueOf(userRegistrationDto.getRole()));
-            } catch (IllegalArgumentException | NullPointerException e) {
-                throw new IllegalArgumentException("'" + userRegistrationDto.getRole() + "' is not a valid user role");
-            }
+            user.setRole(registrationRole(userRegistrationDto.getRole()));
             User saved = userRepository.save(user);
             identityLinks.linkUser(account, saved.getId());
             return userMapper.toDto(saved);
         } catch (Exception e) {
             registration.deleteAccount(account);
             throw e;
+        }
+    }
+
+    /**
+     * The legacy role a self-registered user is stored with. Someone who signs up goes on to create
+     * their own organization, so a sign-up that names no role is an {@link UserRole#OWNER}. A role
+     * that is named must be one of {@link UserRole}'s values. Access is decided by organization
+     * roles, not by this field.
+     */
+    static UserRole registrationRole(String role) {
+        if (role == null || role.isBlank()) {
+            return UserRole.OWNER;
+        }
+        try {
+            return UserRole.valueOf(role.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + role + "' is not a valid user role");
         }
     }
 
