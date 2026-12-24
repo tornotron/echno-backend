@@ -500,6 +500,10 @@ public class AttendanceService {
             calculationService.recalculate(attendance, shift);
         }
 
+        // The day is already managed here, so save() merges, and a merge stores a copy of the new
+        // punch and leaves clockEvent itself without an id. Flushing first persists this instance,
+        // so the photo below has a stored punch to be filed against.
+        attendanceRepository.flush();
         Attendance savedAttendance = attendanceRepository.save(attendance);
 
         if (photoProvided) {
