@@ -14,6 +14,10 @@ public interface LeaveBalanceRepository extends JpaRepository<LeaveBalance, Long
 
     Optional<LeaveBalance> findByEmployeeIdAndLeavePolicyIdAndYear(Long employeeId, Long policyId, Integer year);
 
+    /** Last recorded credit when no row was opened during an intervening cycle. */
+    Optional<LeaveBalance> findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+            Long employeeId, Long policyId, Integer year);
+
     /**
      * Loads a leave balance with a pessimistic write lock (SELECT ... FOR UPDATE)
      * so concurrent adjustments to the same balance serialize instead of reading

@@ -57,6 +57,8 @@ public class LeaveApprovalService {
     private final LeaveRequestMapper leaveRequestMapper;
     private final LeaveRequestValidator leaveRequestValidator;
     private final AccessRoleHolders roleHolders;
+    private final LeaveCarryService carryService;
+    private final LeaveAccrualService accrualService;
 
     public LeaveApprovalService(
             LeaveApprovalRepository approvalRepository,
@@ -70,7 +72,7 @@ public class LeaveApprovalService {
             @Lazy NotificationService notificationService,
             LeaveRequestMapper leaveRequestMapper,
             @Lazy LeaveRequestValidator leaveRequestValidator,
-            AccessRoleHolders roleHolders) {
+            AccessRoleHolders roleHolders, LeaveCarryService carryService, LeaveAccrualService accrualService) {
         this.approvalRepository = approvalRepository;
         this.requestRepository = requestRepository;
         this.balanceRepository = balanceRepository;
@@ -83,6 +85,8 @@ public class LeaveApprovalService {
         this.leaveRequestMapper = leaveRequestMapper;
         this.leaveRequestValidator = leaveRequestValidator;
         this.roleHolders = roleHolders;
+        this.carryService = carryService;
+        this.accrualService = accrualService;
     }
 
     /**
@@ -536,16 +540,34 @@ public class LeaveApprovalService {
      *     request is finalized during submission, before the submitting service takes the hold.
      */
     private void finalizeApproval(LeaveRequest request, boolean holdTaken) {
+        // Take the balance row's write lock before this transaction reads or writes the row, the
+        // same lock a balance read takes before it reconciles the carry-forward and its expiry.
+        // The approval and the read then serialize on it. Locking only at the write, after a
+        // plain read of the row, would leave CockroachDB a read it cannot refresh once a
+        // concurrent read has written the row, and the approval would abort.
+        Optional<LeaveBalance> locked = lockBalance(request);
+        LocalDateTime startedAt = carryService.calculationTime();
+        LocalDate asOf = startedAt.toLocalDate();
+        if (carryService.isEnabled()) {
+            LeaveBalance balance = locked.orElseThrow(() -> new InvalidRequestException(
+                    "Cannot approve leave without a balance for the requested cycle"));
+            accrualService.closeUnfinishedPredecessors(balance, startedAt, carryService);
+            carryService.reconcile(balance, asOf);
+        }
+
         // The policy's weekend and holiday treatment is applied to a pending request at the
         // moment it is approved, so a treatment changed while the request waited decides the
         // days actually deducted. The hold taken at submission is released at its own figure.
         double heldDays = holdTaken && request.getTotalDays() != null ? request.getTotalDays() : 0.0;
-        settleCharge(request, heldDays);
+        settleCharge(request, heldDays, locked);
 
         request.setStatus(LeaveStatus.APPROVED);
         request.setCurrentApprover(null);
         requestRepository.save(request);
 
+        // The approved request now counts towards use before expiry. Restore that
+        // credit before writing the deduction, in the same locked transaction.
+        locked.ifPresent(balance -> carryService.reconcile(balance, asOf));
         transferPendingToUsed(request, heldDays);
 
         createDeductionTransaction(request);
@@ -562,12 +584,11 @@ public class LeaveApprovalService {
      * <p>Two refusals, both answered as a 400 the approver can read. A request whose days have
      * all become non-working since submission (a holiday declared across it, say) would be
      * approved at zero days, which is not a leave; it has to be withdrawn. A request the
-     * treatment now charges more for than it held cannot draw the difference from a balance
-     * that does not have it: the balance is locked and the extra is checked against what is
-     * bookable once this request's own hold is released, since the hold and the charge are the
-     * same days.
+     * treatment now charges more for must be funded after releasing its own hold. With carry
+     * reconciliation enabled, even unchanged charges must still fit on the requested date
+     * because a prior-cycle correction may have reduced the available credit.
      */
-    private void settleCharge(LeaveRequest request, double heldDays) {
+    private void settleCharge(LeaveRequest request, double heldDays, Optional<LeaveBalance> locked) {
         if (request.getLeavePolicy() == null || request.getStartDate() == null || request.getEndDate() == null) {
             return;
         }
@@ -585,25 +606,30 @@ public class LeaveApprovalService {
                             + "be withdrawn rather than approved");
         }
 
-        double extra = LeaveDays.round(charge.chargedDays() - heldDays);
-        if (extra > 0.0) {
-            balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
-                            request.getEmployee().getId(),
-                            request.getLeavePolicy().getId(),
-                            LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()))
-                    .ifPresent(balance -> {
-                        double bookableAfterRelease = LeaveDays.round(balance.getBookableBalance() + heldDays);
-                        if (charge.chargedDays() > bookableAfterRelease) {
-                            throw new InvalidRequestException(
-                                    "Leave request " + request.getRequestNumber() + " is now charged "
-                                            + charge.chargedDays() + " days under the policy's current treatment, "
-                                            + "but only " + bookableAfterRelease + " days are available");
-                        }
-                    });
+        if (carryService.isEnabled() || charge.chargedDays() > heldDays) {
+            locked.ifPresent(balance -> {
+                double capacity = carryService.approvalCapacity(balance, request, heldDays);
+                if (charge.chargedDays() > capacity) {
+                    throw new InvalidRequestException(
+                            "Leave request " + request.getRequestNumber() + " is now charged "
+                                    + charge.chargedDays() + " days under the policy's current treatment, "
+                                    + "but only " + capacity + " days are available");
+                }
+            });
         }
 
         request.setTotalDays(charge.chargedDays());
         request.setDeductionRule(charge.rule());
+    }
+
+    private Optional<LeaveBalance> lockBalance(LeaveRequest request) {
+        if (request.getEmployee() == null || request.getLeavePolicy() == null || request.getStartDate() == null) {
+            return Optional.empty();
+        }
+        return balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                request.getEmployee().getId(),
+                request.getLeavePolicy().getId(),
+                LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()));
     }
 
     private void transferPendingToUsed(LeaveRequest request, double heldDays) {

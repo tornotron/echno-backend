@@ -73,6 +73,43 @@ public class LeaveAccrualService {
         this.clock = clock;
     }
 
+    /** Lock newest first. Settle only unfinished cycles, oldest first, without creating gaps. */
+    void closeUnfinishedPredecessors(LeaveBalance balance, LocalDateTime startedAt, LeaveCarryService leaveCarryService) {
+        LeavePolicy policy = balance.getLeavePolicy();
+        Long employeeId = balance.getEmployee().getId();
+        int year = balance.getYear();
+        var unfinished = new java.util.ArrayDeque<LeaveBalance>();
+        while (true) {
+            var previous = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                    employeeId, policy.getId(), year - 1);
+            if (previous.isEmpty() && policy.getCarryForwardLimit() == null
+                    && policy.getCarryForwardExpiryMonths() == null) {
+                previous = balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                        employeeId, policy.getId(), year).flatMap(row ->
+                        balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
+                                employeeId, policy.getId(), row.getYear()));
+            }
+            if (previous.isEmpty()) {
+                break;
+            }
+            LeaveBalance row = previous.get();
+            year = row.getYear();
+            LocalDateTime last = row.getLastCalculatedAt();
+            if (last != null && !last.toLocalDate().isBefore(LeaveYear.of(policy, year).start())) {
+                if (last.toLocalDate().isBefore(LeaveYear.of(policy, year + 1).start())
+                        && policy.getAccrualMethod() != org.tornotron.echno_backend.leave.enums.AccrualMethod.IN_FULL_ON_QUALIFYING) {
+                    recalculate(row, startedAt);
+                }
+                break;
+            }
+            unfinished.push(row);
+        }
+        for (LeaveBalance row : unfinished) {
+            leaveCarryService.settleOpening(row, startedAt.toLocalDate());
+            recalculate(row, startedAt);
+        }
+    }
+
     LocalDateTime calculationTime() {
         return LocalDateTime.now(clock);
     }
@@ -207,7 +244,7 @@ public class LeaveAccrualService {
             if (monthlyAccrual.signum() > 0) {
                 createAccrualTransaction(balance, history, monthlyAccrual.doubleValue(), year, month, null);
             }
-            return monthlyAccrual;
+            return BigDecimal.valueOf(monthlyAccrual.doubleValue());
         }
         List<LeaveTransaction> rows = transactionRepository.findByBalanceAndTypeAndMonthYear(
                 balance.getId(), TransactionType.ACCRUAL, month, year);
@@ -233,7 +270,7 @@ public class LeaveAccrualService {
                             + " reconciled with its final attendance after the month closed");
         }
         // Subsequent reads sum the ledger, including the rounded correction.
-        return posted.add(difference);
+        return posted.add(BigDecimal.valueOf(difference.doubleValue()));
     }
 
     /**

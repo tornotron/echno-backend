@@ -281,10 +281,14 @@ public class LeaveRequestValidator {
         var balanceDto = balanceService.getOrCalculateBalance(
                 employee.getId(), policy.getId(), year);
 
-        if (balanceDto.getBookable() < totalDays) {
+        // Leave starting after the carry-forward expiry cannot book carried credit that will have
+        // expired by then. While the carry reconciliation is off this is the stored bookable figure.
+        double bookable = balanceService.bookableFrom(
+                balanceDto, employee.getId(), policy.getId(), dto.getStartDate(), excludeRequestId);
+        if (bookable < totalDays) {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " has insufficient leave balance for policy '" +
-                    policy.getLeaveTypeName() + "': " + LeaveDays.floorToHalf(balanceDto.getBookable()) +
+                    policy.getLeaveTypeName() + "': " + LeaveDays.floorToHalf(bookable) +
                     " days available, " + totalDays + " days requested");
         }
 

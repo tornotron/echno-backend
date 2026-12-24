@@ -40,6 +40,7 @@ public class LeaveBalanceService {
     private final LeaveTransactionMapper leaveTransactionMapper;
     private final LeaveBalanceMapper leaveBalanceMapper;
     private final LeaveAccrualService leaveAccrualService;
+    private final LeaveCarryService leaveCarryService;
     private final TransactionRetryTemplate retryTemplate;
 
     public LeaveBalanceService(
@@ -50,6 +51,7 @@ public class LeaveBalanceService {
             LeaveTransactionMapper leaveTransactionMapper,
             LeaveBalanceMapper leaveBalanceMapper,
             LeaveAccrualService leaveAccrualService,
+            LeaveCarryService leaveCarryService,
             TransactionRetryTemplate retryTemplate) {
         this.balanceRepository = balanceRepository;
         this.policyRepository = policyRepository;
@@ -58,6 +60,7 @@ public class LeaveBalanceService {
         this.leaveTransactionMapper = leaveTransactionMapper;
         this.leaveBalanceMapper = leaveBalanceMapper;
         this.leaveAccrualService = leaveAccrualService;
+        this.leaveCarryService = leaveCarryService;
         this.retryTemplate = retryTemplate;
     }
 
@@ -385,6 +388,7 @@ public class LeaveBalanceService {
     /** A new cycle row can already exist from a preview. Settle its opening credit once,
      * after closing the last month of the cycle, before the first calculation in the new year. */
     private LeaveBalance openBalance(Employee employee, LeavePolicy policy, Integer year, LocalDateTime startedAt) {
+        boolean reconcile = leaveCarryService.appliesTo(policy, year, startedAt.toLocalDate());
         var existing = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
                 employee.getId(), policy.getId(), year);
         LeaveBalance balance = existing.orElseGet(() -> {
@@ -399,17 +403,34 @@ public class LeaveBalanceService {
             return balance;
         }
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
-        if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, startedAt.toLocalDate()))) {
+        int current = LeaveYear.endingYear(policy, startedAt.toLocalDate());
+        if (leaveCarryService.isEnabled() && year <= current && (preview || reconcile)) {
+            leaveAccrualService.closeUnfinishedPredecessors(balance, startedAt, leaveCarryService);
+            if (preview && !reconcile) {
+                // A historical read can create the new nearest predecessor across a gap.
+                // Give it its opening before marking its first calculation complete.
+                leaveCarryService.settleOpening(balance, startedAt.toLocalDate());
+                leaveAccrualService.recalculate(balance, startedAt);
+            }
+        } else if (existing.isEmpty() || (preview && year == current)) {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
                     .ifPresent(previous -> {
                         leaveAccrualService.closePreviousYear(previous, startedAt);
-                        if (employee.getJoiningDate() != null
+                        if (!reconcile && employee.getJoiningDate() != null
                                 && year > LeaveYear.endingYear(policy, employee.getJoiningDate().toLocalDate())) {
                             applyCarry(balance, previous);
                         }
                     });
         }
+        if (reconcile) {
+            leaveCarryService.reconcile(balance, startedAt.toLocalDate());
+        }
         return balance;
+    }
+
+    public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
+                               LocalDate start, Long excludeRequestId) {
+        return leaveCarryService.bookableFrom(balance, employeeId, policyId, start, excludeRequestId);
     }
 
     private void applyCarry(LeaveBalance balance, LeaveBalance previous) {
