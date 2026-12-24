@@ -49,6 +49,10 @@ public class AttachmentDto {
             example = "false", nullable = true)
     private Boolean expired;
 
+    @Schema(description = "Whether the client or owner of the file's project may read it. Clients and "
+            + "owners are only ever shown shared files.", example = "false")
+    private Boolean sharedWithClient;
+
     @Schema(description = "Whole days until the document expires, negative once it has. Null where "
             + "it carries no expiry.", example = "285", nullable = true)
     private Long daysUntilExpiry;

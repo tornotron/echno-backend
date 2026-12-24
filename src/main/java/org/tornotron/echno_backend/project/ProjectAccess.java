@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.project;
 
+import org.tornotron.echno_backend.common.service.DocumentsAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import jakarta.persistence.criteria.AbstractQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
@@ -90,6 +92,19 @@ public class ProjectAccess implements ScopeAwareArea {
         return subject(organizationId)
                 .map(subject -> access.filter(subject, new AccessPermission(AREA, action)))
                 .orElseGet(() -> AccessFilter.none(organizationId));
+    }
+
+    /**
+     * The projects whose documents the caller reads, for narrowing the files a project's details
+     * carry. Staff read them across the organization; a client or owner reads only the shared files of
+     * the projects they are a member of. Nothing, when there is no caller.
+     */
+    public ProjectReach documentsReached() {
+        Long organizationId = TenantContext.getCurrentOrgId();
+        return subject(organizationId)
+                .map(subject -> ProjectReach.of(access.filter(subject,
+                        new AccessPermission(DocumentsAccess.AREA, AccessPermission.READ))))
+                .orElseGet(ProjectReach::none);
     }
 
     /** Whether the caller may act this way on a record with these facts. */

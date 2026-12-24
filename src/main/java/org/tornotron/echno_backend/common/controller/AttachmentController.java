@@ -5,6 +5,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.common.service.ClientDocuments;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 
 /**
@@ -24,7 +25,8 @@ import org.tornotron.echno_backend.common.service.FileStorageService;
 )
 public class AttachmentController extends AttachmentControllerWeb {
 
-    public AttachmentController(AttachmentService attachmentService, FileStorageService fileStorageService) {
-        super(attachmentService, fileStorageService);
+    public AttachmentController(AttachmentService attachmentService, FileStorageService fileStorageService,
+                                ClientDocuments clientDocuments) {
+        super(attachmentService, fileStorageService, clientDocuments);
     }
 }

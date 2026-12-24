@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Whether a file is shared with the client or owner of its project (#1144, part 2 of #1105).
+        A client or owner reads only the documents marked so, on the projects they are a member of;
+        staff read every file as before. Every existing file stays unshared until someone on the
+        staff marks it, so nothing already filed (contracts, costs) becomes visible to a client.
+    -->
+    <changeSet id="145-attachment-shared-with-client" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="attachment" columnName="shared_with_client"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="attachment">
+            <column name="shared_with_client" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

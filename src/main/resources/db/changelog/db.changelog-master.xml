@@ -528,4 +528,6 @@
     <!-- v4.0 - Drop users_table.keycloak_id; accounts are read through user_identity only (build plan step 33) -->
     <include file="db/changelog/v4.0/143-drop-users-keycloak-id.xml"/>
     <include file="db/changelog/v4.0/144-leave-year.xml"/>
+    <!-- v4.0 - Files shared with the client or owner of their project (#1144) -->
+    <include file="db/changelog/v4.0/145-attachment-shared-with-client.xml"/>
 </databaseChangeLog>

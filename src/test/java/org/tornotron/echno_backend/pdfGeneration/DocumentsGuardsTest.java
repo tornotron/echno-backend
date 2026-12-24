@@ -31,6 +31,7 @@ class DocumentsGuardsTest {
             Map.entry("AttachmentControllerWeb#registerUploads", "documents:create"),
             Map.entry("AttachmentControllerWeb#readAttachments", "documents:read"),
             Map.entry("AttachmentControllerWeb#updateDocumentMetadata", "documents:edit"),
+            Map.entry("AttachmentControllerWeb#updateSharing", "documents:edit"),
             Map.entry("AttachmentControllerWeb#deleteAttachment", "documents:delete"),
             Map.entry("ReportController#pdfReport", "documents:read-reports"));
 
@@ -43,7 +44,10 @@ class DocumentsGuardsTest {
         PERMISSION_BY_HANDLER.forEach((handler, permission) -> {
             String[] parts = permission.split(":");
             assertThat(guards.get(handler)).as(handler)
-                    .isEqualTo("@access.can('" + parts[0] + "', '" + parts[1] + "')");
+                    .isEqualTo(handler.equals("AttachmentControllerWeb#readAttachments")
+                            // Narrowed in the service to the shared files of the projects reached (ClientDocuments).
+                            ? "@access.canOnAnyProject('documents', 'read')"
+                            : "@access.can('" + parts[0] + "', '" + parts[1] + "')");
         });
     }
 
