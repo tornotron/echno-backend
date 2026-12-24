@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
-import org.tornotron.echno_backend.invitation.IdentityLinkService;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
 import org.tornotron.echno_backend.user.dto.UserDto;
 import org.tornotron.echno_backend.user.dto.UserPatchDto;
@@ -44,7 +43,7 @@ public class UserControllerWeb {
     private final UserService userService;
     private final JsonPartBinder jsonPartBinder;
     private final UserContextService userContextService;
-    private final IdentityLinkService identityLinks;
+    private final CurrentUserService currentUser;
 
     /**
      * Constructs a UserController with the given UserService.
@@ -53,11 +52,11 @@ public class UserControllerWeb {
      * @param jsonPartBinder Reads and validates the JSON part of a multipart request.
      */
     public UserControllerWeb(UserService userService, JsonPartBinder jsonPartBinder, UserContextService userContextService,
-                             IdentityLinkService identityLinks) {
+                             CurrentUserService currentUser) {
         this.userService = userService;
         this.jsonPartBinder = jsonPartBinder;
         this.userContextService = userContextService;
-        this.identityLinks = identityLinks;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -134,8 +133,7 @@ public class UserControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No user matches the caller's account, and no invitation it accepted could be linked")
     })
     public ResponseEntity<UserDto> getCurrentUser() {
-        Long userId = identityLinks.reconcileCurrent().orElseGet(userContextService::getCurrentUserId);
-        return ResponseEntity.ok(userService.getCurrentUserDto(userId));
+        return ResponseEntity.ok(currentUser.currentUser());
     }
 
     @PreAuthorize("isAuthenticated()")

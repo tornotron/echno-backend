@@ -46,6 +46,9 @@ class UserControllerAuthzTest {
     @MockitoBean
     private UserContextService userContextService;
 
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
     // Named to match the @orgSecurity bean the @PreAuthorize SpEL references.
     @MockitoBean(name = "orgSecurity")
     private OrganizationSecurityService orgSecurity;

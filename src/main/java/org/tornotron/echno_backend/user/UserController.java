@@ -11,7 +11,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
@@ -42,15 +41,18 @@ public class UserController {
 
     private final UserService userService;
     private final UserContextService userContextService;
+    private final CurrentUserService currentUser;
 
     /**
      * Constructs a UserController with the given UserService.
      *
      * @param userService The service for handling user-related business logic.
      */
-    public UserController(UserService userService, UserContextService userContextService) {
+    public UserController(UserService userService, UserContextService userContextService,
+                          CurrentUserService currentUser) {
         this.userService = userService;
         this.userContextService = userContextService;
+        this.currentUser = currentUser;
     }
 
 
@@ -104,7 +106,7 @@ public class UserController {
     }
 
     /**
-     * Retrieves the currently authenticated user (resolved from the token subject).
+     * Retrieves the currently authenticated user, linking any invitation they accepted first.
      *
      * @return A {@link ResponseEntity} containing the user DTO and HTTP status 200 (OK).
      */
@@ -112,17 +114,20 @@ public class UserController {
     @GetMapping
     @Operation(
             summary = "Get the current user",
-            description = "Resolves the caller's user record from the subject claim of their access token. "
+            description = "Resolves the caller's user record from their identity provider account. This is the "
+                    + "first call an app makes after sign-in, and it is where an accepted invitation becomes an "
+                    + "employee: the account is linked only when the provider says this account accepted it and "
+                    + "its verified address is exactly the invited one. Answers exactly as GET /api/v1/user/web. "
                     + "Needs no X-Organization-Id, and ignores one if sent: it answers before the caller "
                     + "has picked an organization, whether they belong to none, one or several."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "User returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Caller is not authenticated"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No user matches the token subject")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No user matches the caller's account, and no invitation it accepted could be linked")
     })
-    public ResponseEntity<UserDto> readAnUser(JwtAuthenticationToken authenticationToken) {
-        return ResponseEntity.status(HttpStatus.OK).body(userService.getAnUser(authenticationToken.getToken().getClaimAsString("sub")));
+    public ResponseEntity<UserDto> readAnUser() {
+        return ResponseEntity.ok(currentUser.currentUser());
     }
 
     /**
