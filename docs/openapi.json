@@ -167143,7 +167143,7 @@
     },
     "/api/v1/user": {
       "get": {
-        "description": "Resolves the caller's user record from the subject claim of their access token. Needs no X-Organization-Id, and ignores one if sent: it answers before the caller has picked an organization, whether they belong to none, one or several.",
+        "description": "Resolves the caller's user record from their identity provider account. This is the first call an app makes after sign-in, and it is where an accepted invitation becomes an employee: the account is linked only when the provider says this account accepted it and its verified address is exactly the invited one. Answers exactly as GET /api/v1/user/web. Needs no X-Organization-Id, and ignores one if sent: it answers before the caller has picked an organization, whether they belong to none, one or several.",
         "operationId": "UserController_readAnUser",
         "responses": {
           "200": {
@@ -167204,7 +167204,7 @@
                 }
               }
             },
-            "description": "No user matches the token subject"
+            "description": "No user matches the caller's account, and no invitation it accepted could be linked"
           },
           "409": {
             "content": {
