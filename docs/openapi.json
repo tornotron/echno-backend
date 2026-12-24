@@ -1545,6 +1545,11 @@
             "format": "date",
             "type": "string"
           },
+          "sharedWithClient": {
+            "description": "Whether the client or owner of the file's project may read it. Clients and owners are only ever shown shared files.",
+            "example": false,
+            "type": "boolean"
+          },
           "updatedAt": {
             "description": "When the attachment record was last updated.",
             "example": "2026-08-21T11:42:03",
@@ -1555,6 +1560,20 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "AttachmentSharingDto": {
+        "description": "Whether a file is shared with the client or owner of its project.",
+        "properties": {
+          "sharedWithClient": {
+            "description": "True to let the client or owner read the file, false to stop.",
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sharedWithClient"
+        ],
         "type": "object"
       },
       "AttendanceApprovalDto": {
@@ -39230,9 +39249,132 @@
         ]
       }
     },
+    "/api/v1/attachment/attachmentId/{attachmentId}/sharing": {
+      "patch": {
+        "description": "Sets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
+        "operationId": "AttachmentController_updateSharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentSharingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDto"
+                }
+              }
+            },
+            "description": "Sharing recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "sharedWithClient is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id in the caller's organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Share a file with the client, or stop sharing it",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
     "/api/v1/attachment/entityId/{entityId}/entityType/{entityType}": {
       "get": {
-        "description": "Returns every attachment recorded against the given entity id and type, each with a time-limited download URL.",
+        "description": "Returns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
         "operationId": "AttachmentController_readAttachments",
         "parameters": [
           {
@@ -40007,9 +40149,132 @@
         ]
       }
     },
+    "/api/v1/attachment/web/attachmentId/{attachmentId}/sharing": {
+      "patch": {
+        "description": "Sets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
+        "operationId": "AttachmentControllerWeb_updateSharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentSharingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDto"
+                }
+              }
+            },
+            "description": "Sharing recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "sharedWithClient is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id in the caller's organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Share a file with the client, or stop sharing it",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
     "/api/v1/attachment/web/entityId/{entityId}/entityType/{entityType}": {
       "get": {
-        "description": "Returns every attachment recorded against the given entity id and type, each with a time-limited download URL.",
+        "description": "Returns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
         "operationId": "AttachmentControllerWeb_readAttachments",
         "parameters": [
           {
