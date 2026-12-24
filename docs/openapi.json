@@ -32998,6 +32998,16 @@
             "type": "string"
           },
           "role": {
+            "description": "Optional. The legacy role stored on the user; OWNER when absent.",
+            "enum": [
+              "OWNER",
+              "CO_FOUNDER",
+              "HR_MANAGER",
+              "EMPLOYEE",
+              "STUDENT",
+              "MANAGEMENT",
+              "ADMINISTRATOR"
+            ],
             "type": "string"
           },
           "userName": {

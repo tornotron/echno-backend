@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.user.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.OptBoolean;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
@@ -28,6 +29,10 @@ public class UserRegistrationDto {
     @JsonFormat(shape = JsonFormat.Shape.STRING, lenient = OptBoolean.FALSE)
     private LocalDateTime dateOfBirth;
 
+    @Schema(description = "Optional. The legacy role stored on the user; OWNER when absent.",
+            allowableValues = {"OWNER", "CO_FOUNDER", "HR_MANAGER", "EMPLOYEE", "STUDENT", "MANAGEMENT",
+                    "ADMINISTRATOR"},
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED)
     private String role;
 
     // Checked here as well as in the form, so a direct call cannot register a user who has not
