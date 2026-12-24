@@ -24,7 +24,6 @@ import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.SelfRegistration;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
-import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
@@ -54,7 +53,6 @@ public class UserService {
     private final UserRepository userRepository;
     private final IdentityProvider identityProvider;
     private final IdentityLinks identityLinks;
-    private final UserIdentityLookup userIdentityLookup;
     private final AttachmentService attachmentService;
     private final FileStorageService fileStorageService;
     private final EmployeeMapper employeeMapper;
@@ -75,14 +73,12 @@ public class UserService {
      * @param userRepository The repository for user data access.
      * @param identityProvider The identity provider accounts are created at.
      * @param identityLinks    Records which account a new user is.
-     * @param userIdentityLookup Finds the user behind an account.
      * @param attachmentService The service for attachment operations.
      */
-    public UserService(UserRepository userRepository, IdentityProvider identityProvider, IdentityLinks identityLinks, UserIdentityLookup userIdentityLookup, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext) {
+    public UserService(UserRepository userRepository, IdentityProvider identityProvider, IdentityLinks identityLinks, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext) {
         this.userRepository = userRepository;
         this.identityProvider = identityProvider;
         this.identityLinks = identityLinks;
-        this.userIdentityLookup = userIdentityLookup;
         this.attachmentService = attachmentService;
         this.fileStorageService = fileStorageService;
         this.employeeMapper = employeeMapper;
@@ -246,20 +242,6 @@ public class UserService {
         Pageable pageable = PageRequest.of(pageNo,pageSize, Sort.by(Sort.Direction.ASC,"id"));
         return userRepository.findUsersByOrganizationId(organizationId, pageable)
                 .map(usr -> userMapper.toDto(usr));
-    }
-
-    /**
-     * Retrieves a single user by their ID.
-     *
-     * @return The user DTO.
-     * @throws ResourceNotFoundException if no user with the given ID is found.
-     */
-    @Transactional(readOnly = true)
-    public UserDto getAnUser(String sub) {
-        return userIdentityLookup.userId(sub)
-                .flatMap(userRepository::findById)
-                .map(usr -> userMapper.toDto(usr))
-                .orElseThrow(() -> new ResourceNotFoundException("User with subject identifier '" + sub + "' was not found"));
     }
 
     /**

@@ -34,7 +34,6 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.TeamAccess;
-import org.tornotron.echno_backend.invitation.IdentityLinkService;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.user.dto.UserDto;
 
@@ -66,7 +65,7 @@ class UserSharedAccountTwinsTest {
     private UserContextService userContextService;
 
     @MockitoBean
-    private IdentityLinkService identityLinkService;
+    private CurrentUserService currentUserService;
 
     @MockitoBean(name = "orgSecurity")
     private OrganizationSecurityService orgSecurity;
