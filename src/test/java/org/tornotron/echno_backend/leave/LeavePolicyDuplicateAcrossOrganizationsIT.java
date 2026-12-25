@@ -11,20 +11,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
+import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
+import org.tornotron.echno_backend.common.identity.link.UserIdentityLookup;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantIsolationListenerRegistrar;
 import org.tornotron.echno_backend.common.multitenancy.UnscopedAccessGuard;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.leave.dto.LeavePolicyCreationDto;
 import org.tornotron.echno_backend.leave.mapper.LeavePolicyMapper;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.organization.OrganizationRepository;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserContextService;
+import org.tornotron.echno_backend.user.UserRepository;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,6 +76,7 @@ import static org.mockito.Mockito.when;
 class LeavePolicyDuplicateAcrossOrganizationsIT extends AbstractIntegrationTest {
 
     private static final String EMAIL = "hr.admin.both@example.test";
+    private static final String SUBJECT = "user_01WORKOSSUBJECT";
     private static final String CODE = "SICK";
 
     @Autowired
@@ -116,8 +126,13 @@ class LeavePolicyDuplicateAcrossOrganizationsIT extends AbstractIntegrationTest 
         sourcePolicyId = sourcePolicy.getId();
         entityManager.clear();
 
-        UserContextService userContextService = mock(UserContextService.class);
-        when(userContextService.getCurrentUserEmail()).thenReturn(EMAIL);
+        // Signed in the way a WorkOS access token signs in: a subject and no email claim. The
+        // caller is resolved through the identity link, as everywhere else in the app (#1158).
+        Jwt token = Jwt.withTokenValue("token").header("alg", "none").subject(SUBJECT).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token, List.of()));
+        UserIdentityLookup identities = mock(UserIdentityLookup.class);
+        when(identities.userId(SUBJECT)).thenReturn(Optional.of(user.getId()));
+        UserContextService userContextService = new UserContextService(mock(UserRepository.class), identities);
         service = new LeavePolicyService(policyRepository, organizationRepository,
                 employeeRepository, userContextService, mock(LeavePolicyMapper.class));
     }
@@ -125,6 +140,36 @@ class LeavePolicyDuplicateAcrossOrganizationsIT extends AbstractIntegrationTest 
     @AfterEach
     void clearContext() {
         TenantContext.clear();
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void aCallerWhoseTokenCarriesNoEmailCanCreateAPolicyInTheirOwnOrganization() {
+        // It used to look the organization up by the token's email claim, found nothing on WorkOS,
+        // and answered 404 for the caller's own organization.
+        TenantContext.setCurrentOrgId(sourceOrgId);
+        enableOrgFilterFor(sourceOrgId);
+        LeavePolicyCreationDto dto = new LeavePolicyCreationDto();
+        dto.setOrganizationId(sourceOrgId);
+        dto.setLeaveTypeCode("CASUAL");
+        dto.setLeaveTypeName("Casual Leave");
+        dto.setAnnualQuota(12.0);
+
+        assertThat(catchThrowable(() -> {
+            service.createPolicy(dto);
+            entityManager.flush();
+        })).as("the policy is created rather than refused with a 404").isNull();
+    }
+
+    @Test
+    void anOrganizationTheCallerDoesNotBelongToIsStillNotFound() {
+        TenantContext.setCurrentOrgId(sourceOrgId);
+        enableOrgFilterFor(sourceOrgId);
+        Organization stranger = persistOrganization("Duplicate Stranger Org");
+        entityManager.flush();
+
+        assertThatThrownBy(() -> service.duplicatePolicy(sourcePolicyId, stranger.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     /** What HibernateFilterConfig does at a transaction boundary, done by hand in this slice. */

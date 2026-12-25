@@ -28,8 +28,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * Whether the Hibernate {@code orgFilter} reaches an entity joined explicitly in HQL, measured
  * against a real database rather than reasoned about.
  *
- * <p>{@code OrganizationRepository.findByIdAndUserEmail} answers "is this caller employed by that
- * organization" with {@code SELECT o FROM Organization o JOIN o.employees e JOIN e.user u}.
+ * <p>{@code OrganizationRepository.findByIdAndMemberUserId} answers "is this caller employed by that
+ * organization" with {@code SELECT o FROM Organization o JOIN o.employees e}.
  * {@code Organization} is the tenant root and carries no filter; {@code Employee} carries
  * {@code orgFilter}. Whether the filter narrows the joined {@code Employee} decides what the
  * query means for an organization that is not the current tenant, and therefore whether an
@@ -63,6 +63,7 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
 
     private Long orgAId;
     private Long orgBId;
+    private Long userId;
 
     @BeforeEach
     void seed() {
@@ -85,6 +86,7 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
         entityManager.flush();
         orgAId = orgA.getId();
         orgBId = orgB.getId();
+        userId = user.getId();
         entityManager.clear();
     }
 
@@ -105,7 +107,7 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
         TenantContext.setCurrentOrgId(orgAId);
         enableOrgFilterFor(orgAId);
 
-        assertThat(organizationRepository.findByIdAndUserEmail(orgAId, EMAIL)).isPresent();
+        assertThat(organizationRepository.findByIdAndMemberUserId(orgAId, userId)).isPresent();
     }
 
     @Test
@@ -118,7 +120,7 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
         // the way: the joined Employee is never selected, so the fail-closed load listener gets no
         // post-load to judge and never sees the row. Neither mechanism scopes this query.
         //
-        // So an endpoint that resolves a caller-named organization through findByIdAndUserEmail
+        // So an endpoint that resolves a caller-named organization through findByIdAndMemberUserId
         // reads across a tenant, silently, and establishes only that the caller is employed there.
         // That is why the guard on LeavePolicyController.duplicatePolicy has to answer for the
         // target organization itself, and why doing so closes a live path rather than tidying a
@@ -136,11 +138,11 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
         TenantContext.setCurrentOrgId(orgAId);
         enableOrgFilterFor(orgAId);
 
-        assertThat(catchThrowable(() -> organizationRepository.findByIdAndUserEmail(orgBId, EMAIL)))
+        assertThat(catchThrowable(() -> organizationRepository.findByIdAndMemberUserId(orgBId, userId)))
                 .as("the lookup completes rather than being refused")
                 .isNull();
 
-        Optional<Organization> resolved = organizationRepository.findByIdAndUserEmail(orgBId, EMAIL);
+        Optional<Organization> resolved = organizationRepository.findByIdAndMemberUserId(orgBId, userId);
         assertThat(resolved).as("a foreign organization resolves under an active tenant").isPresent();
         assertThat(resolved.get().getId())
                 .as("and it is the foreign one, not the current tenant")
@@ -154,8 +156,8 @@ class OrganizationLookupUnderTheOrgFilterIT extends AbstractIntegrationTest {
         // caller's own tenant the wrong question to ask about the target.
         TenantContext.declareUnscoped("measuring the unfiltered shape of the same query");
 
-        assertThat(organizationRepository.findByIdAndUserEmail(orgAId, EMAIL)).isPresent();
-        assertThat(organizationRepository.findByIdAndUserEmail(orgBId, EMAIL)).isPresent();
+        assertThat(organizationRepository.findByIdAndMemberUserId(orgAId, userId)).isPresent();
+        assertThat(organizationRepository.findByIdAndMemberUserId(orgBId, userId)).isPresent();
     }
 
     private Organization persistOrganization(String name) {

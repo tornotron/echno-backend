@@ -183,7 +183,7 @@ public class LeavePolicyController {
      * <p>Two organizations are named by a call to this: the one the session is scoped to, which
      * owns the source policy, and the target the copy is written into. The guard used to answer
      * only for the first. The entitlement to the second came from
-     * {@code OrganizationRepository.findByIdAndUserEmail}, which establishes an {@code Employee}
+     * {@code OrganizationRepository.findByIdAndMemberUserId}, which establishes an {@code Employee}
      * row in the target and nothing about what the caller may do there, so the guard read as
      * though the role applied to the target when it did not. {@code Organization} is the tenant
      * root, so it implements no {@code TenantScopedEntity} and neither the org filter nor the

@@ -103,7 +103,7 @@ class TenantScopedJoinTest {
                     + "own email rather than by a caller-supplied id, and it is a caller reading "
                     + "their own memberships.",
 
-            "OrganizationRepository#findByIdAndUserEmail",
+            "OrganizationRepository#findByIdAndMemberUserId",
             "A membership probe, and it must not be read as a tenant check. It answers whether "
                     + "the caller has an Employee row in the organization they named, for any "
                     + "organization, and establishes nothing about what they may do there. "
