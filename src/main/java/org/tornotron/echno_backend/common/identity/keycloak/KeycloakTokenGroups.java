@@ -36,7 +36,6 @@ import org.tornotron.echno_backend.common.startup.StartupTaskState;
 @ConditionalOnKeycloak
 public class KeycloakTokenGroups implements TokenGroups {
 
-    private static final String SERVICE_ACCOUNT_PREFIX = "service-account-";
     private static final String GROUPS_CLAIM = "groups";
     private static final Duration RECHECK = Duration.ofSeconds(30);
 
@@ -59,7 +58,7 @@ public class KeycloakTokenGroups implements TokenGroups {
         if (groups == null) {
             return List.of();
         }
-        if (isMachineLogin(token) || !importHasFinished()) {
+        if (KeycloakMachineLogins.isMachineLogin(token) || !importHasFinished()) {
             return groups;
         }
         Set<Long> organizations = groupOnlyMembers().get(token.getSubject());
@@ -67,11 +66,6 @@ public class KeycloakTokenGroups implements TokenGroups {
             return List.of();
         }
         return groups.stream().filter(group -> belongsToOneOf(group, organizations)).toList();
-    }
-
-    private static boolean isMachineLogin(Jwt token) {
-        String username = token.getClaimAsString("preferred_username");
-        return username != null && username.startsWith(SERVICE_ACCOUNT_PREFIX);
     }
 
     /** Once true it stays true, so a finished database costs no query at all. */

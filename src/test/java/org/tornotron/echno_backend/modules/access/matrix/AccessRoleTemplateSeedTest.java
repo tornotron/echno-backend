@@ -57,6 +57,7 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-invitations.csv",
             "db/data/access/role-template-grants-service-checks.csv",
             "db/data/access/role-template-grants-detections.csv",
+            "db/data/access/role-template-grants-intake.csv",
             "db/data/access/role-template-grants-starting-roles.csv",
             "db/data/access/role-template-grants-procurement-indents.csv",
             "db/data/access/role-template-grants-assistant.csv",
@@ -459,6 +460,8 @@ class AccessRoleTemplateSeedTest {
                 Map.entry("inspections:export-datasets", Set.of("system-admin")),
                 // DetectionVisibility's detection-read-roles: the detection reviewer alone.
                 Map.entry("inspections:read-detections", Set.of("detection-reviewer")),
+                // The machine intake's observation-intake-roles: the system admin and the producer.
+                Map.entry("inspections:intake-observations", Set.of("system-admin", "observation-producer")),
                 Map.entry("inspection-checklists:read", Set.of("system-admin", "project-manager", "qa-qc-engineer",
                         "safety-officer", "site-engineer", "management-director")),
                 Map.entry("inspection-checklists:create", Set.of("system-admin", "qa-qc-engineer")),

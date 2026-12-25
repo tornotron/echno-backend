@@ -51,10 +51,7 @@ class RoleGuardRatchetTest {
      * The controllers still allowed a role-name guard, by simple name, and why. Remove an entry when
      * its controller goes; do not add one to get a new guard past this test.
      */
-    static final Map<String, String> ALLOWED = Map.of(
-            "ObservationIntakeController",
-            "machine logins: a producer is a service account with no employee row, and the matrix answers "
-                    + "through an employee");
+    static final Map<String, String> ALLOWED = Map.of();
 
     private static final String PLATFORM_ADMIN = "hasRole('platform-admin')";
 
