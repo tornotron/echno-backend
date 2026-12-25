@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.modules.inspections;
 import org.junit.jupiter.api.Test;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
+import org.tornotron.echno_backend.modules.inspections.domain.InspectionCheckItem;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistGate;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
@@ -158,15 +159,18 @@ class ChecklistGateTest {
 
     @Test
     void aPassedOrFailedCheckPointThatRequiresAPhotoNeedsOneToSubmit() {
-        UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
         UUID third = UUID.randomUUID();
+        List<InspectionCheckItem> stored = List.of(
+                stored(UUID.randomUUID(), "Reinforcement", "Rebar spacing"),
+                stored(second, "Reinforcement", "Cover blocks"),
+                stored(third, "Formwork", "Shutter alignment"));
         List<InspectionCheckItemRequest> submitted = List.of(
                 photoItem("Reinforcement", "Rebar spacing", CheckItemStatus.PASSED, List.of("inspection-photos/a.jpg")),
                 photoItem("Reinforcement", "Cover blocks", CheckItemStatus.FAILED, List.of()),
                 photoItem("Formwork", "Shutter alignment", CheckItemStatus.PASSED, null));
 
-        assertThatThrownBy(() -> ChecklistGate.requirePhotos(INSPECTION, submitted, List.of(first, second, third)))
+        assertThatThrownBy(() -> ChecklistGate.requirePhotos(INSPECTION, submitted, stored))
                 .isInstanceOf(RequiredPhotosMissingException.class)
                 .hasMessageContaining("INSP-2026-0007 cannot be submitted")
                 .hasMessageContaining("2 check points need a photo")
@@ -175,6 +179,20 @@ class ChecklistGateTest {
                 .satisfies(ex -> assertThat(((RequiredPhotosMissingException) ex).getItems()).containsExactly(
                         new MissingPhotoCheckItem(1, second, "Reinforcement", "Cover blocks"),
                         new MissingPhotoCheckItem(2, third, "Formwork", "Shutter alignment")));
+    }
+
+    @Test
+    void aStoredIdIsOnlyReportedWhenThatPositionHoldsTheSameCheckPoint() {
+        // the client reordered the checklist: position 0 now holds a different stored row
+        List<InspectionCheckItem> stored = List.of(
+                stored(UUID.randomUUID(), "Formwork", "Shutter alignment"),
+                stored(UUID.randomUUID(), "Reinforcement", "Cover blocks"));
+        List<InspectionCheckItemRequest> submitted = List.of(
+                photoItem("Reinforcement", "Cover blocks", CheckItemStatus.PASSED, null),
+                photoItem("Formwork", "Shutter alignment", CheckItemStatus.PASSED, List.of("k")));
+
+        assertThat(ChecklistGate.missingPhotos(submitted, stored))
+                .containsExactly(new MissingPhotoCheckItem(0, null, "Reinforcement", "Cover blocks"));
     }
 
     @Test
@@ -213,5 +231,13 @@ class ChecklistGateTest {
                                                         CheckItemStatus status, List<String> photos) {
         return new InspectionCheckItemRequest(category, checkPoint, null, status, null,
                 true, photos, null, null, null, null, null, "medium", null);
+    }
+
+    private static InspectionCheckItem stored(UUID id, String category, String checkPoint) {
+        InspectionCheckItem item = new InspectionCheckItem();
+        item.setId(id);
+        item.setCategory(category);
+        item.setCheckPoint(checkPoint);
+        return item;
     }
 }

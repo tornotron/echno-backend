@@ -3,12 +3,14 @@ package org.tornotron.echno_backend.modules.inspections.service;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.modules.inspections.CheckItemStatus;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
+import org.tornotron.echno_backend.modules.inspections.domain.InspectionCheckItem;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException.UnansweredCheckItem;
 import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException.MissingPhotoCheckItem;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -94,14 +96,16 @@ public final class ChecklistGate {
      *
      * @param inspection The stored inspection being submitted, for the message.
      * @param submitted  The checklist as the payload carries it. Null or empty passes.
-     * @param storedIds  The ids of the stored check items, in order, reported by position
-     *                   when the payload carries the checklist at the same length.
+     * @param stored     The stored check items, in order. A stored id is reported only
+     *                   when the row at the same position is the same check point (same
+     *                   category and check point), since a client adds photos by that id
+     *                   and a reordered checklist would otherwise point it at another row.
      * @throws RequiredPhotosMissingException listing every such check point.
      */
     public static void requirePhotos(Inspection inspection,
                                      List<InspectionCheckItemRequest> submitted,
-                                     List<UUID> storedIds) {
-        List<MissingPhotoCheckItem> missing = missingPhotos(submitted, storedIds);
+                                     List<InspectionCheckItem> stored) {
+        List<MissingPhotoCheckItem> missing = missingPhotos(submitted, stored);
         if (!missing.isEmpty()) {
             throw new RequiredPhotosMissingException(
                     inspection.getId(), inspection.getInspectionNumber(), missing);
@@ -110,21 +114,25 @@ public final class ChecklistGate {
 
     /** The check points that require a photo and have none, in order. */
     public static List<MissingPhotoCheckItem> missingPhotos(List<InspectionCheckItemRequest> submitted,
-                                                            List<UUID> storedIds) {
+                                                            List<InspectionCheckItem> stored) {
         List<MissingPhotoCheckItem> missing = new ArrayList<>();
         if (submitted == null) {
             return missing;
         }
-        boolean idsLineUp = storedIds != null && storedIds.size() == submitted.size();
+        boolean lineUp = stored != null && stored.size() == submitted.size();
         for (int i = 0; i < submitted.size(); i++) {
             InspectionCheckItemRequest item = submitted.get(i);
             if (needsPhoto(item) && !hasPhoto(item.photos())) {
-                missing.add(new MissingPhotoCheckItem(
-                        i, idsLineUp ? storedIds.get(i) : null,
-                        item.category(), item.checkPoint()));
+                UUID id = lineUp && sameCheckPoint(stored.get(i), item) ? stored.get(i).getId() : null;
+                missing.add(new MissingPhotoCheckItem(i, id, item.category(), item.checkPoint()));
             }
         }
         return missing;
+    }
+
+    private static boolean sameCheckPoint(InspectionCheckItem stored, InspectionCheckItemRequest submitted) {
+        return Objects.equals(stored.getCategory(), submitted.category())
+                && Objects.equals(stored.getCheckPoint(), submitted.checkPoint());
     }
 
     private static boolean needsPhoto(InspectionCheckItemRequest item) {
