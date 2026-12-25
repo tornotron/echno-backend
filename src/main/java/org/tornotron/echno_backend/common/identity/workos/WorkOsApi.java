@@ -165,6 +165,12 @@ class WorkOsApi {
         return found(() -> get(uri -> uri.path("/user_management/users/{id}").build(id), User.class));
     }
 
+    /** Changes the person's address and marks it verified. */
+    User changeEmail(String id, String email) {
+        return put(uri -> uri.path("/user_management/users/{id}").build(id),
+                Map.of("email", email, "email_verified", true), User.class);
+    }
+
     List<User> usersByEmail(String email) {
         // A template variable, so a '+' in the address is encoded and not read as a space.
         return all(after -> get(uri -> page(uri.path("/user_management/users").queryParam("email", "{email}"), after)
@@ -279,6 +285,11 @@ class WorkOsApi {
 
     private <T> T post(String path, Object body, Class<T> type) {
         return http.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(body)
+                .retrieve().onStatus(status -> status.isError(), this::refuse).body(type);
+    }
+
+    private <T> T put(Function<UriBuilder, URI> uri, Object body, Class<T> type) {
+        return http.put().uri(uri).contentType(MediaType.APPLICATION_JSON).body(body)
                 .retrieve().onStatus(status -> status.isError(), this::refuse).body(type);
     }
 

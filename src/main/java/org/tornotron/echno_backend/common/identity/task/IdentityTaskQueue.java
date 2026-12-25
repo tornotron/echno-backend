@@ -30,7 +30,7 @@ public class IdentityTaskQueue {
     enum Kind {
         REMOVE_MEMBER, END_SESSIONS, ASSIGN_ROLE, REMOVE_ROLE,
         SEND_INVITATION, RESEND_INVITATION, RENEW_INVITATION, REVOKE_INVITATION,
-        CREATE_ORGANIZATION
+        CREATE_ORGANIZATION, CHANGE_EMAIL
     }
 
     private final JdbcTemplate jdbc;
@@ -63,7 +63,7 @@ public class IdentityTaskQueue {
      */
     public void createOrganization(EchnoOrgId organization) {
         insert(Kind.CREATE_ORGANIZATION, "organization:" + organization.value(), null, null, organization.value(),
-                null, null);
+                null, null, null);
     }
 
     /** Sends the invitation's link. */
@@ -86,22 +86,32 @@ public class IdentityTaskQueue {
         enqueueInvitation(Kind.REVOKE_INVITATION, invitation);
     }
 
+    /**
+     * Changes the person's sign-in address at the provider, then Echno's record of it, for an approved
+     * email change request. See {@link EmailChangeDelivery}.
+     */
+    public void changeEmail(UUID request) {
+        insert(Kind.CHANGE_EMAIL, "email-change:" + request, null, null, null, null, null, request);
+    }
+
     /** One pending request per invitation, so only the latest of a send, resend, renew or revoke is made. */
     private void enqueueInvitation(Kind kind, UUID invitation) {
-        insert(kind, "invitation:" + invitation, null, null, null, null, invitation);
+        insert(kind, "invitation:" + invitation, null, null, null, null, invitation, null);
     }
 
     private void enqueue(Kind kind, String dedupeKey, ExternalUserId account, @Nullable Long userId,
                          @Nullable Long organizationId, @Nullable String role) {
-        insert(kind, dedupeKey, account.value(), userId, organizationId, role, null);
+        insert(kind, dedupeKey, account.value(), userId, organizationId, role, null, null);
     }
 
     private void insert(Kind kind, String dedupeKey, @Nullable String account, @Nullable Long userId,
-                        @Nullable Long organizationId, @Nullable String role, @Nullable UUID invitation) {
+                        @Nullable Long organizationId, @Nullable String role, @Nullable UUID invitation,
+                        @Nullable UUID emailChange) {
         jdbc.update("""
                 INSERT INTO identity_task (id, kind, dedupe_key, account, user_id, organization_id, org_role,
-                                           invitation_id, status, attempts, next_attempt_at, created_at)
-                VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, now(), now())
+                                           invitation_id, email_change_id, status, attempts, next_attempt_at,
+                                           created_at)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, now(), now())
                 ON CONFLICT (dedupe_key) WHERE status = 'PENDING' DO UPDATE
                 SET kind = excluded.kind, generation = identity_task.generation + 1,
                     attempts = 0, last_error = NULL,
@@ -109,6 +119,6 @@ public class IdentityTaskQueue {
                         WHEN identity_task.claim_id IS NOT NULL AND identity_task.next_attempt_at > now()
                             THEN identity_task.next_attempt_at
                         ELSE now() END
-                """, kind.name(), dedupeKey, account, userId, organizationId, role, invitation);
+                """, kind.name(), dedupeKey, account, userId, organizationId, role, invitation, emailChange);
     }
 }

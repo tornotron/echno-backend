@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.common.identity.fake;
 
 import org.springframework.lang.Nullable;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.EmailUnavailableException;
 import org.tornotron.echno_backend.common.identity.ExternalInvitationId;
 import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -106,6 +107,18 @@ public class FakeIdentityProvider implements IdentityProvider {
     public Optional<UserProfile> profile(ExternalUserId user) {
         return Optional.ofNullable(people.get(user))
                 .map(person -> new UserProfile(person.email(), person.emailVerified(), person.name()));
+    }
+
+    @Override
+    public void changeEmail(ExternalUserId user, String email) {
+        Person current = people.get(user);
+        if (current == null) {
+            throw new IllegalArgumentException("No such user: " + user.value());
+        }
+        findUserByEmail(email).filter(other -> !other.equals(user)).ifPresent(other -> {
+            throw new EmailUnavailableException("Another account already has this address");
+        });
+        people.put(user, new Person(email, true, current.name()));
     }
 
     @Override
