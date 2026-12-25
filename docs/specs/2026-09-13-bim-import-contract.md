@@ -169,12 +169,20 @@ may be null. A storey with no spaces has `"spaces": []`.
               "tile": "tiles/1xS3BCk291UvhgP2a6eflL.glb", "elementCount": 1502}],
  "coarseTile": "tiles/coarse.glb",
  "unassignedTile": "tiles/unassigned.glb",
- "workerVersion": "0.1.0",
+ "localOrigin": [350000.0, 1200000.0, 12.0],
+ "workerVersion": "0.3.0",
  "ifcOpenShellVersion": "0.8.1"}
 ```
 
 `storeys[].tile` paths are relative to `output_prefix`. `unassignedTile` is null when every product
-sat in a storey. The backend copies `elementCount`, `storeyCount` and `ifcSchema` onto the version
+sat in a storey. `localOrigin` (worker 0.3.0 on) is the world position, in metres and double
+precision, that tile positions are relative to: world = tile position + `localOrigin`. Each tile also
+carries it as `asset.extras.localOrigin`. The worker keeps it at zero for models already within
+4096 m of the world origin, uses the IFC site placement when the model lies within 4096 m of it,
+and otherwise the bounding-box minimum rounded down to the metre, so float32 tile positions stay
+under a quarter millimetre of rounding at survey coordinates. A document without `localOrigin`
+(older imports) has world-coordinate tiles, so absent means zero. `elements.jsonl` bboxes stay in
+world coordinates. The backend copies `elementCount`, `storeyCount` and `ifcSchema` onto the version
 and stores the whole document in `bim_model_versions.meta`.
 
 ## 6. What the backend does with DONE
