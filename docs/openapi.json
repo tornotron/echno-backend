@@ -38002,7 +38002,7 @@
     },
     "/api/v1/assets/web/{id}/documents": {
       "get": {
-        "description": "Returns the files filed against the asset: purchase invoice, warranty, insurance, registration, certifications and service records, each with its document type and expiry where one was recorded. Upload them through the attachment endpoints with entityType ASSET_DOCUMENTS and the asset id, then record the type and expiry with PATCH /api/v1/attachment/web/attachmentId/{attachmentId}/document.",
+        "description": "Returns the files filed against the asset: purchase invoice, warranty, insurance, registration, certifications and service records, each with its document type and expiry where one was recorded. Upload them through the attachment endpoints with entityType ASSET_DOCUMENTS and the asset id, then record the type and expiry with PATCH /api/v1/attachment/web/attachment-id/{attachmentId}/document.",
         "operationId": "AssetControllerWeb_readDocuments",
         "parameters": [
           {
@@ -38840,7 +38840,7 @@
     },
     "/api/v1/assets/{id}/documents": {
       "get": {
-        "description": "Returns the files filed against the asset: purchase invoice, warranty, insurance, registration, certifications and service records, each with its document type and expiry where one was recorded. Upload them through the attachment endpoints with entityType ASSET_DOCUMENTS and the asset id, then record the type and expiry with PATCH /api/v1/attachment/web/attachmentId/{attachmentId}/document.",
+        "description": "Returns the files filed against the asset: purchase invoice, warranty, insurance, registration, certifications and service records, each with its document type and expiry where one was recorded. Upload them through the attachment endpoints with entityType ASSET_DOCUMENTS and the asset id, then record the type and expiry with PATCH /api/v1/attachment/web/attachment-id/{attachmentId}/document.",
         "operationId": "AssetController_readDocuments",
         "parameters": [
           {
@@ -39946,7 +39946,7 @@
         ]
       }
     },
-    "/api/v1/attachment/attachmentId/{attachmentId}": {
+    "/api/v1/attachment/attachment-id/{attachmentId}": {
       "delete": {
         "description": "Deletes the attachment with the given id, including its stored file.",
         "operationId": "AttachmentController_deleteAttachment",
@@ -40059,7 +40059,7 @@
         ]
       }
     },
-    "/api/v1/attachment/attachmentId/{attachmentId}/document": {
+    "/api/v1/attachment/attachment-id/{attachmentId}/document": {
       "patch": {
         "description": "Sets the document type, issue date and expiry date on an already-uploaded file. Applied after the upload so it works for both upload paths and for any entity that files documents, for example an asset's insurance policy or warranty. Any field sent as null is cleared.",
         "operationId": "AttachmentController_updateDocumentMetadata",
@@ -40182,7 +40182,7 @@
         ]
       }
     },
-    "/api/v1/attachment/attachmentId/{attachmentId}/sharing": {
+    "/api/v1/attachment/attachment-id/{attachmentId}/sharing": {
       "patch": {
         "description": "Sets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
         "operationId": "AttachmentController_updateSharing",
@@ -40305,7 +40305,245 @@
         ]
       }
     },
-    "/api/v1/attachment/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/attachmentId/{attachmentId}": {
+      "delete": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/attachment-id/{attachmentId}`, kept for released clients. Call that path instead.\n\nDeletes the attachment with the given id, including its stored file.",
+        "operationId": "AttachmentController_deleteAttachment_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            },
+            "description": "Attachment deleted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Delete an attachment",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/attachment/attachmentId/{attachmentId}/sharing": {
+      "patch": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/attachment-id/{attachmentId}/sharing`, kept for released clients. Call that path instead.\n\nSets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
+        "operationId": "AttachmentController_updateSharing_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentSharingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDto"
+                }
+              }
+            },
+            "description": "Sharing recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "sharedWithClient is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id in the caller's organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Share a file with the client, or stop sharing it",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/attachment/entity-id/{entityId}/entity-type/{entityType}": {
       "get": {
         "description": "Returns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
         "operationId": "AttachmentController_readAttachments",
@@ -40572,7 +40810,276 @@
         ]
       }
     },
-    "/api/v1/attachment/presign/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/entityId/{entityId}/entityType/{entityType}": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nReturns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
+        "operationId": "AttachmentController_readAttachments_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List attachments for an entity",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nUploads one or more files straight through the API and attaches them to the given entity. Suitable for small files; large files should use the presign/register path instead.",
+        "operationId": "AttachmentController_creatAttachment_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "attachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "attachments"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments created"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachments part was sent"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Upload attachments directly",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/attachment/presign/entity-id/{entityId}/entity-type/{entityType}": {
       "post": {
         "description": "Step 1 of the direct-to-storage upload path: for each declared file, returns a short-lived URL the client can PUT the file to directly, bypassing the API and the CDN in front of it.",
         "operationId": "AttachmentController_presignUploads",
@@ -40709,7 +41216,145 @@
         ]
       }
     },
-    "/api/v1/attachment/register/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/presign/entityId/{entityId}/entityType/{entityType}": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/presign/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nStep 1 of the direct-to-storage upload path: for each declared file, returns a short-lived URL the client can PUT the file to directly, bypassing the API and the CDN in front of it.",
+        "operationId": "AttachmentController_presignUploads_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/UploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresignedUpload"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Presigned upload URLs returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Presign attachment uploads",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/attachment/register/entity-id/{entityId}/entity-type/{entityType}": {
       "post": {
         "description": "Step 2 of the direct-to-storage upload path: after the client has PUT each file to its presigned URL, confirms the storage keys and records the attachments once each object is verified present in storage.",
         "operationId": "AttachmentController_registerUploads",
@@ -40846,7 +41491,145 @@
         ]
       }
     },
-    "/api/v1/attachment/web/attachmentId/{attachmentId}": {
+    "/api/v1/attachment/register/entityId/{entityId}/entityType/{entityType}": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/register/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nStep 2 of the direct-to-storage upload path: after the client has PUT each file to its presigned URL, confirms the storage keys and records the attachments once each object is verified present in storage.",
+        "operationId": "AttachmentController_registerUploads_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/RegisterUploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments registered"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A referenced object is missing from storage, or a field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Register presigned uploads",
+        "tags": [
+          "Attachments (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/attachment-id/{attachmentId}": {
       "delete": {
         "description": "Deletes the attachment with the given id, including its stored file.",
         "operationId": "AttachmentControllerWeb_deleteAttachment",
@@ -40959,7 +41742,7 @@
         ]
       }
     },
-    "/api/v1/attachment/web/attachmentId/{attachmentId}/document": {
+    "/api/v1/attachment/web/attachment-id/{attachmentId}/document": {
       "patch": {
         "description": "Sets the document type, issue date and expiry date on an already-uploaded file. Applied after the upload so it works for both upload paths and for any entity that files documents, for example an asset's insurance policy or warranty. Any field sent as null is cleared.",
         "operationId": "AttachmentControllerWeb_updateDocumentMetadata",
@@ -41082,7 +41865,7 @@
         ]
       }
     },
-    "/api/v1/attachment/web/attachmentId/{attachmentId}/sharing": {
+    "/api/v1/attachment/web/attachment-id/{attachmentId}/sharing": {
       "patch": {
         "description": "Sets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
         "operationId": "AttachmentControllerWeb_updateSharing",
@@ -41205,7 +41988,245 @@
         ]
       }
     },
-    "/api/v1/attachment/web/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/web/attachmentId/{attachmentId}": {
+      "delete": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/attachment-id/{attachmentId}`, kept for released clients. Call that path instead.\n\nDeletes the attachment with the given id, including its stored file.",
+        "operationId": "AttachmentControllerWeb_deleteAttachment_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            },
+            "description": "Attachment deleted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Delete an attachment",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/attachmentId/{attachmentId}/sharing": {
+      "patch": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/attachment-id/{attachmentId}/sharing`, kept for released clients. Call that path instead.\n\nSets whether the client or owner of the file's project may read it. Files start unshared. A client or owner reads only shared files, on the projects they are a member of.",
+        "operationId": "AttachmentControllerWeb_updateSharing_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentSharingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDto"
+                }
+              }
+            },
+            "description": "Sharing recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "sharedWithClient is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachment with the given id in the caller's organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Share a file with the client, or stop sharing it",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/entity-id/{entityId}/entity-type/{entityType}": {
       "get": {
         "description": "Returns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
         "operationId": "AttachmentControllerWeb_readAttachments",
@@ -41472,7 +42493,276 @@
         ]
       }
     },
-    "/api/v1/attachment/web/presign/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/web/entityId/{entityId}/entityType/{entityType}": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nReturns the attachments recorded against the given entity id and type, each with a time-limited download URL. Staff get every one. A client or owner gets only the files shared with the client, filed on a project they are a member of or on one of its tasks.",
+        "operationId": "AttachmentControllerWeb_readAttachments_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List attachments for an entity",
+        "tags": [
+          "Attachments"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nUploads one or more files straight through the API and attaches them to the given entity. Suitable for small files; large files should use the presign/register path instead.",
+        "operationId": "AttachmentControllerWeb_creatAttachment_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "attachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "attachments"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments created"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No attachments part was sent"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Upload attachments directly",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/presign/entity-id/{entityId}/entity-type/{entityType}": {
       "post": {
         "description": "Step 1 of the direct-to-storage upload path: for each declared file, returns a short-lived URL the client can PUT the file to directly, bypassing the API and the CDN in front of it.",
         "operationId": "AttachmentControllerWeb_presignUploads",
@@ -41609,10 +42899,286 @@
         ]
       }
     },
-    "/api/v1/attachment/web/register/entityId/{entityId}/entityType/{entityType}": {
+    "/api/v1/attachment/web/presign/entityId/{entityId}/entityType/{entityType}": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/presign/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nStep 1 of the direct-to-storage upload path: for each declared file, returns a short-lived URL the client can PUT the file to directly, bypassing the API and the CDN in front of it.",
+        "operationId": "AttachmentControllerWeb_presignUploads_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/UploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresignedUpload"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Presigned upload URLs returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Presign attachment uploads",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/register/entity-id/{entityId}/entity-type/{entityType}": {
       "post": {
         "description": "Step 2 of the direct-to-storage upload path: after the client has PUT each file to its presigned URL, confirms the storage keys and records the attachments once each object is verified present in storage.",
         "operationId": "AttachmentControllerWeb_registerUploads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entityType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entityId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/RegisterUploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments registered"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A referenced object is missing from storage, or a field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to attachments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Register presigned uploads",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachment/web/register/entityId/{entityId}/entityType/{entityType}": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/attachment/web/register/entity-id/{entityId}/entity-type/{entityType}`, kept for released clients. Call that path instead.\n\nStep 2 of the direct-to-storage upload path: after the client has PUT each file to its presigned URL, confirms the storage keys and records the attachments once each object is verified present in storage.",
+        "operationId": "AttachmentControllerWeb_registerUploads_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -79990,7 +81556,7 @@
         ]
       }
     },
-    "/api/v1/employee/web/employeeId/{employeeId}/manager": {
+    "/api/v1/employee/web/employee-id/{employeeId}/manager": {
       "delete": {
         "description": "Clears the reporting manager on the given employee.",
         "operationId": "EmployeeControllerWeb_removeManager",
@@ -80103,10 +81669,247 @@
         ]
       }
     },
-    "/api/v1/employee/web/employeeId/{employeeId}/managerId/{managerId}": {
+    "/api/v1/employee/web/employee-id/{employeeId}/manager-id/{managerId}": {
       "put": {
         "description": "Sets the given manager as the reporting manager of the given employee.",
         "operationId": "EmployeeControllerWeb_assignManager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "managerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDto"
+                }
+              }
+            },
+            "description": "Manager assigned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to employee records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No employee or manager with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Assign a manager",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/api/v1/employee/web/employeeId/{employeeId}/manager": {
+      "delete": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/employee/web/employee-id/{employeeId}/manager`, kept for released clients. Call that path instead.\n\nClears the reporting manager on the given employee.",
+        "operationId": "EmployeeControllerWeb_removeManager_legacyPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDto"
+                }
+              }
+            },
+            "description": "Manager removed"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to employee records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No employee with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Remove a manager assignment",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/api/v1/employee/web/employeeId/{employeeId}/managerId/{managerId}": {
+      "put": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/employee/web/employee-id/{employeeId}/manager-id/{managerId}`, kept for released clients. Call that path instead.\n\nSets the given manager as the reporting manager of the given employee.",
+        "operationId": "EmployeeControllerWeb_assignManager_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -80350,10 +82153,127 @@
         ]
       }
     },
-    "/api/v1/employee/web/managerId/{managerId}/subordinates": {
+    "/api/v1/employee/web/manager-id/{managerId}/subordinates": {
       "get": {
         "description": "Returns every employee who reports directly to the given manager. Callable by that manager, or by a system or HR admin for anybody.",
         "operationId": "EmployeeControllerWeb_getDirectSubordinates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "managerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Subordinates returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read employee records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No manager with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List a manager's direct subordinates",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/api/v1/employee/web/managerId/{managerId}/subordinates": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/employee/web/manager-id/{managerId}/subordinates`, kept for released clients. Call that path instead.\n\nReturns every employee who reports directly to the given manager. Callable by that manager, or by a system or HR admin for anybody.",
+        "operationId": "EmployeeControllerWeb_getDirectSubordinates_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -80571,7 +82491,7 @@
         ]
       }
     },
-    "/api/v1/employee/web/managers/organizationId/{organizationId}": {
+    "/api/v1/employee/web/managers/organization-id/{organizationId}": {
       "get": {
         "description": "Returns every employee holding a manager organization role within the given organization, which has to be the caller's own. Identical to the list beside it, which takes the organization from the session instead.",
         "operationId": "EmployeeControllerWeb_getAllManagersForAnOrganization",
@@ -114312,10 +116232,127 @@
         ]
       }
     },
-    "/api/v1/issues/comments/web/issueId/{issueId}": {
+    "/api/v1/issues/comments/web/issue-id/{issueId}": {
       "get": {
         "description": "Returns every comment left on the given issue.",
         "operationId": "IssueCommentControllerWeb_getAllIssueCommentsByIssueId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issueId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IssueCommentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Comments returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read issue comments"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No issue with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List comments for an issue",
+        "tags": [
+          "Issue Comments"
+        ]
+      }
+    },
+    "/api/v1/issues/comments/web/issueId/{issueId}": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/issues/comments/web/issue-id/{issueId}`, kept for released clients. Call that path instead.\n\nReturns every comment left on the given issue.",
+        "operationId": "IssueCommentControllerWeb_getAllIssueCommentsByIssueId_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -115542,10 +117579,127 @@
         ]
       }
     },
-    "/api/v1/issues/web/taskId/{taskId}": {
+    "/api/v1/issues/web/task-id/{taskId}": {
       "get": {
         "description": "Returns every issue raised against the given task.",
         "operationId": "IssueControllerWeb_readAllIssuesForTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IssueDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Issues returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read issues"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No task with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List issues for a task",
+        "tags": [
+          "Issues"
+        ]
+      }
+    },
+    "/api/v1/issues/web/taskId/{taskId}": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/issues/web/task-id/{taskId}`, kept for released clients. Call that path instead.\n\nReturns every issue raised against the given task.",
+        "operationId": "IssueControllerWeb_readAllIssuesForTask_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -124539,7 +126693,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/employeeId/{employeeId}": {
+    "/api/v1/leave-requests/employee-id/{employeeId}": {
       "get": {
         "description": "Returns a page of leave requests raised by the employee, across all statuses, newest first.",
         "operationId": "LeaveRequestController_getEmployeeRequests",
@@ -124679,7 +126833,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/employeeId/{employeeId}/status/{status}": {
+    "/api/v1/leave-requests/employee-id/{employeeId}/status/{status}": {
       "get": {
         "description": "Returns the employee's leave requests filtered to the given status, for example PENDING_APPROVAL or APPROVED, one page at a time, newest first.",
         "operationId": "LeaveRequestController_getEmployeeRequestsByStatus",
@@ -124835,7 +126989,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/organizationId/{organizationId}": {
+    "/api/v1/leave-requests/organization-id/{organizationId}": {
       "get": {
         "description": "Returns a page of the leave requests raised within the given organization, newest first. The organization has to be the caller's own. Identical to the /web twin beside it, which takes the organization from the session instead.",
         "operationId": "LeaveRequestController_getOrganizationRequests",
@@ -125212,7 +127366,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/requestId/{requestId}": {
+    "/api/v1/leave-requests/request-id/{requestId}": {
       "get": {
         "description": "Returns a single leave request with its approval trail. Readable by the employee the leave belongs to, everybody named in its approval chain, and the system-admin or hr-admin roles. This is the read the request detail screen is built on, and the approve, reject and delegate actions live on that screen, so an approver has to be able to make it.",
         "operationId": "LeaveRequestController_getRequest",
@@ -125446,7 +127600,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/requestId/{requestId}/cancel": {
+    "/api/v1/leave-requests/request-id/{requestId}/cancel": {
       "post": {
         "description": "Cancels an already-approved leave request and records the given reason, reversing any balance already deducted.",
         "operationId": "LeaveRequestController_cancelRequest",
@@ -125569,7 +127723,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/requestId/{requestId}/submit": {
+    "/api/v1/leave-requests/request-id/{requestId}/submit": {
       "post": {
         "description": "Moves a draft leave request into the approval workflow, assigning the first approver in the chain.",
         "operationId": "LeaveRequestController_submitRequest",
@@ -125682,7 +127836,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/requestId/{requestId}/withdraw": {
+    "/api/v1/leave-requests/request-id/{requestId}/withdraw": {
       "post": {
         "description": "Withdraws a leave request that is still pending approval, before any approver has acted on it.",
         "operationId": "LeaveRequestController_withdrawRequest",
@@ -126658,7 +128812,7 @@
         ]
       }
     },
-    "/api/v1/leave-requests/web/employeeId/{employeeId}/submit": {
+    "/api/v1/leave-requests/web/employee-id/{employeeId}/submit": {
       "post": {
         "description": "Moves a draft leave request into the approval workflow, assigning the first approver in the chain.",
         "operationId": "LeaveRequestControllerWeb_submitRequest",
@@ -126780,10 +128934,256 @@
         ]
       }
     },
-    "/api/v1/leave-requests/web/employeeId/{employeeId}/withdraw": {
+    "/api/v1/leave-requests/web/employee-id/{employeeId}/withdraw": {
       "post": {
         "description": "Withdraws a leave request that is still pending approval, before any approver has acted on it.",
         "operationId": "LeaveRequestControllerWeb_withdrawRequest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDto"
+                }
+              }
+            },
+            "description": "Request withdrawn"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not in a withdrawable state"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Withdraw a leave request",
+        "tags": [
+          "Leave Requests (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/employeeId/{employeeId}/submit": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/leave-requests/web/employee-id/{employeeId}/submit`, kept for released clients. Call that path instead.\n\nMoves a draft leave request into the approval workflow, assigning the first approver in the chain.",
+        "operationId": "LeaveRequestControllerWeb_submitRequest_legacyPath",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDto"
+                }
+              }
+            },
+            "description": "Request submitted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not in a submittable state, or the balance is insufficient"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Submit a leave request for approval",
+        "tags": [
+          "Leave Requests (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/employeeId/{employeeId}/withdraw": {
+      "post": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/leave-requests/web/employee-id/{employeeId}/withdraw`, kept for released clients. Call that path instead.\n\nWithdraws a leave request that is still pending approval, before any approver has acted on it.",
+        "operationId": "LeaveRequestControllerWeb_withdrawRequest_legacyPath",
         "parameters": [
           {
             "in": "query",
@@ -168223,10 +170623,127 @@
         ]
       }
     },
-    "/api/v1/tasks/web/projectId/{projectId}": {
+    "/api/v1/tasks/web/project-id/{projectId}": {
       "get": {
         "description": "Returns every task belonging to the given project.",
         "operationId": "TaskControllerWeb_readAllTasksForProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Tasks returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read tasks"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No project with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List tasks for a project",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/web/projectId/{projectId}": {
+      "get": {
+        "deprecated": true,
+        "description": "Deprecated: the old path of `/api/v1/tasks/web/project-id/{projectId}`, kept for released clients. Call that path instead.\n\nReturns every task belonging to the given project.",
+        "operationId": "TaskControllerWeb_readAllTasksForProject_legacyPath",
         "parameters": [
           {
             "in": "path",
@@ -179580,7 +182097,7 @@
         ]
       }
     },
-    "/api/v1/workCategories": {
+    "/api/v1/work-categories": {
       "get": {
         "description": "Returns a single page of work categories. The pageNo and pageSize parameters control paging; only the page content is returned, without paging metadata.",
         "operationId": "CategoryController_readAllCategories",
@@ -179821,7 +182338,7 @@
         ]
       }
     },
-    "/api/v1/workCategories/{id}": {
+    "/api/v1/work-categories/{id}": {
       "delete": {
         "description": "Deletes the category with the given id.",
         "operationId": "CategoryController_deleteACategory",
@@ -180045,7 +182562,7 @@
         ]
       }
     },
-    "/api/v1/workCategories/{id}/subcategories": {
+    "/api/v1/work-categories/{id}/subcategories": {
       "get": {
         "description": "Returns the sub-categories of a work category in dropdown order, such as Excavation and Backfilling under Earthwork. A task stores its sub-category as text, so this list is what the form suggests; a sub-category typed in by hand is not added to it.",
         "operationId": "CategoryController_readSubcategories",
