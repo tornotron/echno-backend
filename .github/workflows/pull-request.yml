@@ -37,7 +37,7 @@ jobs:
           cache: gradle
 
       - name: Compile and package
-        run: ./gradlew --no-daemon bootJar -x test
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon bootJar -x test
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -58,7 +58,7 @@ jobs:
       # The coverage floor is not checked here: this half alone would sit under it.
       # The exec file goes to the `build-and-test` job, which judges both halves together.
       - name: Test
-        run: ./gradlew --no-daemon test -PtestKind=unit
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon test -PtestKind=unit
 
       - name: Upload the coverage data
         if: ${{ !cancelled() }}
@@ -84,7 +84,7 @@ jobs:
           cache: gradle
 
       - name: Test
-        run: ./gradlew --no-daemon test -PtestKind=integration
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon test -PtestKind=integration
 
       - name: Upload the coverage data
         if: ${{ !cancelled() }}
@@ -121,7 +121,7 @@ jobs:
           cache: gradle
 
       - name: OpenAPI document up to date
-        run: ./gradlew --no-daemon openApiSnapshot
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon openApiSnapshot
 
       # OpenApiSnapshotTest writes build/openapi.json before it compares, so this is
       # the canonical document either way: the drift to diff when the step fails, and
@@ -174,7 +174,7 @@ jobs:
       # file it then ignores in favour of jacocoExecDir. Main is compiled again here so
       # the class files the exec data is matched against exist.
       - name: Enforce the coverage floor over both halves
-        run: ./gradlew --no-daemon jacocoTestCoverageVerification -x test -PjacocoExecDir=build/jacoco/ci
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon jacocoTestCoverageVerification -x test -PjacocoExecDir=build/jacoco/ci
 
       - name: Report the measured coverage
         if: ${{ !cancelled() }}
@@ -216,11 +216,11 @@ jobs:
           cache: gradle
 
       - name: Scaffold a throwaway module
-        run: ./gradlew --no-daemon scaffoldModule -Pid=ci-probe -Pname="CI Probe"
+        run: .github/scripts/gradle-retry.sh ./gradlew --no-daemon scaffoldModule -Pid=ci-probe -Pname="CI Probe"
 
       - name: Compile and test the generated module
         run: |
-          ./gradlew --no-daemon test \
+          .github/scripts/gradle-retry.sh ./gradlew --no-daemon test \
             --tests '*.modules.ciprobe.*' \
             --tests '*ModuleBoundaryTest' \
             --tests '*ModuleBoundaryRuleTest' \
