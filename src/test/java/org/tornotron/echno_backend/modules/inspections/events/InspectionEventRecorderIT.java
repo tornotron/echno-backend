@@ -196,6 +196,7 @@ class InspectionEventRecorderIT extends AbstractIntegrationTest {
         assertThat(event.projectId()).isEqualTo(projectId);
         assertThat(event.actorType()).isEqualTo(InspectionEventActorType.USER);
         assertThat(event.actorId()).isEqualTo(String.valueOf(qaEmployeeId));
+        assertThat(event.actorName()).isEqualTo("QA Lead E");
         assertThat(event.before()).containsEntry("status", "scheduled");
         assertThat(event.after()).containsEntry("status", "in-progress");
         assertThat(event.note()).isEqualTo("Started on site");
@@ -232,6 +233,29 @@ class InspectionEventRecorderIT extends AbstractIntegrationTest {
                 .getContent().getLast();
         assertThat(event.actorType()).isEqualTo(InspectionEventActorType.AI);
         assertThat(event.actorId()).isEqualTo("compliance-generator");
+        assertThat(event.actorName()).isNull();
+    }
+
+    @Test
+    void timeline_namesAnActorWithNoEmployeeRecordAndLeavesAnUnknownOneUnnamed() {
+        authenticateAs("kc-evt-spare");
+        Inspection inspection = scheduledInspection();
+        recorder.record(InspectionEventSubject.inspection(inspection),
+                InspectionEventType.INSPECTION_CREATED, null, Map.of("status", "scheduled"), null);
+        recorder.recordAs(InspectionEventSubject.inspection(inspection),
+                InspectionEventType.INSPECTION_CREATED, InspectionEventActorType.USER,
+                "987654321", null, Map.of("status", "scheduled"), null);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(events.inspectionTimeline(inspection.getId(), PageRequest.of(0, 10)).getContent())
+                .filteredOn(e -> e.actorId() != null && e.actorId().startsWith("user:"))
+                .isNotEmpty()
+                .allSatisfy(e -> assertThat(e.actorName()).isEqualTo("Spare"));
+        assertThat(events.inspectionTimeline(inspection.getId(), PageRequest.of(0, 10)).getContent())
+                .filteredOn(e -> "987654321".equals(e.actorId()))
+                .singleElement()
+                .satisfies(e -> assertThat(e.actorName()).isNull());
     }
 
     @Test
