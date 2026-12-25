@@ -32,6 +32,7 @@ import org.tornotron.echno_backend.finance.ledger.mapper.JournalEntryMapperImpl;
 import org.tornotron.echno_backend.finance.ledger.repositories.JournalEntryRepository;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -153,7 +154,7 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
 
     @Test
     void post_futureDate_isRejected() {
-        PostJournalRequest req = new PostJournalRequest(LocalDate.now().plusDays(1),
+        PostJournalRequest req = new PostJournalRequest(LocalDate.now(SiteClockConfiguration.defaultClock()).plusDays(1),
                 "Future", null, List.of(line(cashId, "100", "0"), line(revenueId, "0", "100")));
         assertThatExceptionOfType(InvalidJournalException.class).isThrownBy(() ->
                 service.postInternal(req, "MANUAL", null));
@@ -409,7 +410,7 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
     }
 
     private PostJournalRequest request(PostJournalRequest.LineRequest... lines) {
-        return new PostJournalRequest(LocalDate.now(), "Test entry", null, List.of(lines));
+        return new PostJournalRequest(LocalDate.now(SiteClockConfiguration.defaultClock()), "Test entry", null, List.of(lines));
     }
 
     private PostJournalRequest.LineRequest line(UUID accountId, String debit, String credit) {
