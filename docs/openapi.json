@@ -10728,6 +10728,40 @@
         },
         "type": "object"
       },
+      "EmployeeAccessRoleDto": {
+        "description": "A role the employee holds, made from a starting role or by the organization, across the organization or on one project.",
+        "properties": {
+          "name": {
+            "description": "Display name of the role.",
+            "example": "Project Manager",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "Id of the project the role holds on; absent when it holds across the organization.",
+            "example": 12,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "projectName": {
+            "description": "Name of that project; absent when the role holds across the organization.",
+            "example": "Harbour View",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roleId": {
+            "description": "Id of the role.",
+            "example": "6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "EmployeeCreationDto": {
         "description": "Payload to create an employee record with their personal and employment details.",
         "properties": {
@@ -10838,6 +10872,13 @@
       "EmployeeDto": {
         "description": "Full view of an employee, covering personal details, employment, reporting line, roles and status.",
         "properties": {
+          "accessRoles": {
+            "description": "Every role the employee holds, as the Roles and Permissions screen names them: starting roles and roles made by the organization, across it or on one project. Ordered by role name, then project.",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeAccessRoleDto"
+            },
+            "type": "array"
+          },
           "address": {
             "description": "Postal address of the employee.",
             "example": 45,
@@ -10947,7 +10988,8 @@
             "type": "string"
           },
           "orgRoles": {
-            "description": "Organization roles granted to the employee.",
+            "deprecated": true,
+            "description": "Deprecated: read accessRoles. The old organization roles the employee holds through the starting roles that stand in for one; roles made by the organization, and starting roles with no old counterpart, are missing.",
             "example": [
               "project-manager"
             ],
@@ -83006,138 +83048,6 @@
           }
         },
         "summary": "Assign an org role",
-        "tags": [
-          "Employees"
-        ]
-      }
-    },
-    "/api/v1/employee/web/{employeeId}/roles/{role}": {
-      "delete": {
-        "description": "Revokes the given organization role from the employee.",
-        "operationId": "EmployeeControllerWeb_removeOrgRole",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "employeeId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "SYSTEM_ADMIN",
-                "ORG_MANAGER",
-                "HR_ADMIN",
-                "PROJECT_MANAGER",
-                "QA_ENGINEER",
-                "SAFETY_OFFICER",
-                "SITE_ENGINEER",
-                "STORE_KEEPER",
-                "OBSERVATION_PRODUCER"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmployeeDto"
-                }
-              }
-            },
-            "description": "Role removed"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller may not make this change to employee records"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No employee with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Remove an org role",
         "tags": [
           "Employees"
         ]
