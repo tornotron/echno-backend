@@ -1,0 +1,13 @@
+// Resolves every resolvable configuration of the build, leniently, so one run
+// fills the Gradle cache with what compile, test, coverage and the boot jar need.
+// Used by gradle-cache.yml; it is not part of the build itself.
+allprojects {
+    tasks.register('resolveAllDependencies') {
+        notCompatibleWithConfigurationCache('walks the project model at execution time')
+        doLast {
+            project.configurations.findAll { it.canBeResolved }.each { cfg ->
+                cfg.incoming.artifactView { lenient = true }.files.files
+            }
+        }
+    }
+}

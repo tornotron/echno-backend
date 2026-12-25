@@ -1,0 +1,53 @@
+name: Gradle cache
+
+# Keeps a Gradle dependency cache on `development`, where every pull request can
+# restore it. A cache saved by a pull request is visible to that pull request
+# only, so without this each new PR started cold and its six jobs downloaded the
+# whole dependency tree from Maven Central at once, which answered with 429s and
+# failed the run (most often in scaffold-check). setup-java keys the cache on the
+# Gradle files, so a PR that does not touch them restores this one exactly.
+#
+# It runs when the Gradle files change on `development`, weekly so the entry is
+# not evicted, and by hand.
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - ".github/workflows/gradle-cache.yml"
+      - ".github/scripts/resolve-all.init.gradle"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradle-cache
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Resolve every dependency
+        run: >-
+          .github/scripts/gradle-retry.sh ./gradlew --no-daemon --no-configuration-cache
+          --init-script .github/scripts/resolve-all.init.gradle
+          resolveAllDependencies
