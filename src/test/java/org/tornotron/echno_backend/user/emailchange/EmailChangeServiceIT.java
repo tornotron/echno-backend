@@ -6,6 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -49,8 +51,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Sign-in email changes on CockroachDB, with the fake identity provider. */
+/**
+ * Sign-in email changes on CockroachDB, with the fake identity provider. AOP auto-configuration is imported
+ * so the transactional service is proxied by class, as in the application; the test slice alone would give
+ * it an interface proxy that cannot be injected as {@code EmailChangeService}.
+ */
 @DataJpaTest
+@ImportAutoConfiguration(AopAutoConfiguration.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({EmailChangeService.class, IdentityTaskQueue.class, UserContextService.class, UserIdentityLookup.class,
         AccessChangeRecorder.class, EmailChangeServiceIT.Provider.class})
