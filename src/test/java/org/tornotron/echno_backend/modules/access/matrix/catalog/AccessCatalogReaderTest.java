@@ -30,7 +30,8 @@ class AccessCatalogReaderTest {
     }
 
     private final ModuleRegistry registry = new ModuleRegistry(
-            List.of(new AccessControlModule(), module("work-progress", List.of("work-progress:read"))),
+            List.of(new AccessControlModule(), module("work-progress", List.of("work-progress:read")),
+                    module("billing-only", List.of("progress-bills:read", "progress:create"))),
             (org, key) -> true, new MockEnvironment());
 
     private final AccessCatalogReader reader = new AccessCatalogReader(registry, enforced,
@@ -51,6 +52,12 @@ class AccessCatalogReaderTest {
     void aModuleTheCatalogDoesNotListGetsItsOwnArea() {
         assertThat(area("work-progress").section()).isEqualTo(AccessCatalogReader.MODULES_SECTION);
         assertThat(area("work-progress").actions()).extracting(ActionEntry::action).contains("read");
+    }
+
+    @Test
+    void aModuleWhosePermissionsAllSitInCatalogAreasGetsNoAreaOfItsOwn() {
+        assertThat(reader.areas()).extracting(AreaEntry::id).doesNotContain("billing-only");
+        assertThat(area("progress-bills").actions()).extracting(ActionEntry::action).contains("read");
     }
 
     @Test

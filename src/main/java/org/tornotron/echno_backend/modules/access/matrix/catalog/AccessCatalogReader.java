@@ -17,7 +17,7 @@ import org.tornotron.echno_backend.modules.access.guard.EnforcedPermissions;
  * manifests declare, and for each action whether a guard enforces it. An action nothing enforces
  * is shown as not yet controlled here, with no choice to make, until its area is converted. An
  * area that filters its records by scope says so, and only such an area offers a scope other than
- * all records.
+ * all records. A module whose permissions all sit in catalog areas gets no area of its own.
  */
 @Component
 public class AccessCatalogReader {
@@ -54,14 +54,19 @@ public class AccessCatalogReader {
         AccessCatalog.areas().forEach(area ->
                 drafts.put(area.id(), new Draft(area.label(), area.section(), new LinkedHashSet<>(area.actions()))));
         for (ModuleManifest manifest : modules.installed()) {
+            List<String> ownActions = modules.permissions(manifest.id()).stream()
+                    .map(AccessPermission::of)
+                    .filter(permission -> permission.area().equals(manifest.id()))
+                    .map(AccessPermission::action)
+                    .toList();
+            if (ownActions.isEmpty() && !drafts.containsKey(manifest.id())) {
+                // Every key the module declares sits in an area of the catalog, so the module has
+                // nothing of its own to offer and an area here would hold only unchecked actions.
+                continue;
+            }
             Draft draft = drafts.computeIfAbsent(manifest.id(), id -> new Draft(
                     manifest.name(), MODULES_SECTION, new LinkedHashSet<>(AccessCatalog.COMMON_ACTIONS)));
-            modules.permissions(manifest.id()).forEach(key -> {
-                AccessPermission permission = AccessPermission.of(key);
-                if (permission.area().equals(manifest.id())) {
-                    draft.actions().add(permission.action());
-                }
-            });
+            draft.actions().addAll(ownActions);
         }
         List<AreaEntry> areas = new ArrayList<>();
         drafts.forEach((id, draft) -> areas.add(new AreaEntry(id, draft.label(), draft.section(),

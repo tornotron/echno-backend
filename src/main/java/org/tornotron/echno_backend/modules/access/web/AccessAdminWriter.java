@@ -30,6 +30,7 @@ import org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments;
 import org.tornotron.echno_backend.modules.access.api.AccessScope;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
+import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import org.tornotron.echno_backend.modules.access.guard.CurrentAccessSubject;
 import org.tornotron.echno_backend.modules.access.guard.EnforcedPermissions;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogReader;
@@ -64,8 +65,12 @@ import org.tornotron.echno_backend.organization.Organization;
  * </ul>
  * A person's roles change only through {@link AccessRoleAssignments}, the one writer of
  * assignments, so the old role table stays in step.
+ *
+ * <p>{@code access:edit-employee-role} is asked here in code and by no guard, so it is listed with
+ * {@link ChecksAccess}; without it the Roles screen showed the permission as one nothing checks.
  */
 @Service
+@ChecksAccess(AccessControlModule.PERMISSION_EDIT_EMPLOYEE_ROLE)
 public class AccessAdminWriter {
 
     static final String ADMINISTRATOR = "system-admin";

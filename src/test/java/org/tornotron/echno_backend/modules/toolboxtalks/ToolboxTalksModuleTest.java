@@ -36,7 +36,7 @@ class ToolboxTalksModuleTest {
     @Test
     void permissionsUseTheColonVocabulary() {
         assertThat(module.manifest().permissions())
-                .containsExactly("toolbox-talks:read", "toolbox-talks:manage")
+                .containsExactly("toolbox-talks:read", "toolbox-talks:create", "toolbox-talks:edit")
                 .allMatch(ModuleManifest.PERMISSION_KEY.asMatchPredicate());
     }
 

@@ -18,9 +18,12 @@ import org.tornotron.echno_backend.common.module.ModuleManifest;
  * what is recorded against it. It publishes no nav entry: its screens sit on the project page's
  * WBS tab.
  *
- * <p>Its endpoints ask the access matrix: {@code progress} for the progress record and
- * {@code progress-bills} for the billing chain and its payments. The permissions below are the
- * manifest's own vocabulary and are not what the endpoints check.
+ * <p>The permissions are the ones its endpoints check: {@code progress} for the progress record
+ * and {@code progress-bills} for the billing chain and its payments, both areas of the access
+ * catalog. {@code progress-bills:authorize-payment} is checked in code by the payment authorizers.
+ * The manifest used to declare a {@code work-progress:*} vocabulary of its own that no guard
+ * checked, so granting any of it did nothing. Because none of these keys is in the module's own
+ * area, the Roles screen lists the module under those two areas and gives it no area of its own.
  */
 @Component
 public class WorkProgressModule implements EchnoModule {
@@ -28,16 +31,19 @@ public class WorkProgressModule implements EchnoModule {
     public static final String ID = "work-progress";
     public static final String FEATURE_KEY = "MODULE_WORK_PROGRESS";
 
-    public static final String PERMISSION_READ = ID + ":read";
-    public static final String PERMISSION_RECORD = ID + ":record";
-    public static final String PERMISSION_BILLING_SETUP = ID + ":billing-setup";
-    public static final String PERMISSION_BILL = ID + ":bill";
-    public static final String PERMISSION_CERTIFY = ID + ":certify";
-    public static final String PERMISSION_APPROVE = ID + ":approve";
-    public static final String PERMISSION_PAY = ID + ":pay";
+    public static final String PERMISSION_PROGRESS_READ = "progress:read";
+    public static final String PERMISSION_PROGRESS_CREATE = "progress:create";
+    public static final String PERMISSION_BILLS_READ = "progress-bills:read";
+    public static final String PERMISSION_BILLS_PREPARE = "progress-bills:prepare";
+    public static final String PERMISSION_BILLS_EDIT = "progress-bills:edit";
+    public static final String PERMISSION_BILLS_VERIFY = "progress-bills:verify";
+    public static final String PERMISSION_BILLS_CERTIFY = "progress-bills:certify";
+    public static final String PERMISSION_BILLS_APPROVE = "progress-bills:approve";
+    public static final String PERMISSION_BILLS_AUTHORIZE_PAYMENT = "progress-bills:authorize-payment";
 
-    static final List<String> PERMISSIONS = List.of(PERMISSION_READ, PERMISSION_RECORD, PERMISSION_BILLING_SETUP,
-            PERMISSION_BILL, PERMISSION_CERTIFY, PERMISSION_APPROVE, PERMISSION_PAY);
+    static final List<String> PERMISSIONS = List.of(PERMISSION_PROGRESS_READ, PERMISSION_PROGRESS_CREATE,
+            PERMISSION_BILLS_READ, PERMISSION_BILLS_PREPARE, PERMISSION_BILLS_EDIT, PERMISSION_BILLS_VERIFY,
+            PERMISSION_BILLS_CERTIFY, PERMISSION_BILLS_APPROVE, PERMISSION_BILLS_AUTHORIZE_PAYMENT);
 
     private static final ModuleManifest MANIFEST = new ModuleManifest(
             ID,
