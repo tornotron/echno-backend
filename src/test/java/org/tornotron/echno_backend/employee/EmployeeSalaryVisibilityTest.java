@@ -33,6 +33,8 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,18 +47,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>{@code EmployeeDto} carries salary, date of birth, address and phone number, and the
  * directory reads are open to {@code project-manager}, so every project manager read all four of
  * a colleague. Three of the four earn their place on a construction site: somebody has to reach a
- * person, arrange transport, or know that a job has an age floor. Pay does not, and the roles that
- * may set it here are {@code system-admin} and {@code hr-admin} - the PATCH beside these reads has
- * always been gated on those two. So pay is now shown to exactly the roles that may change it,
- * plus the person whose pay it is.
+ * person, arrange transport, or know that a job has an age floor. Pay does not. The PATCH beside
+ * these reads sets pay for a holder of {@code team:edit} over every employee's record, which the
+ * system admin and HR admin hold from their starting grants. So pay is shown to exactly the people
+ * who may change it, plus the person whose pay it is, and an old role name on the token counts for
+ * nothing.
  *
  * <p>The decision is enforced on the type rather than on the endpoint, so these tests are about a
  * response body and not about a 403. Every read below is admitted; what varies is whether the
  * body carries {@code salary}.
  *
- * <p>The mocked {@code @access} and {@code @teamAccess} beans only open the door. The visibility decision reads the
- * caller's real authorities and the real {@code TenantContext} that {@code TenantFilter} sets from
- * the JWT, so what is asserted here is the mechanism and not the stub.
+ * <p>The mocked {@code @access} bean opens the door. The visibility decision asks the
+ * {@code teamAccess} bean whether the caller holds {@code team:edit} across the organization, through
+ * the request's application context, under the real {@code TenantContext} that {@code TenantFilter}
+ * sets from the JWT. Each persona below answers that question the way the matrix would for its
+ * role.
  */
 @WebMvcTest(EmployeeControllerWeb.class)
 @Import(EmployeeSalaryVisibilityTest.TestSecurityConfig.class)
@@ -103,6 +108,8 @@ class EmployeeSalaryVisibilityTest {
         // filter's own finally clears it after every request that reaches the filter.
         TenantContext.setCurrentOrgId(ORG);
         TeamPersonas.personnelAdmin(access, teamAccess);
+        // Every read is admitted, but only a persona that sets pay answers yes to this.
+        when(teamAccess.acrossOrganization("edit")).thenReturn(false);
         when(employeeService.displayAnEmployee(COLLEAGUE)).thenReturn(recordOf(SOMEONE_ELSE));
         when(employeeService.displayAllEmployees(anyInt(), anyInt(), any(), any(), any()))
                 .thenReturn(page(recordOf(SOMEONE_ELSE)));
@@ -182,6 +189,41 @@ class EmployeeSalaryVisibilityTest {
                 .andExpect(jsonPath("$.dateOfBirth").exists());
     }
 
+    /**
+     * A custom role given team:edit over everyone sets pay through the PATCH, so it reads pay too: the
+     * edit form must not show such a person an empty salary that a save would then clear.
+     */
+    @Test
+    void salaryIsShownToACustomRoleThatSetsPay() throws Exception {
+        setsPay();
+
+        mockMvc.perform(get("/api/v1/employee/web/" + COLLEAGUE).with(plainMember()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.salary").value(PAY));
+    }
+
+    /** An old role name on the token decides nothing once the matrix says no. */
+    @Test
+    void anOldRoleNameAloneNoLongerShowsSalary() throws Exception {
+        mockMvc.perform(get("/api/v1/employee/web/" + COLLEAGUE)
+                        .with(caller("ORG_MEMBER_" + ORG, "ORG_" + ORG + "_ROLE_hr-admin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.salary").doesNotHaveJsonPath());
+    }
+
+    /** A page of records asks the matrix once, not once per record. */
+    @Test
+    void aDirectoryPageAsksOnce() throws Exception {
+        when(employeeService.displayAllEmployees(anyInt(), anyInt(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(recordOf(SOMEONE_ELSE), recordOf(SOMEONE_ELSE), recordOf(9L))));
+        setsPay();
+
+        mockMvc.perform(get("/api/v1/employee/web").with(systemAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[2].salary").value(PAY));
+        verify(teamAccess, times(1)).acrossOrganization("edit");
+    }
+
     /** The internal identifier the visibility decision reads must not reach a client. */
     @Test
     void theSubjectTheDecisionReadsIsNotPublished() throws Exception {
@@ -205,16 +247,23 @@ class EmployeeSalaryVisibilityTest {
         return new PageImpl<>(List.of(dto));
     }
 
-    private static RequestPostProcessor projectManager() {
+    private RequestPostProcessor projectManager() {
         return caller("ORG_MEMBER_" + ORG, "ORG_" + ORG + "_ROLE_project-manager");
     }
 
-    private static RequestPostProcessor systemAdmin() {
+    private RequestPostProcessor systemAdmin() {
+        setsPay();
         return caller("ORG_MEMBER_" + ORG, "ORG_" + ORG + "_ROLE_system-admin");
     }
 
-    private static RequestPostProcessor hrAdmin() {
+    private RequestPostProcessor hrAdmin() {
+        setsPay();
         return caller("ORG_MEMBER_" + ORG, "ORG_" + ORG + "_ROLE_hr-admin");
+    }
+
+    /** What the matrix answers for a holder of team:edit over everyone. */
+    private void setsPay() {
+        when(teamAccess.acrossOrganization("edit")).thenReturn(true);
     }
 
     private static RequestPostProcessor plainMember() {
