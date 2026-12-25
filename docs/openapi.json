@@ -10804,7 +10804,7 @@
             "type": "string"
           },
           "salary": {
-            "description": "Salary of the employee. Written only for a caller who administers personnel in this tenant (system-admin or hr-admin) and on the caller's own record; absent from the response otherwise.",
+            "description": "Salary of the employee. Written only for a caller who holds team:edit over every employee's record in this tenant (the System Admin and HR Admin by default) and on the caller's own record; absent from the response otherwise.",
             "example": 65000.0,
             "format": "double",
             "type": "number"
@@ -115131,361 +115131,6 @@
         ]
       }
     },
-    "/api/v1/keycloakGroup/web/assign": {
-      "post": {
-        "description": "Adds the given user's Keycloak identity to the current tenant's Keycloak organization group.",
-        "operationId": "KeycloakGroupController_assignUserToKeycloakOrg",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "User added to the Keycloak organization"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller may not make this change to the organization's administration"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No user with the given id"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Add a user to the tenant's Keycloak organization",
-        "tags": [
-          "Keycloak Groups"
-        ]
-      }
-    },
-    "/api/v1/keycloakGroup/web/assignRole": {
-      "post": {
-        "description": "Grants the named organization role to the given employee's Keycloak user.",
-        "operationId": "KeycloakGroupController_assignOrgRole",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "employeeId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "orgRole",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Role assigned"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller may not make this change to the organization's administration"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No employee with the given id, or the employee has no Keycloak user"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Assign an org role to an employee",
-        "tags": [
-          "Keycloak Groups"
-        ]
-      }
-    },
-    "/api/v1/keycloakGroup/web/unassignRole": {
-      "post": {
-        "description": "Revokes the named organization role from the given employee's Keycloak user.",
-        "operationId": "KeycloakGroupController_unassignOrgRole",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "employeeId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "orgRole",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse"
-                }
-              }
-            },
-            "description": "Role unassigned"
-          },
-          "400": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "402": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
-                }
-              }
-            },
-            "description": "Payment Required"
-          },
-          "403": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Caller may not make this change to the organization's administration"
-          },
-          "404": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "No employee with the given id, or the employee has no Keycloak user"
-          },
-          "409": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Remove an org role from an employee",
-        "tags": [
-          "Keycloak Groups"
-        ]
-      }
-    },
     "/api/v1/labour": {
       "get": {
         "description": "Returns a single page of labour records. The pageNo and pageSize parameters control paging; only the page content is returned, without paging metadata.",
@@ -137436,7 +137081,7 @@
                 }
               }
             },
-            "description": "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"
+            "description": "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"
           },
           "404": {
             "content": {
@@ -137548,7 +137193,7 @@
                 }
               }
             },
-            "description": "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"
+            "description": "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"
           },
           "404": {
             "content": {
@@ -137660,7 +137305,7 @@
                 }
               }
             },
-            "description": "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"
+            "description": "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"
           },
           "404": {
             "content": {
@@ -137775,7 +137420,7 @@
                 }
               }
             },
-            "description": "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"
+            "description": "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"
           },
           "404": {
             "content": {
@@ -179051,10 +178696,6 @@
     {
       "description": "CSV export of the ledger's journal entries for external accounting systems, one row per journal line. Tenant scoped; needs finance read.",
       "name": "Journal Export"
-    },
-    {
-      "description": "Bridges the platform's users and employees to Keycloak's organization group and role model: adding a user to the current tenant's Keycloak organization, and assigning or removing an employee's org role. Restricted to a system admin.",
-      "name": "Keycloak Groups"
     },
     {
       "description": "Contract and daily-wage workforce records for the organization: masons, bar benders, electricians and similar site labour, with employment type, skill level, pay rate and bank details. Endpoints cover creating a labour record, listing, lookup by id, partial update and deletion. Each needs the labour permission it uses: labour:read for the reads, and labour:create, labour:edit or labour:delete for the changes.",
