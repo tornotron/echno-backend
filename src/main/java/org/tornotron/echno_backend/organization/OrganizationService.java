@@ -110,45 +110,54 @@ public class OrganizationService {
     }
 
     /**
-     * Applies the CREATE_ORGANIZATION entitlement, exempting the caller's very first organization.
+     * Applies the CREATE_ORGANIZATION entitlement.
      *
-     * <p>Creating an organization is how a new account bootstraps itself: a self-registered user
-     * holds no subscription and belongs to nothing, so billing the first creation leaves the
-     * account with no action it can take and no way to buy one. The first organization is therefore
-     * part of signing up and is not gated; every organization after it goes through the normal
-     * feature check.
+     * <p>The limit is how many organizations an account has, and the first one counts toward it:
+     * a plan whose limit is 3 lets its holder have 3 organizations in all, the first included
+     * (#1161). It is measured as the number of organizations that record the caller as their
+     * creator, read from the organization table at the moment of the check. That figure needs no
+     * bookkeeping to stay right: a creation adds a row, a deletion removes one, and nothing depends
+     * on a usage record having been written against the right organization at the right time.
+     * The feature's quota period is therefore not consulted; an organization limit that reset
+     * each period would let an account accumulate organizations without bound.
+     *
+     * <p>Having no plan does not stop the first creation. Creating an organization is how a new
+     * account bootstraps itself: a self-registered user holds no subscription and belongs to
+     * nothing, so requiring a plan for the first creation leaves the account with no action it can
+     * take and no way to buy one. Once the caller has an organization, every further one goes
+     * through the feature check on the plan of the organization they are acting in, and that check
+     * counts the first.
      *
      * <p>This lives in the service rather than on the controllers because both entry points, web
-     * and mobile, create through here, and the fact the rule turns on (whether this user has
-     * created an organization before) is only known at this level.
+     * and mobile, create through here, and the fact the rule turns on (how many organizations this
+     * user has created) is only known at this level.
      *
      * <p>The read and the insert it guards run in one transaction against CockroachDB, whose
-     * isolation is SERIALIZABLE, so two concurrent first creations by the same user cannot both
-     * pass: the second insert invalidates the other's read and that transaction retries, by which
-     * point the first organization exists and the check applies normally.
+     * isolation is SERIALIZABLE, so two concurrent creations by the same user cannot both pass on
+     * the same count: the second insert invalidates the other's read and that transaction retries,
+     * by which point the first organization exists and is counted.
      *
-     * <p>Deleting an organization does restore the exemption, and that is intended rather than a
-     * gap. Deletion already refunds the CREATE_ORGANIZATION usage it recorded, so a create followed
-     * by a delete leaves the account exactly where it started. Making the exemption permanent
-     * instead would mean a user who deletes the organization they made by mistake can never create
-     * another without buying a plan, which is a worse answer than the one it replaces.
+     * <p>Deleting an organization gives its place back, the first one's included, because the
+     * deleted row is no longer counted. A user who deletes the only organization they made can
+     * create another without a plan, which is the answer a mistaken first creation deserves.
      *
      * @param currentUser The user creating the organization.
-     * @throws SubscriptionAccessDeniedException if this is not their first and their plan does not
-     *         cover it.
+     * @throws SubscriptionAccessDeniedException if they already have an organization and their plan
+     *         does not cover one more.
      */
     private void requireCreateOrganizationEntitlement(User currentUser) {
-        if (!repository.existsByCreatorId(currentUser.getId().intValue())) {
+        long owned = repository.countByCreatorId(currentUser.getId().intValue());
+        if (owned == 0) {
             log.info("User {} is creating their first organization; no subscription required", currentUser.getId());
             return;
         }
 
-        // The quota belongs to the organization the caller is acting in, since that is what
+        // The limit belongs to the organization the caller is acting in, since that is what
         // holds the plan.
         Long organizationId = billingOrganizationId(currentUser);
         FeatureAccessResultDto access = organizationId == null
                 ? FeatureAccessResultDto.noOrganization()
-                : subscriptionService.checkFeatureAccess(organizationId, CREATE_ORGANIZATION_FEATURE);
+                : subscriptionService.checkFeatureAccess(organizationId, CREATE_ORGANIZATION_FEATURE, owned);
         if (!access.isAllowed()) {
             throw new SubscriptionAccessDeniedException(
                     explainOrganizationDenial(access), CREATE_ORGANIZATION_FEATURE, access);
@@ -161,8 +170,8 @@ public class OrganizationService {
      * <p>The generic result carries a {@code reason} written for a log reader, and for the case
      * that matters most here it reads "No active subscription": true, and useless to someone who
      * has never been asked to subscribe to anything and is looking at a button that stopped
-     * working. What a caller needs is the limit, what they have used against it, and the fact that
-     * a plan governs it.
+     * working. What a caller needs is the limit, how many organizations they have against it, and
+     * the fact that a plan governs it.
      *
      * <p>Two shapes reach this. A quota result knows the numbers, so the message quotes them. A
      * refusal for any other reason, including the account having no plan at all, does not, so it
@@ -176,12 +185,12 @@ public class OrganizationService {
         if (limit != null) {
             Long used = access.getCurrentUsage();
             return "Your plan covers " + limit + (limit == 1L ? " organization" : " organizations")
-                    + " and you have already created " + (used == null ? limit : used)
+                    + " in total, your first one included, and you already have " + (used == null ? limit : used)
                     + ". Moving to a plan with a higher organization limit will let you create another.";
         }
-        return "Creating more than one organization needs a plan that covers additional "
-                + "organizations, and this account is not on one. The first organization is always "
-                + "free and does not need a plan.";
+        return "Creating a second organization needs a plan that covers more than one, and this "
+                + "account is not on one. Your first organization needed no plan, and it counts "
+                + "toward the organization limit of any plan you choose.";
     }
 
     /**
@@ -202,9 +211,6 @@ public class OrganizationService {
                     "Your account is not provisioned yet, so an organization cannot be created for it");
         }
         requireCreateOrganizationEntitlement(currentUser);
-        // Read before the tenant context is switched to the new organization below: this is
-        // the organization whose plan was just checked, and the one the creation is counted against.
-        Long billedOrganizationId = billingOrganizationId(currentUser);
         Organization savedOrganization = provisioning.provision(organizationCreationDto, currentUser.getId());
 
         // Create it at the identity provider BEFORE joining the organization
@@ -230,32 +236,11 @@ public class OrganizationService {
             attachmentService.uploadAttachments(attachments, "ORGANIZATION", savedOrganization.getId(), ORGANIZATION_FOLDER);
         }
 
-        // Count the creation against the CREATE_ORGANIZATION quota of the organization the
-        // caller was acting in (the one whose plan was checked), after commit for the same
-        // reason as the seeding: a usage-recording failure must not lose the organization. The
-        // first organization is exempt from the check above but still counted, against itself
-        // since there was nothing else to count it against, so the quota stays an honest record
-        // of what was created.
-        Long countedAgainst = billedOrganizationId != null ? billedOrganizationId : savedOrganization.getId();
-        afterCommit(() -> recordOrganizationCreated(countedAgainst, currentUser.getId()));
+        // Nothing is metered here. The CREATE_ORGANIZATION limit is the number of organizations
+        // that record this user as their creator, and the row just saved is the whole of that
+        // record, the first organization's included. See requireCreateOrganizationEntitlement.
 
         return organizationMapper.toSimpleDto(savedOrganization);
-    }
-
-    /**
-     * Records one CREATE_ORGANIZATION usage, swallowing any failure.
-     *
-     * <p>Usage accounting is bookkeeping, not part of the creation: an organization that exists
-     * must not be reported as failed because its meter could not be written.
-     */
-    private void recordOrganizationCreated(Long organizationId, Long userId) {
-        try {
-            // Called after the creating transaction commits, so it needs a transaction of its own.
-            subscriptionService.recordUsageAfterCommit(organizationId, userId, CREATE_ORGANIZATION_FEATURE, 1L);
-        } catch (Exception e) {
-            log.error("Failed to record organization creation usage for organization {} by user {}",
-                    organizationId, userId, e);
-        }
     }
 
     /**
@@ -266,19 +251,6 @@ public class OrganizationService {
         return TenantContext.getCurrentOrgId() != null
                 ? TenantContext.getCurrentOrgId()
                 : currentUser.getDefaultOrganizationId();
-    }
-
-    /**
-     * Runs the per-org finance seeding after the current transaction commits when one is active, so a
-     * seed failure cannot roll back the newly created organization. Falls back to running inline when
-     * there is no active transaction (the seeding is idempotent and independently guarded either way).
-     */
-    /**
-     * Defers work until the current transaction commits, or runs it inline when there is no
-     * transaction to wait for (which is the case in unit tests and in any direct call).
-     */
-    private void afterCommit(Runnable action) {
-        OrganizationProvisioning.afterCommit(action);
     }
 
     /**
@@ -553,19 +525,8 @@ public class OrganizationService {
                     id, e.getMessage());
         }
 
-        Integer creatorId = organization.getCreatorId();
+        // Removing the row is also what gives its place in the creator's organization limit
+        // back: the limit counts the organizations that exist, so there is no usage to refund.
         repository.deleteById(id);
-
-        // The creation was counted against the organization the creator was acting in, which
-        // is not recorded on the deleted row; the tenant the deleter is acting in now is the
-        // closest thing to it. With no tenant in context there is nothing to give it back to.
-        Long countedAgainst = TenantContext.getCurrentOrgId();
-        if (creatorId != null && countedAgainst != null) {
-            try {
-                subscriptionService.recordUsage(countedAgainst, creatorId.longValue(), CREATE_ORGANIZATION_FEATURE, -1L);
-            } catch (Exception e) {
-                log.warn("Failed to decrement organization usage for organization {}", countedAgainst);
-            }
-        }
     }
 }

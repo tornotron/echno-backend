@@ -530,4 +530,6 @@
     <include file="db/changelog/v4.0/144-leave-year.xml"/>
     <!-- v4.0 - Files shared with the client or owner of their project (#1144) -->
     <include file="db/changelog/v4.0/145-attachment-shared-with-client.xml"/>
+    <!-- v4.0 - The organization limit counts the first organization (#1161) -->
+    <include file="db/changelog/v4.0/146-organization-limit-description.xml"/>
 </databaseChangeLog>

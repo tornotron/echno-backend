@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The CREATE_ORGANIZATION limit now counts the account's first organization (#1161): a plan
+        whose limit is 3 covers 3 organizations in all. The description 082 seeded said the first
+        was outside the limit. It is rewritten only where it still reads exactly as seeded, so a
+        description an administrator has since edited is left alone, and a second run changes
+        nothing.
+    -->
+    <changeSet id="146-organization-limit-description" author="abhijith">
+        <update tableName="feature">
+            <column name="description"
+                    value="How many organizations an account may have, its first included. The first needs no plan; every one after it needs a plan whose limit covers it."/>
+            <where>code = 'CREATE_ORGANIZATION' AND description = 'How many organizations an account may create. The first is always free and is part of signing up; this limit governs every one after it.'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

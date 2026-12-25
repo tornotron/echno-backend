@@ -63,7 +63,8 @@ public class OrganizationController {
      * the creator becomes that tenant's system-admin. Requiring an organization authority first
      * meant a self-registered account could never obtain one, since the only endpoint that grants
      * it was the one being guarded. The billing side of the same rule lives in
-     * {@code OrganizationService}, which exempts a user's first organization and charges the rest.
+     * {@code OrganizationService}, which needs no plan for a user's first organization and counts
+     * it toward the limit that governs the rest.
      *
      *  organizationCreationDto DTO containing the details for the new organization.
      * @return A {@link ResponseEntity} with the created organization's simple DTO and HTTP status 201 (Created).
@@ -75,8 +76,10 @@ public class OrganizationController {
             description = "Creates an organization from a multipart request. The data part carries the "
                     + "organization details as JSON and the optional attachments part carries supporting "
                     + "files such as a logo. The caller becomes the organization's system admin. A "
-                    + "user's first organization is part of signing up and needs no subscription; "
-                    + "each one after it counts against the CREATE_ORGANIZATION subscription feature. "
+                    + "user's first organization is part of signing up and needs no subscription. "
+                    + "Each further one needs a plan whose CREATE_ORGANIZATION limit covers it, and that "
+                    + "limit counts every organization the user has created that still exists, the first "
+                    + "included. "
                     + "Where echno.identity.self-service-organizations is off, only a platform administrator "
                     + "may create one."
     )
