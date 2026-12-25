@@ -31,12 +31,14 @@ public class TaskCreationDto {
     @Size(min = 3, max = 255, message = "title must be between 3 and 255 characters")
     private String title;
 
-    @Schema(description = "Planned start of the task.", example = "2026-09-05T08:00:00")
+    @Schema(description = "Planned start of the task. Required.", example = "2026-09-05T08:00:00")
     @JsonFormat(shape = JsonFormat.Shape.STRING, lenient = OptBoolean.FALSE)
+    @NotNull(message = "startDate is required")
     private LocalDateTime startDate;
 
-    @Schema(description = "Planned end of the task.", example = "2026-09-07T17:00:00")
+    @Schema(description = "Planned end of the task. Required, and not before startDate.", example = "2026-09-07T17:00:00")
     @JsonFormat(shape = JsonFormat.Shape.STRING, lenient = OptBoolean.FALSE)
+    @NotNull(message = "endDate is required")
     private LocalDateTime endDate;
 
     @Schema(description = "Longer description of the work to be done.",

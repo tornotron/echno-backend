@@ -142,6 +142,7 @@ class TaskServiceAccessTest {
         TaskCreationDto task = new TaskCreationDto();
         task.setTitle("Pour the slab");
         task.setStartDate(LocalDateTime.of(2026, 11, 1, 9, 0));
+        task.setEndDate(LocalDateTime.of(2026, 11, 3, 17, 0));
         task.setStatus(TaskStatus.upcoming.name());
         task.setProjectId(OTHER_PROJECT);
         task.setCategoryId(3L);

@@ -70,8 +70,9 @@ final class PartialUpdateSurfaces {
      * <p>The rule the eleven were settled by is not a matter of taste: <b>a null is refused where
      * the column behind the field is {@code NOT NULL}, and clears where it is nullable</b>. The
      * database already enforces that, so the alternative was a 500 now or a constraint violation
-     * at flush. Two keys refuse a null although their column is nullable, and both say so on their
-     * own schema: {@code TaskUpdateFieldsDto.categoryId} is a stated product rule, and
+     * at flush. Some keys refuse a null although their column is nullable, and each says so on its
+     * own schema: {@code TaskUpdateFieldsDto.categoryId} is a stated product rule (as are its
+     * {@code startDate} and {@code endDate}, which a task keeps once it has them), and
      * {@code IssueUpdateFieldsDto.type} and {@code status} are required by the enum parser they
      * share with creation.
      *
@@ -90,7 +91,7 @@ final class PartialUpdateSurfaces {
                         TaskUpdateFieldsDto.class,
                         "org.tornotron.echno_backend.task.TaskService",
                         "private void partialUpdateATask(Map<String, Object> updates, Task task)",
-                        Set.of("status", "categoryId")),
+                        Set.of("status", "categoryId", "startDate", "endDate")),
                 new UpdateSurface(
                         IssueUpdateFieldsDto.class,
                         "org.tornotron.echno_backend.issue.IssueService",

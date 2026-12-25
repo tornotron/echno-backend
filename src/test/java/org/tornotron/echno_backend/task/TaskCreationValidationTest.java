@@ -86,7 +86,49 @@ class TaskCreationValidationTest {
         dto.setProgress(0.0);
         dto.setAssigneeIds(List.of(7L));
         dto.setTags(List.of("concrete"));
+        dto.setStartDate(java.time.LocalDateTime.of(2026, 9, 5, 8, 0));
+        dto.setEndDate(java.time.LocalDateTime.of(2026, 9, 7, 17, 0));
         return dto;
+    }
+
+    @Test
+    void addTask_rejectsAMissingStartDate() {
+        TaskCreationDto dto = validDto();
+        dto.setStartDate(null);
+
+        assertThatThrownBy(() -> service.addTask(dto, null))
+                .isInstanceOf(ConstraintViolationException.class);
+        verify(taskRepository, never()).save(ArgumentMatchers.any());
+    }
+
+    @Test
+    void addTask_rejectsAMissingEndDate() {
+        TaskCreationDto dto = validDto();
+        dto.setEndDate(null);
+
+        assertThatThrownBy(() -> service.addTask(dto, null))
+                .isInstanceOf(ConstraintViolationException.class);
+    }
+
+    @Test
+    void addTask_rejectsAnEndBeforeTheStart() {
+        TaskCreationDto dto = validDto();
+        dto.setEndDate(java.time.LocalDateTime.of(2026, 9, 1, 17, 0));
+
+        assertThatThrownBy(() -> service.addTask(dto, null))
+                .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
+                .hasMessageContaining("before the start date");
+        verify(taskRepository, never()).save(ArgumentMatchers.any());
+    }
+
+    @Test
+    void addTask_acceptsAOneDayTask() {
+        TaskCreationDto dto = validDto();
+        dto.setEndDate(dto.getStartDate());
+
+        assertThatThrownBy(() -> service.addTask(dto, null))
+                .isNotInstanceOf(ConstraintViolationException.class)
+                .isNotInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class);
     }
 
     @Test

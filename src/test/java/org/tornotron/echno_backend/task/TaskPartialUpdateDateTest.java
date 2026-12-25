@@ -64,6 +64,9 @@ class TaskPartialUpdateDateTest {
         project.setId(3L);
         Task task = new Task();
         task.setProject(project);
+        // A task keeps both dates (14zdkkvzx56), so one moved alone needs the other already set.
+        task.setStartDate(LocalDateTime.of(2026, 8, 1, 9, 0));
+        task.setEndDate(LocalDateTime.of(2026, 10, 31, 18, 0));
 
         TenantContext.setCurrentOrgId(1L);
         try {

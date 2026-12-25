@@ -148,6 +148,7 @@ public class TaskService {
     @Transactional
     public TaskSimpleDto addTask(TaskCreationDto taskCreationDto, List<MultipartFile> attachments) {
         payloadValidator.requireValid(taskCreationDto);
+        requireDateOrder(taskCreationDto.getStartDate(), taskCreationDto.getEndDate());
         Task task = new Task();
         task.setTitle(taskCreationDto.getTitle());
         task.setStartDate(taskCreationDto.getStartDate());
@@ -373,10 +374,10 @@ public class TaskService {
                     task.setDescription((String) value);
                     break;
                 case "startDate":
-                    task.setStartDate(DateConversion.parseLocalDateTime(value));
+                    task.setStartDate(requireDate("startDate", value));
                     break;
                 case "endDate":
-                    task.setEndDate(DateConversion.parseLocalDateTime(value));
+                    task.setEndDate(requireDate("endDate", value));
                     break;
                 case "progress":
                     if (value == null) {
@@ -406,6 +407,33 @@ public class TaskService {
                     break;
             }
         });
+        // Checked only when the update touches a date, so an older task saved without dates can
+        // still have its title or status changed.
+        if (updates.containsKey("startDate") || updates.containsKey("endDate")) {
+            if (task.getStartDate() == null || task.getEndDate() == null) {
+                throw new InvalidRequestException("A task needs both a start date and an end date");
+            }
+            requireDateOrder(task.getStartDate(), task.getEndDate());
+        }
+    }
+
+    /**
+     * Reads a date key of a partial task update, refusing a null. A task's dates are what the
+     * Schedule tab draws and counts, and one saved without them used to drop off the chart while
+     * still being counted beside it (ClickUp 14zdkkvzx56).
+     */
+    private static LocalDateTime requireDate(String key, Object value) {
+        if (value == null) {
+            throw new InvalidRequestException("A task must have a " + key + "; " + key + " cannot be cleared");
+        }
+        return DateConversion.parseLocalDateTime(value);
+    }
+
+    private static void requireDateOrder(LocalDateTime start, LocalDateTime end) {
+        if (start != null && end != null && end.isBefore(start)) {
+            throw new InvalidRequestException("The end date " + end.toLocalDate()
+                    + " is before the start date " + start.toLocalDate());
+        }
     }
 
     /**

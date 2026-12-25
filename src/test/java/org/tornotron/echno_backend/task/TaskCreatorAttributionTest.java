@@ -57,10 +57,11 @@ class TaskCreatorAttributionTest {
     private static final Long CALLER_EMPLOYEE_ID = 7L;
     private static final Long COLLEAGUE_EMPLOYEE_ID = 99L;
 
-    /** Exactly what echno-core's task create serializer puts in the multipart data part today. */
+    /** What echno-core's task create serializer puts in the multipart data part, with the two dates a create now needs. */
     private static final String DEPLOYED_CLIENT_PAYLOAD = """
             {"title":"Pour foundation slab, block A","status":"upcoming","progress":0.0,
-             "projectId":42,"categoryId":3,"creatorId":99}
+             "projectId":42,"categoryId":3,"creatorId":99,
+             "startDate":"2026-09-05T08:00:00","endDate":"2026-09-07T17:00:00"}
             """;
 
     private static ValidatorFactory factory;

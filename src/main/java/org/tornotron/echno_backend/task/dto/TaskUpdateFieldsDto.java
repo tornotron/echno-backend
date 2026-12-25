@@ -40,10 +40,12 @@ public class TaskUpdateFieldsDto {
             example = "Complete formwork, reinforcement and concrete pour for the block A raft.")
     private String description;
 
-    @Schema(nullable = true, description = "Planned start of the task.", example = "2026-09-05T08:00:00")
+    @Schema(description = "Planned start of the task. A task keeps both dates, so a null is refused with a "
+            + "400, as is a start after the end.", example = "2026-09-05T08:00:00")
     private LocalDateTime startDate;
 
-    @Schema(nullable = true, description = "Planned end of the task.", example = "2026-09-07T17:00:00")
+    @Schema(description = "Planned end of the task. A task keeps both dates, so a null is refused with a "
+            + "400, as is an end before the start.", example = "2026-09-07T17:00:00")
     private LocalDateTime endDate;
 
     @Schema(nullable = true, description = "Fraction of the task completed, between 0 and 1. A value that is neither "
