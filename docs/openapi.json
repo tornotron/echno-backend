@@ -34490,6 +34490,108 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/access/current-user-access": {
+      "get": {
+        "description": "The caller's membership in the current organization and every permission they hold, as <area>:<action>, with the scopes each covers: ALL, ASSIGNED_PROJECTS, RELATED or OWN. Permissions held only on one project are listed under that project.",
+        "operationId": "CurrentUserAccessController_getCurrentUserAccess",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserAccessDto"
+                }
+              }
+            },
+            "description": "The caller's access"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller is not an active member of the current organization"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get the current user's access",
+        "tags": [
+          "Access (Mobile)"
+        ]
+      }
+    },
     "/api/v1/access/web/catalog": {
       "get": {
         "description": "The sections, areas and actions the matrix shows, whether a guard enforces each action, and the scopes a grant can carry. A permission is written <area>:<action>, for example finance:read. Only enforced actions can be granted; the rest are shown as not yet controlled here.",
@@ -77865,6 +77967,131 @@
           }
         },
         "summary": "Batch update employees",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/api/v1/employee/lookup": {
+      "get": {
+        "description": "Returns a minimal, non-sensitive list of employees (id and name) for populating selection widgets, such as choosing an inspector. Narrow the feed with search, which matches the employee name or the employee id, and size it with limit, which is capped at 500. X-Total-Count carries the true match count and X-Result-Capped is set when rows were left out. Same as GET /api/v1/employee/web/lookup.",
+        "operationId": "EmployeeController_lookupEmployees",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeLookupDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Employees returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read employee records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List employees for pickers",
         "tags": [
           "Employees"
         ]
@@ -175972,6 +176199,10 @@
     }
   ],
   "tags": [
+    {
+      "description": "The tenant API path of GET /api/v1/access/web/current-user-access, for the mobile client: every permission the caller holds in their current organization, as <area>:<action> with the scopes each covers, in the vocabulary the server checks. For deciding what to show; the server checks every request on its own. Send X-Organization-Id to pick the organization.",
+      "name": "Access (Mobile)"
+    },
     {
       "description": "What the caller may do in their current organization: every permission they hold and the records each covers. For deciding what to show; the server checks every request on its own.",
       "name": "Access (Web)"
