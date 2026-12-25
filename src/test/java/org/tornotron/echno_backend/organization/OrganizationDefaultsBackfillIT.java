@@ -33,6 +33,7 @@ import org.tornotron.echno_backend.organization.OrganizationOnboardingSeeder.Def
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,10 +74,20 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    /** Committed, so removed again: other tests read some of these tables without an organization. */
+    private final List<Long> created = new ArrayList<>();
+
     @AfterEach
     void cleanup() {
         TenantContext.clear();
         jdbc.update("DELETE FROM startup_task_state WHERE name = ?", OrganizationDefaultsBackfill.NAME);
+        for (Long organization : created) {
+            for (String table : List.of("work_subcategory", "category", "cost_category", "accounts",
+                    "finance_settings", "leave_policy")) {
+                jdbc.update("DELETE FROM " + table + " WHERE organization_id = ?", organization);
+            }
+            jdbc.update("DELETE FROM organization WHERE id = ?", organization);
+        }
     }
 
     @Test
@@ -139,7 +150,9 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
             organization.setOrganizationPhone("");
             organization.setCreatedAt(LocalDateTime.now());
             organization.setIsActive(true);
-            return organizationRepository.save(organization).getId();
+            Long id = organizationRepository.save(organization).getId();
+            created.add(id);
+            return id;
         });
     }
 
