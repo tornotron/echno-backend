@@ -14,6 +14,7 @@ import org.tornotron.echno_backend.subcontract.dto.SubContractDto;
 import org.tornotron.echno_backend.subcontract.enums.SubContractPaymentStatus;
 import org.tornotron.echno_backend.subcontract.mapper.SubContractMapper;
 import org.tornotron.echno_backend.subcontract.mapper.SubContractMapperImpl;
+import org.tornotron.echno_backend.wbs.WbsElementRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,13 +38,15 @@ class SubContractVocabularyTest {
     @Mock private SubContractRepository subContractRepository;
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private ObjectProvider<SubContractRecords> contractRecords;
+    @Mock private WbsElementRepository wbsElements;
 
     private final SubContractMapper mapper = new SubContractMapperImpl();
     private SubContractService service;
 
     @BeforeEach
     void setUp() {
-        service = new SubContractService(subContractRepository, mapper, tenantEntityHelper, contractRecords);
+        service = new SubContractService(subContractRepository, mapper, tenantEntityHelper, contractRecords,
+                wbsElements);
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(new Organization());
         lenient().when(subContractRepository.saveAndFlush(any(SubContract.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

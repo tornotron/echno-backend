@@ -99,6 +99,19 @@ public class WbsElement implements TenantScopedEntity {
     @Column(name = "responsible_sub_contract_id")
     private Long responsibleSubContractId;
 
+    // Identifiers from the client's WBS sheet (ClickUp 14zdkkvwtnk). The Schedule ID (A010) names
+    // the activity in predecessor and successor links and is unique within the project when given.
+    // The work package says who carries the cost: OC for the owner's cost, P1 for a sub-contract
+    // package. Done-by is the party as the sheet writes it (Owner, Designer, Civil labour).
+    @Column(name = "schedule_id", length = 50)
+    private String scheduleId;
+
+    @Column(name = "work_package", length = 50)
+    private String workPackage;
+
+    @Column(name = "done_by")
+    private String doneBy;
+
     @Column(name = "budgeted_cost", precision = 15, scale = 2)
     private BigDecimal budgetedCost = BigDecimal.ZERO;
 

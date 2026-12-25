@@ -139,6 +139,9 @@ public class WbsElementService {
         element.setResponsibleEmployeeId(requireResponsibleEmployee(dto.getResponsibleEmployeeId(), orgId));
         element.setResponsibleSubContractId(
                 requireResponsibleSubContract(dto.getResponsibleSubContractId(), projectId, orgId));
+        element.setScheduleId(requireFreeScheduleId(blankToNull(dto.getScheduleId()), projectId, null));
+        element.setWorkPackage(blankToNull(dto.getWorkPackage()));
+        element.setDoneBy(blankToNull(dto.getDoneBy()));
 
         if (dto.getBudgetedCost() != null) {
             element.setBudgetedCost(dto.getBudgetedCost());
@@ -325,6 +328,17 @@ public class WbsElementService {
         if (dto.getResponsibleSubContractId() != null) {
             element.setResponsibleSubContractId(requireResponsibleSubContract(
                     dto.getResponsibleSubContractId(), element.getProject().getId(), orgId));
+        }
+        // A bean cannot tell absent from null, so an empty string is how these three are cleared.
+        if (dto.getScheduleId() != null) {
+            element.setScheduleId(requireFreeScheduleId(blankToNull(dto.getScheduleId()),
+                    element.getProject().getId(), element.getId()));
+        }
+        if (dto.getWorkPackage() != null) {
+            element.setWorkPackage(blankToNull(dto.getWorkPackage()));
+        }
+        if (dto.getDoneBy() != null) {
+            element.setDoneBy(blankToNull(dto.getDoneBy()));
         }
         if (dto.getProgress() != null) {
             if (!element.getIsLeaf()) {
@@ -725,6 +739,31 @@ public class WbsElementService {
             throw new InvalidRequestException("Sub-contract " + subContractId + " belongs to another project");
         }
         return subContract.getId();
+    }
+
+    /**
+     * Returns the Schedule ID when no other element of the project holds it. {@code selfId} is the
+     * element being updated, which may keep its own id; null on create.
+     */
+    private String requireFreeScheduleId(String scheduleId, Long projectId, Long selfId) {
+        if (scheduleId == null) {
+            return null;
+        }
+        wbsElementRepository.findByProjectIdAndScheduleId(projectId, scheduleId)
+                .filter(other -> !other.getId().equals(selfId))
+                .ifPresent(other -> {
+                    throw new DuplicateResourceException("Schedule ID '" + scheduleId
+                            + "' is already used by " + other.getWbsCode() + " in this project");
+                });
+        return scheduleId;
+    }
+
+    static String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void collectSubtreeIds(WbsElement element, List<Long> into) {

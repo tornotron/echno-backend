@@ -18,6 +18,8 @@ public interface WbsElementRepository extends JpaRepository<WbsElement, Long> {
 
     boolean existsByProjectIdAndWbsCode(Long projectId, String wbsCode);
 
+    Optional<WbsElement> findByProjectIdAndScheduleId(Long projectId, String scheduleId);
+
     List<WbsElement> findByProjectIdAndIsLeafTrueOrderByWbsCodeAsc(Long projectId);
 
     @Query("SELECT w FROM WbsElement w WHERE w.project.id = :projectId AND w.level = :level ORDER BY w.sortOrder")

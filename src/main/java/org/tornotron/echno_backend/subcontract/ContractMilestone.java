@@ -56,6 +56,11 @@ public class ContractMilestone implements TenantScopedEntity {
     @Column(name = "status")
     private String status;
 
+    // The schedule milestone behind this payment milestone: a WBS element of the contract's project.
+    // A plain id with its foreign key in the changelog, as on the BOQ items.
+    @Column(name = "wbs_element_id")
+    private Long wbsElementId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organization_id")
     private Organization organization;

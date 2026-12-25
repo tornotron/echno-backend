@@ -25,6 +25,8 @@ class WbsGuardsTest {
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             Map.entry("WbsElementController#createWbsElement", "create"),
             Map.entry("WbsElementController#bulkCreateWbsElements", "create"),
+            Map.entry("WbsElementController#previewWbsImport", "create"),
+            Map.entry("WbsElementController#importWbs", "create"),
             Map.entry("WbsElementController#getWbsTree", "read"),
             Map.entry("WbsElementController#getWbsFlatList", "read"),
             Map.entry("WbsElementController#getWbsElementById", "read"),
@@ -38,6 +40,8 @@ class WbsGuardsTest {
             Map.entry("WbsElementController#removeDependency", "edit"),
             Map.entry("WbsElementControllerWeb#createWbsElement", "create"),
             Map.entry("WbsElementControllerWeb#bulkCreateWbsElements", "create"),
+            Map.entry("WbsElementControllerWeb#previewWbsImport", "create"),
+            Map.entry("WbsElementControllerWeb#importWbs", "create"),
             Map.entry("WbsElementControllerWeb#getWbsTree", "read"),
             Map.entry("WbsElementControllerWeb#getWbsFlatList", "read"),
             Map.entry("WbsElementControllerWeb#getWbsElementById", "read"),

@@ -55,6 +55,18 @@ public class WbsElementUpdateDto {
     @Schema(description = "Id of the employee who owns this activity, in this organization.", example = "14")
     private Long responsibleEmployeeId;
 
+    @Schema(description = "New Schedule ID, unique within the project. Absent leaves it; an empty string clears it.", example = "A010")
+    @Size(max = 50, message = "scheduleId must not exceed 50 characters")
+    private String scheduleId;
+
+    @Schema(description = "New work package, such as OC or P1. Absent leaves it; an empty string clears it.", example = "P1")
+    @Size(max = 50, message = "workPackage must not exceed 50 characters")
+    private String workPackage;
+
+    @Schema(description = "New done-by text. Absent leaves it; an empty string clears it.", example = "Owner")
+    @Size(max = 255, message = "doneBy must not exceed 255 characters")
+    private String doneBy;
+
     @Schema(description = "Id of the sub-contract whose contractor executes this activity.", example = "3")
     private Long responsibleSubContractId;
 }

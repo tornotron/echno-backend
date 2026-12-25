@@ -7,10 +7,12 @@ import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.wbs.dto.*;
 
@@ -31,10 +33,12 @@ import java.util.List;
 public class WbsElementController {
 
     private final WbsElementService service;
+    private final WbsImportService importService;
     private static final Logger logger = LoggerFactory.getLogger(WbsElementController.class);
 
-    public WbsElementController(WbsElementService service) {
+    public WbsElementController(WbsElementService service, WbsImportService importService) {
         this.service = service;
+        this.importService = importService;
     }
 
     @PostMapping
@@ -83,6 +87,51 @@ public class WbsElementController {
         List<WbsElementDto> created = service.bulkCreateWbsElements(projectId, dto);
         logger.info("Bulk created {} WBS elements for project {}", created.size(), projectId);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@access.can('wbs', 'create')")
+    @Operation(
+            summary = "Preview a WBS import from Excel",
+            description = "Reads an .xlsx sheet with the columns WBS code, Level, Element, Package, Done by, "
+                    + "Schedule ID and Budget (only WBS code and Element are required) and answers, row by row, "
+                    + "whether importing it would create or update an element and what is wrong with it. "
+                    + "Writes nothing."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The sheet was read; problems in it are in the body"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No file, or a file larger than 5 MB"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the WBS and schedule"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id in this organization")
+    })
+    public ResponseEntity<WbsImportPreviewDto> previewWbsImport(@PathVariable Long projectId,
+                                                                @RequestPart("file") MultipartFile file) {
+        return ResponseEntity.ok(importService.preview(projectId, file));
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@access.can('wbs', 'create')")
+    @Operation(
+            summary = "Import a WBS from Excel",
+            description = "Imports the same sheet the preview reads. A row whose WBS code is new creates an "
+                    + "element under the code one level up (1.2.3 under 1.2); a row whose code exists updates the "
+                    + "filled cells only. Empty cells never clear a value, elements missing from the sheet are "
+                    + "kept, and existing elements are not moved, so importing the same sheet again changes "
+                    + "nothing. A sheet with any problem is refused whole."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The sheet was imported"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No file, a file larger than 5 MB, or a sheet with problems; nothing was written"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the WBS and schedule"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id in this organization"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "A Schedule ID was taken while the sheet was being imported")
+    })
+    public ResponseEntity<WbsImportPreviewDto> importWbs(@PathVariable Long projectId,
+                                                         @RequestPart("file") MultipartFile file) {
+        WbsImportPreviewDto result = importService.importSheet(projectId, file);
+        logger.info("WBS import into project {}: {} created, {} updated", projectId,
+                result.createCount(), result.updateCount());
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/tree")

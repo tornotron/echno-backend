@@ -19,6 +19,8 @@ import org.tornotron.echno_backend.subcontract.mapper.SubContractMapper;
 import org.tornotron.echno_backend.subcontract.enums.SubContractPaymentTerms;
 import org.tornotron.echno_backend.subcontract.enums.SubContractStatus;
 import org.tornotron.echno_backend.subcontract.enums.SubContractType;
+import org.tornotron.echno_backend.wbs.WbsElement;
+import org.tornotron.echno_backend.wbs.WbsElementRepository;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,15 +47,18 @@ public class SubContractService {
     private final SubContractMapper subContractMapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final ObjectProvider<SubContractRecords> contractRecords;
+    private final WbsElementRepository wbsElements;
 
     public SubContractService(SubContractRepository subContractRepository,
                               SubContractMapper subContractMapper,
                               TenantEntityHelper tenantEntityHelper,
-                              ObjectProvider<SubContractRecords> contractRecords) {
+                              ObjectProvider<SubContractRecords> contractRecords,
+                              WbsElementRepository wbsElements) {
         this.subContractRepository = subContractRepository;
         this.subContractMapper = subContractMapper;
         this.tenantEntityHelper = tenantEntityHelper;
         this.contractRecords = contractRecords;
+        this.wbsElements = wbsElements;
     }
 
     @Transactional
@@ -218,10 +223,10 @@ public class SubContractService {
         }
         for (ContractMilestoneDto dto : incoming) {
             if (dto.getId() != null) {
-                copyMilestoneFields(Objects.requireNonNull(existing.get(dto.getId())), dto);
+                copyMilestoneFields(subContract, Objects.requireNonNull(existing.get(dto.getId())), dto);
             } else {
                 ContractMilestone milestone = new ContractMilestone();
-                copyMilestoneFields(milestone, dto);
+                copyMilestoneFields(subContract, milestone, dto);
                 milestone.setOrganization(organization);
                 subContract.addMilestone(milestone);
             }
@@ -233,7 +238,8 @@ public class SubContractService {
      * they are, and returns its id. The milestones of a contract are otherwise written through the
      * contract's update, which replaces the whole list; this is for a caller that adds one at a time,
      * such as document ingestion applying an accepted milestone schedule. The caller asks the update
-     * endpoint's guard first.
+     * endpoint's guard first. A {@code wbsElementId} on the DTO links the payment milestone to its
+     * schedule milestone, under the same project check as the contract's own update.
      *
      * @throws ResourceNotFoundException when the sub-contract is not in the caller's organization
      */
@@ -243,7 +249,7 @@ public class SubContractService {
         SubContract subContract = subContractRepository.findByIdAndOrganization_Id(subContractId, organization.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Sub-contract " + subContractId + " was not found"));
         ContractMilestone milestone = new ContractMilestone();
-        copyMilestoneFields(milestone, dto);
+        copyMilestoneFields(subContract, milestone, dto);
         if (milestone.getStatus() == null) {
             milestone.setStatus("PENDING");
         }
@@ -255,7 +261,7 @@ public class SubContractService {
         return saved.get(saved.size() - 1).getId();
     }
 
-    private static void copyMilestoneFields(ContractMilestone milestone, ContractMilestoneDto dto) {
+    private void copyMilestoneFields(SubContract subContract, ContractMilestone milestone, ContractMilestoneDto dto) {
         milestone.setName(dto.getName());
         milestone.setDescription(dto.getDescription());
         milestone.setTargetDate(dto.getTargetDate());
@@ -263,6 +269,25 @@ public class SubContractService {
         milestone.setPaymentPercentage(dto.getPaymentPercentage());
         milestone.setAmount(dto.getAmount());
         milestone.setStatus(dto.getStatus());
+        milestone.setWbsElementId(requireScheduleMilestone(subContract, dto.getWbsElementId()));
+    }
+
+    /**
+     * The schedule milestone a payment milestone points at must be a WBS element of the contract's
+     * project, checked the same way as a BOQ item's activity. A contract with no project can link none.
+     */
+    private Long requireScheduleMilestone(SubContract subContract, Long wbsElementId) {
+        if (wbsElementId == null) {
+            return null;
+        }
+        WbsElement element = wbsElements.findByIdAndOrganization_Id(wbsElementId, subContract.getOrganization().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Schedule element " + wbsElementId
+                        + " was not found in this organization"));
+        if (subContract.getProjectId() == null || !subContract.getProjectId().equals(element.getProject().getId())) {
+            throw new InvalidRequestException("Schedule element " + element.getWbsCode()
+                    + " is not part of this contract's project");
+        }
+        return element.getId();
     }
 
     /** Builds and attaches the milestones, wiring each child's back-reference and organization. */
@@ -274,7 +299,7 @@ public class SubContractService {
         }
         for (ContractMilestoneDto milestoneDto : milestoneDtos) {
             ContractMilestone milestone = new ContractMilestone();
-            copyMilestoneFields(milestone, milestoneDto);
+            copyMilestoneFields(subContract, milestone, milestoneDto);
             milestone.setOrganization(organization);
             subContract.addMilestone(milestone);
         }

@@ -534,4 +534,6 @@
     <include file="db/changelog/v4.0/146-organization-limit-description.xml"/>
     <!-- v4.0 - Maternity and Paternity leave carry nothing into the next leave year -->
     <include file="db/changelog/v4.0/148-entitlement-leave-no-carry.xml"/>
+    <!-- v4.0 - Schedule ID, work package and done-by on a WBS element; payment milestone to schedule milestone (ClickUp 14zdkkvwtnk) -->
+    <include file="db/changelog/v4.0/149-wbs-schedule-id-and-milestone-link.xml"/>
 </databaseChangeLog>
