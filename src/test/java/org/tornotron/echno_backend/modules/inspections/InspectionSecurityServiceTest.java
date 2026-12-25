@@ -11,7 +11,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.tornotron.echno_backend.common.identity.MachineLogins;
 import org.tornotron.echno_backend.modules.inspections.domain.Ncr;
 import org.tornotron.echno_backend.modules.inspections.domain.Reinspection;
 import org.tornotron.echno_backend.modules.inspections.repositories.NcrRepository;
@@ -31,17 +32,16 @@ class InspectionSecurityServiceTest {
 
     private static final UUID NCR_ID = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     private static final UUID REINSPECTION_ID = UUID.fromString("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
-    private static final String[] OBSERVATION_INTAKE = {"system-admin", "observation-producer"};
 
     @Mock
-    private OrganizationSecurityService orgSecurity;
+    private ObjectProvider<MachineLogins> machineLogins;
     @Mock
     private NcrRepository ncrRepo;
     @Mock
     private ReinspectionRepository reinspectionRepo;
 
     private InspectionSecurityService security() {
-        return new InspectionSecurityService(orgSecurity, ncrRepo, reinspectionRepo, OBSERVATION_INTAKE);
+        return new InspectionSecurityService(ncrRepo, reinspectionRepo, machineLogins);
     }
 
     @Test
@@ -91,14 +91,6 @@ class InspectionSecurityServiceTest {
         when(reinspectionRepo.findByIdScoped(REINSPECTION_ID)).thenReturn(Optional.empty());
 
         assertThat(security().mayRecordReinspectionOutcome(REINSPECTION_ID, false, false)).isTrue();
-    }
-
-    @Test
-    void intakeIsCheckedAgainstTheProducerRoles() {
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(OBSERVATION_INTAKE)).thenReturn(true);
-        assertThat(security().canIntakeObservations()).isTrue();
-        when(orgSecurity.hasAnyOrgRoleForCurrentTenant(OBSERVATION_INTAKE)).thenReturn(false);
-        assertThat(security().canIntakeObservations()).isFalse();
     }
 
     private static Ncr ncrOfType(NcrType type) {

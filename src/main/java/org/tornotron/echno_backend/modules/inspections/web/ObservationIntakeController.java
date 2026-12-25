@@ -32,8 +32,10 @@ import org.tornotron.echno_backend.modules.inspections.service.ObservationServic
 /**
  * The one door for machine producers. A separate controller from the web one so its
  * authorization and, later, its rate limit can differ: the caller is a Keycloak
- * client-credentials service account per fleet or integration, a member of the organisation
- * with the {@code observation-producer} role, and it sends the tenant header like any client.
+ * client-credentials service account per fleet or integration, placed in the organisation's
+ * {@code observation-producer} role subgroup, and it sends the tenant header like any client.
+ * A person may post here too with {@code inspections:intake-observations}, which the system
+ * admin and the observation producer hold. See {@code InspectionSecurityService}.
  */
 @RestController
 @RequireSubscription(feature = InspectionsModule.FEATURE_KEY)
@@ -53,7 +55,7 @@ public class ObservationIntakeController {
     private final ObservationBatchIntakeService batchService;
 
     @PostMapping("/intake")
-    @PreAuthorize("@inspectionSecurity.canIntakeObservations()")
+    @PreAuthorize("@access.can('inspections', 'intake-observations') or @inspectionSecurity.isObservationProducerMachine()")
     @Operation(summary = "Post a machine observation",
             description = "Records the finding as pending review. A repeat with the same externalRef "
                     + "returns the row already recorded, with 200 instead of 201, and changes nothing.")
@@ -61,7 +63,7 @@ public class ObservationIntakeController {
             @ApiResponse(responseCode = "201", description = "Observation recorded, pending review"),
             @ApiResponse(responseCode = "200", description = "An observation with this externalRef already exists; returned unchanged"),
             @ApiResponse(responseCode = "400", description = "Validation failed, the source is HUMAN, a region is invalid, or an attachment is not one this producer may cite"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"),
+            @ApiResponse(responseCode = "403", description = "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"),
             @ApiResponse(responseCode = "404", description = "No spatial node with the given id in the project, or no attachment a region names in the organisation")
     })
     public ResponseEntity<ObservationDto> intake(@Valid @RequestBody IntakeObservationRequest req) {
@@ -70,7 +72,7 @@ public class ObservationIntakeController {
     }
 
     @PostMapping("/intake/batch")
-    @PreAuthorize("@inspectionSecurity.canIntakeObservations()")
+    @PreAuthorize("@access.can('inspections', 'intake-observations') or @inspectionSecurity.isObservationProducerMachine()")
     @Operation(summary = "Post many machine observations",
             description = "1 to 100 items, body up to 2 MB, each through the same path as a single intake and each "
                     + "in its own transaction, so one bad item never rolls back the others. The response says what "
@@ -78,21 +80,21 @@ public class ObservationIntakeController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Per-item results returned, whether or not every item was stored"),
             @ApiResponse(responseCode = "400", description = "The envelope is empty or over its limits, or the body is not readable; nothing was written"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module")
+            @ApiResponse(responseCode = "403", description = "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module")
     })
     public IntakeBatchResponse intakeBatch(@Valid @RequestBody IntakeBatchRequest req) {
         return batchService.intakeAll(req.items(), null);
     }
 
     @PostMapping("/intake/evidence/presign")
-    @PreAuthorize("@inspectionSecurity.canIntakeObservations()")
+    @PreAuthorize("@access.can('inspections', 'intake-observations') or @inspectionSecurity.isObservationProducerMachine()")
     @Operation(summary = "Presign the images a producer detected on",
             description = "Step one of the direct-to-storage path. JPEG, PNG or WebP, up to 25 MB each and 20 per "
                     + "call. Returns an uploadId to send back when registering the files.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Presigned upload URLs returned"),
             @ApiResponse(responseCode = "400", description = "Too many files, a duplicate, an unsupported type or a file over the limit"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"),
+            @ApiResponse(responseCode = "403", description = "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"),
             @ApiResponse(responseCode = "404", description = "No such project in the organisation")
     })
     public IntakeUploadPresignResponse presignEvidence(@Valid @RequestBody IntakeUploadPresignRequest req) {
@@ -100,7 +102,7 @@ public class ObservationIntakeController {
     }
 
     @PostMapping("/intake/evidence/register")
-    @PreAuthorize("@inspectionSecurity.canIntakeObservations()")
+    @PreAuthorize("@access.can('inspections', 'intake-observations') or @inspectionSecurity.isObservationProducerMachine()")
     @Operation(summary = "Register the images a producer uploaded",
             description = "Step two of the direct-to-storage path: confirms the keys once each object is verified "
                     + "present in storage. A region or evidenceRefs entry on intake can then name the attachment. An "
@@ -108,7 +110,7 @@ public class ObservationIntakeController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Images registered"),
             @ApiResponse(responseCode = "400", description = "A referenced object is missing from storage, or its key was not presigned for this upload"),
-            @ApiResponse(responseCode = "403", description = "Caller lacks the producer role in the current tenant, or the tenant is not entitled to the module"),
+            @ApiResponse(responseCode = "403", description = "Caller is neither a producer machine of the current tenant nor holds inspections:intake-observations, or the tenant is not entitled to the module"),
             @ApiResponse(responseCode = "404", description = "No upload with this id for this producer")
     })
     public ResponseEntity<List<AttachmentDto>> registerEvidence(@Valid @RequestBody IntakeUploadRegisterRequest req) {

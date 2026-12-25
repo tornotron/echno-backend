@@ -1,9 +1,13 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
+import org.tornotron.echno_backend.common.identity.MachineLogins;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.modules.inspections.NcrType;
 import org.tornotron.echno_backend.modules.inspections.domain.Ncr;
 import org.tornotron.echno_backend.modules.inspections.repositories.NcrRepository;
@@ -28,43 +32,49 @@ import java.util.UUID;
  *       the signer's competence. The guard asks the matrix for both actions and passes the answers
  *       here, so the literals stay in the guard where the catalog reads them, and this bean picks the
  *       one the report's discipline calls for.</li>
- *   <li>Posting a machine observation stays on the role check,
- *       {@code echno.security.inspection.observation-intake-roles} (default
- *       {@code system-admin,observation-producer}). The producer is a Keycloak service account with
- *       no employee row, whose token carries the role groups; the matrix resolves a caller through
- *       their employee row, so it would refuse every machine login. It moves when machine logins get
- *       their own credential.</li>
+ *   <li>Posting a machine observation. A person needs {@code inspections:intake-observations}, which
+ *       the system admin and the observation producer hold from their starting grants, the two
+ *       roles the old role check named. A machine has no employee row, so the matrix gives it
+ *       nothing; it is admitted by {@link #isObservationProducerMachine()} when the provider has
+ *       placed it in the {@value #PRODUCER_ROLE} role of the request's organization. That reads the
+ *       provider's record of the machine, never Echno's old role tables, so it outlives them. It
+ *       moves when machine logins get their own credential.</li>
  * </ul>
  */
 @Service("inspectionSecurity")
 public class InspectionSecurityService {
 
-    private final OrganizationSecurityService orgSecurity;
+    /** The machine role a producer's login is placed in. */
+    public static final String PRODUCER_ROLE = "observation-producer";
+
     private final NcrRepository ncrRepo;
     private final ReinspectionRepository reinspectionRepo;
-    private final String[] observationIntakeRoles;
+    private final ObjectProvider<MachineLogins> machineLogins;
 
     public InspectionSecurityService(
-            OrganizationSecurityService orgSecurity,
             NcrRepository ncrRepo,
             ReinspectionRepository reinspectionRepo,
-            @Value("${echno.security.inspection.observation-intake-roles:system-admin,observation-producer}")
-            String[] observationIntakeRoles) {
-        this.orgSecurity = orgSecurity;
+            ObjectProvider<MachineLogins> machineLogins) {
         this.ncrRepo = ncrRepo;
         this.reinspectionRepo = reinspectionRepo;
-        this.observationIntakeRoles = observationIntakeRoles;
+        this.machineLogins = machineLogins;
     }
 
     /**
-     * Post a machine observation. The producer role is the org-scoped role a fleet's or
-     * integration's Keycloak service account is placed in, exactly as a person is placed in
-     * {@code qa-engineer}: the service-account user joins the organisation group and the role
-     * subgroup, its client-credentials token carries them in {@code groups}, and the JWT converter
-     * turns them into the same authorities.
+     * Whether the caller is a machine login placed in the {@value #PRODUCER_ROLE} role of the
+     * request's organization: a fleet's or integration's service account, joined to the organization
+     * group and the role subgroup exactly as a person once was. False for every person, whatever
+     * groups their token carries, and false where the provider has no machine logins.
      */
-    public boolean canIntakeObservations() {
-        return orgSecurity.hasAnyOrgRoleForCurrentTenant(observationIntakeRoles);
+    public boolean isObservationProducerMachine() {
+        MachineLogins machines = machineLogins.getIfAvailable();
+        Long organizationId = TenantContext.getCurrentOrgId();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (machines == null || organizationId == null || authentication == null
+                || !(authentication.getPrincipal() instanceof Jwt token)) {
+            return false;
+        }
+        return machines.holds(token, organizationId, PRODUCER_ROLE);
     }
 
     /**

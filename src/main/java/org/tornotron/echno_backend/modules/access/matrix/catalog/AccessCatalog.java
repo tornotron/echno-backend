@@ -61,9 +61,11 @@ public final class AccessCatalog {
             // Inspections, observations and their defects. Starting a compliance check and reading its
             // jobs is the system admin's and the project manager's, and exporting a training dataset is
             // the system admin's alone, so each is a named action. Seeing a model's detections is the
-            // detection reviewer's (decision A4 of the computer vision note, still open).
+            // detection reviewer's (decision A4 of the computer vision note, still open). Posting through
+            // the machine intake is the system admin's and the observation producer's, which create does
+            // not match, so it is a named action too.
             new Area("inspections", "Inspections & Defects", "Inspect",
-                    List.of("generate-compliance", "export-datasets", "read-detections")),
+                    List.of("generate-compliance", "export-datasets", "read-detections", "intake-observations")),
             // The criteria work is judged against: checklist templates, element types and trades. Every
             // inspection reader reads them, while only the system admin and the QA engineer define them.
             area("inspection-checklists", "Checklists & Trades", "Inspect"),
