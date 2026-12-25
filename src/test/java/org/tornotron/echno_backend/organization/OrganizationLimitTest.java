@@ -198,8 +198,24 @@ class OrganizationLimitTest {
 
         service.addOrganization(creationDto(), null);
 
+        verify(repository).deleteById(NEW_ORG_ID);
         verify(repository).save(any(Organization.class));
         verify(usageRecordRepository, never()).save(any(UsageRecord.class));
+    }
+
+    @Test
+    void theReportedAccessMatchesWhatACreationMeets() {
+        // The feature-access endpoint answers CREATE_ORGANIZATION through the same rule, so it
+        // reports 3 of 3 and refuses where the legacy usage rows alone would read 2 of 3.
+        creatorOnStarter();
+        when(usageRecordRepository.sumUsageForPeriod(any(), any(), any(), any())).thenReturn(2L);
+        owns(3);
+
+        var access = service.createOrganizationAccess(userContextService.getCurrentUser());
+
+        assertThat(access.isAllowed()).isFalse();
+        assertThat(access.getCurrentUsage()).isEqualTo(3L);
+        assertThat(access.getQuotaLimit()).isEqualTo(STARTER_LIMIT);
     }
 
     @Test

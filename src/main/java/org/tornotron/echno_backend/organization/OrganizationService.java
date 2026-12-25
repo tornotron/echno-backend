@@ -63,7 +63,7 @@ public class OrganizationService {
     private static final Duration LOGO_URL_VALIDITY = Duration.ofHours(1);
 
     /** The billing feature that covers creating an organization. */
-    private static final String CREATE_ORGANIZATION_FEATURE = "CREATE_ORGANIZATION";
+    public static final String CREATE_ORGANIZATION_FEATURE = "CREATE_ORGANIZATION";
 
     private final OrganizationRepository repository;
     private final AttachmentService attachmentService;
@@ -146,22 +146,37 @@ public class OrganizationService {
      *         does not cover one more.
      */
     private void requireCreateOrganizationEntitlement(User currentUser) {
+        FeatureAccessResultDto access = createOrganizationAccess(currentUser);
+        if (!access.isAllowed()) {
+            throw new SubscriptionAccessDeniedException(
+                    explainOrganizationDenial(access), CREATE_ORGANIZATION_FEATURE, access);
+        }
+    }
+
+    /**
+     * Whether the given user may create one more organization, by the rule
+     * {@link #requireCreateOrganizationEntitlement} enforces: allowed outright while they have
+     * none, and otherwise the plan of the organization they are acting in, checked against the
+     * number of organizations they created that still exist. The feature-access endpoint answers
+     * CREATE_ORGANIZATION through here so that what it reports is what a creation would meet.
+     *
+     * @param currentUser The user who would create the organization.
+     * @return The access result; for a quota, its current usage is the user's organization count.
+     */
+    @Transactional(readOnly = true)
+    public FeatureAccessResultDto createOrganizationAccess(User currentUser) {
         long owned = repository.countByCreatorId(currentUser.getId().intValue());
         if (owned == 0) {
-            log.info("User {} is creating their first organization; no subscription required", currentUser.getId());
-            return;
+            log.info("User {} has no organization yet; the first needs no subscription", currentUser.getId());
+            return FeatureAccessResultDto.allowed();
         }
 
         // The limit belongs to the organization the caller is acting in, since that is what
         // holds the plan.
         Long organizationId = billingOrganizationId(currentUser);
-        FeatureAccessResultDto access = organizationId == null
+        return organizationId == null
                 ? FeatureAccessResultDto.noOrganization()
                 : subscriptionService.checkFeatureAccess(organizationId, CREATE_ORGANIZATION_FEATURE, owned);
-        if (!access.isAllowed()) {
-            throw new SubscriptionAccessDeniedException(
-                    explainOrganizationDenial(access), CREATE_ORGANIZATION_FEATURE, access);
-        }
     }
 
     /**

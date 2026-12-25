@@ -15,6 +15,8 @@ import org.tornotron.echno_backend.billing.services.SubscriptionLifecycleService
 import org.tornotron.echno_backend.billing.services.SubscriptionService;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.response.ApiResponse;
+import org.tornotron.echno_backend.organization.OrganizationService;
+import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserContextService;
 
 import javax.naming.AuthenticationException;
@@ -36,6 +38,7 @@ public class SubscriptionController {
     private final SubscriptionService subscriptionService;
     private final SubscriptionLifecycleService lifecycle;
     private final UserContextService userContextService;
+    private final OrganizationService organizationService;
 
     /**
      * The organization the self-service endpoints act for. Every one of them is guarded on a
@@ -196,7 +199,13 @@ public class SubscriptionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the organization's profile")
     })
     public ResponseEntity<FeatureAccessResultDto> checkFeatureAccess(@PathVariable String featureCode) {
-        FeatureAccessResultDto result = subscriptionService.checkFeatureAccess(currentOrganizationId(), featureCode);
+        // The organization limit is a count of the caller's organizations, not recorded usage
+        // (#1161), so it is answered by the rule a creation is held to.
+        User currentUser = userContextService.getCurrentUser();
+        FeatureAccessResultDto result = OrganizationService.CREATE_ORGANIZATION_FEATURE.equals(featureCode)
+                && currentUser != null
+                ? organizationService.createOrganizationAccess(currentUser)
+                : subscriptionService.checkFeatureAccess(currentOrganizationId(), featureCode);
         return ResponseEntity.ok(result);
     }
 
