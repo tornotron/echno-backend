@@ -1,13 +1,16 @@
 package org.tornotron.echno_backend.common.identity.keycloak;
 
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.WebApplicationException;
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.identity.ConditionalOnKeycloak;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.EmailUnavailableException;
 import org.tornotron.echno_backend.common.identity.ExternalInvitationId;
 import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -37,6 +40,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     static final String GROUP_PREFIX = "org-";
 
     private static final String UPDATE_PASSWORD = "UPDATE_PASSWORD";
+    /** What Keycloak answers when another account has the address. */
+    private static final int CONFLICT = 409;
     /** How long a password reset link stays usable: Keycloak's own default for such a link. */
     private static final int PASSWORD_RESET_LIFESPAN_SECONDS = 12 * 60 * 60;
 
@@ -104,6 +109,22 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                     displayName(found)));
         } catch (NotFoundException unknown) {
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public void changeEmail(ExternalUserId user, String email) {
+        try (Keycloak keycloak = groups.adminClient()) {
+            UserResource account = keycloak.realm(groups.realm()).users().get(user.value());
+            UserRepresentation current = account.toRepresentation();
+            current.setEmail(email);
+            current.setEmailVerified(true);
+            account.update(current);
+        } catch (WebApplicationException refused) {
+            if (refused.getResponse() != null && refused.getResponse().getStatus() == CONFLICT) {
+                throw new EmailUnavailableException("Another Keycloak account already has this address");
+            }
+            throw refused;
         }
     }
 

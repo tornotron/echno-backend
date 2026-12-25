@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        A person's request to change the address they sign in with, which a System Admin of the
+        organization approves or rejects (ClickUp 14zdkkvx4gf). Approval asks the identity provider to
+        change its copy first; Echno's own record follows once the provider has it, so the profile never
+        shows an address the person cannot sign in with. One open request (pending, or approved and not
+        yet applied) per person.
+    -->
+    <changeSet id="150-create-email_change_request" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="email_change_request"/></not>
+        </preConditions>
+        <createTable tableName="email_change_request">
+            <column name="id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_email_change_request" nullable="false"/></column>
+            <column name="organization_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="user_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="current_email" type="VARCHAR(320)"/>
+            <column name="new_email" type="VARCHAR(320)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="requested_at" type="TIMESTAMPTZ" defaultValueComputed="now()"><constraints nullable="false"/></column>
+            <column name="decided_by_user_id" type="BIGINT"/>
+            <column name="decided_at" type="TIMESTAMPTZ"/>
+            <column name="rejection_reason" type="VARCHAR(500)"/>
+            <column name="applied_at" type="TIMESTAMPTZ"/>
+            <column name="failure_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="email_change_request" baseColumnNames="organization_id"
+                                 referencedTableName="organization" referencedColumnNames="id"
+                                 constraintName="fk_email_change_request_organization" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="email_change_request" baseColumnNames="user_id"
+                                 referencedTableName="users_table" referencedColumnNames="id"
+                                 constraintName="fk_email_change_request_user" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="email_change_request" baseColumnNames="decided_by_user_id"
+                                 referencedTableName="users_table" referencedColumnNames="id"
+                                 constraintName="fk_email_change_request_decided_by" onDelete="SET NULL"/>
+        <sql>CREATE UNIQUE INDEX uq_email_change_request_open ON email_change_request (user_id) WHERE status IN ('PENDING', 'APPROVED')</sql>
+        <createIndex tableName="email_change_request" indexName="idx_email_change_request_org_status">
+            <column name="organization_id"/>
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- An email change task names the request and no account. -->
+    <changeSet id="150-identity_task-email_change" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="identity_task" columnName="email_change_id"/></not>
+        </preConditions>
+        <addColumn tableName="identity_task">
+            <column name="email_change_id" type="UUID"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

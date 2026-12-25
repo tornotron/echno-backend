@@ -49,22 +49,24 @@ public class IdentityTaskWorker {
 
     /** A claimed request: {@code attempts} counts this one, {@code claim} names it. */
     private record Task(UUID id, UUID claim, long generation, Kind kind, String account, Long userId,
-                        Long organizationId, String role, int attempts, UUID invitation) {
+                        Long organizationId, String role, int attempts, UUID invitation, UUID emailChange) {
     }
 
     private final JdbcTemplate jdbc;
     private final IdentityProvider provider;
     private final ObjectProvider<InvitationDelivery> invitations;
     private final ObjectProvider<IdentityLinks> links;
+    private final ObjectProvider<EmailChangeDelivery> emailChanges;
     private final boolean enabled;
 
     public IdentityTaskWorker(JdbcTemplate jdbc, IdentityProvider provider, ObjectProvider<InvitationDelivery> invitations,
-                              ObjectProvider<IdentityLinks> links,
+                              ObjectProvider<IdentityLinks> links, ObjectProvider<EmailChangeDelivery> emailChanges,
                               @Value("${echno.identity.tasks.enabled:true}") boolean enabled) {
         this.jdbc = jdbc;
         this.provider = provider;
         this.invitations = invitations;
         this.links = links;
+        this.emailChanges = emailChanges;
         this.enabled = enabled;
     }
 
@@ -106,10 +108,11 @@ public class IdentityTaskWorker {
                     claim_id = gen_random_uuid()
                 WHERE id = ? AND status = 'PENDING' AND next_attempt_at <= now()
                 RETURNING id, claim_id, generation, kind, account, user_id, organization_id, org_role, attempts,
-                          invitation_id
+                          invitation_id, email_change_id
                 """, (row, index) -> new Task(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
                 row.getLong(3), Kind.valueOf(row.getString(4)), row.getString(5), row.getObject(6, Long.class),
-                row.getObject(7, Long.class), row.getString(8), row.getInt(9), row.getObject(10, UUID.class)),
+                row.getObject(7, Long.class), row.getString(8), row.getInt(9), row.getObject(10, UUID.class),
+                row.getObject(11, UUID.class)),
                 CLAIM.toSeconds(), id).stream().findFirst();
     }
 
@@ -129,6 +132,7 @@ public class IdentityTaskWorker {
             case RENEW_INVITATION -> invitations.getObject().renew(task.invitation());
             case REVOKE_INVITATION -> invitations.getObject().revoke(task.invitation());
             case CREATE_ORGANIZATION -> createOrganization(task.organizationId());
+            case CHANGE_EMAIL -> emailChanges.getObject().apply(task.emailChange());
             default -> callForAccount(task);
         }
     }
@@ -186,6 +190,9 @@ public class IdentityTaskWorker {
         if (attempts >= MOST_ATTEMPTS) {
             log.error("Identity task {} {} gave up after {} attempts: {}", task.kind(), task.id(), attempts, error);
             finish(task, "FAILED", error);
+            if (task.kind() == Kind.CHANGE_EMAIL) {
+                emailChanges.getObject().giveUp(task.emailChange(), error);
+            }
             return;
         }
         log.warn("Identity task {} {} failed on attempt {}: {}", task.kind(), task.id(), attempts, error);

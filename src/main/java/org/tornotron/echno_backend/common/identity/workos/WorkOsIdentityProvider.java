@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.common.identity.workos;
 import org.springframework.lang.Nullable;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
+import org.tornotron.echno_backend.common.identity.EmailUnavailableException;
 import org.tornotron.echno_backend.common.identity.ExternalInvitationId;
 import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -49,6 +50,9 @@ public class WorkOsIdentityProvider implements IdentityProvider {
     /** Refusals that mean the invitation stopped being pending. */
     private static final Set<String> NOT_PENDING = Set.of(
             "invite_accepted", "invite_revoked", "invite_expired", "invite_not_pending");
+
+    /** The refusal WorkOS gives an address another of its users has (recorded in the test resources). */
+    private static final String EMAIL_NOT_AVAILABLE = "email_not_available";
 
     /** How long a deletion, which WorkOS completes in the background, is waited for. */
     static final Duration DELETION_WAIT = Duration.ofSeconds(15);
@@ -170,6 +174,18 @@ public class WorkOsIdentityProvider implements IdentityProvider {
     @Override
     public Optional<UserProfile> profile(ExternalUserId user) {
         return api.user(user.value()).map(found -> new UserProfile(found.email(), found.emailVerified(), name(found)));
+    }
+
+    @Override
+    public void changeEmail(ExternalUserId user, String email) {
+        try {
+            api.changeEmail(user.value(), email);
+        } catch (WorkOsApiException refused) {
+            if (refused.is(EMAIL_NOT_AVAILABLE)) {
+                throw new EmailUnavailableException("Another WorkOS account already has this address");
+            }
+            throw refused;
+        }
     }
 
     @Override

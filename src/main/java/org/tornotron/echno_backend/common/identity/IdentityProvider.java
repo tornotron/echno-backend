@@ -59,6 +59,14 @@ public interface IdentityProvider {
     /** What the provider holds about the person, or empty when it has no such person. */
     Optional<UserProfile> profile(ExternalUserId user);
 
+    /**
+     * Changes the address the person signs in with, and marks it verified: the change reaches the
+     * provider only after a System Admin approved it. Repeat-safe.
+     *
+     * @throws EmailUnavailableException if another account at the provider already has the address.
+     */
+    void changeEmail(ExternalUserId user, String email);
+
     /** Sends the person the provider's own password reset email. */
     void sendPasswordReset(ExternalUserId user);
 
