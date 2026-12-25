@@ -48,12 +48,27 @@ public final class BoqSheetExtractor {
     private BoqSheetExtractor() {
     }
 
-    /** The confirmed mapping. Field to 1-based column; {@code codePrefix} is put before every item code. */
-    public record Mapping(int headerRow, Map<BoqField, Integer> columns, String codePrefix) {
+    /**
+     * The confirmed mapping. Field to 1-based column; {@code codePrefix} is put before every item code.
+     * {@code textCells} is true for rows read from a PDF, where every cell is text: a number printed
+     * there is read as a number with no "held as text" flag, which would otherwise mark every row.
+     */
+    public record Mapping(int headerRow, Map<BoqField, Integer> columns, String codePrefix, boolean textCells) {
+
+        public Mapping(int headerRow, Map<BoqField, Integer> columns, String codePrefix) {
+            this(headerRow, columns, codePrefix, false);
+        }
     }
 
-    /** The cell a field came from, as shown. */
-    public record CellSource(String ref, String text) {
+    /**
+     * The cell a field came from, as shown. {@code page} and {@code box} are set for a row read from a
+     * PDF table: the page and the cell's normalized box on it. A sheet cell has neither.
+     */
+    public record CellSource(String ref, String text, Integer page, List<Double> box) {
+
+        public CellSource(String ref, String text) {
+            this(ref, text, null, null);
+        }
     }
 
     /**
@@ -62,7 +77,13 @@ public final class BoqSheetExtractor {
      */
     public record Line(int row, String section, String itemCode, String description, String unit,
                        BigDecimal quantity, BigDecimal rate, BigDecimal amount, List<CandidateFlag> flags,
-                       Map<BoqField, CellSource> sources) {
+                       Map<BoqField, CellSource> sources, Integer page) {
+
+        public Line(int row, String section, String itemCode, String description, String unit,
+                    BigDecimal quantity, BigDecimal rate, BigDecimal amount, List<CandidateFlag> flags,
+                    Map<BoqField, CellSource> sources) {
+            this(row, section, itemCode, description, unit, quantity, rate, amount, flags, sources, null);
+        }
     }
 
     public record Result(List<Line> lines, BoqSheetSummary summary) {
@@ -98,8 +119,11 @@ public final class BoqSheetExtractor {
             boolean anyMapped = false;
             for (Map.Entry<BoqField, Integer> e : mapping.columns().entrySet()) {
                 Cell cell = row.cell(e.getValue());
+                // A merge down a column (a unit or description shared by rows below) is copied into
+                // each covered cell. A merge across the row, such as a section title printed over
+                // every column, keeps its text in its own column only, so the row reads as a heading.
                 if (cell != null && cell.isEmpty() && cell.mergeOrigin() != null
-                        && textByRef.containsKey(cell.mergeOrigin())) {
+                        && textByRef.containsKey(cell.mergeOrigin()) && !inRow(row, cell.mergeOrigin())) {
                     String origin = cell.mergeOrigin();
                     flags.add("MERGED_CELL", e.getKey().key() + " is taken from merged cell " + origin);
                     cell = new Cell(origin, cell.col(), null, "TEXT", textByRef.get(origin), false, false, null);
@@ -120,9 +144,9 @@ public final class BoqSheetExtractor {
             String code = text(cells.get(BoqField.ITEM_CODE));
             String description = text(cells.get(BoqField.DESCRIPTION));
             String unit = text(cells.get(BoqField.UNIT));
-            BoqNumbers.Read qty = BoqNumbers.read(cells.get(BoqField.QUANTITY));
-            BoqNumbers.Read rate = BoqNumbers.read(cells.get(BoqField.RATE));
-            BoqNumbers.Read amount = BoqNumbers.read(cells.get(BoqField.AMOUNT));
+            BoqNumbers.Read qty = read(cells.get(BoqField.QUANTITY), mapping.textCells());
+            BoqNumbers.Read rate = read(cells.get(BoqField.RATE), mapping.textCells());
+            BoqNumbers.Read amount = read(cells.get(BoqField.AMOUNT), mapping.textCells());
             boolean numbers = qty.kind() != BoqNumbers.Kind.EMPTY || rate.kind() != BoqNumbers.Kind.EMPTY
                     || amount.kind() != BoqNumbers.Kind.EMPTY;
             String label = (description.isEmpty() ? code : description).toLowerCase(Locale.ROOT).strip();
@@ -164,7 +188,8 @@ public final class BoqSheetExtractor {
                 break;
             }
 
-            cells.forEach((field, cell) -> sources.put(field, new CellSource(cell.ref(), cell.shownText())));
+            cells.forEach((field, cell) -> sources.put(field,
+                    new CellSource(cell.ref(), cell.shownText(), row.page(), cell.box())));
             if (sheetHidden) {
                 flags.add("HIDDEN_SHEET", "The row is on a hidden sheet");
             } else if (row.hidden()) {
@@ -268,7 +293,7 @@ public final class BoqSheetExtractor {
             sheetSum = sheetSum.add(lineAmount);
             itemsSinceTotal = true;
             lines.add(new Line(row.row(), section, itemCode, description, unit, quantity, rateValue, amountValue,
-                    flags.list(), sources));
+                    flags.list(), sources, row.page()));
         }
         if (lines.isEmpty()) {
             warnings.add(new BoqWarning("NO_ITEMS", "No item rows were found under this mapping", null));
@@ -280,6 +305,22 @@ public final class BoqSheetExtractor {
         }
         return new Result(lines, new BoqSheetSummary(rowsRead, lines.size(), sections, totals, flagged, ignored,
                 warnings));
+    }
+
+    private static boolean inRow(TableRow row, String ref) {
+        for (Cell c : row.cells()) {
+            if (ref.equals(c.ref())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A cell's number; on a PDF a number printed as text is simply a number. */
+    private static BoqNumbers.Read read(Cell cell, boolean textCells) {
+        BoqNumbers.Read read = BoqNumbers.read(cell);
+        return textCells && read.kind() == BoqNumbers.Kind.TEXT_NUMBER
+                ? new BoqNumbers.Read(BoqNumbers.Kind.NUMBER, read.value(), read.text()) : read;
     }
 
     private static BigDecimal numberOrFlag(BoqNumbers.Read read, String field, Flags flags) {

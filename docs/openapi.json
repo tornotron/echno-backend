@@ -4703,6 +4703,83 @@
         },
         "type": "object"
       },
+      "BoqWbsElement": {
+        "description": "One WBS element built from a BOQ sheet or section.",
+        "properties": {
+          "budgetedCost": {
+            "description": "Sum of the counted rows' amounts; for a sheet, of its sections",
+            "type": "number"
+          },
+          "id": {
+            "description": "The element's id in the project's WBS",
+            "format": "int64",
+            "type": "integer"
+          },
+          "outcome": {
+            "description": "CREATED by this call, or KEPT from an earlier one",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The sheet element this section sits under",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "Rows counted into this element",
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wbsCode": {
+            "example": "BOQ-1.2",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BoqWbsResultDto": {
+        "description": "What building a WBS from a package's BOQ sections did: the elements it made, those already there from an earlier build, and the rows it counted.",
+        "properties": {
+          "created": {
+            "description": "Elements made by this call",
+            "format": "int32",
+            "type": "integer"
+          },
+          "elements": {
+            "description": "Each element, sheets first and their sections under them",
+            "items": {
+              "$ref": "#/components/schemas/BoqWbsElement"
+            },
+            "type": "array"
+          },
+          "kept": {
+            "description": "Elements already there with the same code; their budget is left as it is",
+            "format": "int32",
+            "type": "integer"
+          },
+          "projectId": {
+            "description": "The project the WBS was built in",
+            "format": "int64",
+            "type": "integer"
+          },
+          "rowsCounted": {
+            "description": "Accepted or applied BOQ rows counted into a budget",
+            "format": "int32",
+            "type": "integer"
+          },
+          "rowsWithoutAmount": {
+            "description": "Rows counted with no amount and no quantity times rate, so they add nothing",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "BudgetAllocationDto": {
         "description": "One budget-head allocation on a project: the amount set aside for a cost category.",
         "properties": {
@@ -72724,6 +72801,119 @@
           }
         },
         "summary": "Choose the sub-contract a package's BOQ is written to, or clear it",
+        "tags": [
+          "Document Ingestion"
+        ]
+      }
+    },
+    "/api/v1/document-ingestion/packages/{packageId}/boq/wbs": {
+      "post": {
+        "description": "Each BOQ sheet becomes an element BOQ-n and each section heading a child BOQ-n.m whose budgeted cost is the sum of its accepted rows. Also asks the WBS create permission. Elements already there from an earlier build are kept as they are.",
+        "operationId": "DocumentIngestionBoqController_buildWbs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "packageId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoqWbsResultDto"
+                }
+              }
+            },
+            "description": "The elements made and kept, and the rows counted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The package has no project, no accepted BOQ row, or is archived"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "MODULE_DISABLED, or the caller may not create WBS elements"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such package in the current tenant"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Build a WBS in the package's project from the sections of its accepted BOQ rows",
         "tags": [
           "Document Ingestion"
         ]

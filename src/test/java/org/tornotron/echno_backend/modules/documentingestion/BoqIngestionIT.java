@@ -12,6 +12,8 @@ import static org.tornotron.echno_backend.modules.documentingestion.extraction.b
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +29,10 @@ import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -49,6 +54,7 @@ import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyGuard;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
 import org.tornotron.echno_backend.modules.documentingestion.apply.BoqItemApplier;
+import org.tornotron.echno_backend.modules.documentingestion.apply.BoqWbsBuilder;
 import org.tornotron.echno_backend.modules.documentingestion.domain.BoqSheetStatus;
 import org.tornotron.echno_backend.modules.documentingestion.domain.CandidateKind;
 import org.tornotron.echno_backend.modules.documentingestion.domain.CandidateStatus;
@@ -56,6 +62,8 @@ import org.tornotron.echno_backend.modules.documentingestion.dto.ApplyResultDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqMappingRequest;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqSheetDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqTargetRequest;
+import org.tornotron.echno_backend.modules.documentingestion.dto.BoqWbsResultDto;
+import org.tornotron.echno_backend.modules.documentingestion.dto.SourceRefDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.CandidateDecision;
 import org.tornotron.echno_backend.modules.documentingestion.dto.CandidateDecision.Action;
 import org.tornotron.echno_backend.modules.documentingestion.dto.CandidateDto;
@@ -70,7 +78,11 @@ import org.tornotron.echno_backend.modules.documentingestion.review.ReviewAccess
 import org.tornotron.echno_backend.modules.documentingestion.review.ReviewService;
 import org.tornotron.echno_backend.modules.documentingestion.service.BoqSheetService;
 import org.tornotron.echno_backend.modules.documentingestion.service.IngestPackageService;
+import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.modules.workprogress.api.ContractBoqPort;
+import org.tornotron.echno_backend.wbs.WbsElementService;
+import org.tornotron.echno_backend.wbs.WbsScheduleClock;
+import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBoqPortAdapter;
@@ -97,6 +109,7 @@ import org.tornotron.echno_backend.user.UserContextService;
 @Import({BoqSheetService.class, IngestPackageService.class, ParsedOutputReader.class, CandidateWriter.class,
         ReviewService.class, ApplyService.class, ApplyGuard.class, BoqItemApplier.class, ProvenanceService.class,
         ContractBoqPortAdapter.class, ContractBillingService.class, BillingSupport.class,
+        BoqWbsBuilder.class, WbsElementService.class, WbsElementMapperImpl.class, BoqIngestionIT.Clocks.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         UserContextService.class, TenantEntityHelper.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class, TenantIsolationListenerRegistrar.class,
@@ -104,6 +117,15 @@ import org.tornotron.echno_backend.user.UserContextService;
 class BoqIngestionIT extends AbstractIntegrationTest {
 
     static final String[] HEADER = {"Item", "Description", "Unit", "Qty", "Rate", "Amount"};
+
+    @TestConfiguration
+    static class Clocks {
+        @Bean
+        @WbsScheduleClock
+        Clock wbsScheduleClock() {
+            return Clock.system(ZoneId.of("Asia/Kolkata"));
+        }
+    }
     static final List<String> LIVE_TABLES = List.of("project", "wbs_element", "contract_boq_item", "contract_milestone");
 
     @Autowired
@@ -132,6 +154,13 @@ class BoqIngestionIT extends AbstractIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    BoqWbsBuilder wbsBuilder;
+
+    // The WBS mapper's employee chain; no test here maps an employee.
+    @MockitoBean
+    EmployeeMapper employeeMapper;
 
     // Which candidates the caller may decide, which the access matrix answers per kind.
     @MockitoBean
@@ -178,6 +207,7 @@ class BoqIngestionIT extends AbstractIntegrationTest {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("pm", "n/a", "ROLE_USER"));
         when(reviewAccess.mayReview(any())).thenReturn(true);
         when(access.can("progress-bills", "edit")).thenReturn(true);
+        when(access.can("wbs", "create")).thenReturn(true);
         when(modules.isEnabledForOrg(eq(ContractBoqPort.MODULE_ID), anyLong())).thenReturn(true);
     }
 
@@ -194,6 +224,8 @@ class BoqIngestionIT extends AbstractIntegrationTest {
             jdbc.update("DELETE FROM doc_ingest_document WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM doc_ingest_package WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM contract_boq_item WHERE organization_id = ?", org);
+            jdbc.update("UPDATE wbs_element SET parent_id = NULL WHERE organization_id = ?", org);
+            jdbc.update("DELETE FROM wbs_element WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM sub_contract WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM project WHERE organization_id = ?", org);
             jdbc.update("DELETE FROM organization WHERE id = ?", org);
@@ -377,6 +409,124 @@ class BoqIngestionIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> sheets.list(documentId)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> sheets.extract(documentId, sheet.id(), mapping(sheet)))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void aTextPdfBoqIsReadFromItsTablesAcrossPagesWithEachValueOnItsPage() {
+        jdbc.update("UPDATE doc_ingest_document SET file_type = 'PDF', file_name = 'BOQ.pdf' WHERE id = ?", documentId);
+        when(storage.objectExists(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.TABLES_FILE))))
+                .thenReturn(true);
+        when(storage.readObject(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.TABLES_FILE)),
+                anyLong())).thenReturn(Optional.of(new FileStorageService.StoredObject("t", "application/jsonl",
+                BoqRows.resource("golden-pdf.tables.jsonl"))));
+
+        List<BoqSheetDto> found = sheets.detect(documentId);
+
+        assertThat(found).singleElement().satisfies(s -> {
+            assertThat(s.sheetName()).isEqualTo("Pages 1-2");
+            assertThat(s.status()).isEqualTo(BoqSheetStatus.DETECTED);
+            assertThat(s.headerRow()).isEqualTo(1);
+        });
+        BoqSheetDto read = sheets.extract(documentId, found.get(0).id(), mapping(found.get(0)));
+        assertThat(read.summary().items()).isEqualTo(6);
+        List<CandidateDto> rows = candidates(null);
+        CandidateDto masonry = rows.stream().filter(c -> "Brick masonry in cement mortar".equals(c.payload().get("description"))
+                && Integer.valueOf(1).equals(c.payload().get("page"))).findFirst().orElseThrow();
+        assertThat(masonry.payload()).containsEntry("amount", "262912.50").containsEntry("quantity", "42.75");
+        assertThat(masonry.flags()).isEmpty();
+        assertThat(rows).filteredOn(c -> Integer.valueOf(2).equals(c.payload().get("page")))
+                .allSatisfy(c -> assertThat(c.payload()).containsEntry("section", "Part A: civil works"));
+        SourceRefDto amount = masonry.sources().stream().filter(r -> r.field().equals("amount")).findFirst().orElseThrow();
+        assertThat(amount.page()).isEqualTo(1);
+        assertThat(amount.box()).containsExactly(0.7896, 0.316, 0.9071, 0.3421);
+        assertThat(amount.sheet()).isNull();
+        assertThat(amount.quote()).isEqualTo("2,62,912.50");
+    }
+
+    @Test
+    void aBoqSegmentOfALongerPdfLimitsTheTablesRead() {
+        jdbc.update("UPDATE doc_ingest_document SET file_type = 'PDF', file_name = 'Tender.pdf' WHERE id = ?", documentId);
+        jdbc.update("INSERT INTO doc_ingest_segment (id, organization_id, document_id, doc_class, page_from, page_to, "
+                + "status, created_at, updated_at) VALUES (?, ?, ?, 'BOQ', 2, 2, 'CONFIRMED', now(), now())",
+                UUID.randomUUID(), orgId, documentId);
+        when(storage.objectExists(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.TABLES_FILE))))
+                .thenReturn(true);
+        when(storage.readObject(argThat(k -> k != null && k.endsWith(DocumentIngestionStorageLayout.TABLES_FILE)),
+                anyLong())).thenReturn(Optional.of(new FileStorageService.StoredObject("t", "application/jsonl",
+                BoqRows.resource("golden-pdf.tables.jsonl"))));
+
+        BoqSheetDto sheet = sheets.detect(documentId).get(0);
+
+        assertThat(sheet.sheetName()).isEqualTo("Page 2");
+        assertThat(sheet.headerRow()).as("the title row of page 2 sits above its header").isEqualTo(2);
+        assertThat(sheets.extract(documentId, sheet.id(), mapping(sheet)).summary().items()).isEqualTo(3);
+    }
+
+    @Test
+    void theWbsIsBuiltFromTheSectionsOfAcceptedRowsAndBuildingAgainKeepsWhatIsThere() {
+        serve(meta(sheet(0, "Civil", false)), new BoqRows("Civil", 0).row(1, (Object[]) HEADER)
+                .row(2, "A", "EARTHWORK")
+                .row(3, "A.1", "Excavation", "cum", num("100"), num("200"), num("20000"))
+                .row(4, "A.2", "Backfilling", "cum", num("50"), num("100"), null)
+                .row(5, "B", "CONCRETE")
+                .row(6, "B.1", "PCC", "cum", num("10"), num("5000"), num("50000"))
+                .row(7, "B.2", "RCC M25", "cum", num("20"), num("9800"), num("196000"))
+                .jsonl());
+        BoqSheetDto sheet = sheets.detect(documentId).get(0);
+        sheets.extract(documentId, sheet.id(), mapping(sheet));
+        List<CandidateDto> rows = candidates(null);
+        CandidateDto rcc = rows.stream().filter(c -> "RCC M25".equals(c.payload().get("description"))).findFirst()
+                .orElseThrow();
+        review.decide(packageId, accept(rows.stream().filter(c -> c != rcc).toList()));
+
+        BoqWbsResultDto first = wbsBuilder.build(packageId);
+
+        assertThat(first.created()).isEqualTo(3);
+        assertThat(first.rowsCounted()).isEqualTo(3);
+        assertThat(first.elements()).extracting(BoqWbsResultDto.BoqWbsElement::wbsCode)
+                .containsExactly("BOQ-1", "BOQ-1.1", "BOQ-1.2");
+        assertThat(first.elements()).extracting(BoqWbsResultDto.BoqWbsElement::title)
+                .containsExactly("Civil", "A EARTHWORK", "B CONCRETE");
+        List<Map<String, Object>> wbs = jdbc.queryForList("SELECT id, wbs_code, budgeted_cost, parent_id FROM wbs_element "
+                + "WHERE project_id = ? ORDER BY wbs_code", projectId);
+        assertThat(wbs).extracting(r -> ((BigDecimal) r.get("budgeted_cost")).stripTrailingZeros().toPlainString())
+                .as("backfilling has no amount and counts as quantity times rate; the unaccepted RCC row adds nothing")
+                .containsExactly("75000", "25000", "50000");
+        assertThat(wbs.get(1).get("parent_id")).isEqualTo(wbs.get(0).get("id"));
+        List<ProvenanceDto> trail = provenance.forTarget(BoqWbsBuilder.TARGET_TYPE, wbs.get(1).get("id").toString());
+        assertThat(trail).extracting(ProvenanceDto::valueAccepted).containsExactlyInAnyOrder("20000", "5000");
+        assertThat(trail).filteredOn(p -> "20000".equals(p.valueAccepted())).singleElement()
+                .satisfies(p -> assertThat(p.source().cell()).isEqualTo("F3"));
+
+        review.decide(packageId, accept(List.of(rcc)));
+        BoqWbsResultDto again = wbsBuilder.build(packageId);
+
+        assertThat(again.created()).isZero();
+        assertThat(again.kept()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wbs_element WHERE project_id = ?", Long.class, projectId))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void buildingAWbsNeedsAProjectAcceptedRowsAndTheWbsCreatePermission() {
+        serve(meta(sheet(0, "BOQ", false)), new BoqRows("BOQ", 0).row(1, (Object[]) HEADER)
+                .row(2, "1", "Earthwork", "cum", num("100"), num("200"), num("20000")).jsonl());
+        BoqSheetDto sheet = sheets.detect(documentId).get(0);
+        sheets.extract(documentId, sheet.id(), mapping(sheet));
+
+        assertThatThrownBy(() -> wbsBuilder.build(packageId)).isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Accept BOQ rows first");
+
+        review.decide(packageId, accept(candidates(null)));
+        when(access.can("wbs", "create")).thenReturn(false);
+        assertThatThrownBy(() -> wbsBuilder.build(packageId)).isInstanceOf(AccessDeniedException.class);
+
+        when(access.can("wbs", "create")).thenReturn(true);
+        jdbc.update("UPDATE doc_ingest_package SET project_id = NULL WHERE id = ?", packageId);
+        assertThatThrownBy(() -> wbsBuilder.build(packageId)).isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("project");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wbs_element WHERE organization_id = ?", Long.class, orgId))
+                .isZero();
     }
 
     // ------------------------------------------------------------------------------------------ helpers

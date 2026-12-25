@@ -46,6 +46,7 @@ class DocumentIngestionGuardsTest {
             entry("DocumentIngestionBoqController#listSheets", "read"),
             entry("DocumentIngestionBoqController#extractSheet", "upload"),
             entry("DocumentIngestionBoqController#setBoqTarget", "apply"),
+            entry("DocumentIngestionBoqController#buildWbs", "apply"),
             entry("DocumentIngestionExtractionController#classification", "read"),
             entry("DocumentIngestionExtractionController#confirm", "upload"),
             entry("DocumentIngestionExtractionController#confirmAll", "upload"),
