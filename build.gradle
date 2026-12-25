@@ -87,7 +87,7 @@ dependencies {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     implementation 'org.mapstruct:mapstruct:1.6.3'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
     implementation 'com.github.librepdf:openpdf:3.0.8'
     // Reads an uploaded .xlsx WBS (streaming, no Apache POI). The writer builds test workbooks only.
     implementation 'org.dhatim:fastexcel-reader:0.20.4'
