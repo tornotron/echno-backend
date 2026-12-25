@@ -153,7 +153,7 @@ public class WbsElementControllerWeb {
     public ResponseEntity<WbsElementDto> updateWbsElement(@PathVariable Long projectId,
                                                           @PathVariable Long elementId,
                                                           @Valid @RequestBody WbsElementUpdateDto dto) {
-        WbsElementDto updated = service.updateWbsElement(elementId, dto);
+        WbsElementDto updated = service.updateWbsElement(projectId, elementId, dto);
         logger.info("WBS element updated with id: {}", elementId);
         return ResponseEntity.ok(updated);
     }
@@ -173,7 +173,7 @@ public class WbsElementControllerWeb {
     })
     public ResponseEntity<ApiResponse> deleteWbsElement(@PathVariable Long projectId,
                                                         @PathVariable Long elementId) {
-        service.deleteWbsElement(elementId);
+        service.deleteWbsElement(projectId, elementId);
         logger.info("WBS element deleted with id: {}", elementId);
         return ResponseEntity.ok(new ApiResponse("WBS element with id: " + elementId + " deleted"));
     }
@@ -196,7 +196,7 @@ public class WbsElementControllerWeb {
     public ResponseEntity<WbsElementDto> moveWbsElement(@PathVariable Long projectId,
                                                         @PathVariable Long elementId,
                                                         @Valid @RequestBody WbsMoveDto dto) {
-        WbsElementDto moved = service.moveWbsElement(elementId, dto);
+        WbsElementDto moved = service.moveWbsElement(projectId, elementId, dto);
         logger.info("WBS element moved with id: {}", elementId);
         return ResponseEntity.ok(moved);
     }
@@ -233,7 +233,7 @@ public class WbsElementControllerWeb {
     })
     public ResponseEntity<WbsElementDto> recalculateElement(@PathVariable Long projectId,
                                                             @PathVariable Long elementId) {
-        WbsElementDto recalculated = service.recalculateElement(elementId);
+        WbsElementDto recalculated = service.recalculateElement(projectId, elementId);
         logger.info("WBS element recalculated with id: {}", elementId);
         return ResponseEntity.ok(recalculated);
     }

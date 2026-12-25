@@ -224,9 +224,9 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
         Long untouched = activity(projectAId, "2", null, SEP_1, SEP_30).getId();
         record(footings, ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null);
 
-        assertThatThrownBy(() -> wbs.deleteWbsElement(footings)).isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> wbs.deleteWbsElement(parent)).isInstanceOf(InvalidRequestException.class);
-        wbs.deleteWbsElement(untouched);
+        assertThatThrownBy(() -> wbs.deleteWbsElement(projectAId, footings)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> wbs.deleteWbsElement(projectAId, parent)).isInstanceOf(InvalidRequestException.class);
+        wbs.deleteWbsElement(projectAId, untouched);
     }
 
     private ProgressInspectionDto record(Long activityId, ProgressOutcome outcome, BigDecimal percent,
