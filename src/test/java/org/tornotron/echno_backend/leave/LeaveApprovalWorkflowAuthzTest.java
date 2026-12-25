@@ -140,7 +140,7 @@ class LeaveApprovalWorkflowAuthzTest {
             "/api/v1/leave-requests/web/approver",
             // The request itself. An approver cannot decide on one they cannot open, and this is
             // the read the detail screen is built on, where the three action buttons live.
-            "/api/v1/leave-requests/requestId/42",
+            "/api/v1/leave-requests/request-id/42",
             "/api/v1/leave-requests/web/request?requestId=42"
     })
     void anApproverMayReadTheirQueueAndTheTrailOfARequest(String path) throws Exception {
@@ -187,7 +187,7 @@ class LeaveApprovalWorkflowAuthzTest {
             "/api/v1/leave-approvals/web/chain?requestId=42",
             "/api/v1/leave-requests/pending-approvals",
             "/api/v1/leave-requests/web/pending-approvals/count",
-            "/api/v1/leave-requests/requestId/42",
+            "/api/v1/leave-requests/request-id/42",
             "/api/v1/leave-requests/web/request?requestId=42"
     })
     void somebodyOutsideTheTenantIsStillRefused(String path) throws Exception {

@@ -190,7 +190,7 @@ public class AssetControllerWeb {
                     + "insurance, registration, certifications and service records, each with its "
                     + "document type and expiry where one was recorded. Upload them through the "
                     + "attachment endpoints with entityType ASSET_DOCUMENTS and the asset id, then "
-                    + "record the type and expiry with PATCH /api/v1/attachment/web/attachmentId/"
+                    + "record the type and expiry with PATCH /api/v1/attachment/web/attachment-id/"
                     + "{attachmentId}/document."
     )
     @ApiResponses({

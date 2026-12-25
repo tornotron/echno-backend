@@ -84,7 +84,7 @@ class LeaveRequestOrganizationSegmentTest {
     void theListingStillAnswersForTheCallersOwnOrganization() throws Exception {
         callerIsAnHrAdmin();
 
-        mockMvc.perform(get("/api/v1/leave-requests/organizationId/" + OWN_ORG).with(jwt()))
+        mockMvc.perform(get("/api/v1/leave-requests/organization-id/" + OWN_ORG).with(jwt()))
                 .andExpect(status().isOk());
     }
 
@@ -92,7 +92,7 @@ class LeaveRequestOrganizationSegmentTest {
     void namingAnotherOrganizationIsRefusedRatherThanIgnored() throws Exception {
         callerIsAnHrAdmin();
 
-        mockMvc.perform(get("/api/v1/leave-requests/organizationId/" + FOREIGN_ORG).with(jwt()))
+        mockMvc.perform(get("/api/v1/leave-requests/organization-id/" + FOREIGN_ORG).with(jwt()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(requestService);

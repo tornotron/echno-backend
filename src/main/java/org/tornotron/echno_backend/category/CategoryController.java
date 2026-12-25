@@ -27,7 +27,7 @@ import java.util.List;
  * Provides endpoints for creating, reading, and deleting categories.
  */
 @RestController
-@RequestMapping("api/v1/workCategories")
+@RequestMapping("api/v1/work-categories")
 @Validated
 @Tag(
         name = "Categories",

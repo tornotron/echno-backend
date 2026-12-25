@@ -189,7 +189,7 @@ public class IssueControllerWeb {
                 .body(issueService.partialUpdateAnIssue(updates, id, attachments, entityType));
     }
 
-    @GetMapping("/taskId/{taskId}")
+    @GetMapping({"/task-id/{taskId}", "/taskId/{taskId}"})
     @PreAuthorize("@access.can('issues', 'read')")
     @Operation(
             summary = "List issues for a task",

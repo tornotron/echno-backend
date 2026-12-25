@@ -68,7 +68,7 @@ public class LeaveRequestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @GetMapping("/requestId/{requestId}")
+    @GetMapping("/request-id/{requestId}")
     @PreAuthorize("@access.can('leave', 'read')")
     @Operation(
             summary = "Get a leave request by id",
@@ -87,7 +87,7 @@ public class LeaveRequestController {
         return ResponseEntity.ok(requestService.getRequest(requestId));
     }
 
-    @GetMapping("/employeeId/{employeeId}")
+    @GetMapping("/employee-id/{employeeId}")
     @PreAuthorize("@access.can('leave', 'read') and @orgSecurity.isSelfInCurrentTenant(#employeeId)")
     @Operation(
             summary = "List an employee's leave requests",
@@ -106,7 +106,7 @@ public class LeaveRequestController {
                 employeeId, pageQuery.getPageNo(), pageQuery.getPageSize()));
     }
 
-    @GetMapping("/employeeId/{employeeId}/status/{status}")
+    @GetMapping("/employee-id/{employeeId}/status/{status}")
     @PreAuthorize("@access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
             summary = "List an employee's leave requests by status",
@@ -126,7 +126,7 @@ public class LeaveRequestController {
                 employeeId, status, pageQuery.getPageNo(), pageQuery.getPageSize()));
     }
 
-    @GetMapping("/organizationId/{organizationId}")
+    @GetMapping("/organization-id/{organizationId}")
     @PreAuthorize("@orgSecurity.isCurrentTenant(#organizationId) "
             + "and @access.can('leave', 'read') and @leaveAccess.acrossOrganization('read')")
     @Operation(
@@ -189,7 +189,7 @@ public class LeaveRequestController {
         return ResponseEntity.ok(Map.of("count", count));
     }
 
-    @PatchMapping("requestId/{requestId}")
+    @PatchMapping("request-id/{requestId}")
     // Ownership is settled in LeaveRequestService against the request's own employee: this
     // handler takes no employee id, so there is nothing here for a self-check to read.
     @PreAuthorize("@access.can('leave', 'edit')")
@@ -213,7 +213,7 @@ public class LeaveRequestController {
         return ResponseEntity.ok(requestService.updateRequest(requestId, updates));
     }
 
-    @PostMapping("/requestId/{requestId}/submit")
+    @PostMapping("/request-id/{requestId}/submit")
     // Ownership is settled in LeaveRequestService against the request's own employee: this
     // handler takes no employee id, so there is nothing here for a self-check to read.
     @PreAuthorize("@access.can('leave', 'edit')")
@@ -232,7 +232,7 @@ public class LeaveRequestController {
         return ResponseEntity.ok(requestService.submitRequest(requestId));
     }
 
-    @PostMapping("/requestId/{requestId}/cancel")
+    @PostMapping("/request-id/{requestId}/cancel")
     // Ownership is settled in LeaveRequestService against the request's own employee: this
     // handler takes no employee id, so there is nothing here for a self-check to read.
     @PreAuthorize("@access.can('leave', 'edit')")
@@ -253,7 +253,7 @@ public class LeaveRequestController {
         return ResponseEntity.ok(requestService.cancelRequest(requestId, dto.getReason()));
     }
 
-    @PostMapping("/requestId/{requestId}/withdraw")
+    @PostMapping("/request-id/{requestId}/withdraw")
     // Ownership is settled in LeaveRequestService against the request's own employee: this
     // handler takes no employee id, so there is nothing here for a self-check to read.
     @PreAuthorize("@access.can('leave', 'edit')")

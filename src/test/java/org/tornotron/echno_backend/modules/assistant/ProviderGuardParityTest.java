@@ -48,7 +48,7 @@ class ProviderGuardParityTest {
             new Mirror(List.of(AttendanceController.class, AttendanceControllerWeb.class),
                     "getByProject", "/project/{projectId}"),
             TaskProvider.class,
-            new Mirror(List.of(TaskControllerWeb.class), "readAllTasksForProject", "/projectId/{projectId}"));
+            new Mirror(List.of(TaskControllerWeb.class), "readAllTasksForProject", "/project-id/{projectId}"));
 
     @Test
     void everyProviderCarriesTheGuardOfTheEndpointItMirrors() throws Exception {

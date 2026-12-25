@@ -222,7 +222,7 @@ public class EmployeeControllerWeb {
      * @param managerId  The ID of the manager to assign.
      * @return A {@link ResponseEntity} containing the updated employee DTO and HTTP status 200 (OK).
      */
-    @PutMapping("/employeeId/{employeeId}/managerId/{managerId}")
+    @PutMapping({"/employee-id/{employeeId}/manager-id/{managerId}", "/employeeId/{employeeId}/managerId/{managerId}"})
     @PreAuthorize("@access.can('team', 'edit') and @teamAccess.acrossOrganization('edit')")
     @Operation(
             summary = "Assign a manager",
@@ -243,7 +243,7 @@ public class EmployeeControllerWeb {
      * @param employeeId The ID of the employee.
      * @return A {@link ResponseEntity} containing the updated employee DTO and HTTP status 200 (OK).
      */
-    @DeleteMapping("/employeeId/{employeeId}/manager")
+    @DeleteMapping({"/employee-id/{employeeId}/manager", "/employeeId/{employeeId}/manager"})
     @PreAuthorize("@access.can('team', 'edit') and @teamAccess.acrossOrganization('edit')")
     @Operation(
             summary = "Remove a manager assignment",
@@ -264,7 +264,7 @@ public class EmployeeControllerWeb {
      * @param managerId The ID of the manager.
      * @return A {@link ResponseEntity} containing a list of employee DTOs who report to the manager and HTTP status 200 (OK).
      */
-    @GetMapping("/managerId/{managerId}/subordinates")
+    @GetMapping({"/manager-id/{managerId}/subordinates", "/managerId/{managerId}/subordinates"})
     @PreAuthorize("@access.can('team', 'read-reporting-lines') and @teamAccess.allowsFor('read-reporting-lines', #managerId)")
     @Operation(
             summary = "List a manager's direct subordinates",
@@ -294,7 +294,7 @@ public class EmployeeControllerWeb {
         return ResponseEntity.status(HttpStatus.OK).body(employeeService.readAllTheManagers());
     }
 
-    @GetMapping("/managers/organizationId/{organizationId}")
+    @GetMapping("/managers/organization-id/{organizationId}")
     @PreAuthorize("@orgSecurity.isCurrentTenant(#organizationId) and @access.can('team', 'read') and @teamAccess.acrossOrganization('read')")
     @Operation(
             summary = "List managers for an organization",

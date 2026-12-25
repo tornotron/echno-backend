@@ -92,7 +92,7 @@ class EmployeeDirectoryReadGuardTest {
     void aLineManagerCanReadTheirOwnDirectReports() throws Exception {
         callerIsALineManagerWithNoRole();
 
-        mockMvc.perform(get("/api/v1/employee/web/managerId/" + CALLER_AS_MANAGER + "/subordinates")
+        mockMvc.perform(get("/api/v1/employee/web/manager-id/" + CALLER_AS_MANAGER + "/subordinates")
                         .with(jwt()))
                 .andExpect(status().isOk());
     }
@@ -101,7 +101,7 @@ class EmployeeDirectoryReadGuardTest {
     void anotherManagersTeamIsRefusedToARoleHolderWhoIsNotThatManager() throws Exception {
         callerIsAProjectManager();
 
-        mockMvc.perform(get("/api/v1/employee/web/managerId/" + ANOTHER_MANAGER + "/subordinates")
+        mockMvc.perform(get("/api/v1/employee/web/manager-id/" + ANOTHER_MANAGER + "/subordinates")
                         .with(jwt()))
                 .andExpect(status().isForbidden());
 
@@ -112,7 +112,7 @@ class EmployeeDirectoryReadGuardTest {
     void theManagerDirectoryIsRefusedForAnOrganizationTheCallerIsNotEntitledTo() throws Exception {
         callerIsAProjectManager();
 
-        mockMvc.perform(get("/api/v1/employee/web/managers/organizationId/" + FOREIGN_ORG).with(jwt()))
+        mockMvc.perform(get("/api/v1/employee/web/managers/organization-id/" + FOREIGN_ORG).with(jwt()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(employeeService);
@@ -122,7 +122,7 @@ class EmployeeDirectoryReadGuardTest {
     void theManagerDirectoryStillAnswersForTheCallersOwnOrganization() throws Exception {
         callerIsAProjectManager();
 
-        mockMvc.perform(get("/api/v1/employee/web/managers/organizationId/" + OWN_ORG).with(jwt()))
+        mockMvc.perform(get("/api/v1/employee/web/managers/organization-id/" + OWN_ORG).with(jwt()))
                 .andExpect(status().isOk());
     }
 

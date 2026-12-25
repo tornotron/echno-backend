@@ -154,7 +154,7 @@ class MobileListPagingContractTest {
         when(leaveRequestService.getRequestsByOrganization(2, 2))
                 .thenReturn(new PageImpl<>(List.of(new LeaveRequestDto()), PageRequest.of(2, 2), 5));
 
-        mockMvc.perform(get("/api/v1/leave-requests/organizationId/100")
+        mockMvc.perform(get("/api/v1/leave-requests/organization-id/100")
                         .param("pageNo", "2").param("pageSize", "2")
                         .with(jwt()))
                 .andExpect(status().isOk())
