@@ -179,8 +179,9 @@ sat in a storey. `localOrigin` (worker 0.3.0 on) is the world position, in metre
 precision, that tile positions are relative to: world = tile position + `localOrigin`. Each tile also
 carries it as `asset.extras.localOrigin`. The worker keeps it at zero for models already within
 4096 m of the world origin, uses the IFC site placement when the model lies within 4096 m of it,
-and otherwise the bounding-box minimum rounded down to the metre, so float32 tile positions stay
-under a quarter millimetre of rounding at survey coordinates. A document without `localOrigin`
+and otherwise the bounding-box minimum rounded down to the metre. For any model up to 4096 m across
+this keeps float32 tile positions under a quarter millimetre of rounding at survey coordinates;
+a larger model rounds in proportion to its own extent, never to its distance from the world origin. A document without `localOrigin`
 (older imports) has world-coordinate tiles, so absent means zero. `elements.jsonl` bboxes stay in
 world coordinates. The backend copies `elementCount`, `storeyCount` and `ifcSchema` onto the version
 and stores the whole document in `bim_model_versions.meta`.
