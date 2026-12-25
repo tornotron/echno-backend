@@ -29,9 +29,11 @@ import java.util.Map;
  * <p>It runs until one run finishes with nothing failed, and then never again: from then on a new
  * organization is seeded when it is created, and an organization that later empties a kind on
  * purpose keeps it empty. A run with a failure throws, so it is not recorded as finished and the
- * next boot tries again. Each organization and kind is its own transaction. Replicas starting
- * together are kept apart by the startup task lock; underneath it every seeder skips what is there
- * and CockroachDB's serializable isolation makes a second concurrent insert retry and then skip.
+ * next boot tries again. Each organization and kind is its own transaction, which checks for rows
+ * and seeds in one go. Replicas starting together are kept apart by the startup task lock;
+ * underneath it CockroachDB's serializable isolation makes a concurrent writer to the same kind
+ * retry, and the retry finds the rows and skips. Cost categories wait for a chart that failed in
+ * the same run, since they map to its accounts.
  */
 @Slf4j
 @Component
@@ -95,12 +97,17 @@ public class OrganizationDefaultsBackfill implements StartupTask {
         Map<Long, List<Default>> failed = new LinkedHashMap<>();
         for (Long organization : organizations) {
             for (Default kind : Default.values()) {
-                if (holdsAny(organization, kind)) {
+                List<Default> failedHere = failed.getOrDefault(organization, List.of());
+                if (kind == Default.COST_CATEGORIES && failedHere.contains(Default.CHART_OF_ACCOUNTS)) {
+                    // The heads map to the chart's expense accounts by code. Seeded without the
+                    // chart they would be saved unmapped, and the next run would find them and skip.
+                    failed.computeIfAbsent(organization, id -> new ArrayList<>()).add(kind);
                     continue;
                 }
                 try {
-                    seedOne(organization, kind);
-                    filled.computeIfAbsent(organization, id -> new ArrayList<>()).add(kind);
+                    if (seedIfEmpty(organization, kind)) {
+                        filled.computeIfAbsent(organization, id -> new ArrayList<>()).add(kind);
+                    }
                 } catch (RuntimeException e) {
                     failed.computeIfAbsent(organization, id -> new ArrayList<>()).add(kind);
                     log.error("Could not fill in the {} of organization {}", kind.label(), organization, e);
@@ -110,24 +117,34 @@ public class OrganizationDefaultsBackfill implements StartupTask {
         return new Result(filled, failed);
     }
 
+    /**
+     * Seeds one kind if the organization holds no row of it, deciding that in the transaction that
+     * does the inserts, so a row an administrator adds meanwhile either is seen or makes the
+     * transaction retry and then be seen. The tenant context is set before the transaction starts,
+     * so the seeders see only this organization, and the caller's context is put back afterwards.
+     *
+     * @return whether it seeded.
+     */
+    private boolean seedIfEmpty(Long organization, Default kind) {
+        Long previous = TenantContext.getCurrentOrgId();
+        TenantContext.setCurrentOrgId(organization);
+        try {
+            return transactions.execute(NAME, () -> {
+                if (holdsAny(organization, kind)) {
+                    return false;
+                }
+                seeder.seedOne(kind);
+                return true;
+            });
+        } finally {
+            TenantContext.setCurrentOrgId(previous);
+        }
+    }
+
     private boolean holdsAny(Long organization, Default kind) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM " + TABLES.get(kind) + " WHERE organization_id = ?)",
                 Boolean.class, organization));
-    }
-
-    /**
-     * Seeds one kind with the tenant context set before the transaction starts, so the seeders see
-     * only this organization, and puts the caller's context back afterwards.
-     */
-    private void seedOne(Long organization, Default kind) {
-        Long previous = TenantContext.getCurrentOrgId();
-        TenantContext.setCurrentOrgId(organization);
-        try {
-            transactions.executeWithoutResult(NAME, () -> seeder.seedOne(kind));
-        } finally {
-            TenantContext.setCurrentOrgId(previous);
-        }
     }
 
     private static List<String> labels(List<Default> kinds) {
