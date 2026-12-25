@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.tornotron.echno_backend.wbs.dto.WbsElementDto;
+import org.tornotron.echno_backend.wbs.dto.WbsImportPreviewDto;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -23,6 +25,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -50,6 +53,8 @@ class WbsElementControllerAuthzTest {
     private static final String WEB = "/api/v1/project/5/wbs/web";
     private static final String CREATE = "{\"wbsCode\":\"1.1\",\"title\":\"Footings\"}";
     private static final String LINK = "{\"predecessorId\":1,\"successorId\":2}";
+    private static final MockMultipartFile SHEET = new MockMultipartFile("file", "wbs.xlsx",
+            "application/octet-stream", new byte[]{1});
 
     @Autowired
     private MockMvc mockMvc;
@@ -76,6 +81,9 @@ class WbsElementControllerAuthzTest {
     private WbsElementService service;
 
     @MockitoBean
+    private WbsImportService importService;
+
+    @MockitoBean
     private KeycloakAuthorizationService keycloakAuthorizationService;
 
     @MockitoBean
@@ -87,6 +95,8 @@ class WbsElementControllerAuthzTest {
     void stubCreates() {
         when(service.createWbsElement(any(), any())).thenReturn(new WbsElementDto());
         when(service.bulkCreateWbsElements(any(), any())).thenReturn(List.of());
+        when(importService.importSheet(any(), any()))
+                .thenReturn(new WbsImportPreviewDto(null, List.of(), List.of(), 0, 0, 0, 0, true));
     }
 
     static Stream<Arguments> reads() {
@@ -107,7 +117,9 @@ class WbsElementControllerAuthzTest {
                 Arguments.of("move", (Endpoint) prefix -> json(post(prefix + "/9/move"), "{}")),
                 Arguments.of("recalculate", (Endpoint) prefix -> post(prefix + "/9/recalculate")),
                 Arguments.of("addDependency", (Endpoint) prefix -> json(post(prefix + "/dependencies"), LINK)),
-                Arguments.of("removeDependency", (Endpoint) prefix -> delete(prefix + "/dependencies/3"))));
+                Arguments.of("removeDependency", (Endpoint) prefix -> delete(prefix + "/dependencies/3")),
+                Arguments.of("previewImport", (Endpoint) prefix -> multipart(prefix + "/import/preview").file(SHEET)),
+                Arguments.of("import", (Endpoint) prefix -> multipart(prefix + "/import").file(SHEET))));
     }
 
     @ParameterizedTest(name = "{0} on {1}")

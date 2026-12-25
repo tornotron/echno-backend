@@ -56,6 +56,18 @@ public class WbsElementCreationDto {
     @Schema(description = "Id of the employee who owns this activity, in this organization.", example = "14", nullable = true)
     private Long responsibleEmployeeId;
 
+    @Schema(description = "Schedule ID that names this activity in predecessor and successor links. Unique within the project when given; blank means none.", example = "A010", nullable = true)
+    @Size(max = 50, message = "scheduleId must not exceed 50 characters")
+    private String scheduleId;
+
+    @Schema(description = "Work package carrying the cost, such as OC (owner's cost) or P1 (a sub-contract package). Blank means none.", example = "OC", nullable = true)
+    @Size(max = 50, message = "workPackage must not exceed 50 characters")
+    private String workPackage;
+
+    @Schema(description = "Who does the work, as written on the client's WBS, such as Owner or Designer. Blank means none.", example = "Designer", nullable = true)
+    @Size(max = 255, message = "doneBy must not exceed 255 characters")
+    private String doneBy;
+
     @Schema(description = "Id of the sub-contract whose contractor executes this activity. It must be in this organization and, when the sub-contract names a project, in this project.", example = "3", nullable = true)
     private Long responsibleSubContractId;
 }

@@ -42,6 +42,8 @@ class WbsAccessEquivalenceIT extends RoleAssignmentITSupport {
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("WbsElementController#createWbsElement", ADMIN_OR_PM),
             entry("WbsElementController#bulkCreateWbsElements", ADMIN_OR_PM),
+            entry("WbsElementController#previewWbsImport", ADMIN_OR_PM),
+            entry("WbsElementController#importWbs", ADMIN_OR_PM),
             entry("WbsElementController#getWbsTree", MEMBERS),
             entry("WbsElementController#getWbsFlatList", MEMBERS),
             entry("WbsElementController#getWbsElementById", MEMBERS),
@@ -55,6 +57,8 @@ class WbsAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("WbsElementController#removeDependency", ADMIN_OR_PM),
             entry("WbsElementControllerWeb#createWbsElement", ADMIN_OR_PM),
             entry("WbsElementControllerWeb#bulkCreateWbsElements", ADMIN_OR_PM),
+            entry("WbsElementControllerWeb#previewWbsImport", ADMIN_OR_PM),
+            entry("WbsElementControllerWeb#importWbs", ADMIN_OR_PM),
             entry("WbsElementControllerWeb#getWbsTree", MEMBERS),
             entry("WbsElementControllerWeb#getWbsFlatList", MEMBERS),
             entry("WbsElementControllerWeb#getWbsElementById", MEMBERS),

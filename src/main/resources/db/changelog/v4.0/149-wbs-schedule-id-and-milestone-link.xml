@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Schedule identifiers on a WBS element (ClickUp 14zdkkvwtnk): a Schedule ID such as A010,
+        unique within the project when given, a work package such as OC (owner's cost) or P1
+        (a sub-contract package), and the party the work is done by as written on the client's
+        WBS sheet. All three are optional, so every existing element stays as it is.
+    -->
+    <changeSet id="149-wbs-element-schedule-identifiers" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="wbs_element" columnName="schedule_id"/></not>
+        </preConditions>
+        <addColumn tableName="wbs_element">
+            <column name="schedule_id" type="VARCHAR(50)"/>
+            <column name="work_package" type="VARCHAR(50)"/>
+            <column name="done_by" type="VARCHAR(255)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="wbs_element" columnNames="project_id, schedule_id"
+                             constraintName="uq_wbs_element_project_schedule_id"/>
+        <rollback>
+            <dropUniqueConstraint tableName="wbs_element" constraintName="uq_wbs_element_project_schedule_id"/>
+            <dropColumn tableName="wbs_element" columnName="done_by"/>
+            <dropColumn tableName="wbs_element" columnName="work_package"/>
+            <dropColumn tableName="wbs_element" columnName="schedule_id"/>
+        </rollback>
+    </changeSet>
+
+    <!--
+        A payment milestone points at the schedule milestone behind it (work progress inspection,
+        step 2). Optional; deleting the WBS element clears the link and keeps the payment milestone.
+    -->
+    <changeSet id="149-contract-milestone-wbs-element" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="contract_milestone" columnName="wbs_element_id"/></not>
+        </preConditions>
+        <addColumn tableName="contract_milestone">
+            <column name="wbs_element_id" type="BIGINT"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="contract_milestone" baseColumnNames="wbs_element_id"
+                                 referencedTableName="wbs_element" referencedColumnNames="id"
+                                 constraintName="fk_contract_milestone_wbs_element" onDelete="SET NULL"/>
+        <createIndex tableName="contract_milestone" indexName="idx_contract_milestone_wbs_element">
+            <column name="wbs_element_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="contract_milestone" indexName="idx_contract_milestone_wbs_element"/>
+            <dropForeignKeyConstraint baseTableName="contract_milestone" constraintName="fk_contract_milestone_wbs_element"/>
+            <dropColumn tableName="contract_milestone" columnName="wbs_element_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

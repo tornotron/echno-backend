@@ -32,4 +32,7 @@ public class ContractMilestoneDto {
 
     @Schema(description = "Status of the milestone.", example = "PENDING")
     private String status;
+
+    @Schema(description = "Id of the schedule milestone (WBS element) this payment milestone points at. It must be on the contract's project. Null when not linked.", example = "118", nullable = true)
+    private Long wbsElementId;
 }

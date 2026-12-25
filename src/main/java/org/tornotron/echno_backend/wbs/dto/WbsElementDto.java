@@ -73,6 +73,12 @@ public class WbsElementDto {
     private Long responsibleSubContractId;
     @Schema(description = "Name of that sub-contract's contractor. Filled on schedule reads.", example = "Sree Builders", nullable = true)
     private String responsibleSubContractorName;
+    @Schema(description = "Schedule ID naming this activity in predecessor and successor links, unique within the project.", example = "A010", nullable = true)
+    private String scheduleId;
+    @Schema(description = "Work package carrying the cost, such as OC (owner's cost) or P1 (a sub-contract package).", example = "OC", nullable = true)
+    private String workPackage;
+    @Schema(description = "Who does the work, as written on the client's WBS.", example = "Designer", nullable = true)
+    private String doneBy;
     @Schema(description = "Days the finish is behind the planned endDate: the actual finish for a finished activity, otherwise the later of the forecast finish and today once the planned finish has passed. Zero when on time, null when there is no planned endDate.", example = "6", nullable = true)
     private Integer delayDays;
 }
