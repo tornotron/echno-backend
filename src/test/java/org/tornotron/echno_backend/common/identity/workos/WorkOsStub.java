@@ -39,7 +39,8 @@ import java.util.regex.Pattern;
  * <p>Two shapes were not recorded and follow the API reference's examples instead: an email
  * verification ({@code email_verification.json}) and an event, which is the object it is about with
  * the secret fields removed, as the events reference says, wrapped as {@code object}, {@code id},
- * {@code event}, {@code data}, {@code created_at}.
+ * {@code event}, {@code data}, {@code created_at}. A user update refused for a taken address answers
+ * with the recorded {@code email_not_available} body, which was recorded for a create.
  */
 final class WorkOsStub implements AutoCloseable {
 
