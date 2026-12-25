@@ -65,7 +65,8 @@ class KeycloakInitializerDefaultRolesTest {
     @BeforeEach
     void setUp() {
         initializer = new KeycloakInitializer(
-                masterKeycloak, properties, new ObjectMapper(), keycloakConfig, devFixtureProvisioner);
+                masterKeycloak, properties, new ObjectMapper(), keycloakConfig, devFixtureProvisioner,
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts.class));
         ReflectionTestUtils.setField(initializer, "admin", adminClient);
         ReflectionTestUtils.setField(KeycloakInitializer.class, "REALM_ID", REALM);
         when(adminClient.realm(REALM)).thenReturn(realmResource);

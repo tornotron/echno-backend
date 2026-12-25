@@ -569,7 +569,6 @@ public class EmployeeService {
     public EmployeeDto assignOrgRole(Long employeeId, OrgRole role) {
         Employee employee = employeeInThisOrganization(employeeId);
         roleAssignments.assignOrgRole(employeeId, role);
-        recordRoleAtTheProvider(employee, role, true);
         return employeeMapper.toDto(employee);
     }
 
@@ -581,15 +580,6 @@ public class EmployeeService {
     public EmployeeDto assignOrgRoleAsSystem(Long employeeId, OrgRole role) {
         Employee employee = employeeInThisOrganization(employeeId);
         roleAssignments.assignOrgRoleAsSystem(employeeId, role);
-        recordRoleAtTheProvider(employee, role, true);
-        return employeeMapper.toDto(employee);
-    }
-
-    @Transactional
-    public EmployeeDto removeOrgRole(Long employeeId, OrgRole role) {
-        Employee employee = employeeInThisOrganization(employeeId);
-        roleAssignments.removeOrgRole(employeeId, role);
-        recordRoleAtTheProvider(employee, role, false);
         return employeeMapper.toDto(employee);
     }
 
@@ -607,15 +597,6 @@ public class EmployeeService {
     private Employee employeeInThisOrganization(Long employeeId) {
         return employeeRepository.findByIdAndOrganizationId(employeeId, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " was not found in this organization"));
-    }
-
-    /** Follows the change at the provider once it commits. Nothing about the provider can undo it. */
-    private void recordRoleAtTheProvider(Employee employee, OrgRole role, boolean holdsIt) {
-        if (identityProvider.capabilities().orgRoleGroups().isEmpty()) {
-            return;
-        }
-        identityTasks.recordRole(accountOf(employee.getUser()),
-                new EchnoOrgId(employee.getOrganization().getId()), role, holdsIt);
     }
 
     private ExternalUserId accountOf(User user) {

@@ -327,21 +327,6 @@ public class EmployeeControllerWeb {
         return ResponseEntity.status(HttpStatus.OK).body(employeeService.assignOrgRole(employeeId, dto.getRole()));
     }
 
-    @DeleteMapping("/{employeeId}/roles/{role}")
-    @PreAuthorize("@access.can('team', 'edit') and @teamAccess.acrossOrganization('edit')")
-    @Operation(
-            summary = "Remove an org role",
-            description = "Revokes the given organization role from the employee."
-    )
-    @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Role removed"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to employee records"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
-    })
-    public ResponseEntity<EmployeeDto> removeOrgRole(@PathVariable Long employeeId, @PathVariable OrgRole role) {
-        return ResponseEntity.status(HttpStatus.OK).body(employeeService.removeOrgRole(employeeId, role));
-    }
-
     /**
      * The roles one colleague holds, readable by any member of the organization.
      *

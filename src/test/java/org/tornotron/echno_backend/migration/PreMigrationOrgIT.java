@@ -190,6 +190,7 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
 
     @Test
     void aRoleOnlyInKeycloakIsImportedOnce() {
+        importNotYetFinished();
         when(keycloakGroups.roleSubgroupMembers(Long.toString(organization)))
                 .thenReturn(Map.of(OrgRole.HR_ADMIN, List.of(subject)));
 
@@ -202,7 +203,24 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aSubgroupLeftBehindIsNotCopiedOnceTheImportHasFinished() {
+        importNotYetFinished();
+        when(keycloakGroups.roleSubgroupMembers(Long.toString(organization)))
+                .thenReturn(Map.of(OrgRole.SYSTEM_ADMIN, List.of(subject)));
+        assertThat(runner.runOnce()).isTrue();
+        assertThat(rolesOf(employee)).containsExactly("SYSTEM_ADMIN");
+
+        // Taken away in Echno; the subgroup still holds them, as nothing writes it any more.
+        jdbc.update("DELETE FROM employee_org_roles WHERE employee_id = ?", employee);
+        assertThat(runner.runOnce()).isTrue();
+
+        assertThat(rolesOf(employee)).isEmpty();
+        assertThat(state.hasCompleted(KeycloakRoleImport.NAME)).isTrue();
+    }
+
+    @Test
     void aRoleAlreadyInTheTableStaysAndARoleNotInKeycloakIsNotRemoved() {
+        importNotYetFinished();
         jdbc.update("INSERT INTO employee_org_roles (employee_id, role) VALUES (?, 'STORE_KEEPER')", employee);
         when(keycloakGroups.roleSubgroupMembers(Long.toString(organization)))
                 .thenReturn(Map.of(OrgRole.HR_ADMIN, List.of(subject)));
@@ -265,6 +283,11 @@ class PreMigrationOrgIT extends AbstractIntegrationTest {
         reset(keycloakGroups);
         assertThat(runner.runOnce()).isTrue();
         assertThat(state.hasCompleted(KeycloakRoleImport.NAME)).isTrue();
+    }
+
+    /** Every boot shares the one state table, so a test of the first import clears what another left. */
+    private void importNotYetFinished() {
+        jdbc.update("DELETE FROM startup_task_state WHERE name = ?", KeycloakRoleImport.NAME);
     }
 
     private List<String> groupOnlyMembers() {

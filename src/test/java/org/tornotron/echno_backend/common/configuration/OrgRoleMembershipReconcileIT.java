@@ -154,7 +154,8 @@ class OrgRoleMembershipReconcileIT {
 
         KeycloakInitializer built = new KeycloakInitializer(
                 master, props, new ObjectMapper(),
-                Mockito.mock(KeycloakConfig.class), Mockito.mock(DevFixtureProvisioner.class));
+                Mockito.mock(KeycloakConfig.class), Mockito.mock(DevFixtureProvisioner.class),
+                Mockito.mock(org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts.class));
 
         // REALM_ID is static and normally set from ApplicationReadyEvent; the reconcile reads it
         // and the admin client, so both are set directly here.

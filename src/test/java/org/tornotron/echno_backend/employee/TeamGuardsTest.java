@@ -49,7 +49,6 @@ class TeamGuardsTest {
             Map.entry("EmployeeControllerWeb#getAllManagersForAnOrganization",
                     IN_THIS_ORGANIZATION.formatted("organizationId") + acrossOrganization("read")),
             Map.entry("EmployeeControllerWeb#assignOrgRole", acrossOrganization("edit")),
-            Map.entry("EmployeeControllerWeb#removeOrgRole", acrossOrganization("edit")),
             Map.entry("EmployeeControllerWeb#getOrgRoles", can("read")));
 
     @Test

@@ -40,7 +40,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         flush();
         hrAdmin();
 
-        assertThatThrownBy(() -> employeeService.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> assignments.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

@@ -112,8 +112,15 @@ public class EmployeeDto {
             example = "https://cdn.echno.xyz/avatars/emp-0042.png")
     private String profilePictureUrl;
 
-    @Schema(description = "Organization roles granted to the employee.", example = "[\"project-manager\"]")
+    @Schema(description = "Deprecated: read accessRoles. The old organization roles the employee holds through "
+            + "the starting roles that stand in for one; roles made by the organization, and starting roles with "
+            + "no old counterpart, are missing.", example = "[\"project-manager\"]", deprecated = true)
     private Set<OrgRole> orgRoles;
+
+    @Schema(description = "Every role the employee holds, as the Roles and Permissions screen names them: "
+            + "starting roles and roles made by the organization, across it or on one project. Ordered by "
+            + "role name, then project.")
+    private List<EmployeeAccessRoleDto> accessRoles;
 
     @Schema(description = "Creation timestamp.", example = "2026-01-15T09:00:00")
     private LocalDateTime createdAt;

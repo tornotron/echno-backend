@@ -78,7 +78,8 @@ class OrgRolesFieldEquivalenceIT extends RoleAssignmentITSupport {
         assertThat(mapper.toDto(person).getOrgRoles()).isEqualTo(oldRowsOf(person));
 
         administrator("field-admin");
-        assertThat(employeeService.removeOrgRole(person.getId(), OrgRole.STORE_KEEPER).getOrgRoles()).isEmpty();
+        assignments.removeOrgRole(person.getId(), OrgRole.STORE_KEEPER);
+        assertThat(mapper.toDto(person).getOrgRoles()).isEmpty();
         assertThat(oldRowsOf(person)).isEmpty();
     }
 

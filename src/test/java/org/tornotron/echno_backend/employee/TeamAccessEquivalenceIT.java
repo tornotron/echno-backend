@@ -71,7 +71,6 @@ class TeamAccessEquivalenceIT extends RoleAssignmentITSupport {
             Map.entry("EmployeeControllerWeb#getAllTheManagers", READS_EVERYONE),
             Map.entry("EmployeeControllerWeb#getAllManagersForAnOrganization", READS_EVERYONE),
             Map.entry("EmployeeControllerWeb#assignOrgRole", PERSONNEL_ONLY),
-            Map.entry("EmployeeControllerWeb#removeOrgRole", PERSONNEL_ONLY),
             Map.entry("EmployeeControllerWeb#getOrgRoles", ANY_MEMBER));
 
     @Autowired

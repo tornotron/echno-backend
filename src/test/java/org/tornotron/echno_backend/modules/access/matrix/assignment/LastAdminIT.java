@@ -49,7 +49,7 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee admin = theOnlyAdministrator();
         signInAsSomeoneWithNoEmployeeHolding("system-admin");
 
-        assertThatThrownBy(() -> employeeService.removeOrgRole(admin.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> assignments.removeOrgRole(admin.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("last active System Admin");
         assertThat(legacyRowsOf(admin)).containsExactly("SYSTEM_ADMIN");
@@ -61,7 +61,7 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee second = aSecondAdministrator();
         signInAs(admin, "system-admin");
 
-        employeeService.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN);
+        assignments.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN);
 
         assertThat(legacyRowsOf(second)).isEmpty();
         assertThat(assignmentsOf(second)).isEmpty();
@@ -108,11 +108,11 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee active = aSecondAdministrator();
         signInAs(active, "system-admin");
 
-        employeeService.removeOrgRole(stopped.getId(), OrgRole.SYSTEM_ADMIN);
+        assignments.removeOrgRole(stopped.getId(), OrgRole.SYSTEM_ADMIN);
 
         assertThat(legacyRowsOf(stopped)).isEmpty();
         signInAsSomeoneWithNoEmployeeHolding("system-admin");
-        assertThatThrownBy(() -> employeeService.removeOrgRole(active.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> assignments.removeOrgRole(active.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
@@ -172,7 +172,7 @@ class LastAdminIT extends RoleAssignmentITSupport {
                     callerSubject, null, List.of(new SimpleGrantedAuthority("ORG_" + org + "_ROLE_system-admin"))));
             try {
                 start.await();
-                transaction.executeWithoutResult(status -> employeeService.removeOrgRole(target, OrgRole.SYSTEM_ADMIN));
+                transaction.executeWithoutResult(status -> assignments.removeOrgRole(target, OrgRole.SYSTEM_ADMIN));
                 succeeded.add(true);
             } catch (Exception refusedOrAborted) {
                 succeeded.add(false);

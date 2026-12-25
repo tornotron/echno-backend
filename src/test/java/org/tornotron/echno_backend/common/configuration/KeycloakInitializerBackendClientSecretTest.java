@@ -95,7 +95,8 @@ class KeycloakInitializerBackendClientSecretTest {
         when(grantProbe.tokenManager()).thenReturn(tokenManager);
 
         initializer = new KeycloakInitializer(masterKeycloak, properties, new ObjectMapper(), keycloakConfig,
-                org.mockito.Mockito.mock(DevFixtureProvisioner.class));
+                org.mockito.Mockito.mock(DevFixtureProvisioner.class),
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts.class));
         ReflectionTestUtils.setField(initializer, "admin", adminClient);
         ReflectionTestUtils.setField(initializer, "appClientId", BACKEND_CLIENT_ID);
         ReflectionTestUtils.setField(KeycloakInitializer.class, "REALM_ID", REALM);
