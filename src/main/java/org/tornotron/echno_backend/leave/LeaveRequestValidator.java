@@ -284,7 +284,7 @@ public class LeaveRequestValidator {
         if (balanceDto.getBookable() < totalDays) {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " has insufficient leave balance for policy '" +
-                    policy.getLeaveTypeName() + "': " + balanceDto.getBookable() +
+                    policy.getLeaveTypeName() + "': " + LeaveDays.floorToHalf(balanceDto.getBookable()) +
                     " days available, " + totalDays + " days requested");
         }
 

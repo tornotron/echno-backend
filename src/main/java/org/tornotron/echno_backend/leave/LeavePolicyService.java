@@ -284,17 +284,18 @@ public class LeavePolicyService {
             switch (key) {
                 case "leaveTypeName" -> policy.setLeaveTypeName((String) value);
                 case "description" -> policy.setDescription((String) value);
-                case "annualQuota" -> policy.setAnnualQuota(requireAnnualQuota(value));
+                case "annualQuota" -> {
+                    Double quota = requireAnnualQuota(value);
+                    LeaveDays.requireHalfDayStep(quota, key);
+                    policy.setAnnualQuota(quota);
+                }
                 case "accrualRatePerMonth" -> policy.setAccrualRatePerMonth(
                         value != null ? ((Number) value).doubleValue() : null);
-                case "carryForwardLimit" -> policy.setCarryForwardLimit(
-                        value != null ? ((Number) value).doubleValue() : null);
+                case "carryForwardLimit" -> policy.setCarryForwardLimit(halfDays(value, key));
                 case "carryForwardExpiryMonths" -> policy.setCarryForwardExpiryMonths(
                         value != null ? ((Number) value).intValue() : null);
-                case "minDaysPerRequest" -> policy.setMinDaysPerRequest(
-                        value != null ? ((Number) value).doubleValue() : null);
-                case "maxDaysPerRequest" -> policy.setMaxDaysPerRequest(
-                        value != null ? ((Number) value).doubleValue() : null);
+                case "minDaysPerRequest" -> policy.setMinDaysPerRequest(halfDays(value, key));
+                case "maxDaysPerRequest" -> policy.setMaxDaysPerRequest(halfDays(value, key));
                 case "advanceNoticeDays" -> policy.setAdvanceNoticeDays(
                         value != null ? ((Number) value).intValue() : null);
                 case "requiresAttachment" -> policy.setRequiresAttachment((Boolean) value);
@@ -326,6 +327,13 @@ public class LeavePolicyService {
 
         LeavePolicy saved = policyRepository.save(policy);
         return leavePolicyMapper.toDto(saved);
+    }
+
+    /** Reads a nullable day-count key of a partial update, in half-day steps. */
+    private static Double halfDays(Object value, String key) {
+        Double days = value != null ? ((Number) value).doubleValue() : null;
+        LeaveDays.requireHalfDayStep(days, key);
+        return days;
     }
 
     /**
