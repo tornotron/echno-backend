@@ -493,6 +493,58 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.read(2028).getOpeningBalance()).isEqualTo(50);
     }
 
+    @Test
+    void refreshingAnUnreadHistoricalSuccessorStillSettlesItsOpening() {
+        World world = new World(policy(1.0, null), LocalDate.of(2028, 1, 2), false, true);
+        LeaveBalance base = world.existingRow(2026, 0, 38, 0);
+        base.setLastCalculatedAt(LocalDateTime.of(2027, 1, 1, 0, 0));
+        LeaveBalance preview = world.existingRow(2027, 28, 0, 0);
+        preview.setCarryForwardFromPrevious(28.0);
+        preview.setLastCalculatedAt(LocalDateTime.of(2026, 12, 10, 0, 0));
+
+        world.balanceService.checkSuccessors(List.of(preview), 2026, 0, LocalDate.of(2026, 12, 30));
+
+        assertThat(preview.getOpeningBalance()).isEqualTo(38);
+        assertThat(world.read(2028).getOpeningBalance()).isEqualTo(50);
+    }
+
+    @Test
+    void adjustmentDebitCannotTakeCreditBookedInALaterCycle() {
+        World world = new World(policy(null, null), LocalDate.of(2026, 12, 10), false, true);
+        LeaveBalance current = world.existingRow(2026, 0, 5, 0);
+        current.setLastCalculatedAt(LocalDateTime.of(2026, 12, 10, 9, 0));
+        current.setLastCalculationMonth(12);
+        LeaveBalance next = world.existingRow(2027, 5, 0, 0);
+        next.setCarryForwardFromPrevious(5.0);
+        next.setPending(4.0);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> world.adjust(-2.0))
+                .hasMessageContaining("following cycle");
+        assertThat(current.getUsed()).isZero();
+        assertThat(world.ledger).isEmpty();
+
+        world.adjust(-1.0);
+        assertThat(current.getUsed()).isEqualTo(1.0);
+    }
+
+    @Test
+    void switchingReconciliationOffKeepsTheCarryLedgerCompleteAtRollover() {
+        World world = new World(policy(null, null), LocalDate.of(2027, 1, 2));
+        LeaveBalance previous = world.existingRow(2026, 0, 3, 0);
+        previous.setLastCalculatedAt(LocalDateTime.of(2027, 1, 1, 0, 0));
+        LeaveBalance preview = world.existingRow(2027, 5, 0, 0);
+        preview.setCarryForwardFromPrevious(5.0);
+        preview.setLastCalculatedAt(LocalDateTime.of(2026, 12, 10, 0, 0));
+        world.ledgerRow(preview, TransactionType.CARRY_FORWARD, 5, 2027, 1, LocalDateTime.of(2026, 12, 10, 0, 0));
+
+        world.read(2027);
+        world.read(2027);
+
+        assertThat(preview.getOpeningBalance()).isEqualTo(3);
+        assertThat(world.ledger.stream().filter(row -> row.getTransactionType() == TransactionType.CARRY_FORWARD)
+                .map(LeaveTransaction::getDays)).containsExactly(5.0, -2.0);
+    }
+
     // --- fixture -----------------------------------------------------------------------------
 
     @Test
@@ -648,6 +700,10 @@ class LeaveAccrualLifecycleTest {
                     eq(EMPLOYEE), eq(POLICY), anyInt())).thenAnswer(call -> balances.values().stream()
                             .filter(row -> row.getYear() < call.<Integer>getArgument(2))
                             .max(java.util.Comparator.comparing(LeaveBalance::getYear)));
+            when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYearGreaterThanOrderByYearDesc(
+                    eq(EMPLOYEE), eq(POLICY), anyInt())).thenAnswer(call -> balances.values().stream()
+                            .filter(row -> row.getYear() > call.<Integer>getArgument(2))
+                            .sorted(java.util.Comparator.comparing(LeaveBalance::getYear).reversed()).toList());
             when(balanceRepository.insertIfAbsent(eq(EMPLOYEE), eq(POLICY), eq(ORG), anyInt()))
                     .thenAnswer(call -> {
                         existingRow(call.getArgument(3), 0.0, 0.0, 0.0);
@@ -681,6 +737,8 @@ class LeaveAccrualLifecycleTest {
                     .filter(row -> row.getLeaveBalance().getId().equals(call.getArgument(0))
                             && row.getTransactionType() == call.getArgument(1))
                     .mapToDouble(LeaveTransaction::getDays).sum());
+            when(transactionRepository.findByLeaveBalanceIdOrderByCreatedAtDesc(anyLong())).thenAnswer(call ->
+                    ledger.stream().filter(row -> row.getLeaveBalance().getId().equals(call.getArgument(0))).toList());
             when(transactionRepository.sumAdjustmentCredits(anyLong())).thenReturn(0.0);
             when(transactionRepository.sumAdjustmentDebits(anyLong())).thenReturn(0.0);
 
@@ -732,6 +790,15 @@ class LeaveAccrualLifecycleTest {
         LeaveBalance read(int year) {
             balanceService.getOrCalculateBalance(EMPLOYEE, POLICY, year);
             return balances.get(year);
+        }
+
+        void adjust(double days) {
+            var dto = new org.tornotron.echno_backend.leave.dto.LeaveBalanceAdjustmentDto();
+            dto.setEmployeeId(EMPLOYEE);
+            dto.setLeavePolicyId(POLICY);
+            dto.setDays(days);
+            dto.setReason("Correction");
+            balanceService.adjustBalance(dto);
         }
 
         LeaveBalance forceRecalculation(int year) {

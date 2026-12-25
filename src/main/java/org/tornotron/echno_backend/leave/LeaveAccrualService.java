@@ -127,6 +127,14 @@ public class LeaveAccrualService {
         }
     }
 
+    boolean needsSettlement(LeaveBalance row, LocalDate today) {
+        if (row.getYear() < LeaveYear.endingYear(row.getLeavePolicy(), today)) {
+            return row.getLastCalculatedAt() == null || row.getLastCalculatedAt().toLocalDate()
+                    .isBefore(LeaveYear.of(row.getLeavePolicy(), row.getYear() + 1).start());
+        }
+        return needsRecalculation(row, today);
+    }
+
     /** Calculate an untouched balance once, then refresh only current-year estimates. */
     boolean needsRecalculation(LeaveBalance balance, LocalDate now) {
         LocalDateTime last = balance.getLastCalculatedAt();

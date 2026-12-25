@@ -259,8 +259,8 @@ class LeaveApprovalChargeSettlementTest {
         next.setUsed(4.0);
         next.setPending(0.0);
         next.setAccrued(0.0);
-        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2027))
-                .thenReturn(Optional.of(next));
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYearGreaterThanOrderByYearDesc(20L, 5L, 2026))
+                .thenReturn(java.util.List.of(next));
         when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
                 .thenReturn(Optional.empty());
         when(requestRepository.sumPendingDaysByEmployeePolicyYear(20L, 5L, 2026)).thenReturn(4.0);
@@ -269,8 +269,29 @@ class LeaveApprovalChargeSettlementTest {
         assertThat(request.getStatus()).isEqualTo(LeaveStatus.PENDING_APPROVAL);
         assertThat(next.getBookableBalance()).isZero();
         var order = org.mockito.Mockito.inOrder(balanceRepository);
-        order.verify(balanceRepository).lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2027);
+        order.verify(balanceRepository).findByEmployeeIdAndLeavePolicyIdAndYearGreaterThanOrderByYearDesc(20L, 5L, 2026);
         order.verify(balanceRepository).lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2026);
+    }
+
+    @Test
+    void approvalClosesItsOwnDecemberEstimateBeforeCapacityCheck() {
+        withReconciliation(4);
+        request.setStartDate(LocalDate.of(2025, 12, 10));
+        request.setEndDate(LocalDate.of(2025, 12, 13));
+        request.getEmployee().setJoiningDate(LocalDate.of(2025, 12, 1).atStartOfDay());
+        request.getLeavePolicy().setAccrualRatePerMonth(23.0);
+        balance.setYear(2025);
+        balance.setAccrued(2.0);
+        balance.setLastCalculatedAt(LocalDate.of(2025, 12, 10).atStartOfDay());
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
+                .thenReturn(Optional.of(balance));
+        var day = new org.tornotron.echno_backend.attendance.Attendance();
+        day.setStatus(org.tornotron.echno_backend.attendance.enums.AttendanceStatus.PRESENT);
+        when(attendance.findByEmployeeIdAndAttendanceDateBetween(anyLong(), any(), any()))
+                .thenReturn(java.util.Collections.nCopies(5, day));
+        approveAsSoleApprover();
+        assertThat(balance.getAccrued()).isEqualTo(5.0);
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.APPROVED);
     }
 
     @Test

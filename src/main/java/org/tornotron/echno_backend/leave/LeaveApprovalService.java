@@ -545,10 +545,10 @@ public class LeaveApprovalService {
         // The approval and the read then serialize on it. Locking only at the write, after a
         // plain read of the row, would leave CockroachDB a read it cannot refresh once a
         // concurrent read has written the row, and the approval would abort.
-        Optional<LeaveBalance> successor = carryService.isEnabled()
-                ? carryService.lockSuccessor(request.getEmployee().getId(), request.getLeavePolicy().getId(),
+        List<LeaveBalance> successors = carryService.isEnabled()
+                ? carryService.lockSuccessors(request.getEmployee().getId(), request.getLeavePolicy().getId(),
                         LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()))
-                : Optional.empty();
+                : List.of();
         Optional<LeaveBalance> locked = lockBalance(request);
         LocalDateTime startedAt = carryService.calculationTime();
         LocalDate asOf = startedAt.toLocalDate();
@@ -557,8 +557,8 @@ public class LeaveApprovalService {
                     "Cannot approve leave without a balance for the requested cycle"));
             accrualService.closeUnfinishedPredecessors(balance, startedAt, carryService);
             carryService.reconcile(balance, asOf);
-            if (balance.getYear() == LeaveYear.endingYear(balance.getLeavePolicy(), asOf)
-                    && accrualService.needsRecalculation(balance, asOf)) {
+            if (balance.getYear() <= LeaveYear.endingYear(balance.getLeavePolicy(), asOf)
+                    && accrualService.needsSettlement(balance, asOf)) {
                 // Automatic approval can see a pending request before its hold is taken.
                 // Keep the locked hold total until transferPendingToUsed releases it.
                 Double pending = balance.getPending();
@@ -571,7 +571,7 @@ public class LeaveApprovalService {
         // moment it is approved, so a treatment changed while the request waited decides the
         // days actually deducted. The hold taken at submission is released at its own figure.
         double heldDays = holdTaken && request.getTotalDays() != null ? request.getTotalDays() : 0.0;
-        settleCharge(request, heldDays, locked, successor, asOf);
+        settleCharge(request, heldDays, locked, successors, startedAt);
 
         request.setStatus(LeaveStatus.APPROVED);
         request.setCurrentApprover(null);
@@ -579,7 +579,7 @@ public class LeaveApprovalService {
 
         // The approved request now counts towards use before expiry. Restore that
         // credit before writing the deduction, in the same locked transaction.
-        locked.ifPresent(balance -> carryService.reconcile(balance, asOf));
+        locked.ifPresent(balance -> carryService.afterApproval(balance, asOf));
         transferPendingToUsed(request, heldDays);
 
         createDeductionTransaction(request);
@@ -601,7 +601,7 @@ public class LeaveApprovalService {
      * because a prior-cycle correction may have reduced the available credit.
      */
     private void settleCharge(LeaveRequest request, double heldDays, Optional<LeaveBalance> locked,
-                              Optional<LeaveBalance> successor, LocalDate asOf) {
+                              List<LeaveBalance> successors, LocalDateTime startedAt) {
         if (request.getLeavePolicy() == null || request.getStartDate() == null || request.getEndDate() == null) {
             return;
         }
@@ -633,8 +633,10 @@ public class LeaveApprovalService {
 
         // The pending query includes even an automatic approval whose hold has not
         // yet been taken. Project only the change before mutating the request.
-        successor.ifPresent(next -> carryService.checkSuccessor(next, charge.chargedDays()
-                - (request.getTotalDays() == null ? 0.0 : request.getTotalDays()), asOf));
+        if (!successors.isEmpty()) {
+            carryService.checkSuccessors(successors, locked.orElseThrow().getYear(), charge.chargedDays()
+                - (request.getTotalDays() == null ? 0.0 : request.getTotalDays()), request.getStartDate(), startedAt, accrualService);
+        }
         request.setTotalDays(charge.chargedDays());
         request.setDeductionRule(charge.rule());
     }

@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.leave.dto.LeaveBalanceDto;
+import org.tornotron.echno_backend.leave.enums.TransactionType;
 import org.tornotron.echno_backend.organization.Organization;
 
 import java.time.Clock;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -170,6 +172,85 @@ class LeaveCarryServiceTest {
         assertThat(balance.getOpeningBalance()).isEqualTo(7.0);
     }
 
+    private LeaveBalance priorCredit(int year, double accrued, double carry) {
+        LeaveBalance prior = new LeaveBalance();
+        prior.setId(10L);
+        prior.setEmployee(balance.getEmployee());
+        prior.setLeavePolicy(balance.getLeavePolicy());
+        prior.setYear(year);
+        prior.setAccrued(accrued);
+        prior.setCarryForwardFromPrevious(carry);
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(7L, 3L, year))
+                .thenReturn(Optional.of(prior));
+        return prior;
+    }
+
+    @Test
+    void futureBookingAcrossGapStillReservesCredit() {
+        balance.getLeavePolicy().setCarryForwardLimit(null);
+        balance.getLeavePolicy().setCarryForwardExpiryMonths(null);
+        LeaveBalance prior = priorCredit(YEAR - 2, 5, 0);
+        when(balanceRepository.findFirstByEmployeeIdAndLeavePolicyIdAndYearLessThanOrderByYearDesc(
+                7L, 3L, YEAR)).thenReturn(Optional.of(prior));
+        balance.setPending(5.0);
+        var carry = service(true, EXPIRY, 1, 1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> carry.checkSuccessors(List.of(balance),
+                YEAR - 2, 1, EXPIRY.minusYears(2), EXPIRY.minusYears(2).atStartOfDay(), accrual))
+                .hasMessageContaining("following cycle");
+    }
+
+    @Mock private LeaveAccrualService accrual;
+
+    @Test
+    void pendingMarchLeaveUsesCarryEvenWhenCheckedInApril() {
+        priorCredit(YEAR - 1, 6, 0);
+        when(requestRepository.sumPendingDaysByEmployeePolicyYear(7L, 3L, YEAR - 1)).thenReturn(1.0);
+        balance.setPending(5.0);
+        when(requestRepository.sumDaysStartingBefore(eq(7L), eq(3L), eq(YEAR), eq(EXPIRY), any(), any()))
+                .thenReturn(5.0);
+        service(true, EXPIRY, 4, 2).checkSuccessors(List.of(balance), YEAR - 1, 0,
+                EXPIRY.minusMonths(4), EXPIRY.plusDays(1).atStartOfDay(), accrual);
+    }
+
+    @Test
+    void backdatedMarchChargeRestoresCreditBeforeProjectingCarry() {
+        priorCredit(YEAR - 1, 3, 5);
+        balance.setUsed(3.0);
+        LocalDate expiry = EXPIRY.minusYears(1);
+        service(true, expiry, 4, 2).checkSuccessors(List.of(balance), YEAR - 1, 5,
+                expiry.minusDays(5), expiry.plusDays(1).atStartOfDay(), accrual);
+    }
+
+    @Test
+    void staleSuccessorIsRefreshedBeforeCheckingCapacity() {
+        priorCredit(YEAR - 1, 4, 0);
+        balance.setUsed(4.0);
+        LocalDate today = LocalDate.of(YEAR, 1, 2);
+        when(accrual.needsSettlement(balance, today)).thenReturn(true);
+        org.mockito.Mockito.doAnswer(call -> {
+            balance.setAccrued(2.0);
+            return null;
+        }).when(accrual).recalculate(balance, today.atStartOfDay());
+        service(true, EXPIRY, 1, 2).checkSuccessors(List.of(balance), YEAR - 1, 1,
+                today.minusDays(4), today.atStartOfDay(), accrual);
+        assertThat(balance.getAccrued()).isEqualTo(2);
+    }
+
+    @Test
+    void lateApprovalRestoresHistoricalExpiryOnlyOnce() {
+        balance.setOpeningBalance(0.0);
+        when(transactionRepository.sumDaysByBalanceAndType(11L, TransactionType.EXPIRY))
+                .thenReturn(-3.0, 0.0);
+        when(requestRepository.sumDaysStartingBefore(eq(7L), eq(3L), eq(YEAR), eq(EXPIRY), any(), any()))
+                .thenReturn(3.0);
+        var carry = service(true, EXPIRY, 4, 2);
+        carry.afterApproval(balance, EXPIRY.plusYears(1));
+        carry.afterApproval(balance, EXPIRY.plusYears(1));
+        assertThat(balance.getOpeningBalance()).isEqualTo(3.0);
+        verify(transactionRepository).save(org.mockito.ArgumentMatchers.<LeaveTransaction>argThat(
+                row -> row.getTransactionType() == TransactionType.EXPIRY && row.getDays() == 3.0));
+    }
+
     @Test
     void backdatedSubmissionCannotSpendCreditUsedInTheNextCycle() {
         LeaveCarryService carry = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
@@ -184,7 +265,8 @@ class LeaveCarryServiceTest {
         when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(7L, 3L, YEAR - 1))
                 .thenReturn(Optional.of(prior));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                carry.checkSuccessor(balance, 5, LocalDate.of(YEAR, 1, 2)))
+                carry.checkSuccessors(List.of(balance), YEAR - 1, 5,
+                        LocalDate.of(YEAR - 1, 12, 31), LocalDate.of(YEAR, 1, 2).atStartOfDay(), accrual))
                 .hasMessageContaining("following cycle");
         assertThat(balance.getBookableBalance()).isZero();
     }
