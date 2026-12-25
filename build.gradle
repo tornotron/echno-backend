@@ -19,8 +19,6 @@ ext {
     set('commons-lang3.version', '3.18.0')
     set('httpclient5.version', '5.6.6')
     set('httpcore5.version', '5.4.4')
-    // Held on the 6.4 line: moving Spring Security to 6.5 is a separate decision.
-    set('spring-security.version', '6.4.13')
 
     springCloudVersion = "2025.0.3"
     // Minimum line-coverage ratio enforced by jacocoTestCoverageVerification.
@@ -87,6 +85,7 @@ dependencies {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     implementation 'org.mapstruct:mapstruct:1.6.3'
+    // Stays on 2.8.6: later 2.8.x releases change the schemas in the committed docs/openapi.json.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
     implementation 'com.github.librepdf:openpdf:3.0.8'
     // Reads an uploaded .xlsx WBS (streaming, no Apache POI). The writer builds test workbooks only.
