@@ -15,6 +15,7 @@ import java.util.UUID;
  * @param search        case-insensitive match on the inspection number, title or location
  * @param from          earliest scheduled date, inclusive
  * @param to            latest scheduled date, inclusive
+ * @param inspectorId   employee id of the inspector
  */
 public record InspectionListFilter(Long projectId,
                                    InspectionStatus status,
@@ -26,5 +27,13 @@ public record InspectionListFilter(Long projectId,
                                    UUID spatialNodeId,
                                    String search,
                                    LocalDate from,
-                                   LocalDate to) {
+                                   LocalDate to,
+                                   Long inspectorId) {
+
+    /** A filter that does not narrow by inspector. */
+    public InspectionListFilter(Long projectId, InspectionStatus status, InspectionType type,
+                                InspectionCategory category, String trade, UUID tradeId, InspectionResult result,
+                                UUID spatialNodeId, String search, LocalDate from, LocalDate to) {
+        this(projectId, status, type, category, trade, tradeId, result, spatialNodeId, search, from, to, null);
+    }
 }

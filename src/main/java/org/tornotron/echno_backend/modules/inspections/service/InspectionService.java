@@ -209,6 +209,7 @@ public class InspectionService {
                         f.trade(), f.tradeId(), f.result(), prefix)
                 .and(InspectionSpecifications.matching(f.search()))
                 .and(InspectionSpecifications.scheduledBetween(f.from(), f.to()))
+                .and(InspectionSpecifications.inspectedBy(f.inspectorId()))
                 .and(InspectionSpecifications.reachedBy(reach));
     }
 

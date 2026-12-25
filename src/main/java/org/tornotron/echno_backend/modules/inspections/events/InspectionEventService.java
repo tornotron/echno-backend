@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionEvent;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionEventDto;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionEventFilter;
@@ -14,10 +15,15 @@ import org.tornotron.echno_backend.modules.inspections.repositories.InspectionEv
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRepository;
 import org.tornotron.echno_backend.modules.inspections.repositories.NcrRepository;
 import org.tornotron.echno_backend.modules.inspections.repositories.ReinspectionRepository;
+import org.tornotron.echno_backend.user.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,6 +39,11 @@ public class InspectionEventService {
     private final InspectionRepository inspectionRepo;
     private final NcrRepository ncrRepo;
     private final ReinspectionRepository reinspectionRepo;
+    private final EmployeeRepository employees;
+    private final UserRepository users;
+
+    /** How an actor with no employee record is written; see {@link InspectionEventRecorder}. */
+    private static final String USER_PREFIX = "user:";
 
     /** The whole timeline of one inspection: itself, its items, defects, NCRs and reinspections. */
     @Transactional(readOnly = true)
@@ -48,8 +59,7 @@ public class InspectionEventService {
             throw new ResourceNotFoundException("Inspection with ID " + inspectionId + " was not found");
         }
         InspectionEventFilter filter = InspectionEventFilter.forInspection(inspectionId);
-        return events.search(orgId, includeDetections ? filter : filter.hidingDetections(), pageable)
-                .map(InspectionEventService::toDto);
+        return named(events.search(orgId, includeDetections ? filter : filter.hidingDetections(), pageable), orgId);
     }
 
     /** The timeline of one NCR, and of the reinspections raised on it once those exist. */
@@ -62,10 +72,9 @@ public class InspectionEventService {
         List<UUID> subjects = new ArrayList<>();
         subjects.add(ncrId);
         subjects.addAll(reinspectionRepo.findIdsByNcrIdAndOrganizationId(ncrId, orgId));
-        return events.search(orgId,
-                        new InspectionEventFilter(null, null, subjects, null, null, null, null, null),
-                        pageable)
-                .map(InspectionEventService::toDto);
+        return named(events.search(orgId,
+                new InspectionEventFilter(null, null, subjects, null, null, null, null, null),
+                pageable), orgId);
     }
 
     /** The project-wide log, narrowed by whatever the caller names. */
@@ -92,15 +101,65 @@ public class InspectionEventService {
                                            Pageable pageable) {
         InspectionEventFilter filter = new InspectionEventFilter(null, subjectType, null, projectId, eventType,
                 actorId, from, to);
-        return events.search(TenantContext.getCurrentOrgId(), includeDetections ? filter : filter.hidingDetections(),
-                        pageable)
-                .map(InspectionEventService::toDto);
+        Long orgId = TenantContext.getCurrentOrgId();
+        return named(events.search(orgId, includeDetections ? filter : filter.hidingDetections(), pageable), orgId);
     }
 
-    static InspectionEventDto toDto(InspectionEvent e) {
+    /**
+     * The page with each person's name filled in (#1183): one read over employees and one over
+     * users for the whole page. A {@code USER} actor is an employee id of this organization, or
+     * {@code user:<id>} where the person had no employee record here when they acted; the ids come
+     * only from this organization's own events. Other actor types are left unnamed.
+     */
+    private Page<InspectionEventDto> named(Page<InspectionEvent> page, Long orgId) {
+        Set<Long> employeeIds = new LinkedHashSet<>();
+        Set<Long> userIds = new LinkedHashSet<>();
+        for (InspectionEvent e : page) {
+            if (e.getActorType() != InspectionEventActorType.USER) {
+                continue;
+            }
+            Long userId = userIdOf(e.getActorId());
+            if (userId != null) {
+                userIds.add(userId);
+            } else {
+                Long employeeId = numberOf(e.getActorId());
+                if (employeeId != null) {
+                    employeeIds.add(employeeId);
+                }
+            }
+        }
+        Map<String, String> names = new HashMap<>();
+        if (!employeeIds.isEmpty()) {
+            employees.findNamesByIds(orgId, employeeIds).stream()
+                    .filter(e -> e.getEmployeeName() != null)
+                    .forEach(e -> names.put(String.valueOf(e.getId()), e.getEmployeeName()));
+        }
+        if (!userIds.isEmpty()) {
+            users.findDisplayNamesByIdIn(userIds).stream()
+                    .filter(u -> u.bestEffortName() != null)
+                    .forEach(u -> names.put(USER_PREFIX + u.id(), u.bestEffortName()));
+        }
+        return page.map(e -> toDto(e,
+                e.getActorType() == InspectionEventActorType.USER ? names.get(e.getActorId()) : null));
+    }
+
+    private static Long userIdOf(String actorId) {
+        return actorId != null && actorId.startsWith(USER_PREFIX)
+                ? numberOf(actorId.substring(USER_PREFIX.length()))
+                : null;
+    }
+
+    private static Long numberOf(String value) {
+        if (value == null || !value.matches("\\d{1,18}")) {
+            return null;
+        }
+        return Long.valueOf(value);
+    }
+
+    private static InspectionEventDto toDto(InspectionEvent e, String actorName) {
         return new InspectionEventDto(e.getId(), e.getSubjectType(), e.getSubjectId(),
                 e.getInspectionId(), e.getProjectId(), e.getEventType(), e.getActorType(),
                 e.getActorId(), e.getOccurredAt(), e.getBefore(), e.getAfter(), e.getNote(),
-                e.getRequestId());
+                e.getRequestId(), actorName);
     }
 }

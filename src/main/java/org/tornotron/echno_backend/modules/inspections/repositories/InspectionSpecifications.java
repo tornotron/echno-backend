@@ -45,6 +45,13 @@ public final class InspectionSpecifications {
         };
     }
 
+    /** Only the inspections this employee is the inspector of; a null id matches everything. */
+    public static Specification<Inspection> inspectedBy(Long inspectorId) {
+        return (root, query, cb) -> inspectorId == null
+                ? cb.conjunction()
+                : cb.equal(root.get("inspectorId"), inspectorId);
+    }
+
     /**
      * Case-insensitive search over the inspection number, title and location (#1154). A null or
      * blank term matches everything.

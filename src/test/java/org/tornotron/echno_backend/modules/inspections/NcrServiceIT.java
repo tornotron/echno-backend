@@ -259,6 +259,13 @@ class NcrServiceIT extends AbstractIntegrationTest {
         assertThat(inspectionService.findSummaries(filter("plaster", null, null), ProjectReach.all(), page)
                 .getContent().get(0).inspectorName()).isNull();
 
+        // the inspector filter narrows in the query, so the totals follow it
+        Page<InspectionSummaryDto> byInspector = inspectionService.findSummaries(new InspectionListFilter(
+                null, null, null, null, null, null, null, null, null, null, null, qaLeadId),
+                ProjectReach.all(), page);
+        assertThat(byInspector.getContent()).extracting(InspectionSummaryDto::id).containsExactly(column.id());
+        assertThat(byInspector.getTotalElements()).isEqualTo(1);
+
         // the full listing takes the same filters and names, and so does the single read
         InspectionDto full = inspectionService.findAll(filter("column", null, null), ProjectReach.all(), page)
                 .getContent().get(0);

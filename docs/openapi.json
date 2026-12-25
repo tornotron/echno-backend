@@ -13647,6 +13647,13 @@
           "actorId": {
             "type": "string"
           },
+          "actorName": {
+            "description": "Name of the person who acted. Set only for a USER actor who resolves to a name; null for devices, models, jobs and people no longer on record.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "actorType": {
             "enum": [
               "USER",
@@ -100408,6 +100415,16 @@
             }
           },
           {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
             "in": "query",
             "name": "pageable",
             "required": true,
@@ -102830,6 +102847,16 @@
             }
           },
           {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
             "in": "query",
             "name": "pageable",
             "required": true,
@@ -103523,6 +103550,16 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           },
           {
@@ -106724,6 +106761,16 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           },
           {

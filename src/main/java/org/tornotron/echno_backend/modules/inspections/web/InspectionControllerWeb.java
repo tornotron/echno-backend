@@ -131,9 +131,11 @@ public class InspectionControllerWeb {
                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                     @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                    @Parameter(description = "Employee id of the inspector.")
+                                    @RequestParam(required = false) Long inspectorId,
                                     Pageable pageable) {
         return service.findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId,
-                result, spatialNodeId, search, from, to), reads.inspectionsReached(), pageable);
+                result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable);
     }
 
     @GetMapping("/summary")
@@ -165,9 +167,11 @@ public class InspectionControllerWeb {
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                     @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                    @Parameter(description = "Employee id of the inspector.")
+                                                    @RequestParam(required = false) Long inspectorId,
                                                     Pageable pageable) {
         return service.findSummaries(new InspectionListFilter(projectId, status, type, category, trade,
-                tradeId, result, spatialNodeId, search, from, to), reads.inspectionsReached(), pageable);
+                tradeId, result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable);
     }
 
     @PutMapping("/{id}")
