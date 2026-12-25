@@ -14,7 +14,8 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.Proposed
 /**
  * Turns a read BOQ line into a candidate. Numbers travel as plain decimal strings, so no amount passes
  * through a binary floating point on its way to the contract. The natural key is the sheet and row,
- * which is also how a reviewer finds the line in the workbook.
+ * which is also how a reviewer finds the line in the workbook; for a PDF the "sheet" is the group of
+ * pages its table runs over, and each value points at its page and box.
  */
 public final class BoqCandidates {
 
@@ -22,6 +23,8 @@ public final class BoqCandidates {
     public static final String SHEET_INDEX = "sheetIndex";
     public static final String ROW = "row";
     public static final String SECTION = "section";
+    /** The PDF page a row was printed on; absent for a sheet row. */
+    public static final String PAGE = "page";
 
     private BoqCandidates() {
     }
@@ -43,9 +46,16 @@ public final class BoqCandidates {
         payload.put(SHEET, sheet);
         payload.put(SHEET_INDEX, sheetIndex);
         payload.put(ROW, line.row());
+        if (line.page() != null) {
+            payload.put(PAGE, line.page());
+        }
         List<ProposedSource> sources = new ArrayList<>();
-        line.sources().forEach((field, cell) -> sources.add(new ProposedSource(field.key(), documentId, documentSha256,
-                null, null, sheet, line.row(), cell.ref(), null, cell.text(), true)));
+        // A PDF value points at its page and box, as other PDF values do; a sheet value at its cell.
+        line.sources().forEach((field, cell) -> sources.add(cell.page() != null
+                ? new ProposedSource(field.key(), documentId, documentSha256, cell.page(), cell.box(), null, null, null,
+                        null, cell.text(), true)
+                : new ProposedSource(field.key(), documentId, documentSha256, null, null, sheet, line.row(), cell.ref(),
+                        null, cell.text(), true)));
         return new ProposedCandidate(packageId, documentId, segmentId, CandidateKind.BOQ_ITEM,
                 naturalKey(sheet, line.row()), payload, line.flags(), ExtractionMethod.DETERMINISTIC, sources, null);
     }

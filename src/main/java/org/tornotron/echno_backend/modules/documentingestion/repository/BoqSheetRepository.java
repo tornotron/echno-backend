@@ -17,4 +17,8 @@ public interface BoqSheetRepository extends JpaRepository<BoqSheet, UUID> {
 
     @Query("SELECT s FROM BoqSheet s WHERE s.documentId = :documentId ORDER BY s.sheetIndex")
     List<BoqSheet> findForDocument(@Param("documentId") UUID documentId);
+
+    /** A package's sheets in the order they were found: file by file, then sheet by sheet. */
+    @Query("SELECT s FROM BoqSheet s WHERE s.packageId = :packageId ORDER BY s.createdAt, s.documentId, s.sheetIndex")
+    List<BoqSheet> findForPackage(@Param("packageId") UUID packageId);
 }

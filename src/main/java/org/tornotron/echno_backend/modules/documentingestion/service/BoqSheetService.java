@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntPredicate;
 import org.springframework.stereotype.Service;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
@@ -31,6 +32,7 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.boq.BoqC
 import org.tornotron.echno_backend.modules.documentingestion.extraction.boq.BoqField;
 import org.tornotron.echno_backend.modules.documentingestion.extraction.boq.BoqHeaderDetector;
 import org.tornotron.echno_backend.modules.documentingestion.extraction.boq.BoqSheetExtractor;
+import org.tornotron.echno_backend.modules.documentingestion.extraction.boq.PdfBoqTables;
 import org.tornotron.echno_backend.modules.documentingestion.parsing.ParsedOutputReader;
 import org.tornotron.echno_backend.modules.documentingestion.parsing.TableRow;
 import org.tornotron.echno_backend.modules.documentingestion.parsing.WorkbookMeta;
@@ -47,6 +49,12 @@ import org.tornotron.echno_backend.user.UserContextService;
  * candidates only. Rows go in batches of {@value #BATCH} per transaction, so a 2,000-row sheet needs
  * no long transaction; reading a sheet again first removes its unapplied rows, so a retry after a
  * failure midway leaves no duplicate.
+ *
+ * <p>A text PDF is read the same way from the ruled tables the worker found on its pages: consecutive
+ * tables with the same columns make one "sheet" ({@link PdfBoqTables}), and each value points at its
+ * page and box. When the PDF has page segments classed as a BOQ, only their pages are read, so a BOQ
+ * printed inside a longer tender document is read without the tables around it. A scanned PDF has no
+ * table the worker can read, so it yields no sheet.
  */
 @Service
 public class BoqSheetService {
@@ -90,6 +98,9 @@ public class BoqSheetService {
      */
     public List<BoqSheetDto> detect(UUID documentId) {
         IngestDocument doc = retry.execute("DocumentIngestion.boqDocument", () -> requireWorkbook(documentId, true));
+        if (doc.getFileType() == DocumentFileType.PDF) {
+            return detectPdf(doc);
+        }
         WorkbookMeta meta = outputs.meta(doc.getOutputPrefix());
         List<TableRow> rows = outputs.tables(doc.getOutputPrefix());
         // Two detections at once meet on the unique (document, sheet) key; the second re-reads and skips.
@@ -121,6 +132,64 @@ public class BoqSheetService {
             return null;
         });
         return list(documentId);
+    }
+
+    /** The PDF branch of {@link #detect}: one sheet per group of tables, numbered by group. */
+    private List<BoqSheetDto> detectPdf(IngestDocument doc) {
+        UUID documentId = doc.getId();
+        IntPredicate pages = retry.execute("DocumentIngestion.boqPages", () -> boqPages(documentId));
+        List<TableRow> rows = outputs.tablesIfWritten(doc.getOutputPrefix()).orElse(List.of());
+        List<PdfBoqTables.Group> groups = PdfBoqTables.groups(rows, pages);
+        if (groups.size() > PdfBoqTables.MAX_GROUPS) {
+            throw new InvalidRequestException(doc.getFileName() + " has " + groups.size() + " groups of tables, more than "
+                    + PdfBoqTables.MAX_GROUPS + " a BOQ is read from. Mark the BOQ pages as their own segment, or "
+                    + "upload the BOQ pages as a separate file.");
+        }
+        retry.execute("DocumentIngestion.boqDetect",
+                failure -> SqlStateDetector.carriesSqlState(failure, SqlStateDetector.UNIQUE_VIOLATION), () -> {
+            Set<Integer> known = new HashSet<>();
+            sheets.findForDocument(documentId).forEach(s -> known.add(s.getSheetIndex()));
+            for (PdfBoqTables.Group group : groups) {
+                if (known.contains(group.index())) {
+                    continue;
+                }
+                BoqSheet s = new BoqSheet();
+                s.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
+                s.setPackageId(doc.getPackageId());
+                s.setDocumentId(documentId);
+                s.setSheetName(cut(group.name(), 100));
+                s.setSheetIndex(group.index());
+                s.setHidden(false);
+                s.setRowCount(group.rows().size());
+                s.setPreview(preview(group.rows()));
+                BoqHeaderDetector.detect(group.rows()).ifPresentOrElse(found -> {
+                    s.setHeaderRow(found.headerRow());
+                    s.setColumns(keys(found.columns()));
+                    s.setStatus(found.complete() ? BoqSheetStatus.DETECTED : BoqSheetStatus.NEEDS_MAPPING);
+                }, () -> s.setStatus(BoqSheetStatus.NEEDS_MAPPING));
+                sheets.saveAndFlush(s);
+            }
+            return null;
+        });
+        return list(documentId);
+    }
+
+    /**
+     * The pages a PDF's BOQ is read from: those of its page segments classed as a BOQ, or every page
+     * when it has none.
+     */
+    private IntPredicate boqPages(UUID documentId) {
+        List<int[]> ranges = new ArrayList<>();
+        for (Segment segment : segments.findPageSegments(documentId)) {
+            if (BOQ_CLASS.equals(segment.getDocClass()) && segment.getPageFrom() != null) {
+                int to = segment.getPageTo() == null ? Integer.MAX_VALUE : segment.getPageTo();
+                ranges.add(new int[] {segment.getPageFrom(), to});
+            }
+        }
+        if (ranges.isEmpty()) {
+            return page -> true;
+        }
+        return page -> ranges.stream().anyMatch(r -> page >= r[0] && page <= r[1]);
     }
 
     public List<BoqSheetDto> list(UUID documentId) {
@@ -176,10 +245,22 @@ public class BoqSheetService {
         });
 
         List<TableRow> rows = outputs.tables(doc.getOutputPrefix());
-        WorkbookMeta.Sheet sheetMeta = new WorkbookMeta.Sheet(confirmed.getSheetIndex(), confirmed.getSheetName(),
-                confirmed.isHidden(), null, null);
-        BoqSheetExtractor.Result result = BoqSheetExtractor.extract(rowsOf(rows, sheetMeta), confirmed.isHidden(),
-                new BoqSheetExtractor.Mapping(req.headerRow(), columns, confirmed.getCodePrefix()));
+        BoqSheetExtractor.Result result;
+        if (doc.getFileType() == DocumentFileType.PDF) {
+            IntPredicate pages = retry.execute("DocumentIngestion.boqPages", () -> boqPages(documentId));
+            PdfBoqTables.Group group = PdfBoqTables.group(rows, pages, confirmed.getSheetIndex());
+            if (group == null) {
+                throw new InvalidRequestException("The tables of " + doc.getFileName() + " no longer give "
+                        + confirmed.getSheetName() + "; its BOQ pages changed since the tables were found");
+            }
+            result = BoqSheetExtractor.extract(group.rows(), false,
+                    new BoqSheetExtractor.Mapping(req.headerRow(), columns, confirmed.getCodePrefix(), true));
+        } else {
+            WorkbookMeta.Sheet sheetMeta = new WorkbookMeta.Sheet(confirmed.getSheetIndex(), confirmed.getSheetName(),
+                    confirmed.isHidden(), null, null);
+            result = BoqSheetExtractor.extract(rowsOf(rows, sheetMeta), confirmed.isHidden(),
+                    new BoqSheetExtractor.Mapping(req.headerRow(), columns, confirmed.getCodePrefix()));
+        }
 
         UUID segmentId = confirmed.getSegmentId();
         retry.execute("DocumentIngestion.boqDiscard", () -> writer.discardUnapplied(segmentId));
@@ -213,8 +294,9 @@ public class BoqSheetService {
 
     private IngestDocument requireWorkbook(UUID documentId, boolean open) {
         IngestDocument doc = requireDocument(documentId);
-        if (doc.getFileType() != DocumentFileType.XLSX && doc.getFileType() != DocumentFileType.XLS) {
-            throw new InvalidRequestException("A BOQ is read from an Excel workbook in this version; "
+        if (doc.getFileType() != DocumentFileType.XLSX && doc.getFileType() != DocumentFileType.XLS
+                && doc.getFileType() != DocumentFileType.PDF) {
+            throw new InvalidRequestException("A BOQ is read from an Excel workbook or the tables of a PDF; "
                     + doc.getFileName() + " is " + doc.getFileType());
         }
         if (doc.getStatus() != DocumentStatus.PARSED || doc.getOutputPrefix() == null) {

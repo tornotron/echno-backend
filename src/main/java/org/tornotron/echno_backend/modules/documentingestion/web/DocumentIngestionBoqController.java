@@ -18,17 +18,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
+import org.tornotron.echno_backend.modules.documentingestion.apply.BoqWbsBuilder;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqMappingRequest;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqSheetDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.BoqTargetRequest;
+import org.tornotron.echno_backend.modules.documentingestion.dto.BoqWbsResultDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.PackageDto;
 import org.tornotron.echno_backend.modules.documentingestion.gate.DocumentIngestionGate;
 import org.tornotron.echno_backend.modules.documentingestion.service.BoqSheetService;
 import org.tornotron.echno_backend.modules.documentingestion.service.IngestPackageService;
 
 /**
- * BOQ reading from a parsed workbook: find each sheet's header, read a sheet under the column
- * mapping a person confirms, and choose the sub-contract the accepted rows are written to. Review and
+ * BOQ reading from a parsed workbook or the tables of a text PDF: find each sheet's header, read a
+ * sheet under the column mapping a person confirms, choose the sub-contract the accepted rows are
+ * written to, and build a WBS from the accepted rows' sections. Review and
  * apply are the generic endpoints, with {@code kind=BOQ_ITEM}.
  */
 @RestController
@@ -41,6 +44,7 @@ public class DocumentIngestionBoqController {
 
     private final BoqSheetService sheetService;
     private final IngestPackageService packageService;
+    private final BoqWbsBuilder wbsBuilder;
 
     @PostMapping("/documents/{documentId}/boq/sheets/detect")
     @PreAuthorize("@access.can('document-ingestion', 'upload')")
@@ -90,5 +94,21 @@ public class DocumentIngestionBoqController {
     })
     public PackageDto setBoqTarget(@PathVariable UUID packageId, @Valid @RequestBody BoqTargetRequest req) {
         return packageService.setBoqTarget(packageId, req);
+    }
+
+    @PostMapping("/packages/{packageId}/boq/wbs")
+    @PreAuthorize("@access.can('document-ingestion', 'apply')")
+    @Operation(summary = "Build a WBS in the package's project from the sections of its accepted BOQ rows",
+            description = "Each BOQ sheet becomes an element BOQ-n and each section heading a child BOQ-n.m whose "
+                    + "budgeted cost is the sum of its accepted rows. Also asks the WBS create permission. Elements "
+                    + "already there from an earlier build are kept as they are.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The elements made and kept, and the rows counted"),
+            @ApiResponse(responseCode = "400", description = "The package has no project, no accepted BOQ row, or is archived"),
+            @ApiResponse(responseCode = "403", description = "MODULE_DISABLED, or the caller may not create WBS elements"),
+            @ApiResponse(responseCode = "404", description = "No such package in the current tenant")
+    })
+    public BoqWbsResultDto buildWbs(@PathVariable UUID packageId) {
+        return wbsBuilder.build(packageId);
     }
 }
