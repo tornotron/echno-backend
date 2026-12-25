@@ -154,7 +154,7 @@ public class TaskControllerWeb {
         return ResponseEntity.ok(service.getTasksPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), projectId, search));
     }
 
-    @GetMapping("/projectId/{projectId}")
+    @GetMapping({"/project-id/{projectId}", "/projectId/{projectId}"})
     @PreAuthorize("@access.can('tasks', 'read')")
     @Operation(
             summary = "List tasks for a project",

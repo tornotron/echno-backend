@@ -88,7 +88,7 @@ public class IssueCommentControllerWeb {
         return ResponseEntity.status(HttpStatus.OK).body(issueCommentService.getAnIssueComment(id));
     }
 
-    @GetMapping("/issueId/{issueId}")
+    @GetMapping({"/issue-id/{issueId}", "/issueId/{issueId}"})
     @PreAuthorize("@access.can('issue-comments', 'read')")
     @Operation(
             summary = "List comments for an issue",

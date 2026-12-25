@@ -212,7 +212,7 @@ public class LeaveRequestControllerWeb {
         return ResponseEntity.ok(requestService.updateRequest(requestId, updates));
     }
 
-    @PostMapping("employeeId/{employeeId}/submit")
+    @PostMapping({"employee-id/{employeeId}/submit", "employeeId/{employeeId}/submit"})
     @PreAuthorize("@access.can('leave', 'edit') and @leaveAccess.allowsFor('edit', #employeeId)")
     @Operation(
             summary = "Submit a leave request for approval",
@@ -249,7 +249,7 @@ public class LeaveRequestControllerWeb {
         return ResponseEntity.ok(requestService.cancelRequest(requestId, dto.getReason()));
     }
 
-    @PostMapping("employeeId/{employeeId}/withdraw")
+    @PostMapping({"employee-id/{employeeId}/withdraw", "employeeId/{employeeId}/withdraw"})
     @PreAuthorize("@access.can('leave', 'edit') and @leaveAccess.allowsFor('edit', #employeeId)")
     @Operation(
             summary = "Withdraw a leave request",

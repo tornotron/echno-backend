@@ -56,7 +56,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.can('documents', 'create')")
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE,value = "/entityId/{entityId}/entityType/{entityType}")
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE,value = {"/entity-id/{entityId}/entity-type/{entityType}", "/entityId/{entityId}/entityType/{entityType}"})
     @Operation(
             summary = "Upload attachments directly",
             description = "Uploads one or more files straight through the API and attaches them to the "
@@ -96,7 +96,7 @@ public class AttachmentControllerWeb {
     // 2. register: the client confirms the keys, and the server records them
     //    after verifying each object is actually present in storage.
     @PreAuthorize("@access.can('documents', 'create')")
-    @PostMapping("/presign/entityId/{entityId}/entityType/{entityType}")
+    @PostMapping({"/presign/entity-id/{entityId}/entity-type/{entityType}", "/presign/entityId/{entityId}/entityType/{entityType}"})
     @Operation(
             summary = "Presign attachment uploads",
             description = "Step 1 of the direct-to-storage upload path: for each declared file, returns "
@@ -118,7 +118,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.can('documents', 'create')")
-    @PostMapping("/register/entityId/{entityId}/entityType/{entityType}")
+    @PostMapping({"/register/entity-id/{entityId}/entity-type/{entityType}", "/register/entityId/{entityId}/entityType/{entityType}"})
     @Operation(
             summary = "Register presigned uploads",
             description = "Step 2 of the direct-to-storage upload path: after the client has PUT each "
@@ -154,7 +154,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.canOnAnyProject('documents', 'read')")
-    @GetMapping("/entityId/{entityId}/entityType/{entityType}")
+    @GetMapping({"/entity-id/{entityId}/entity-type/{entityType}", "/entityId/{entityId}/entityType/{entityType}"})
     @Operation(
             summary = "List attachments for an entity",
             description = "Returns the attachments recorded against the given entity id and type, "
@@ -172,7 +172,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.can('documents', 'edit')")
-    @PatchMapping("/attachmentId/{attachmentId}/document")
+    @PatchMapping("/attachment-id/{attachmentId}/document")
     @Operation(
             summary = "Record what an attachment is and when it expires",
             description = "Sets the document type, issue date and expiry date on an already-uploaded "
@@ -193,7 +193,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.can('documents', 'edit')")
-    @PatchMapping("/attachmentId/{attachmentId}/sharing")
+    @PatchMapping({"/attachment-id/{attachmentId}/sharing", "/attachmentId/{attachmentId}/sharing"})
     @Operation(
             summary = "Share a file with the client, or stop sharing it",
             description = "Sets whether the client or owner of the file's project may read it. Files "
@@ -213,7 +213,7 @@ public class AttachmentControllerWeb {
     }
 
     @PreAuthorize("@access.can('documents', 'delete')")
-    @DeleteMapping("/attachmentId/{attachmentId}")
+    @DeleteMapping({"/attachment-id/{attachmentId}", "/attachmentId/{attachmentId}"})
     @Operation(
             summary = "Delete an attachment",
             description = "Deletes the attachment with the given id, including its stored file."
