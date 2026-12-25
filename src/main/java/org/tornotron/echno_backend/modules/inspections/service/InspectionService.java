@@ -1,6 +1,10 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.OptimisticLockException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -27,6 +31,7 @@ import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectRequ
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.events.InspectionEventChanges;
 import org.tornotron.echno_backend.modules.inspections.events.InspectionEventRecorder;
@@ -86,6 +91,7 @@ public class InspectionService {
     private final SpatialNodeService spatialNodeService;
     private final ObservationService observations;
     private final ProjectRepository projectRepository;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public InspectionDto findById(UUID id) {
@@ -207,6 +213,8 @@ public class InspectionService {
      * @throws ChecklistIncompleteException if the status move submits the inspection for
      *                                      a verdict while a check point is still pending.
      *                                      See {@link ChecklistGate}.
+     * @throws InspectionVersionConflictException if the payload names a version that is no
+     *                                      longer current: someone else saved in between.
      */
     @Transactional
     public InspectionDto update(UUID id, UpdateInspectionRequest req) {
@@ -214,6 +222,7 @@ public class InspectionService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Inspection with ID " + id + " was not found"));
 
+        requireCurrentVersion(inspection, req.version());
         requireSameProject(inspection, req.projectId());
         InspectionSnapshot before = InspectionSnapshot.of(inspection);
         List<UUID> oldItemIds = inspection.getCheckItems().stream().map(InspectionCheckItem::getId).toList();
@@ -260,12 +269,144 @@ public class InspectionService {
         inspection.getDefects().clear();
         applyChildrenAndCounts(inspection, req.checkItems(), req.defects());
 
-        Inspection saved = inspectionRepo.saveAndFlush(inspection);
+        Inspection saved = saveBumpingVersion(inspection);
         defectAnnotationService.removeOrphaned(saved);
         recordUpdate(before, saved);
         observations.carryOver(oldItemIds, oldDefectIds, oldDefectObservationIds, saved);
         log.info("Updated inspection {}", saved.getInspectionNumber());
         return withSpatialPaths(mapper.toDto(saved));
+    }
+
+    /**
+     * Records one check point without touching the rest of the inspection (#1155).
+     *
+     * <p>The full update replaces the whole checklist, so two people saving the same inspection
+     * from different copies used to erase each other's results. Saving one check point at a time
+     * leaves every other check point as it is in the database, so two inspectors on different
+     * check points never clash. The inspection's version still moves, which is what makes a
+     * later full update from a copy read before this save fail with 409 instead of putting the
+     * old result back.
+     *
+     * <p>Only an open inspection (suggested, scheduled or in progress) takes a single check
+     * point: once it is submitted or concluded the checklist is part of a verdict and changes
+     * only through the full update and its lifecycle check.
+     *
+     * @param id      The inspection.
+     * @param itemId  The check point, as the inspection's checkItems list returns it. Ids change
+     *                when a full update rebuilds the checklist, so a 404 here means reload.
+     * @param req     The fields to change; nulls keep the stored value.
+     * @throws ResourceNotFoundException          no such inspection in this tenant, or no such
+     *                                            check point on it.
+     * @throws InvalidRequestException            the inspection is no longer open, the status is
+     *                                            pending, or not-done is left without a remark.
+     * @throws InspectionVersionConflictException the request names a version that is no longer
+     *                                            current.
+     */
+    @Transactional
+    public InspectionDto recordCheckItem(UUID id, UUID itemId, RecordCheckItemRequest req) {
+        Inspection inspection = inspectionRepo.findByIdScoped(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Inspection with ID " + id + " was not found"));
+        requireCurrentVersion(inspection, req.version());
+        InspectionCheckItem item = inspection.getCheckItems().stream()
+                .filter(c -> itemId.equals(c.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Check point " + itemId + " is not on inspection " + inspection.getInspectionNumber()
+                                + ". The checklist may have been saved since; reload the inspection."));
+        if (!inspection.getStatus().isOpen()) {
+            throw new InvalidRequestException(
+                    "Inspection " + inspection.getInspectionNumber() + " is " + inspection.getStatus().getValue()
+                            + ". A check point can be recorded on its own only while the inspection is "
+                            + "suggested, scheduled or in progress.");
+        }
+        if (req.status() == CheckItemStatus.PENDING) {
+            throw new InvalidRequestException("A recorded check point needs a result, not pending.");
+        }
+
+        CheckItemStatus status = req.status() != null ? req.status() : item.getStatus();
+        String remarks = req.remarks() != null ? blankToNull(req.remarks()) : item.getRemarks();
+        String measurement = req.measurement() != null ? blankToNull(req.measurement()) : item.getMeasurement();
+        ChecklistGate.requireRemarkWhenNotDone(status, remarks, item.getCategory(), item.getCheckPoint());
+
+        CheckItemSnapshot old = CheckItemSnapshot.of(item);
+        item.setStatus(status);
+        item.setRemarks(remarks);
+        item.setMeasurement(measurement);
+        item.setDeviation(MeasurementDeviation.of(measurement, item.getExpectedValue()));
+        recountCheckPoints(inspection);
+
+        Inspection saved = saveBumpingVersion(inspection);
+        recordCheckItemChange(old, item);
+        log.info("Recorded check point {} on inspection {}", item.getId(), saved.getInspectionNumber());
+        return withSpatialPaths(mapper.toDto(saved));
+    }
+
+    /**
+     * Refuses a save made from a copy older than the stored inspection. A null version is a
+     * client that predates the check and passes.
+     */
+    private static void requireCurrentVersion(Inspection inspection, Long sent) {
+        if (sent != null && !sent.equals(inspection.getVersion())) {
+            throw new InspectionVersionConflictException(inspection.getId(),
+                    inspection.getInspectionNumber(), sent, inspection.getVersion());
+        }
+    }
+
+    /**
+     * Saves the inspection and moves its version even when only its check items or defects
+     * changed. Those are an inverse collection, so editing them leaves the parent clean and
+     * {@code @Version} would not move on its own; the pessimistic increment issues the version
+     * update at once, guarded on the version read, so a save that raced another lands as 409
+     * rather than as a silent overwrite.
+     */
+    private Inspection saveBumpingVersion(Inspection inspection) {
+        Long read = inspection.getVersion();
+        try {
+            entityManager.lock(inspection, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+            return inspectionRepo.saveAndFlush(inspection);
+        } catch (OptimisticLockException | ObjectOptimisticLockingFailureException e) {
+            throw new InspectionVersionConflictException(inspection.getId(),
+                    inspection.getInspectionNumber(), read, null);
+        }
+    }
+
+    private static void recountCheckPoints(Inspection inspection) {
+        int passed = 0;
+        int failed = 0;
+        for (InspectionCheckItem c : inspection.getCheckItems()) {
+            if (c.getStatus() == CheckItemStatus.PASSED) {
+                passed++;
+            } else if (c.getStatus() == CheckItemStatus.FAILED) {
+                failed++;
+            }
+        }
+        inspection.setPassedCheckPoints(passed);
+        inspection.setFailedCheckPoints(failed);
+    }
+
+    private static String blankToNull(String value) {
+        return value.isBlank() ? null : value;
+    }
+
+    /** The same events the full update records for a check point that changed. */
+    private void recordCheckItemChange(CheckItemSnapshot old, InspectionCheckItem item) {
+        InspectionEventChanges result = InspectionEventChanges.none()
+                .field("status", old.status(), item.getStatus())
+                .field("measurement", old.measurement(), item.getMeasurement())
+                .field("deviation", old.deviation(), item.getDeviation());
+        if (!result.isEmpty()) {
+            events.record(InspectionEventSubject.checkItem(item),
+                    InspectionEventType.CHECK_ITEM_RESULT_RECORDED,
+                    result.before(), result.after(), item.getCheckPoint());
+        }
+        InspectionEventChanges remarks = InspectionEventChanges.none()
+                .field("remarks", old.remarks(), item.getRemarks());
+        if (!remarks.isEmpty()) {
+            events.record(InspectionEventSubject.checkItem(item),
+                    InspectionEventType.CHECK_ITEM_REMARKS_RECORDED,
+                    remarks.before(), remarks.after(), item.getCheckPoint());
+        }
     }
 
     private void recordCreation(Inspection saved) {
@@ -358,22 +499,7 @@ public class InspectionService {
                 }
                 continue;
             }
-            InspectionEventChanges result = InspectionEventChanges.none()
-                    .field("status", old.status(), item.getStatus())
-                    .field("measurement", old.measurement(), item.getMeasurement())
-                    .field("deviation", old.deviation(), item.getDeviation());
-            if (!result.isEmpty()) {
-                events.record(InspectionEventSubject.checkItem(item),
-                        InspectionEventType.CHECK_ITEM_RESULT_RECORDED,
-                        result.before(), result.after(), item.getCheckPoint());
-            }
-            InspectionEventChanges remarks = InspectionEventChanges.none()
-                    .field("remarks", old.remarks(), item.getRemarks());
-            if (!remarks.isEmpty()) {
-                events.record(InspectionEventSubject.checkItem(item),
-                        InspectionEventType.CHECK_ITEM_REMARKS_RECORDED,
-                        remarks.before(), remarks.after(), item.getCheckPoint());
-            }
+            recordCheckItemChange(old, item);
         }
 
         List<InspectionDefect> defects = saved.getDefects();

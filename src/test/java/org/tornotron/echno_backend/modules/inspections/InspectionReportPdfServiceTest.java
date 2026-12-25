@@ -256,6 +256,6 @@ class InspectionReportPdfServiceTest {
                 checkPoints, 0, checkPoints, defects,
                 InspectionOrigin.MANUAL, null, null, null, null, null,
                 items, found,
-                LocalDateTime.of(2026, 8, 20, 9, 0), LocalDateTime.of(2026, 8, 20, 12, 0), null, List.of());
+                LocalDateTime.of(2026, 8, 20, 9, 0), LocalDateTime.of(2026, 8, 20, 12, 0), null, List.of(), 0L);
     }
 }

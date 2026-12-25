@@ -119,7 +119,11 @@ public record InspectionDto(
         UUID spatialNodeId,
         @Schema(description = "Ordered ancestors from the building down to spatialNodeId, for a "
                 + "breadcrumb with no second call. Empty when spatialNodeId is null.")
-        List<SpatialPathSegment> spatialPath
+        List<SpatialPathSegment> spatialPath,
+        @Schema(description = "Version of the inspection as read. Send it back as version on PUT, or on a "
+                + "check point PATCH, and a save made from an older copy is refused with 409 instead "
+                + "of replacing what someone else recorded. Changes on every save.", example = "3")
+        Long version
 ) {
 
     /** The same record with its check items and defects replaced, for filling in their breadcrumbs. */
@@ -132,7 +136,7 @@ public record InspectionDto(
                 weatherConditions, temperature, totalCheckPoints, passedCheckPoints,
                 failedCheckPoints, defectsFound, origin, compliancePhase, riskLevel,
                 resolutionOptions, complianceRuleRef, aiRationale, items, defectList,
-                createdAt, updatedAt, spatialNodeId, spatialPath);
+                createdAt, updatedAt, spatialNodeId, spatialPath, version);
     }
 
     /** The same record with the breadcrumb filled in; the mapper leaves it empty. */
@@ -145,6 +149,6 @@ public record InspectionDto(
                 weatherConditions, temperature, totalCheckPoints, passedCheckPoints,
                 failedCheckPoints, defectsFound, origin, compliancePhase, riskLevel,
                 resolutionOptions, complianceRuleRef, aiRationale, checkItems, defects,
-                createdAt, updatedAt, spatialNodeId, path);
+                createdAt, updatedAt, spatialNodeId, path, version);
     }
 }

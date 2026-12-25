@@ -74,6 +74,10 @@ class InspectionProjectImmutabilityTest {
     @Mock
     private org.tornotron.echno_backend.modules.inspections.service.TradeService tradeService;
 
+    // The save moves the inspection's version through a lock on the entity manager (#1155).
+    @Mock
+    private jakarta.persistence.EntityManager entityManager;
+
     @InjectMocks
     private InspectionService service;
 

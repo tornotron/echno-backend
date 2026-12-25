@@ -122,6 +122,15 @@ public enum InspectionStatus {
     private static final Set<InspectionStatus> CONCLUDED =
             Collections.unmodifiableSet(EnumSet.of(COMPLETED, PASSED, PASSED_WITH_REMARKS, FAILED));
 
+    /**
+     * Whether the inspection is still being carried out (suggested, scheduled or in progress),
+     * so a single check point may still be recorded on its own. Once submitted or concluded the
+     * checklist changes only through a full update that passes the lifecycle check.
+     */
+    public boolean isOpen() {
+        return OPEN.contains(this);
+    }
+
     /** The states this one may move to, for an error message that says what is allowed. */
     public Set<InspectionStatus> allowedNext() {
         return Collections.unmodifiableSet(NEXT.get(this));

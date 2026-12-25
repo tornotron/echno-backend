@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.tornotron.echno_backend.modules.inspections.api.IntakeRejectedException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
 
 import java.time.LocalDateTime;
 
@@ -37,6 +38,24 @@ public class InspectionsExceptionHandler {
         pd.setProperty("inspectionNumber", ex.getInspectionNumber());
         pd.setProperty("unansweredCount", ex.getItems().size());
         pd.setProperty("unansweredItems", ex.getItems());
+        return pd;
+    }
+
+    /**
+     * A save made from an out-of-date copy (#1155). The client reloads the inspection, which
+     * carries the current version, and applies the change again.
+     */
+    @ExceptionHandler(InspectionVersionConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail handleVersionConflict(InspectionVersionConflictException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Inspection Changed");
+        pd.setProperty("message", ex.getMessage());
+        pd.setProperty("timestamp", LocalDateTime.now());
+        pd.setProperty("inspectionId", ex.getInspectionId());
+        pd.setProperty("inspectionNumber", ex.getInspectionNumber());
+        pd.setProperty("sentVersion", ex.getSentVersion());
+        pd.setProperty("currentVersion", ex.getCurrentVersion());
         return pd;
     }
 

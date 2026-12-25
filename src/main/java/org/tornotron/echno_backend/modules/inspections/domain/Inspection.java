@@ -214,6 +214,17 @@ public class Inspection implements TenantScopedEntity {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /**
+     * Optimistic-lock version (#1155). Returned on every read and echoed back on a save, so a
+     * save made from a copy someone else has since changed is refused with 409 instead of
+     * replacing their results. Every write path that rebuilds or edits the checklist bumps it
+     * explicitly, because the check items are an inverse collection and changing them alone
+     * would not move it.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     public void addCheckItem(InspectionCheckItem item) {
         item.setInspection(this);
         item.setLineOrder(this.checkItems.size());
