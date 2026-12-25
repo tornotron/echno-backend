@@ -67,9 +67,9 @@ public class EmployeeDto {
     @Schema(description = "Blood group of the employee.", example = "O+")
     private String bloodGroup;
 
-    @Schema(description = "Salary of the employee. Written only for a caller who administers "
-            + "personnel in this tenant (system-admin or hr-admin) and on the caller's own record; "
-            + "absent from the response otherwise.", example = "65000.0")
+    @Schema(description = "Salary of the employee. Written only for a caller who holds team:edit over "
+            + "every employee's record in this tenant (the System Admin and HR Admin by default) and on the "
+            + "caller's own record; absent from the response otherwise.", example = "65000.0")
     private Double salary;
 
     @Schema(description = "Id of this employee's reporting manager.", example = "5")

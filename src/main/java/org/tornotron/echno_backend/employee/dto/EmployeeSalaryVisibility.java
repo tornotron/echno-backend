@@ -1,7 +1,14 @@
 package org.tornotron.echno_backend.employee.dto;
 
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.servlet.support.RequestContextUtils;
 import org.tornotron.echno_backend.common.identity.link.EchnoJwtAuthentication;
-import org.tornotron.echno_backend.common.service.OrgRoleAuthority;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.employee.EmployeePatchFieldScope;
+import org.tornotron.echno_backend.employee.TeamAccess;
 
 /**
  * Who may read an employee's pay.
@@ -12,10 +19,14 @@ import org.tornotron.echno_backend.common.service.OrgRoleAuthority;
  * no such use, and it is the one field on this record whose readership is a management question
  * rather than an operational one.
  *
- * <p>The line is drawn where the module already draws it. {@code PATCH /employee/web/{id}} is
- * gated on {@code system-admin} and {@code hr-admin}; those two roles set the salary, so those two
- * roles read it. {@code project-manager} is admitted to the directory reads and not to the PATCH,
- * and it is not admitted here either. Nothing else moves: date of birth, address and phone number
+ * <p>The line is drawn where the module already draws it. The salary is set through
+ * {@code PATCH /employee/web/{id}} by a holder of {@code team:edit} over every employee's record
+ * ({@link EmployeePatchFieldScope#PERSONNEL_ACTION}), which the system admin and the HR admin hold from
+ * their starting grants; whoever may set it reads it, and nobody else. {@code team:edit} on one's own
+ * record, which every employee holds, is not enough, and neither is {@code team:read} across the
+ * organization, which the project manager holds for the directory. A custom role given
+ * {@code team:edit} over everyone reads pay too, so the edit form never shows such a person an empty
+ * salary that a save would then clear. Nothing else moves: date of birth, address and phone number
  * stay visible to every caller the read itself admits, which is what keeps the directory worth
  * having.
  *
@@ -29,17 +40,16 @@ import org.tornotron.echno_backend.common.service.OrgRoleAuthority;
  * so without that clause a person would be handed their own record with their own pay cut out of
  * it.
  *
- * <p>The decision is taken from thread-local state only: the authentication and the tenant scope.
- * No query, because this runs while the response is being written, and with
- * {@code spring.jpa.open-in-view} false there is no session there to run one in. Where either is
- * missing, the answer is no.
+ * <p>The decision runs while the response is being written, where no bean can be injected, so it
+ * finds {@link TeamAccess} through the request's application context and asks once per request:
+ * the answer is kept on the request, so a directory page of fifty records asks once. The matrix
+ * answers from its cache, and the caller's employee record is read through a repository, which
+ * needs no open session. Outside a request, or with no tenant in scope, the answer is no.
  */
 final class EmployeeSalaryVisibility {
 
-    /**
-     * The roles that may set a salary through the employee PATCH, and therefore may read one back.
-     */
-    private static final String[] PAYROLL_ROLES = {"system-admin", "hr-admin"};
+    /** Where the answer is kept on the request, by organization. */
+    private static final String ATTRIBUTE = EmployeeSalaryVisibility.class.getName() + ".";
 
     private EmployeeSalaryVisibility() {
     }
@@ -49,8 +59,28 @@ final class EmployeeSalaryVisibility {
      * @return whether the caller may see that person's pay
      */
     static boolean visibleTo(Long ownerUserId) {
-        return isTheCaller(ownerUserId)
-                || OrgRoleAuthority.heldForCurrentTenant(PAYROLL_ROLES);
+        return isTheCaller(ownerUserId) || callerSetsPay();
+    }
+
+    /**
+     * Whether the caller holds {@link EmployeePatchFieldScope#PERSONNEL_ACTION} over every employee's
+     * record in the organization the request is scoped to.
+     */
+    private static boolean callerSetsPay() {
+        Long organizationId = TenantContext.getCurrentOrgId();
+        if (organizationId == null
+                || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)) {
+            return false;
+        }
+        String key = ATTRIBUTE + organizationId;
+        if (request.getAttribute(key, RequestAttributes.SCOPE_REQUEST) instanceof Boolean known) {
+            return known;
+        }
+        WebApplicationContext context = RequestContextUtils.findWebApplicationContext(request.getRequest());
+        TeamAccess team = context == null ? null : context.getBeanProvider(TeamAccess.class).getIfAvailable();
+        boolean answer = team != null && team.acrossOrganization(EmployeePatchFieldScope.PERSONNEL_ACTION);
+        request.setAttribute(key, answer, RequestAttributes.SCOPE_REQUEST);
+        return answer;
     }
 
     /**

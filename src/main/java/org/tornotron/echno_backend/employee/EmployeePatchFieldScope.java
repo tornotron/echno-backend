@@ -24,9 +24,9 @@ import java.util.Set;
  * not make:
  *
  * <ul>
- *   <li><b>salary</b> is set by the two roles this endpoint already names for everybody else, and
- *       {@code EmployeeDto} now shows it only to those two roles and to the person themselves. A
- *       field somebody may not read of a colleague is not a field they may write of themselves.
+ *   <li><b>salary</b> is set by holders of {@link #PERSONNEL_ACTION} over everyone, and
+ *       {@code EmployeeDto} shows it only to them and to the person themselves. A field somebody
+ *       may not read of a colleague is not a field they may write of themselves.
  *   <li><b>status</b> is the employment relationship. A closed record that can reopen itself is
  *       not closed.
  *   <li><b>employeeId</b> is the organization's identifier for the person, not the person's.
