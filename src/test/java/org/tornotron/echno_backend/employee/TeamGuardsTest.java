@@ -35,6 +35,7 @@ class TeamGuardsTest {
             Map.entry("EmployeeController#partialUpdateAnEmployee", forEmployee("edit", "id")),
             Map.entry("EmployeeController#batchUpdateEmployees", acrossOrganization("edit")),
             Map.entry("EmployeeController#deleteEmployee", acrossOrganization("delete")),
+            Map.entry("EmployeeController#lookupEmployees", can("read")),
             Map.entry("EmployeeControllerWeb#lookupEmployees", can("read")),
             Map.entry("EmployeeControllerWeb#readAllEmployees", acrossOrganization("read")),
             Map.entry("EmployeeControllerWeb#readAllEmployeesPaginated", acrossOrganization("read")),
