@@ -78,5 +78,38 @@ public record UpdateInspectionRequest(
         @Schema(description = "Site structure node the inspection covers, any level of the project's "
                 + "tree. Null keeps the free-text location, areaInspected and drawingReference as "
                 + "the only place; with a node set they read as a location note.", nullable = true)
-        UUID spatialNodeId
-) {}
+        UUID spatialNodeId,
+        @Schema(description = "The version field of the inspection as the editor loaded it. When it is "
+                + "no longer current, someone else saved in between and the update is refused with "
+                + "409; reload and apply the change again. Omitting it skips the check, which is "
+                + "kept only for clients that predate it.", nullable = true, example = "3")
+        Long version
+) {
+
+    /** The payload without a version, for callers that do not take part in the stale-copy check. */
+    public UpdateInspectionRequest(String title, InspectionType type, InspectionCategory category,
+                                   String trade, UUID tradeId, InspectionStatus status,
+                                   InspectionResult result, Long projectId, String location,
+                                   String areaInspected, String drawingReference,
+                                   LocalDate scheduledDate, String scheduledTime,
+                                   LocalDateTime actualStartTime, LocalDateTime actualEndTime,
+                                   Integer duration, Long inspectorId, Long contractorId,
+                                   String clientRepresentative, List<String> attendees,
+                                   String weatherConditions, String temperature,
+                                   List<InspectionCheckItemRequest> checkItems,
+                                   List<InspectionDefectRequest> defects, UUID spatialNodeId) {
+        this(title, type, category, trade, tradeId, status, result, projectId, location,
+                areaInspected, drawingReference, scheduledDate, scheduledTime, actualStartTime,
+                actualEndTime, duration, inspectorId, contractorId, clientRepresentative, attendees,
+                weatherConditions, temperature, checkItems, defects, spatialNodeId, null);
+    }
+
+    /** The same payload naming the version it was made from. */
+    public UpdateInspectionRequest withVersion(Long expected) {
+        return new UpdateInspectionRequest(title, type, category, trade, tradeId, status, result,
+                projectId, location, areaInspected, drawingReference, scheduledDate, scheduledTime,
+                actualStartTime, actualEndTime, duration, inspectorId, contractorId,
+                clientRepresentative, attendees, weatherConditions, temperature, checkItems,
+                defects, spatialNodeId, expected);
+    }
+}

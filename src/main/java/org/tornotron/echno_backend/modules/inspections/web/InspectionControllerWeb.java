@@ -29,6 +29,7 @@ import org.tornotron.echno_backend.modules.inspections.InspectionType;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.DefectPhotoAnnotationDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.ReplaceAnnotationsRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
@@ -126,8 +127,11 @@ public class InspectionControllerWeb {
     @Operation(
             summary = "Update an inspection",
             description = "Updates the status, result, checklist items and defects of an existing "
-                    + "inspection identified by id. The project the inspection is against is fixed "
-                    + "when it is created and cannot be changed here."
+                    + "inspection identified by id. The checklist and defects in the payload replace "
+                    + "the stored ones, so send the version the inspection was read at: a save from "
+                    + "an older copy is then refused with 409 instead of erasing results recorded in "
+                    + "between. The project the inspection is against is fixed when it is created and "
+                    + "cannot be changed here."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Inspection updated"),
@@ -135,6 +139,9 @@ public class InspectionControllerWeb {
                     + "payload names a different project"),
             @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
             @ApiResponse(responseCode = "404", description = "No inspection with the given id in the current tenant"),
+            @ApiResponse(responseCode = "409", description = "The payload's version is no longer current: "
+                    + "someone else saved the inspection after this copy was read. The body carries "
+                    + "sentVersion and currentVersion; reload the inspection and apply the change again"),
             @ApiResponse(responseCode = "422", description = "The status move submits the inspection for a "
                     + "verdict while check points are still pending. The body lists them under "
                     + "unansweredItems (index, id, category, checkPoint); answer each one, or mark it "
@@ -143,6 +150,33 @@ public class InspectionControllerWeb {
     public InspectionDto update(@PathVariable UUID id,
                                 @Valid @RequestBody UpdateInspectionRequest req) {
         return service.update(id, req);
+    }
+
+    @PatchMapping("/{id}/check-items/{itemId}")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Record one check point",
+            description = "Sets the result, remarks and measurement of a single check point and leaves "
+                    + "every other check point as stored, so two inspectors working through different "
+                    + "check points of the same inspection do not overwrite each other. Null fields "
+                    + "keep their stored value. Allowed while the inspection is suggested, scheduled or "
+                    + "in progress. Returns the whole inspection with its new version and counts. "
+                    + "Check point ids change when a full PUT rebuilds the checklist, so a 404 on the "
+                    + "check point means the client should reload the inspection."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Check point recorded"),
+            @ApiResponse(responseCode = "400", description = "Validation failed, the inspection is no longer "
+                    + "open, the status is pending, or not-done has no remark"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No such inspection in the current tenant, or the "
+                    + "check point is not on it"),
+            @ApiResponse(responseCode = "409", description = "A version was sent and is no longer current")
+    })
+    public InspectionDto recordCheckItem(@PathVariable UUID id,
+                                         @PathVariable UUID itemId,
+                                         @Valid @RequestBody RecordCheckItemRequest req) {
+        return service.recordCheckItem(id, itemId, req);
     }
 
     @GetMapping("/{id}/annotations")

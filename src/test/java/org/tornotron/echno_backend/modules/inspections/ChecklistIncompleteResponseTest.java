@@ -14,6 +14,7 @@ import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncomple
 import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
 import org.tornotron.echno_backend.modules.inspections.web.InspectionControllerWeb;
 import org.tornotron.echno_backend.modules.inspections.web.InspectionsExceptionHandler;
 
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +87,35 @@ class ChecklistIncompleteResponseTest {
                 .andExpect(jsonPath("$.unansweredItems[1].index").value(4))
                 .andExpect(jsonPath("$.unansweredItems[1].id").value(nullValue()))
                 .andExpect(jsonPath("$.unansweredItems[1].checkPoint").value("Shutter alignment"));
+    }
+
+    @Test
+    void aSaveFromAnOutOfDateCopyIsA409CarryingBothVersions() throws Exception {
+        when(service.update(eq(INSPECTION_ID), any())).thenThrow(new InspectionVersionConflictException(
+                INSPECTION_ID, "INSP-2026-0007", 3L, 5L));
+
+        mockMvc.perform(put("/api/v1/inspections/web/{id}", INSPECTION_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new ObjectMapper().findAndRegisterModules()
+                                .writeValueAsString(submit().withVersion(3L))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Inspection Changed"))
+                .andExpect(jsonPath("$.message").value(containsString("Reload it")))
+                .andExpect(jsonPath("$.inspectionId").value(INSPECTION_ID.toString()))
+                .andExpect(jsonPath("$.sentVersion").value(3))
+                .andExpect(jsonPath("$.currentVersion").value(5));
+    }
+
+    @Test
+    void aSingleCheckPointIsRecordedThroughPatch() throws Exception {
+        when(service.recordCheckItem(eq(INSPECTION_ID), eq(ITEM_ID), any())).thenThrow(
+                new InspectionVersionConflictException(INSPECTION_ID, "INSP-2026-0007", 1L, 2L));
+
+        mockMvc.perform(patch("/api/v1/inspections/web/{id}/check-items/{itemId}", INSPECTION_ID, ITEM_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"passed\",\"version\":1}"))
+                .andExpect(status().isConflict());
     }
 
     private static UpdateInspectionRequest submit() {

@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.repository.AttachmentRepository;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
@@ -31,6 +32,7 @@ import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemD
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.mapper.ChecklistTemplateMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.mapper.TradeMapperImpl;
@@ -40,6 +42,7 @@ import org.tornotron.echno_backend.modules.inspections.mapper.DefectPhotoAnnotat
 import org.tornotron.echno_backend.modules.inspections.mapper.NcrMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRepository;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
+import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistTemplateService;
 import org.tornotron.echno_backend.modules.inspections.service.TradeService;
 import org.tornotron.echno_backend.modules.inspections.service.ElementTypeService;
@@ -536,6 +539,115 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                 checkPoint("Services", "Conduit pressure test", CheckItemStatus.NOT_DONE,
                         "Test pump not on site; deferred to the next visit"))).status())
                 .isEqualTo(InspectionStatus.PASSED_WITH_REMARKS);
+    }
+
+    /**
+     * #1155: two people open the same inspection and both save. The second save, made from the
+     * copy read before the first, used to replace the whole checklist and erase the first
+     * person's results without a word. It is now refused with the version conflict.
+     */
+    @Test
+    void update_refusesASaveMadeFromACopyOlderThanTheStoredInspection() {
+        InspectionDto opened = service.create(scheduleFor("plastering", List.of(
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PENDING, null),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PENDING, null))));
+        UUID id = opened.id();
+        Long readAt = opened.version();
+        assertThat(readAt).isNotNull();
+
+        // A records both check points from the copy they opened
+        InspectionDto afterA = service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED, null),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PASSED, null)).withVersion(readAt));
+        assertThat(afterA.version()).isGreaterThan(readAt);
+
+        // B, still on the copy read before A saved, records one check point and saves
+        assertThatThrownBy(() -> service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.FAILED, "Out by 5mm"),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PENDING, null)).withVersion(readAt)))
+                .isInstanceOf(InspectionVersionConflictException.class)
+                .satisfies(ex -> {
+                    InspectionVersionConflictException conflict = (InspectionVersionConflictException) ex;
+                    assertThat(conflict.getSentVersion()).isEqualTo(readAt);
+                    assertThat(conflict.getCurrentVersion()).isEqualTo(afterA.version());
+                });
+
+        // A's results are still there
+        assertThat(service.findById(id).checkItems()).extracting(InspectionCheckItemDto::status)
+                .containsOnly(CheckItemStatus.PASSED);
+
+        // B reloads and saves a remark only: header, statuses and counts are unchanged, and the
+        // version still moves, because the rebuilt checklist is a change a third copy must not undo
+        InspectionDto afterB = service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED, null),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PASSED, "Checked with a hammer"))
+                .withVersion(afterA.version()));
+        assertThat(afterB.version()).isGreaterThan(afterA.version());
+        assertThat(afterB.checkItems().get(1).remarks()).isEqualTo("Checked with a hammer");
+    }
+
+    @Test
+    void recordCheckItem_keepsBothResultsWhenTwoInspectorsRecordDifferentCheckPoints() {
+        InspectionDto opened = service.create(scheduleFor("plastering", List.of(
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PENDING, null),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PENDING, null))));
+        UUID id = opened.id();
+        UUID plumb = opened.checkItems().get(0).id();
+        UUID hollow = opened.checkItems().get(1).id();
+
+        // each inspector saves only their own check point, from the copy they opened
+        service.recordCheckItem(id, plumb, new RecordCheckItemRequest(CheckItemStatus.PASSED, null, "2mm", null));
+        InspectionDto afterBoth = service.recordCheckItem(id, hollow,
+                new RecordCheckItemRequest(CheckItemStatus.FAILED, "Hollow at C4", null, null));
+
+        assertThat(afterBoth.checkItems()).extracting(InspectionCheckItemDto::status)
+                .containsExactly(CheckItemStatus.PASSED, CheckItemStatus.FAILED);
+        assertThat(afterBoth.checkItems()).extracting(InspectionCheckItemDto::id).containsExactly(plumb, hollow);
+        assertThat(afterBoth.checkItems().get(0).measurement()).isEqualTo("2mm");
+        assertThat(afterBoth.checkItems().get(1).remarks()).isEqualTo("Hollow at C4");
+        assertThat(afterBoth.passedCheckPoints()).isEqualTo(1);
+        assertThat(afterBoth.failedCheckPoints()).isEqualTo(1);
+        assertThat(afterBoth.version()).isGreaterThan(opened.version());
+
+        // a full save from the copy read before either is refused instead of putting pending back
+        assertThatThrownBy(() -> service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
+                checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PENDING, null),
+                checkPoint("Surface", "No hollow patches", CheckItemStatus.PENDING, null))
+                .withVersion(opened.version())))
+                .isInstanceOf(InspectionVersionConflictException.class);
+
+        // so is a single check point that names a stale version
+        assertThatThrownBy(() -> service.recordCheckItem(id, plumb,
+                new RecordCheckItemRequest(CheckItemStatus.FAILED, "Out by 5mm", null, opened.version())))
+                .isInstanceOf(InspectionVersionConflictException.class);
+        assertThat(service.findById(id).checkItems().get(0).status()).isEqualTo(CheckItemStatus.PASSED);
+    }
+
+    @Test
+    void recordCheckItem_keepsTheChecklistRulesAndStopsOnceTheInspectionIsSubmitted() {
+        InspectionDto opened = service.create(scheduleFor("plastering", List.of(
+                checkPoint("Services", "Conduit pressure test", CheckItemStatus.PENDING, null))));
+        UUID id = opened.id();
+        UUID item = opened.checkItems().get(0).id();
+
+        assertThatThrownBy(() -> service.recordCheckItem(id, item,
+                new RecordCheckItemRequest(CheckItemStatus.NOT_DONE, " ", null, null)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("needs a remark");
+        assertThatThrownBy(() -> service.recordCheckItem(id, item,
+                new RecordCheckItemRequest(CheckItemStatus.PENDING, null, null, null)))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service.recordCheckItem(id, UUID.randomUUID(),
+                new RecordCheckItemRequest(CheckItemStatus.PASSED, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        service.update(id, submitWith(InspectionStatus.PASSED,
+                checkPoint("Services", "Conduit pressure test", CheckItemStatus.PASSED, null)));
+        UUID storedItem = service.findById(id).checkItems().get(0).id();
+        assertThatThrownBy(() -> service.recordCheckItem(id, storedItem,
+                new RecordCheckItemRequest(CheckItemStatus.FAILED, "Leak", null, null)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("only while the inspection is suggested, scheduled or in progress");
     }
 
     @Test
