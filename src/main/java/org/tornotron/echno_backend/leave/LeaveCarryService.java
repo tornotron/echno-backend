@@ -200,6 +200,22 @@ public class LeaveCarryService {
             balance.setOpeningBalance(LeaveDays.round(carry - alreadyExpired));
         }
 
+        reconcileExpiry(balance, asOf, carry, alreadyExpired);
+    }
+
+    // Late decisions can change expiry without reopening a closed cycle's opening grant.
+    void afterApproval(LeaveBalance balance, LocalDate asOf) {
+        if (!enabled) return;
+        if (appliesTo(balance.getLeavePolicy(), balance.getYear(), asOf)) {
+            reconcile(balance, asOf);
+        } else {
+            reconcileExpiry(balance, asOf, nz(balance.getCarryForwardFromPrevious()), expiredOnLedger(balance));
+        }
+    }
+
+    private void reconcileExpiry(LeaveBalance balance, LocalDate asOf, double carry, double alreadyExpired) {
+        LeavePolicy policy = balance.getLeavePolicy();
+        int year = balance.getYear();
         LocalDate expiryDate = expiryDate(policy, year, carry);
         balance.setCarryForwardExpiryDate(expiryDate);
 
@@ -255,30 +271,62 @@ public class LeaveCarryService {
      * employee joined this year or has no joining date, or the previous year has no row).
      */
     private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf) {
-        return carryInto(balance, asOf, 0);
+        return carryInto(balance, asOf, 0, null);
     }
 
-    // Acquire this before the requested cycle, in the same order as a rollover read.
-    Optional<LeaveBalance> lockSuccessor(Long employeeId, Long policyId, int year) {
-        return enabled ? balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year + 1)
-                : Optional.empty();
+    List<LeaveBalance> lockSuccessors(Long employeeId, Long policyId, int year) {
+        if (!enabled) return List.of();
+        return balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYearGreaterThanOrderByYearDesc(
+                employeeId, policyId, year);
     }
 
-    void checkSuccessor(LeaveBalance next, double additionalDays, LocalDate asOf) {
-        // Pending requests are already reserved. Only the change to the hold is new.
-        OptionalDouble projected = carryInto(next, asOf, additionalDays);
-        if (projected.isEmpty()) {
-            return;
+    // Locks are held newest first. Propagate the projected closing credit oldest first.
+    void checkSuccessors(List<LeaveBalance> successors, int targetYear, double additionalDays,
+                         LocalDate start, LocalDateTime at, LeaveAccrualService accrual) {
+        LocalDate asOf = at.toLocalDate();
+        Double remaining = null;
+        int prior = targetYear;
+        for (LeaveBalance next : successors.reversed()) {
+            LeavePolicy policy = next.getLeavePolicy();
+            int year = next.getYear();
+            Double limit = policy.getCarryForwardLimit();
+            if (limit != null && limit <= 0) return;
+            if (year != prior + 1 && (limit != null || policy.getCarryForwardExpiryMonths() != null)) return;
+            if (remaining == null) {
+                OptionalDouble projected = carryInto(next, asOf, additionalDays, start);
+                if (projected.isEmpty()) return;
+                remaining = projected.getAsDouble();
+            } else if (limit != null) {
+                remaining = Math.min(remaining, LeaveDays.floorToHalf(limit));
+            }
+            if (year <= LeaveYear.endingYear(policy, asOf) && accrual.needsSettlement(next, asOf)) {
+                // Calculating a historical preview marks it settled, so give it its opening first.
+                LocalDateTime last = next.getLastCalculatedAt();
+                if (!appliesTo(policy, year, asOf)
+                        && (last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start()))) {
+                    settleOpening(next, asOf);
+                }
+                accrual.recalculate(next, at);
+            }
+            double opening = remaining - projectedExpiry(next, remaining, asOf, 0, null);
+            remaining = LeaveDays.round(opening + nz(next.getAccrued()) - nz(next.getUsed()) - nz(next.getPending()));
+            if (remaining < 0) {
+                throw new InvalidRequestException("Leave already booked in the following cycle requires this carry-forward");
+            }
+            prior = year;
         }
-        double carry = projected.getAsDouble();
-        double opening = carry - expiredAmount(next.getEmployee().getId(), next.getLeavePolicy().getId(),
-                next.getYear(), carry, expiryDate(next.getLeavePolicy(), next.getYear(), carry), asOf);
-        if (LeaveDays.round(opening + nz(next.getAccrued()) - nz(next.getUsed()) - nz(next.getPending())) < 0) {
-            throw new InvalidRequestException("Leave already booked in the following cycle requires this carry-forward");
-        }
     }
 
-    private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf, double additionalDays) {
+    private double projectedExpiry(LeaveBalance row, double carry, LocalDate asOf, double delta, LocalDate start) {
+        LocalDate expiry = expiryDate(row.getLeavePolicy(), row.getYear(), carry);
+        if (expiry == null || asOf.isBefore(expiry) || !enforced(expiry)) return 0;
+        double committed = nz(requestRepository.sumDaysStartingBefore(row.getEmployee().getId(),
+                row.getLeavePolicy().getId(), row.getYear(), expiry, COMMITTED, null));
+        if (start != null && start.isBefore(expiry)) committed += delta;
+        return LeaveDays.round(Math.max(0, carry - committed));
+    }
+
+    private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf, double additionalDays, LocalDate start) {
         Employee employee = balance.getEmployee();
         LeavePolicy policy = balance.getLeavePolicy();
         LocalDateTime joiningDate = employee.getJoiningDate();
@@ -303,7 +351,7 @@ public class LeaveCarryService {
         if (previousRow.isEmpty()) {
             return OptionalDouble.empty();
         }
-        double carry = Math.max(0.0, previousAvailable(previousRow.get(), asOf) - additionalDays);
+        double carry = Math.max(0.0, previousAvailable(previousRow.get(), asOf, additionalDays, start) - additionalDays);
         if (policy.getCarryForwardLimit() != null) {
             carry = Math.min(carry, LeaveDays.floorToHalf(policy.getCarryForwardLimit()));
         }
@@ -315,13 +363,13 @@ public class LeaveCarryService {
      * expired, plus its stored accrual (which includes adjustment credits), less its approved
      * leave, pending holds and adjustment debits. Nothing on that row is written.
      */
-    private double previousAvailable(LeaveBalance previous, LocalDate asOf) {
+    private double previousAvailable(LeaveBalance previous, LocalDate asOf, double delta, LocalDate start) {
         int year = previous.getYear();
         Long employeeId = previous.getEmployee().getId();
         Long policyId = previous.getLeavePolicy().getId();
 
         double carry = LeaveDays.round(nz(previous.getCarryForwardFromPrevious()));
-        double expired = expiredAmount(employeeId, policyId, year, carry, expiryDate(previous.getLeavePolicy(), year, carry), asOf);
+        double expired = projectedExpiry(previous, carry, asOf, delta, start);
         double approved = LeaveDays.round(nz(requestRepository.sumApprovedDaysByEmployeePolicyYear(
                 employeeId, policyId, year)));
         double adjustmentDebits = LeaveDays.round(nz(transactionRepository.sumAdjustmentDebits(previous.getId())));
