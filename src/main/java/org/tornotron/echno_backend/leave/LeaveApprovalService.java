@@ -545,6 +545,10 @@ public class LeaveApprovalService {
         // The approval and the read then serialize on it. Locking only at the write, after a
         // plain read of the row, would leave CockroachDB a read it cannot refresh once a
         // concurrent read has written the row, and the approval would abort.
+        Optional<LeaveBalance> successor = carryService.isEnabled()
+                ? carryService.lockSuccessor(request.getEmployee().getId(), request.getLeavePolicy().getId(),
+                        LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate()))
+                : Optional.empty();
         Optional<LeaveBalance> locked = lockBalance(request);
         LocalDateTime startedAt = carryService.calculationTime();
         LocalDate asOf = startedAt.toLocalDate();
@@ -567,7 +571,7 @@ public class LeaveApprovalService {
         // moment it is approved, so a treatment changed while the request waited decides the
         // days actually deducted. The hold taken at submission is released at its own figure.
         double heldDays = holdTaken && request.getTotalDays() != null ? request.getTotalDays() : 0.0;
-        settleCharge(request, heldDays, locked);
+        settleCharge(request, heldDays, locked, successor, asOf);
 
         request.setStatus(LeaveStatus.APPROVED);
         request.setCurrentApprover(null);
@@ -596,7 +600,8 @@ public class LeaveApprovalService {
      * reconciliation enabled, even unchanged charges must still fit on the requested date
      * because a prior-cycle correction may have reduced the available credit.
      */
-    private void settleCharge(LeaveRequest request, double heldDays, Optional<LeaveBalance> locked) {
+    private void settleCharge(LeaveRequest request, double heldDays, Optional<LeaveBalance> locked,
+                              Optional<LeaveBalance> successor, LocalDate asOf) {
         if (request.getLeavePolicy() == null || request.getStartDate() == null || request.getEndDate() == null) {
             return;
         }
@@ -621,11 +626,15 @@ public class LeaveApprovalService {
                     throw new InvalidRequestException(
                             "Leave request " + request.getRequestNumber() + " is now charged "
                                     + charge.chargedDays() + " days under the policy's current treatment, "
-                                    + "but only " + capacity + " days are available");
+                                    + "but only " + LeaveDays.floorToHalf(capacity) + " days are available");
                 }
             });
         }
 
+        // The pending query includes even an automatic approval whose hold has not
+        // yet been taken. Project only the change before mutating the request.
+        successor.ifPresent(next -> carryService.checkSuccessor(next, charge.chargedDays()
+                - (request.getTotalDays() == null ? 0.0 : request.getTotalDays()), asOf));
         request.setTotalDays(charge.chargedDays());
         request.setDeductionRule(charge.rule());
     }

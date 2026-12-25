@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
@@ -254,6 +255,30 @@ public class LeaveCarryService {
      * employee joined this year or has no joining date, or the previous year has no row).
      */
     private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf) {
+        return carryInto(balance, asOf, 0);
+    }
+
+    // Acquire this before the requested cycle, in the same order as a rollover read.
+    Optional<LeaveBalance> lockSuccessor(Long employeeId, Long policyId, int year) {
+        return enabled ? balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year + 1)
+                : Optional.empty();
+    }
+
+    void checkSuccessor(LeaveBalance next, double additionalDays, LocalDate asOf) {
+        // Pending requests are already reserved. Only the change to the hold is new.
+        OptionalDouble projected = carryInto(next, asOf, additionalDays);
+        if (projected.isEmpty()) {
+            return;
+        }
+        double carry = projected.getAsDouble();
+        double opening = carry - expiredAmount(next.getEmployee().getId(), next.getLeavePolicy().getId(),
+                next.getYear(), carry, expiryDate(next.getLeavePolicy(), next.getYear(), carry), asOf);
+        if (LeaveDays.round(opening + nz(next.getAccrued()) - nz(next.getUsed()) - nz(next.getPending())) < 0) {
+            throw new InvalidRequestException("Leave already booked in the following cycle requires this carry-forward");
+        }
+    }
+
+    private OptionalDouble carryInto(LeaveBalance balance, LocalDate asOf, double additionalDays) {
         Employee employee = balance.getEmployee();
         LeavePolicy policy = balance.getLeavePolicy();
         LocalDateTime joiningDate = employee.getJoiningDate();
@@ -278,17 +303,17 @@ public class LeaveCarryService {
         if (previousRow.isEmpty()) {
             return OptionalDouble.empty();
         }
-        double carry = Math.max(0.0, previousAvailable(previousRow.get(), asOf));
+        double carry = Math.max(0.0, previousAvailable(previousRow.get(), asOf) - additionalDays);
         if (policy.getCarryForwardLimit() != null) {
-            carry = Math.min(carry, policy.getCarryForwardLimit());
+            carry = Math.min(carry, LeaveDays.floorToHalf(policy.getCarryForwardLimit()));
         }
         return OptionalDouble.of(LeaveDays.round(carry));
     }
 
     /**
-     * The previous year's available balance, rebuilt read-only: its own carry less what of it
+     * The previous year's bookable balance, rebuilt read-only: its own carry less what of it
      * expired, plus its stored accrual (which includes adjustment credits), less its approved
-     * leave and adjustment debits. Nothing on that row is written.
+     * leave, pending holds and adjustment debits. Nothing on that row is written.
      */
     private double previousAvailable(LeaveBalance previous, LocalDate asOf) {
         int year = previous.getYear();
@@ -301,7 +326,8 @@ public class LeaveCarryService {
                 employeeId, policyId, year)));
         double adjustmentDebits = LeaveDays.round(nz(transactionRepository.sumAdjustmentDebits(previous.getId())));
 
-        return LeaveDays.round(carry - expired + nz(previous.getAccrued()) - approved - adjustmentDebits);
+        double pending = nz(requestRepository.sumPendingDaysByEmployeePolicyYear(employeeId, policyId, year));
+        return LeaveDays.round(carry - expired + nz(previous.getAccrued()) - approved - pending - adjustmentDebits);
     }
 
     /** First day the carried credit is unavailable, or null when nothing is carried or it never expires. */

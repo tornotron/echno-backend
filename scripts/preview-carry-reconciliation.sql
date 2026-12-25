@@ -16,9 +16,9 @@ cycles AS (
     FROM cycles
 ), usage_totals AS (
     SELECT b.id, coalesce(sum(r.total_days::decimal), 0) AS used_days,
-           coalesce(sum(r.total_days::decimal) FILTER (WHERE r.start_date < b.expiry), 0) AS consumed
+           coalesce(sum(r.total_days::decimal) FILTER (WHERE r.status = 'APPROVED' AND r.start_date < b.expiry), 0) AS consumed
     FROM balances b LEFT JOIN leave_request r ON r.employee_id = b.employee_id
-      AND r.leave_policy_id = b.leave_policy_id AND r.status = 'APPROVED'
+      AND r.leave_policy_id = b.leave_policy_id AND r.status IN ('APPROVED', 'PENDING_APPROVAL')
       AND r.start_date >= b.starts AND r.start_date < b.starts + interval '1 year' GROUP BY b.id
 ), ledger AS (
     SELECT leave_balance_id, sum(CASE WHEN transaction_type = 'ADJUSTMENT' AND days < 0
@@ -34,12 +34,12 @@ cycles AS (
     LEFT JOIN ledger l ON l.leave_balance_id = b.id
 ), projected AS (
     SELECT b.*, prev.id AS predecessor_id,
-           prev.id IS NOT NULL AND (prev.last_calculated_at IS NULL OR prev.last_calculated_at < prev.starts
-              OR (prev.accrual_method = 'MONTHLY' AND prev.last_calculated_at < prev.starts + interval '1 year'))
+           prev.id IS NOT NULL AND (prev.last_calculated_at IS NULL
+              OR prev.last_calculated_at < prev.starts + interval '1 year')
               AS requires_close,
            CASE WHEN b.cap <= 0 THEN 0 WHEN prev.id IS NULL OR b.joining_date IS NULL
                           OR b.joining_date >= b.starts THEN b.gross
-        ELSE round(least(b.cap::decimal, greatest(0, prev.gross + prev.accrued::decimal
+        ELSE round(least(floor(round(b.cap::decimal, 2) * 2) / 2, greatest(0, prev.gross + prev.accrued::decimal
           - prev.used_days - prev.debits
           - CASE WHEN prev.due THEN greatest(0, prev.gross - prev.consumed) ELSE 0 END)),2)
         END AS new_carry

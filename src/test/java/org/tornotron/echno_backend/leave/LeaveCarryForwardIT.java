@@ -149,6 +149,28 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void pendingDaysReservePriorCreditAndBackdatingCannotSpendItTwice() {
+        fixture.thisYearAsSnapshot(5.0);
+        fixture.request("OLD-HOLD", LocalDate.of(YEAR - 1, 11, 1), LocalDate.of(YEAR - 1, 11, 5),
+                5.0, LeaveStatus.PENDING_APPROVAL);
+        LeaveBalanceService service = service(LocalDate.of(YEAR, 1, 1), clockOn(2, 10));
+        read(service);
+        assertThat(fixture.balanceRow(YEAR).getOpeningBalance()).isEqualTo(3.0);
+        fixture.request("NEW-SPEND", LocalDate.of(YEAR, 1, 1), LocalDate.of(YEAR, 1, 5),
+                5.0, LeaveStatus.APPROVED);
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            LeaveBalance next = service.lockSuccessor(fixture.employeeId, fixture.policyId, YEAR - 1).orElseThrow();
+            next.setAccrued(2.0);
+            next.setUsed(5.0);
+            assertThat(next.getBookableBalance()).isZero();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.checkSuccessor(next, 1.0))
+                    .hasMessageContaining("following cycle");
+            assertThat(next.getBookableBalance()).isZero();
+        });
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void aStaleSnapshotIsReconciledWithLastYearWithoutWritingLastYear() {
         // The old snapshot carried three days; last year rebuilt from its requests leaves eight
         // available, capped at five by the policy.

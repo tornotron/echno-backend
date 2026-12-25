@@ -151,6 +151,45 @@ class LeaveCarryServiceTest {
     }
 
     @Test
+    void legacyLimitIsFlooredButPendingAndFractionalCreditStayExact() {
+        LeaveCarryService carry = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
+        balance.getLeavePolicy().setCarryForwardLimit(7.3);
+        LeaveBalance prior = new LeaveBalance();
+        prior.setId(10L);
+        prior.setEmployee(balance.getEmployee());
+        prior.setLeavePolicy(balance.getLeavePolicy());
+        prior.setYear(YEAR - 1);
+        prior.setAccrued(8.25);
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(7L, 3L, YEAR - 1))
+                .thenReturn(Optional.of(prior));
+        when(requestRepository.sumPendingDaysByEmployeePolicyYear(7L, 3L, YEAR - 1))
+                .thenReturn(1.5, 0.0);
+        carry.reconcile(balance);
+        assertThat(balance.getOpeningBalance()).isEqualTo(6.75);
+        carry.reconcile(balance);
+        assertThat(balance.getOpeningBalance()).isEqualTo(7.0);
+    }
+
+    @Test
+    void backdatedSubmissionCannotSpendCreditUsedInTheNextCycle() {
+        LeaveCarryService carry = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
+        LeaveBalance prior = new LeaveBalance();
+        prior.setId(10L);
+        prior.setEmployee(balance.getEmployee());
+        prior.setLeavePolicy(balance.getLeavePolicy());
+        prior.setYear(YEAR - 1);
+        prior.setAccrued(5.0);
+        balance.setOpeningBalance(5.0);
+        balance.setUsed(5.0);
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(7L, 3L, YEAR - 1))
+                .thenReturn(Optional.of(prior));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                carry.checkSuccessor(balance, 5, LocalDate.of(YEAR, 1, 2)))
+                .hasMessageContaining("following cycle");
+        assertThat(balance.getBookableBalance()).isZero();
+    }
+
+    @Test
     void theLastYearRowIsReadButNeverSaved() {
         LeaveCarryService service = service(true, LocalDate.of(YEAR, 1, 1), 2, 10);
         LeaveBalance previous = new LeaveBalance();

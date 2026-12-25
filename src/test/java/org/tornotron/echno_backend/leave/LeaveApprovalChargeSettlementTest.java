@@ -246,9 +246,37 @@ class LeaveApprovalChargeSettlementTest {
     }
 
     @Test
+    void pendingApprovalCannotSpendCarryAlreadyUsedBySuccessor() {
+        withReconciliation(4);
+        request.getEmployee().setJoiningDate(LocalDate.of(2025, 1, 1).atStartOfDay());
+        balance.setAccrued(4.0);
+        balance.setUsed(0.0);
+        LeaveBalance next = new LeaveBalance();
+        next.setEmployee(request.getEmployee());
+        next.setLeavePolicy(request.getLeavePolicy());
+        next.setYear(2027);
+        next.setOpeningBalance(4.0);
+        next.setUsed(4.0);
+        next.setPending(0.0);
+        next.setAccrued(0.0);
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2027))
+                .thenReturn(Optional.of(next));
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
+                .thenReturn(Optional.empty());
+        when(requestRepository.sumPendingDaysByEmployeePolicyYear(20L, 5L, 2026)).thenReturn(4.0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::approveAsSoleApprover)
+                .hasMessageContaining("following cycle");
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.PENDING_APPROVAL);
+        assertThat(next.getBookableBalance()).isZero();
+        var order = org.mockito.Mockito.inOrder(balanceRepository);
+        order.verify(balanceRepository).lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2027);
+        order.verify(balanceRepository).lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2026);
+    }
+
+    @Test
     void unchangedHoldMustStillBeFundedAtApproval() {
         withReconciliation(4);
-        balance.setAccrued(3.0);
+        balance.setAccrued(3.29);
         org.assertj.core.api.Assertions.assertThatThrownBy(this::approveAsSoleApprover)
                 .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
                 .hasMessageContaining("2.0 days are available");

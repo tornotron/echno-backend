@@ -278,8 +278,11 @@ public class LeaveRequestValidator {
         if (dto.getEndDate() != null && year != LeaveYear.endingYear(policy, dto.getEndDate())) {
             throw new InvalidRequestException("Split the request at the leave year boundary");
         }
+        var successor = balanceService.lockSuccessor(employee.getId(), policy.getId(), year);
         var balanceDto = balanceService.getOrCalculateBalance(
                 employee.getId(), policy.getId(), year);
+
+        successor.ifPresent(next -> balanceService.checkSuccessor(next, totalDays));
 
         // Leave starting after the carry-forward expiry cannot book carried credit that will have
         // expired by then. While the carry reconciliation is off this is the stored bookable figure.
