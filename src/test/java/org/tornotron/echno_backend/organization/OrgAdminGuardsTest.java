@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.tornotron.echno_backend.billing.controllers.BillingHistoryController;
 import org.tornotron.echno_backend.billing.controllers.CheckoutController;
 import org.tornotron.echno_backend.billing.controllers.SubscriptionController;
-import org.tornotron.echno_backend.common.controller.KeycloakGroupController;
 import org.tornotron.echno_backend.common.module.web.ModuleControllerWeb;
 
 /**
@@ -45,9 +44,6 @@ class OrgAdminGuardsTest {
             Map.entry("CheckoutController#getMandate", "org-admin:read"),
             Map.entry("CheckoutController#acknowledgeMandate", "org-admin:create"),
             Map.entry("BillingHistoryController#listEvents", "org-admin:read"),
-            Map.entry("KeycloakGroupController#assignUserToKeycloakOrg", "org-admin:create"),
-            Map.entry("KeycloakGroupController#assignOrgRole", "org-admin:create"),
-            Map.entry("KeycloakGroupController#unassignOrgRole", "org-admin:create"),
             Map.entry("ModuleControllerWeb#installed", "org-admin:read"),
             Map.entry("ModuleControllerWeb#enabled", "org-profile:read"),
             Map.entry("OrganizationController#readAnOrganization", "#id org-profile:read"),
@@ -78,7 +74,7 @@ class OrgAdminGuardsTest {
 
     /** The handlers that ask {@code @access}. */
     static List<Method> handlers() {
-        return Stream.of(SubscriptionController.class, CheckoutController.class, BillingHistoryController.class, KeycloakGroupController.class, ModuleControllerWeb.class, OrganizationController.class, OrganizationWebController.class)
+        return Stream.of(SubscriptionController.class, CheckoutController.class, BillingHistoryController.class, ModuleControllerWeb.class, OrganizationController.class, OrganizationWebController.class)
                 .map(Class::getDeclaredMethods)
                 .flatMap(Arrays::stream)
                 .filter(method -> Modifier.isPublic(method.getModifiers()))

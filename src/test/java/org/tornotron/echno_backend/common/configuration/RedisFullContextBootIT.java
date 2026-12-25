@@ -18,7 +18,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import org.tornotron.echno_backend.billing.components.RedisSubscriptionCacheBroadcaster;
 import org.tornotron.echno_backend.billing.components.SubscriptionCacheBroadcaster;
-import org.tornotron.echno_backend.common.controller.KeycloakGroupController;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakIdentityProvider;
@@ -127,7 +126,7 @@ class RedisFullContextBootIT extends AbstractIntegrationTest {
         assertThat(context.getBean(JwtDecoder.class)).isInstanceOf(NimbusJwtDecoder.class);
         for (Class<?> keycloakOnly : List.of(KeycloakConfig.class, KeycloakConfigGenerator.class,
                 KeycloakInitializer.class, KeycloakAuthorizationService.class, RPTCache.class,
-                RPTExchangeFilter.class, KeycloakGroupController.class, KeycloakSettingsValidator.class)) {
+                RPTExchangeFilter.class, KeycloakSettingsValidator.class)) {
             assertThat(context.getBeansOfType(keycloakOnly)).as(keycloakOnly.getSimpleName()).hasSize(1);
         }
         assertThat(context.getBean(FilterChainProxy.class).getFilterChains())
