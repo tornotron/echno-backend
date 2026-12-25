@@ -250,7 +250,8 @@ public class OrganizationService {
      */
     private void recordOrganizationCreated(Long organizationId, Long userId) {
         try {
-            subscriptionService.recordUsage(organizationId, userId, CREATE_ORGANIZATION_FEATURE, 1L);
+            // Called after the creating transaction commits, so it needs a transaction of its own.
+            subscriptionService.recordUsageAfterCommit(organizationId, userId, CREATE_ORGANIZATION_FEATURE, 1L);
         } catch (Exception e) {
             log.error("Failed to record organization creation usage for organization {} by user {}",
                     organizationId, userId, e);
