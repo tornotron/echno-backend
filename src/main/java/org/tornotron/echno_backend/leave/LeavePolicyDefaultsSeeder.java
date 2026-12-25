@@ -22,7 +22,10 @@ import java.util.List;
  * administrator edits on the Leave Policies screen, which is why the quotas are the common
  * Indian ones and every rule is the policy's declared default unless the type itself demands
  * otherwise: maternity and paternity are credited in full once the employee qualifies, apply to
- * one gender, and need a supporting document.
+ * one gender, need a supporting document, and carry nothing into the next leave year. A policy
+ * with no carry-forward limit carries its whole unused balance, which for a 182-day entitlement
+ * credited in full each year would stack a second entitlement on top of the first. Changeset 148
+ * applies the same limit to the maternity and paternity policies organizations already hold.
  */
 @Slf4j
 @Service
@@ -93,6 +96,7 @@ public class LeavePolicyDefaultsSeeder {
         policy.setRequiresAttachment(true);
         policy.setSupportingDocumentNote(documentNote);
         policy.setAllowHalfDay(false);
+        policy.setCarryForwardLimit(0.0);
         return policy;
     }
 }

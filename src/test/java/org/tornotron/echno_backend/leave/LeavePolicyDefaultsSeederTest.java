@@ -70,6 +70,12 @@ class LeavePolicyDefaultsSeederTest {
         assertThat(paternity.getAccrualMethod()).isEqualTo(AccrualMethod.IN_FULL_ON_QUALIFYING);
         assertThat(paternity.getApproverRole()).isEqualTo(LeaveApproverRole.REPORTING_MANAGER);
         assertThat(saved.getAllValues().get(3).getApplicableGenders()).isEqualTo("FEMALE");
+
+        // Entitlements credited in full each year carry nothing over; Sick and Earned keep the
+        // declared default, an unset limit.
+        assertThat(saved.getAllValues().get(3).getCarryForwardLimit()).isZero();
+        assertThat(paternity.getCarryForwardLimit()).isZero();
+        assertThat(saved.getAllValues().get(1).getCarryForwardLimit()).isNull();
     }
 
     @Test

@@ -476,6 +476,27 @@ class LeaveAccrualLifecycleTest {
         assertThat(world.read(2028).getAvailableBalance()).isEqualTo(25.0);
     }
 
+    @Test
+    void seededMaternityAndPaternityLeaveDoNotCarryIntoTheNextYear() {
+        for (LeavePolicy seeded : LeavePolicyDefaultsSeeder.defaults()) {
+            if (!List.of("ML", "PL").contains(seeded.getLeaveTypeCode())) {
+                continue;
+            }
+            Organization organization = new Organization();
+            organization.setId(ORG);
+            seeded.setId(POLICY);
+            seeded.setOrganization(organization);
+            World world = new World(seeded, LocalDate.of(2026, 12, 20));
+            world.employee.setGender("ML".equals(seeded.getLeaveTypeCode()) ? "Female" : "Male");
+            double quota = seeded.getAnnualQuota();
+            assertThat(world.read(2026).getAvailableBalance()).isEqualTo(quota);
+            world.today(LocalDate.of(2027, 1, 2));
+            LeaveBalance next = world.read(2027);
+            assertThat(next.getCarryForwardFromPrevious()).as(seeded.getLeaveTypeCode()).isZero();
+            assertThat(next.getAvailableBalance()).as(seeded.getLeaveTypeCode()).isEqualTo(quota);
+        }
+    }
+
     private static LeavePolicy policy(Double ratePerMonth, Double annualQuota) {
         Organization organization = new Organization();
         organization.setId(ORG);
