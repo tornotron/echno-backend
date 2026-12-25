@@ -19,6 +19,7 @@ import org.tornotron.echno_backend.wbs.dto.WbsDependencyDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementCreationDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementUpdateDto;
+import org.tornotron.echno_backend.wbs.dto.WbsMoveDto;
 import org.tornotron.echno_backend.wbs.dto.WbsScheduleDto;
 import org.tornotron.echno_backend.wbs.enums.WbsDependencyType;
 import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
@@ -126,23 +127,53 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    // A write names the project in its path too, and the guard asks about that project, so the
+    // element must be on it: otherwise a write addressed to one project changes another's.
+    @Test
+    void anElementWrittenThroughAnotherProjectOfTheOrganizationIsMissingAndUnchanged() {
+        WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
+        Long id = footings.getId();
+        WbsElementUpdateDto rename = new WbsElementUpdateDto();
+        rename.setTitle("Renamed from elsewhere");
+        WbsMoveDto move = new WbsMoveDto();
+        move.setNewWbsCode("9");
+
+        for (Long wrongProject : new Long[] {projectA2Id, projectBId}) {
+            assertThatThrownBy(() -> wbs.updateWbsElement(wrongProject, id, rename))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            assertThatThrownBy(() -> wbs.moveWbsElement(wrongProject, id, move))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            assertThatThrownBy(() -> wbs.recalculateElement(wrongProject, id))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            assertThatThrownBy(() -> wbs.deleteWbsElement(wrongProject, id))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        WbsElementDto after = wbs.getWbsElementById(projectAId, id);
+        assertThat(after.getTitle()).isEqualTo(footings.getTitle());
+        assertThat(after.getWbsCode()).isEqualTo("1");
+        assertThat(wbs.updateWbsElement(projectAId, id, rename).getTitle()).isEqualTo("Renamed from elsewhere");
+        wbs.deleteWbsElement(projectAId, id);
+        assertThatThrownBy(() -> wbs.getWbsElementById(projectAId, id)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
     @Test
     void theResponsiblePartyBelongsToTheCallersOrganizationAndIsNamedOnTheSchedule() {
         WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
 
         WbsElementUpdateDto foreignEmployee = new WbsElementUpdateDto();
         foreignEmployee.setResponsibleEmployeeId(employeeBId);
-        assertThatThrownBy(() -> wbs.updateWbsElement(footings.getId(), foreignEmployee))
+        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.getId(), foreignEmployee))
                 .isInstanceOf(InvalidRequestException.class);
         WbsElementUpdateDto foreignContract = new WbsElementUpdateDto();
         foreignContract.setResponsibleSubContractId(subContractBId);
-        assertThatThrownBy(() -> wbs.updateWbsElement(footings.getId(), foreignContract))
+        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.getId(), foreignContract))
                 .isInstanceOf(InvalidRequestException.class);
 
         WbsElementUpdateDto owners = new WbsElementUpdateDto();
         owners.setResponsibleEmployeeId(employeeAId);
         owners.setResponsibleSubContractId(subContractAId);
-        wbs.updateWbsElement(footings.getId(), owners);
+        wbs.updateWbsElement(projectAId, footings.getId(), owners);
 
         WbsElementDto row = wbs.getSchedule(projectAId).activities().get(0);
         assertThat(row.getResponsibleEmployeeName()).isEqualTo("Ravi Kumar");
@@ -161,7 +192,7 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
 
         WbsElementUpdateDto forecast = new WbsElementUpdateDto();
         forecast.setForecastEndDate(SEP_10.plusDays(15));
-        WbsElementDto updated = wbs.updateWbsElement(row.getId(), forecast);
+        WbsElementDto updated = wbs.updateWbsElement(projectAId, row.getId(), forecast);
         assertThat(updated.getDelayDays()).isEqualTo(15);
         assertThat(updated.getEndDate()).isEqualTo(SEP_10);
     }

@@ -264,18 +264,18 @@ public class WbsElementService {
      * <p>Progress is a special case: it may be set only on a leaf element, and setting it
      * triggers a progress roll-up to the element's ancestors.
      *
+     * @param projectId The project the path names; the element must be on it.
      * @param elementId The ID of the element to update.
      * @param dto The fields to change; null fields are left untouched.
      * @return The updated WBS element DTO.
-     * @throws ResourceNotFoundException if no element with the given ID exists in the organization.
+     * @throws ResourceNotFoundException if the element is not on that project of the organization.
      * @throws InvalidRequestException if progress is set on a non-leaf element.
      */
     @Transactional
-    public WbsElementDto updateWbsElement(Long elementId, WbsElementUpdateDto dto) {
+    public WbsElementDto updateWbsElement(Long projectId, Long elementId, WbsElementUpdateDto dto) {
         Long orgId = TenantContext.getCurrentOrgId();
 
-        WbsElement element = wbsElementRepository.findByIdAndOrganization_Id(elementId, orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("WBS element with ID " + elementId + " was not found in this organization"));
+        WbsElement element = requireInProject(elementId, projectId, orgId);
 
         if (dto.getTitle() != null) {
             element.setTitle(dto.getTitle());
@@ -344,15 +344,15 @@ public class WbsElementService {
      * <p>After deletion, if the parent has no children left it is marked a leaf again, and the
      * parent's progress is recalculated up the tree.
      *
+     * @param projectId The project the path names; the element must be on it.
      * @param elementId The ID of the element to delete.
-     * @throws ResourceNotFoundException if no element with the given ID exists in the organization.
+     * @throws ResourceNotFoundException if the element is not on that project of the organization.
      */
     @Transactional
-    public void deleteWbsElement(Long elementId) {
+    public void deleteWbsElement(Long projectId, Long elementId) {
         Long orgId = TenantContext.getCurrentOrgId();
 
-        WbsElement element = wbsElementRepository.findByIdAndOrganization_Id(elementId, orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("WBS element with ID " + elementId + " was not found in this organization"));
+        WbsElement element = requireInProject(elementId, projectId, orgId);
 
         WbsElement parent = element.getParent();
 
@@ -388,19 +388,19 @@ public class WbsElementService {
      * (marked a leaf if now childless, progress rolled up). A new WBS code must stay unique
      * within the project.
      *
+     * @param projectId The project the path names; the element must be on it.
      * @param elementId The ID of the element to move.
      * @param dto The move details: new parent (or none), optional new WBS code, and optional new sort order.
      * @return The moved WBS element DTO.
-     * @throws ResourceNotFoundException if the element or the new parent cannot be found in the organization.
+     * @throws ResourceNotFoundException if the element is not on that project, or the new parent is not in the organization.
      * @throws InvalidRequestException if the new parent is in a different project or is the element's own descendant.
      * @throws DuplicateResourceException if the new WBS code is already used by another element in the project.
      */
     @Transactional
-    public WbsElementDto moveWbsElement(Long elementId, WbsMoveDto dto) {
+    public WbsElementDto moveWbsElement(Long projectId, Long elementId, WbsMoveDto dto) {
         Long orgId = TenantContext.getCurrentOrgId();
 
-        WbsElement element = wbsElementRepository.findByIdAndOrganization_Id(elementId, orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("WBS element with ID " + elementId + " was not found in this organization"));
+        WbsElement element = requireInProject(elementId, projectId, orgId);
 
         WbsElement oldParent = element.getParent();
 
@@ -486,16 +486,16 @@ public class WbsElementService {
      * <p>Actual cost is summed recursively from descendant leaves, and progress is recomputed
      * as the weight-weighted average of the element's children. Leaf elements are left as is.
      *
+     * @param projectId The project the path names; the element must be on it.
      * @param elementId The ID of the element to recalculate.
      * @return The recalculated WBS element DTO.
-     * @throws ResourceNotFoundException if no element with the given ID exists in the organization.
+     * @throws ResourceNotFoundException if the element is not on that project of the organization.
      */
     @Transactional
-    public WbsElementDto recalculateElement(Long elementId) {
+    public WbsElementDto recalculateElement(Long projectId, Long elementId) {
         Long orgId = TenantContext.getCurrentOrgId();
 
-        WbsElement element = wbsElementRepository.findByIdAndOrganization_Id(elementId, orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("WBS element with ID " + elementId + " was not found in this organization"));
+        WbsElement element = requireInProject(elementId, projectId, orgId);
 
         recalculateCosts(element);
         recalculateProgressFromChildren(element);
