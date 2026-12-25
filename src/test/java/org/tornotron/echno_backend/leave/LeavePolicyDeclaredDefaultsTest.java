@@ -54,7 +54,7 @@ class LeavePolicyDeclaredDefaultsTest {
 
     private static final long TENANT = 100L;
     private static final long OTHER_TENANT = 200L;
-    private static final String EMAIL = "hr@example.test";
+    private static final Long USER_ID = 31L;
 
     @Mock private LeavePolicyRepository policyRepository;
     @Mock private OrganizationRepository organizationRepository;
@@ -73,8 +73,8 @@ class LeavePolicyDeclaredDefaultsTest {
 
         Organization tenant = new Organization();
         tenant.setId(TENANT);
-        when(userContextService.getCurrentUserEmail()).thenReturn(EMAIL);
-        when(organizationRepository.findByIdAndUserEmail(TENANT, EMAIL))
+        when(userContextService.getCurrentUserId()).thenReturn(USER_ID);
+        when(organizationRepository.findByIdAndMemberUserId(TENANT, USER_ID))
                 .thenReturn(Optional.of(tenant));
         when(policyRepository.save(any(LeavePolicy.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -124,7 +124,7 @@ class LeavePolicyDeclaredDefaultsTest {
         Organization target = new Organization();
         target.setId(OTHER_TENANT);
         when(policyRepository.findByIdAndOrganization_Id(7L, TENANT)).thenReturn(Optional.of(source));
-        when(organizationRepository.findByIdAndUserEmail(OTHER_TENANT, EMAIL))
+        when(organizationRepository.findByIdAndMemberUserId(OTHER_TENANT, USER_ID))
                 .thenReturn(Optional.of(target));
         when(policyRepository.countWithLeaveTypeCodeInOrganizationUnfiltered(OTHER_TENANT, "SICK"))
                 .thenReturn(0L);

@@ -81,7 +81,9 @@ public class LeavePolicyService {
     @Transactional
     public LeavePolicyDto createPolicy(LeavePolicyCreationDto dto) {
         Long organizationId = TenantContext.getCurrentOrgId();
-        Organization organization = organizationRepository.findByIdAndUserEmail(organizationId, userContextService.getCurrentUserEmail())
+        // By the caller's user id: a WorkOS access token carries no email claim, so a lookup by
+        // the token's email found nothing there and answered 404 for the caller's own organization.
+        Organization organization = organizationRepository.findByIdAndMemberUserId(organizationId, userContextService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Organization with ID " + organizationId + " was not found"));
 
@@ -446,7 +448,7 @@ public class LeavePolicyService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Leave policy with ID " + policyId + " was not found in this organization"));
 
-        Organization targetOrg = organizationRepository.findByIdAndUserEmail(targetOrganizationId,userContextService.getCurrentUserEmail())
+        Organization targetOrg = organizationRepository.findByIdAndMemberUserId(targetOrganizationId, userContextService.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Target organization with ID " + targetOrganizationId + " was not found"));
 

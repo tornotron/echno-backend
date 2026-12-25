@@ -47,7 +47,7 @@ class LeavePolicyUniqueCodeCheckTest {
 
     private static final long TENANT = 100L;
     private static final long SOMEONE_ELSES = 200L;
-    private static final String EMAIL = "hr@example.test";
+    private static final Long USER_ID = 31L;
 
     @Mock private LeavePolicyRepository policyRepository;
     @Mock private OrganizationRepository organizationRepository;
@@ -66,8 +66,8 @@ class LeavePolicyUniqueCodeCheckTest {
 
         Organization tenant = new Organization();
         tenant.setId(TENANT);
-        when(userContextService.getCurrentUserEmail()).thenReturn(EMAIL);
-        when(organizationRepository.findByIdAndUserEmail(TENANT, EMAIL))
+        when(userContextService.getCurrentUserId()).thenReturn(USER_ID);
+        when(organizationRepository.findByIdAndMemberUserId(TENANT, USER_ID))
                 .thenReturn(Optional.of(tenant));
 
         // The tenant already holds a SICK policy. Every case below tries to add a second.

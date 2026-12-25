@@ -50,13 +50,16 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
     )
     List<Organization> findAllByUserEmail(@Param("email") String email);
 
+    /**
+     * The organization, if the user holds an employee row in it. Keyed by the user's id, which
+     * every identity provider resolves, rather than by an email claim that only some tokens carry.
+     */
     @Query(
             "SELECT o FROM Organization o " +
                     "JOIN o.employees e " +
-                    "JOIN e.user u " +
-                    "WHERE o.id = :organizationId AND u.email = :email"
+                    "WHERE o.id = :organizationId AND e.user.id = :userId"
     )
-    Optional<Organization> findByIdAndUserEmail(@Param("organizationId") Long organizationId, @Param("email") String email);
+    Optional<Organization> findByIdAndMemberUserId(@Param("organizationId") Long organizationId, @Param("userId") Long userId);
 
 
     /**
