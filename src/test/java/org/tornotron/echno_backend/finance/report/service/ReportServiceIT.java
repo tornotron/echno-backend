@@ -31,6 +31,7 @@ import org.tornotron.echno_backend.finance.report.dtos.TrialBalanceReport;
 import org.tornotron.echno_backend.finance.report.dtos.TrialBalanceRow;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -70,7 +71,8 @@ class ReportServiceIT extends AbstractIntegrationTest {
     private UUID revenueId;   // INCOME (credit-normal)
     private UUID expenseId;   // EXPENSE (debit-normal)
 
-    private final LocalDate today = LocalDate.now();
+    // Today at the sites, the date reversals are posted on (#1109).
+    private final LocalDate today = LocalDate.now(SiteClockConfiguration.defaultClock());
 
     // The tenant seed (org + accounts) is committed, not held in the test's rolled-back
     // transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW and only sees committed
