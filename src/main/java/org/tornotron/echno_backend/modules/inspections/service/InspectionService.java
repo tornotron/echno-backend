@@ -9,6 +9,11 @@ import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
@@ -48,6 +53,9 @@ import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRe
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionSpecifications;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.List;
 import org.tornotron.echno_backend.modules.inspections.DefectSeverity;
 import java.util.Map;
@@ -92,12 +100,13 @@ public class InspectionService {
     private final ObservationService observations;
     private final ProjectRepository projectRepository;
     private final EntityManager entityManager;
+    private final EmployeeRepository employeeRepository;
 
     @Transactional(readOnly = true)
     public InspectionDto findById(UUID id) {
-        return withSpatialPaths(mapper.toDto(inspectionRepo.findByIdScoped(id)
+        return present(inspectionRepo.findByIdScoped(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Inspection with ID " + id + " was not found"))));
+                        "Inspection with ID " + id + " was not found")));
     }
 
     @Transactional(readOnly = true)
@@ -146,14 +155,88 @@ public class InspectionService {
                                        UUID spatialNodeId,
                                        ProjectReach reach,
                                        Pageable pageable) {
-        String prefix = spatialNodeId == null ? null
-                : spatialNodeService.subtreePathPrefix(spatialNodeId).orElse(InspectionSpecifications.NO_MATCH);
-        return inspectionRepo.findAll(
-                        InspectionSpecifications.withFilters(projectId, status, type, category,
-                                trade, tradeId, result, prefix).and(InspectionSpecifications.reachedBy(reach)),
-                        pageable)
-                .map(mapper::toDto)
-                .map(this::withSpatialPaths);
+        return findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId, result,
+                spatialNodeId, null, null, null), reach, pageable);
+    }
+
+    /**
+     * The full records matching a filter, narrowed in the query to the projects a reader reaches,
+     * each with its project and inspector named from one read per page (#1154).
+     */
+    @Transactional(readOnly = true)
+    public Page<InspectionDto> findAll(InspectionListFilter filter, ProjectReach reach, Pageable pageable) {
+        Page<Inspection> page = inspectionRepo.findAll(specFor(filter, reach), pageable);
+        Names names = namesFor(page.getContent());
+        return page.map(i -> names.apply(withSpatialPaths(mapper.toDto(i))));
+    }
+
+    /**
+     * List rows for the same filter (#1154): the scalar fields with the project and inspector
+     * named, and no check items or defects, so a page of cards does not carry every checklist.
+     */
+    @Transactional(readOnly = true)
+    public Page<InspectionSummaryDto> findSummaries(InspectionListFilter filter, ProjectReach reach,
+                                                    Pageable pageable) {
+        Page<Inspection> page = inspectionRepo.findAll(specFor(filter, reach), pageable);
+        Names names = namesFor(page.getContent());
+        return page.map(i -> names.apply(mapper.toSummaryDto(i)));
+    }
+
+    private Specification<Inspection> specFor(InspectionListFilter f, ProjectReach reach) {
+        if (f.from() != null && f.to() != null && f.from().isAfter(f.to())) {
+            throw new InvalidRequestException("from (" + f.from() + ") is after to (" + f.to() + ")");
+        }
+        String prefix = f.spatialNodeId() == null ? null
+                : spatialNodeService.subtreePathPrefix(f.spatialNodeId()).orElse(InspectionSpecifications.NO_MATCH);
+        return InspectionSpecifications.withFilters(f.projectId(), f.status(), f.type(), f.category(),
+                        f.trade(), f.tradeId(), f.result(), prefix)
+                .and(InspectionSpecifications.matching(f.search()))
+                .and(InspectionSpecifications.scheduledBetween(f.from(), f.to()))
+                .and(InspectionSpecifications.reachedBy(reach));
+    }
+
+    /** One inspection as the API returns it: breadcrumbs filled in, project and inspector named. */
+    private InspectionDto present(Inspection inspection) {
+        return namesFor(List.of(inspection)).apply(withSpatialPaths(mapper.toDto(inspection)));
+    }
+
+    /**
+     * The project and inspector names for a set of inspections: one read over projects and one
+     * over employees, however many inspections there are. An id that resolves to nothing in this
+     * tenant leaves its name null rather than failing the page.
+     */
+    private Names namesFor(Collection<Inspection> inspections) {
+        List<Long> projectIds = inspections.stream().map(Inspection::getProjectId)
+                .filter(Objects::nonNull).distinct().toList();
+        List<Long> inspectorIds = inspections.stream().map(Inspection::getInspectorId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> projects = projectIds.isEmpty() ? Map.of()
+                : projectRepository.findNamesByIds(projectIds).stream()
+                        .collect(Collectors.toMap(ProjectName::id, ProjectName::projectName, (a, b) -> a));
+        Long orgId = TenantContext.getCurrentOrgId();
+        Map<Long, String> inspectors = inspectorIds.isEmpty() || orgId == null ? Map.of()
+                : employeeRepository.findNamesByIds(orgId, inspectorIds).stream()
+                        .filter(e -> e.getEmployeeName() != null)
+                        .collect(Collectors.toMap(EmployeeRepository.EmployeeName::getId,
+                                EmployeeRepository.EmployeeName::getEmployeeName, (a, b) -> a));
+        return new Names(projects, inspectors);
+    }
+
+    private record Names(Map<Long, String> projects, Map<Long, String> inspectors) {
+        InspectionDto apply(InspectionDto dto) {
+            if (dto == null) {
+                return null;
+            }
+            return dto.withNames(nameOf(projects, dto.projectId()), nameOf(inspectors, dto.inspectorId()));
+        }
+
+        InspectionSummaryDto apply(InspectionSummaryDto dto) {
+            return dto.withNames(nameOf(projects, dto.projectId()), nameOf(inspectors, dto.inspectorId()));
+        }
+
+        private static String nameOf(Map<Long, String> names, Long id) {
+            return id == null ? null : names.get(id);
+        }
     }
 
     @Transactional
@@ -191,7 +274,7 @@ public class InspectionService {
         recordCreation(saved);
         observations.recordImplicit(saved);
         log.info("Created inspection {}", saved.getInspectionNumber());
-        return withSpatialPaths(mapper.toDto(saved));
+        return present(saved);
     }
 
     /**
@@ -274,7 +357,7 @@ public class InspectionService {
         recordUpdate(before, saved);
         observations.carryOver(oldItemIds, oldDefectIds, oldDefectObservationIds, saved);
         log.info("Updated inspection {}", saved.getInspectionNumber());
-        return withSpatialPaths(mapper.toDto(saved));
+        return present(saved);
     }
 
     /**
@@ -339,7 +422,7 @@ public class InspectionService {
         Inspection saved = saveBumpingVersion(inspection);
         recordCheckItemChange(old, item);
         log.info("Recorded check point {} on inspection {}", item.getId(), saved.getInspectionNumber());
-        return withSpatialPaths(mapper.toDto(saved));
+        return present(saved);
     }
 
     /**

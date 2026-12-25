@@ -148,9 +148,33 @@ public class NcrService {
                                 Boolean open,
                                 ProjectReach reach,
                                 Pageable pageable) {
+        return findAll(projectId, inspectionId, type, status, siteEngineerId, raisedById, verifiedById,
+                closedById, open, null, reach, pageable);
+    }
+
+    /**
+     * As above with a free-text search over the NCR number and title (#1154). Each row also
+     * names the site engineer and the people who raised, verified and closed it, from one read
+     * over the employees per page.
+     */
+    @Transactional(readOnly = true)
+    public Page<NcrDto> findAll(Long projectId,
+                                UUID inspectionId,
+                                NcrType type,
+                                NcrStatus status,
+                                Long siteEngineerId,
+                                Long raisedById,
+                                Long verifiedById,
+                                Long closedById,
+                                Boolean open,
+                                String search,
+                                ProjectReach reach,
+                                Pageable pageable) {
         Page<Ncr> page = ncrRepo.findAll(
                 NcrSpecifications.withFilters(projectId, inspectionId, type, status, siteEngineerId,
-                        raisedById, verifiedById, closedById, open).and(NcrSpecifications.reachedBy(reach)),
+                        raisedById, verifiedById, closedById, open)
+                        .and(NcrSpecifications.matching(search))
+                        .and(NcrSpecifications.reachedBy(reach)),
                 pageable);
         NcrTrace trace = traceFor(page.getContent());
         return page.map(ncr -> trace.apply(mapper.toDto(ncr)));
@@ -505,8 +529,9 @@ public class NcrService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
+        Map<Long, String> people = peopleNamed(ncrs);
         if (inspectionIds.isEmpty()) {
-            return NcrTrace.EMPTY;
+            return new NcrTrace(Map.of(), Map.of(), people);
         }
         Map<UUID, InspectionReference> inspections = inspectionRepo.findReferencesByIdsScoped(inspectionIds)
                 .stream()
@@ -519,20 +544,38 @@ public class NcrService {
         Map<Long, String> projectNames = projectIds.isEmpty() ? Map.of()
                 : projectRepository.findNamesByIds(projectIds).stream()
                         .collect(Collectors.toMap(ProjectName::id, ProjectName::projectName, (a, b) -> a));
-        return new NcrTrace(inspections, projectNames);
+        return new NcrTrace(inspections, projectNames, people);
     }
 
-    /** The inspections and project names a page of reports traces back to. */
-    private record NcrTrace(Map<UUID, InspectionReference> inspections, Map<Long, String> projectNames) {
+    /** Names of every employee a set of reports names, in one read. */
+    private Map<Long, String> peopleNamed(Collection<Ncr> ncrs) {
+        List<Long> ids = ncrs.stream()
+                .flatMap(n -> java.util.stream.Stream.of(n.getSiteEngineerId(), n.getRaisedById(),
+                        n.getVerifiedById(), n.getClosedById()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Long orgId = TenantContext.getCurrentOrgId();
+        if (ids.isEmpty() || orgId == null) {
+            return Map.of();
+        }
+        return employeeRepository.findNamesByIds(orgId, ids).stream()
+                .filter(e -> e.getEmployeeName() != null)
+                .collect(Collectors.toMap(EmployeeRepository.EmployeeName::getId,
+                        EmployeeRepository.EmployeeName::getEmployeeName, (a, b) -> a));
+    }
 
-        private static final NcrTrace EMPTY = new NcrTrace(Map.of(), Map.of());
+    /** The inspections, project names and people a page of reports traces back to. */
+    private record NcrTrace(Map<UUID, InspectionReference> inspections, Map<Long, String> projectNames,
+                            Map<Long, String> people) {
 
         NcrDto apply(NcrDto dto) {
+            NcrDto named = dto.withPeopleNamed(people);
             InspectionReference inspection = inspections.get(dto.inspectionId());
             if (inspection == null) {
-                return dto;
+                return named;
             }
-            return dto.withInspection(inspection,
+            return named.withInspection(inspection,
                     inspection.projectId() == null ? null : projectNames.get(inspection.projectId()));
         }
     }

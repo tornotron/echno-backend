@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -98,7 +99,9 @@ public class NcrControllerWeb {
                     + "reached. siteEngineerId, raisedById, verifiedById and closedById are "
                     + "employee ids, the same ids the employee directory hands out, and they "
                     + "answer a person's trail through the register: what they were given, what "
-                    + "they raised, what they accepted on re-inspection and what they closed."
+                    + "they raised, what they accepted on re-inspection and what they closed. "
+                    + "search matches the NCR number or title. Each row names the project and the "
+                    + "four people next to their ids."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of matching NCRs"),
@@ -113,9 +116,11 @@ public class NcrControllerWeb {
                              @RequestParam(required = false) Long verifiedById,
                              @RequestParam(required = false) Long closedById,
                              @RequestParam(required = false) Boolean open,
+                             @Parameter(description = "Case-insensitive match on the NCR number or title.")
+                             @RequestParam(required = false) String search,
                              Pageable pageable) {
         return service.findAll(projectId, inspectionId, type, status, siteEngineerId,
-                raisedById, verifiedById, closedById, open, reads.ncrsReached(), pageable);
+                raisedById, verifiedById, closedById, open, search, reads.ncrsReached(), pageable);
     }
 
     @PostMapping("/{id}/assign")

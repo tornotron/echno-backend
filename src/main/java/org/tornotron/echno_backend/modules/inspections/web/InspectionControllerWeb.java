@@ -11,6 +11,7 @@ import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,6 +31,8 @@ import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequ
 import org.tornotron.echno_backend.modules.inspections.dtos.DefectPhotoAnnotationDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.ReplaceAnnotationsRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.pdf.InspectionReportPdfService;
@@ -40,6 +43,7 @@ import org.tornotron.echno_backend.modules.inspections.service.InspectionService
 import org.tornotron.echno_backend.pdfGeneration.RenderedReport;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,12 +104,15 @@ public class InspectionControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('inspections', 'read')")
     @Operation(
             summary = "List inspections",
-            description = "Returns a page of inspections in the current tenant. The projectId, status, "
-                    + "type, category, trade and result parameters are optional filters; omitting all of "
-                    + "them returns every inspection, subject to paging."
+            description = "Returns a page of inspections in the current tenant, each with its check "
+                    + "items and defects and with the project and inspector named. Every parameter is an "
+                    + "optional filter and they narrow together; omitting all of them returns every "
+                    + "inspection, subject to paging. For a list screen use /summary, which takes the "
+                    + "same parameters and leaves out the check items and defects."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of matching inspections"),
+            @ApiResponse(responseCode = "400", description = "from is after to"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
     })
     public Page<InspectionDto> list(@RequestParam(required = false) Long projectId,
@@ -117,9 +124,49 @@ public class InspectionControllerWeb {
                                     @RequestParam(required = false) InspectionResult result,
                                     @Parameter(description = "Site structure node; matches inspections on it and on every node under it.")
                                     @RequestParam(required = false) UUID spatialNodeId,
+                                    @Parameter(description = "Case-insensitive match on the inspection number, title or location.")
+                                    @RequestParam(required = false) String search,
+                                    @Parameter(description = "Earliest scheduled date, inclusive (yyyy-MM-dd).")
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                    @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                     Pageable pageable) {
-        return service.findAll(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
-                reads.inspectionsReached(), pageable);
+        return service.findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId,
+                result, spatialNodeId, search, from, to), reads.inspectionsReached(), pageable);
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read')")
+    @Operation(
+            summary = "List inspections as summaries",
+            description = "The list endpoint for lists and cards: the same filters, search and date range "
+                    + "as the full listing, each row carrying the scalar fields, the counts and the "
+                    + "project and inspector by name, and no check items or defects. Read an inspection "
+                    + "by id for its checklist."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Page of matching inspection summaries"),
+            @ApiResponse(responseCode = "400", description = "from is after to"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
+    })
+    public Page<InspectionSummaryDto> listSummaries(@RequestParam(required = false) Long projectId,
+                                                    @RequestParam(required = false) InspectionStatus status,
+                                                    @RequestParam(required = false) InspectionType type,
+                                                    @RequestParam(required = false) InspectionCategory category,
+                                                    @RequestParam(required = false) String trade,
+                                                    @RequestParam(required = false) UUID tradeId,
+                                                    @RequestParam(required = false) InspectionResult result,
+                                                    @Parameter(description = "Site structure node; matches inspections on it and on every node under it.")
+                                                    @RequestParam(required = false) UUID spatialNodeId,
+                                                    @Parameter(description = "Case-insensitive match on the inspection number, title or location.")
+                                                    @RequestParam(required = false) String search,
+                                                    @Parameter(description = "Earliest scheduled date, inclusive (yyyy-MM-dd).")
+                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                    @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
+                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                    Pageable pageable) {
+        return service.findSummaries(new InspectionListFilter(projectId, status, type, category, trade,
+                tradeId, result, spatialNodeId, search, from, to), reads.inspectionsReached(), pageable);
     }
 
     @PutMapping("/{id}")

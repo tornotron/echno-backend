@@ -8,6 +8,7 @@ import org.tornotron.echno_backend.modules.inspections.domain.InspectionDefect;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
 
 @Mapper(componentModel = "spring")
 public interface InspectionMapper {
@@ -17,7 +18,16 @@ public interface InspectionMapper {
     @Mapping(target = "tradeName", source = "tradeRef.name")
     @Mapping(target = "tradeGroup", source = "tradeRef.groupCode")
     @Mapping(target = "spatialPath", expression = "java(java.util.List.of())")
+    @Mapping(target = "projectName", ignore = true) // filled by InspectionService from one name read
+    @Mapping(target = "inspectorName", ignore = true)
     InspectionDto toDto(Inspection inspection);
+
+    @Mapping(target = "trade", source = "tradeRef.code")
+    @Mapping(target = "tradeId", source = "tradeRef.id")
+    @Mapping(target = "tradeName", source = "tradeRef.name")
+    @Mapping(target = "projectName", ignore = true) // filled by InspectionService from one name read
+    @Mapping(target = "inspectorName", ignore = true)
+    InspectionSummaryDto toSummaryDto(Inspection inspection);
 
     @Mapping(target = "spatialPath", expression = "java(java.util.List.of())")
     InspectionCheckItemDto toCheckItemDto(InspectionCheckItem item);

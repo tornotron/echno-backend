@@ -49,6 +49,7 @@ class InspectionsGuardsTest {
             Map.entry("InspectionControllerWeb#create", can("inspections", "create")),
             Map.entry("InspectionControllerWeb#get", readInspection("#id")),
             Map.entry("InspectionControllerWeb#list", onAnyProject("inspections")),
+            Map.entry("InspectionControllerWeb#listSummaries", onAnyProject("inspections")),
             Map.entry("InspectionControllerWeb#update", can("inspections", "edit")),
             Map.entry("InspectionControllerWeb#recordCheckItem", can("inspections", "edit")),
             Map.entry("InspectionControllerWeb#listAnnotations", readInspection("#id")),

@@ -13,8 +13,10 @@ import org.tornotron.echno_backend.modules.inspections.InspectionType;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.project.spatial.SpatialNode;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -41,6 +43,52 @@ public final class InspectionSpecifications {
             }
             return reach.projectIds().isEmpty() ? cb.disjunction() : root.get("projectId").in(reach.projectIds());
         };
+    }
+
+    /**
+     * Case-insensitive search over the inspection number, title and location (#1154). A null or
+     * blank term matches everything.
+     */
+    public static Specification<Inspection> matching(String search) {
+        String pattern = likePattern(search);
+        return (root, query, cb) -> pattern == null ? cb.conjunction() : cb.or(
+                cb.like(cb.lower(root.get("inspectionNumber")), pattern, '\\'),
+                cb.like(cb.lower(root.get("title")), pattern, '\\'),
+                cb.like(cb.lower(root.get("location")), pattern, '\\'));
+    }
+
+    /**
+     * Scheduled on or after {@code from} and on or before {@code to}, either bound optional
+     * (#1154). An inspection with no scheduled date matches only when both bounds are absent.
+     */
+    public static Specification<Inspection> scheduledBetween(LocalDate from, LocalDate to) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("scheduledDate"), from));
+            }
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("scheduledDate"), to));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+    /**
+     * The LIKE pattern for a free-text search: trimmed, lower-cased, with the wildcard
+     * characters escaped (escape character backslash) so a user typing "50%" finds "50%".
+     *
+     * @return the pattern, or null when the term is absent or blank
+     */
+    public static String likePattern(String search) {
+        if (search == null || search.isBlank()) {
+            return null;
+        }
+        String escaped = search.trim().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     public static Specification<Inspection> withFilters(Long projectId,
