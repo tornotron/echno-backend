@@ -57,7 +57,12 @@ public record InspectionDefectDto(
         Long projectId,
         @Schema(description = "Display name of that project. Null where projectId is null, and on "
                 + "a defect read outside a full inspection view.", nullable = true)
-        String projectName
+        String projectName,
+        @Schema(description = "A short-lived download URL for each entry of photos, in the same order, "
+                + "for displaying it. Signed for one hour; read the inspection again for fresh ones. An "
+                + "entry is null where the photo reference does not name an object Echno stores. Send "
+                + "photos, never these URLs, back on a save.")
+        List<String> photoUrls
 ) {
 
     /** The same record with the breadcrumb filled in; the mapper leaves it empty. */
@@ -65,7 +70,7 @@ public record InspectionDefectDto(
         return new InspectionDefectDto(
                 id, category, description, severity, location, photos, correctiveAction,
                 responsibleParty, targetDate, status, resolvedDate, spatialNodeId, path, observationId,
-                inspectionId, inspectionNumber, inspectionTitle, projectId, projectName);
+                inspectionId, inspectionNumber, inspectionTitle, projectId, projectName, photoUrls);
     }
 
     /** The same record with the project's name filled in; the mapper cannot reach it. */
@@ -73,6 +78,14 @@ public record InspectionDefectDto(
         return new InspectionDefectDto(
                 id, category, description, severity, location, photos, correctiveAction,
                 responsibleParty, targetDate, status, resolvedDate, spatialNodeId, spatialPath,
-                observationId, inspectionId, inspectionNumber, inspectionTitle, projectId, name);
+                observationId, inspectionId, inspectionNumber, inspectionTitle, projectId, name, photoUrls);
+    }
+
+    /** The same record with the display URLs filled in; the mapper leaves them empty. */
+    public InspectionDefectDto withPhotoUrls(List<String> urls) {
+        return new InspectionDefectDto(
+                id, category, description, severity, location, photos, correctiveAction,
+                responsibleParty, targetDate, status, resolvedDate, spatialNodeId, spatialPath,
+                observationId, inspectionId, inspectionNumber, inspectionTitle, projectId, projectName, urls);
     }
 }

@@ -21,6 +21,8 @@ public record InspectionCheckItemDto(
                 + "were recorded.", nullable = true)
         String remarks,
         boolean photosRequired,
+        @Schema(description = "The check point's photos as stored: storage keys for photos added "
+                + "through the photo endpoints. Send this list back unchanged on a full save to keep them.")
         List<String> photos,
         @Schema(description = "Measured value recorded on site. Null until a measurement is taken, "
                 + "and on qualitative check points that carry none.", nullable = true)
@@ -52,7 +54,12 @@ public record InspectionCheckItemDto(
         UUID spatialNodeId,
         @Schema(description = "Ordered ancestors from the building down to spatialNodeId, for a "
                 + "breadcrumb with no second call. Empty when spatialNodeId is null.")
-        List<SpatialPathSegment> spatialPath
+        List<SpatialPathSegment> spatialPath,
+        @Schema(description = "A short-lived download URL for each entry of photos, in the same order, "
+                + "for displaying it. Signed for one hour; read the inspection again for fresh ones. An "
+                + "entry is null where the photo reference does not name an object Echno stores. Send "
+                + "photos, never these URLs, back on a save.")
+        List<String> photoUrls
 ) {
 
     /** The same record with the breadcrumb filled in; the mapper leaves it empty. */
@@ -60,6 +67,14 @@ public record InspectionCheckItemDto(
         return new InspectionCheckItemDto(
                 id, category, checkPoint, specification, status, remarks, photosRequired, photos,
                 measurement, expectedValue, acceptanceCriterion, tolerance, deviation,
-                bimElementGuid, priority, spatialNodeId, path);
+                bimElementGuid, priority, spatialNodeId, path, photoUrls);
+    }
+
+    /** The same record with the display URLs filled in; the mapper leaves them empty. */
+    public InspectionCheckItemDto withPhotoUrls(List<String> urls) {
+        return new InspectionCheckItemDto(
+                id, category, checkPoint, specification, status, remarks, photosRequired, photos,
+                measurement, expectedValue, acceptanceCriterion, tolerance, deviation,
+                bimElementGuid, priority, spatialNodeId, spatialPath, urls);
     }
 }

@@ -4,6 +4,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.tornotron.echno_backend.common.dto.PresignedUpload;
+import org.tornotron.echno_backend.common.dto.UploadRequest;
+import org.tornotron.echno_backend.common.service.FileStorageService;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionPhotosRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
@@ -52,10 +57,12 @@ import org.tornotron.echno_backend.project.spatial.dto.SpatialPathSegment;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRepository;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionSpecifications;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.Locale;
 import java.util.List;
 import org.tornotron.echno_backend.modules.inspections.DefectSeverity;
 import java.util.Map;
@@ -88,6 +95,13 @@ public class InspectionService {
 
     private static final String DOC_TYPE = "INSP";
 
+    /** Where check point and defect photos are stored, under organization and inspection. */
+    static final String PHOTO_FOLDER = "inspection-photos";
+    private static final Duration PHOTO_UPLOAD_EXPIRY = Duration.ofMinutes(15);
+    private static final Duration PHOTO_VIEW_EXPIRY = Duration.ofHours(1);
+    private static final int MAX_PHOTOS_PER_CALL = 20;
+    private static final int MAX_PHOTOS_PER_ENTRY = 50;
+
     private final InspectionRepository inspectionRepo;
     private final EntryNumberGenerator numberGen;
     private final InspectionMapper mapper;
@@ -101,6 +115,9 @@ public class InspectionService {
     private final ProjectRepository projectRepository;
     private final EntityManager entityManager;
     private final EmployeeRepository employeeRepository;
+    // Optional so the persistence test contexts, which carry no storage client, still build.
+    // Reads then return no photo URLs; the photo endpoints need it and say so.
+    private final ObjectProvider<FileStorageService> fileStorage;
 
     @Transactional(readOnly = true)
     public InspectionDto findById(UUID id) {
@@ -387,22 +404,10 @@ public class InspectionService {
      */
     @Transactional
     public InspectionDto recordCheckItem(UUID id, UUID itemId, RecordCheckItemRequest req) {
-        Inspection inspection = inspectionRepo.findByIdScoped(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Inspection with ID " + id + " was not found"));
+        Inspection inspection = requireInspection(id);
         requireCurrentVersion(inspection, req.version());
-        InspectionCheckItem item = inspection.getCheckItems().stream()
-                .filter(c -> itemId.equals(c.getId()))
-                .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Check point " + itemId + " is not on inspection " + inspection.getInspectionNumber()
-                                + ". The checklist may have been saved since; reload the inspection."));
-        if (!inspection.getStatus().isOpen()) {
-            throw new InvalidRequestException(
-                    "Inspection " + inspection.getInspectionNumber() + " is " + inspection.getStatus().getValue()
-                            + ". A check point can be recorded on its own only while the inspection is "
-                            + "suggested, scheduled or in progress.");
-        }
+        InspectionCheckItem item = requireCheckItem(inspection, itemId);
+        requireOpenForCheckItems(inspection);
         if (req.status() == CheckItemStatus.PENDING) {
             throw new InvalidRequestException("A recorded check point needs a result, not pending.");
         }
@@ -423,6 +428,242 @@ public class InspectionService {
         recordCheckItemChange(old, item);
         log.info("Recorded check point {} on inspection {}", item.getId(), saved.getInspectionNumber());
         return present(saved);
+    }
+
+    /**
+     * Step one of adding photos to a check point or a defect (#1156): a short-lived PUT URL per
+     * declared image, under this inspection's own storage prefix. The client uploads each file
+     * straight to storage, then names the returned keys on {@link #addCheckItemPhotos} or
+     * {@link #addDefectPhotos}. Nothing is recorded until then.
+     *
+     * @throws ResourceNotFoundException no such inspection in this tenant.
+     * @throws InvalidRequestException   nothing declared, too many, a file without a name, or a
+     *                                   content type that is not an image.
+     */
+    @Transactional(readOnly = true)
+    public List<PresignedUpload> presignPhotos(UUID id, List<UploadRequest> uploads) {
+        Inspection inspection = requireInspection(id);
+        if (uploads == null || uploads.isEmpty()) {
+            throw new InvalidRequestException("Declare at least one photo to upload.");
+        }
+        if (uploads.size() > MAX_PHOTOS_PER_CALL) {
+            throw new InvalidRequestException("At most " + MAX_PHOTOS_PER_CALL + " photos can be presigned at once.");
+        }
+        FileStorageService storage = storage();
+        String folder = photoFolder(inspection);
+        List<PresignedUpload> presigned = new ArrayList<>();
+        for (UploadRequest upload : uploads) {
+            if (upload.filename() == null || upload.filename().isBlank()) {
+                throw new InvalidRequestException("Each photo needs a filename.");
+            }
+            if (upload.contentType() == null || !upload.contentType().toLowerCase(Locale.ROOT).startsWith("image/")) {
+                throw new InvalidRequestException("\"" + upload.filename() + "\" is not an image; send an image/* content type.");
+            }
+            presigned.add(storage.generateUploadUrl(folder, safeFilename(upload.filename()),
+                    upload.contentType(), PHOTO_UPLOAD_EXPIRY));
+        }
+        return presigned;
+    }
+
+    /**
+     * Step two for a check point: adds the uploaded photos to it, after confirming each key lies
+     * under this inspection's prefix and the object is really in storage. Only while the inspection
+     * is open, as for recording the check point itself. A key the check point already carries is
+     * not added twice.
+     *
+     * @throws ResourceNotFoundException          no such inspection, or the check point is not on it.
+     * @throws InvalidRequestException            the inspection is not open, a key is not one issued
+     *                                            for this inspection, or its upload never completed.
+     * @throws InspectionVersionConflictException a stale version was sent.
+     */
+    @Transactional
+    public InspectionDto addCheckItemPhotos(UUID id, UUID itemId, InspectionPhotosRequest req) {
+        Inspection inspection = requireInspection(id);
+        requireCurrentVersion(inspection, req.version());
+        InspectionCheckItem item = requireCheckItem(inspection, itemId);
+        requireOpenForCheckItems(inspection);
+        List<String> before = List.copyOf(item.getPhotos());
+        List<String> keys = verifiedPhotoKeys(inspection, req.keys());
+        keys.stream().filter(k -> !item.getPhotos().contains(k)).forEach(item.getPhotos()::add);
+        requirePhotoLimit(item.getPhotos());
+        Inspection saved = saveBumpingVersion(inspection);
+        recordPhotos(InspectionEventSubject.checkItem(item), InspectionEventType.CHECK_ITEM_PHOTOS_CHANGED,
+                before, item.getPhotos(), item.getCheckPoint());
+        return present(saved);
+    }
+
+    /**
+     * Removes one photo from a check point, while the inspection is open. The stored object is left
+     * in place: the removal can still roll back, and a key is never reissued.
+     */
+    @Transactional
+    public InspectionDto removeCheckItemPhoto(UUID id, UUID itemId, String key, Long version) {
+        Inspection inspection = requireInspection(id);
+        requireCurrentVersion(inspection, version);
+        InspectionCheckItem item = requireCheckItem(inspection, itemId);
+        requireOpenForCheckItems(inspection);
+        List<String> before = List.copyOf(item.getPhotos());
+        if (!item.getPhotos().remove(key)) {
+            throw new ResourceNotFoundException("Check point " + itemId + " carries no photo " + key);
+        }
+        Inspection saved = saveBumpingVersion(inspection);
+        recordPhotos(InspectionEventSubject.checkItem(item), InspectionEventType.CHECK_ITEM_PHOTOS_CHANGED,
+                before, item.getPhotos(), item.getCheckPoint());
+        return present(saved);
+    }
+
+    /**
+     * Step two for a defect, as {@link #addCheckItemPhotos}. A defect keeps taking photos after the
+     * inspection is concluded, since the corrective work is photographed later; only a cancelled
+     * inspection refuses.
+     */
+    @Transactional
+    public InspectionDto addDefectPhotos(UUID id, UUID defectId, InspectionPhotosRequest req) {
+        Inspection inspection = requireInspection(id);
+        requireCurrentVersion(inspection, req.version());
+        InspectionDefect defect = requireDefect(inspection, defectId);
+        requireNotCancelled(inspection);
+        List<String> before = List.copyOf(defect.getPhotos());
+        List<String> keys = verifiedPhotoKeys(inspection, req.keys());
+        keys.stream().filter(k -> !defect.getPhotos().contains(k)).forEach(defect.getPhotos()::add);
+        requirePhotoLimit(defect.getPhotos());
+        Inspection saved = saveBumpingVersion(inspection);
+        recordPhotos(InspectionEventSubject.defect(defect), InspectionEventType.DEFECT_PHOTOS_CHANGED,
+                before, defect.getPhotos(), defect.getDescription());
+        return present(saved);
+    }
+
+    /** Removes one photo from a defect, with any marks drawn on it. */
+    @Transactional
+    public InspectionDto removeDefectPhoto(UUID id, UUID defectId, String key, Long version) {
+        Inspection inspection = requireInspection(id);
+        requireCurrentVersion(inspection, version);
+        InspectionDefect defect = requireDefect(inspection, defectId);
+        requireNotCancelled(inspection);
+        List<String> before = List.copyOf(defect.getPhotos());
+        if (!defect.getPhotos().remove(key)) {
+            throw new ResourceNotFoundException("Defect " + defectId + " carries no photo " + key);
+        }
+        Inspection saved = saveBumpingVersion(inspection);
+        defectAnnotationService.removeOrphaned(saved);
+        recordPhotos(InspectionEventSubject.defect(defect), InspectionEventType.DEFECT_PHOTOS_CHANGED,
+                before, defect.getPhotos(), defect.getDescription());
+        return present(saved);
+    }
+
+    private Inspection requireInspection(UUID id) {
+        return inspectionRepo.findByIdScoped(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Inspection with ID " + id + " was not found"));
+    }
+
+    private static InspectionCheckItem requireCheckItem(Inspection inspection, UUID itemId) {
+        return inspection.getCheckItems().stream()
+                .filter(c -> itemId.equals(c.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Check point " + itemId + " is not on inspection " + inspection.getInspectionNumber()
+                                + ". The checklist may have been saved since; reload the inspection."));
+    }
+
+    private static InspectionDefect requireDefect(Inspection inspection, UUID defectId) {
+        return inspection.getDefects().stream()
+                .filter(d -> defectId.equals(d.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Defect " + defectId + " is not on inspection " + inspection.getInspectionNumber()
+                                + ". The defects may have been saved since; reload the inspection."));
+    }
+
+    private static void requireOpenForCheckItems(Inspection inspection) {
+        if (!inspection.getStatus().isOpen()) {
+            throw new InvalidRequestException(
+                    "Inspection " + inspection.getInspectionNumber() + " is " + inspection.getStatus().getValue()
+                            + ". A check point can be recorded on its own only while the inspection is "
+                            + "suggested, scheduled or in progress.");
+        }
+    }
+
+    private static void requireNotCancelled(Inspection inspection) {
+        if (inspection.getStatus() == InspectionStatus.CANCELLED) {
+            throw new InvalidRequestException(
+                    "Inspection " + inspection.getInspectionNumber() + " is cancelled and takes no more photos.");
+        }
+    }
+
+    private static void requirePhotoLimit(List<String> photos) {
+        if (photos.size() > MAX_PHOTOS_PER_ENTRY) {
+            throw new InvalidRequestException("A check point or defect holds at most " + MAX_PHOTOS_PER_ENTRY + " photos.");
+        }
+    }
+
+    /**
+     * The keys a client may attach to this inspection: issued under its own prefix by
+     * {@link #presignPhotos}, and present in storage. A key from another inspection or another
+     * organization, or one whose upload never finished, is refused rather than recorded.
+     */
+    private List<String> verifiedPhotoKeys(Inspection inspection, List<String> keys) {
+        FileStorageService storage = storage();
+        String prefix = photoFolder(inspection) + "/";
+        List<String> verified = new ArrayList<>();
+        for (String raw : keys) {
+            String key = raw == null ? "" : raw.trim();
+            if (!key.startsWith(prefix) || key.contains("..")) {
+                throw new InvalidRequestException("\"" + key + "\" was not issued for this inspection's photos.");
+            }
+            if (!storage.objectExists(key)) {
+                throw new InvalidRequestException("No uploaded photo was found for \"" + key
+                        + "\"; the upload may not have completed.");
+            }
+            if (!verified.contains(key)) {
+                verified.add(key);
+            }
+        }
+        return verified;
+    }
+
+    private void recordPhotos(InspectionEventSubject subject, String type, List<String> before,
+                              List<String> after, String note) {
+        InspectionEventChanges changes = InspectionEventChanges.none()
+                .field("photos", String.join(", ", before), String.join(", ", after));
+        if (!changes.isEmpty()) {
+            events.record(subject, type, changes.before(), changes.after(), note);
+        }
+    }
+
+    private static String photoFolder(Inspection inspection) {
+        return PHOTO_FOLDER + "/" + inspection.getOrganization().getId() + "/" + inspection.getId();
+    }
+
+    /** The filename as a key segment: no path separators, no traversal, nothing a URL must escape. */
+    private static String safeFilename(String filename) {
+        String name = filename.replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("\\.{2,}", ".");
+        return name.length() > 120 ? name.substring(name.length() - 120) : name;
+    }
+
+    private FileStorageService storage() {
+        FileStorageService storage = fileStorage.getIfAvailable();
+        if (storage == null) {
+            throw new IllegalStateException("File storage is not configured");
+        }
+        return storage;
+    }
+
+    /**
+     * A display URL for each stored photo reference, in order, or null where the reference does
+     * not name an object in our bucket. Signing is local, so this costs no call to storage.
+     */
+    private List<String> photoUrls(List<String> photos) {
+        FileStorageService storage = fileStorage.getIfAvailable();
+        if (photos == null || photos.isEmpty() || storage == null) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>(photos.size());
+        for (String photo : photos) {
+            urls.add(storage.keyForStoredReference(photo)
+                    .map(key -> storage.generateDownloadUrl(key, PHOTO_VIEW_EXPIRY))
+                    .orElse(null));
+        }
+        return urls;
     }
 
     /**
@@ -849,7 +1090,7 @@ public class InspectionService {
         defectDtos.forEach(d -> ids.add(d.spatialNodeId()));
         Map<UUID, List<SpatialPathSegment>> paths = spatialNodeService.pathsOf(ids);
         List<InspectionCheckItemDto> items = checkItems.stream()
-                .map(c -> c.withSpatialPath(pathFor(paths, c.spatialNodeId())))
+                .map(c -> c.withSpatialPath(pathFor(paths, c.spatialNodeId())).withPhotoUrls(photoUrls(c.photos())))
                 .toList();
         String projectName = defectDtos.isEmpty() || dto.projectId() == null ? null
                 : projectRepository.findNamesByIds(List.of(dto.projectId())).stream()
@@ -857,7 +1098,8 @@ public class InspectionService {
                         .findFirst()
                         .orElse(null);
         List<InspectionDefectDto> defects = defectDtos.stream()
-                .map(d -> d.withSpatialPath(pathFor(paths, d.spatialNodeId())).withProjectName(projectName))
+                .map(d -> d.withSpatialPath(pathFor(paths, d.spatialNodeId())).withProjectName(projectName)
+                        .withPhotoUrls(photoUrls(d.photos())))
                 .toList();
         return dto.withChildren(items, defects).withSpatialPath(pathFor(paths, dto.spatialNodeId()));
     }

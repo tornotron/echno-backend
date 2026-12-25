@@ -30,6 +30,7 @@ import org.tornotron.echno_backend.modules.inspections.InspectionType;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.DefectPhotoAnnotationDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionPhotosRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
@@ -224,6 +225,110 @@ public class InspectionControllerWeb {
                                          @PathVariable UUID itemId,
                                          @Valid @RequestBody RecordCheckItemRequest req) {
         return service.recordCheckItem(id, itemId, req);
+    }
+
+    // Photos on check points and defects (#1156). Presign once for the inspection, PUT each file to
+    // its URL, then add the returned keys to the check point or defect they show. The keys are
+    // stored in that entry's photos list, which a full PUT carries through by value, so a photo
+    // survives the checklist being rebuilt as long as the client sends photos back unchanged.
+
+    @PostMapping("/{id}/photos/presign")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Presign photo uploads for check points and defects",
+            description = "Step one of adding photos: for each declared image, returns a storage key and a "
+                    + "short-lived URL to PUT the file to, sending the same Content-Type. Nothing is "
+                    + "recorded yet. Step two names the keys on POST .../check-items/{itemId}/photos or "
+                    + ".../defects/{defectId}/photos. Up to 20 images per call; only image/* types."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Upload URLs returned"),
+            @ApiResponse(responseCode = "400", description = "Nothing declared, too many, a missing filename, or not an image"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No inspection with the given id in the current tenant")
+    })
+    public List<PresignedUpload> presignPhotos(@PathVariable UUID id, @RequestBody List<UploadRequest> uploads) {
+        return service.presignPhotos(id, uploads);
+    }
+
+    @PostMapping("/{id}/check-items/{itemId}/photos")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Add uploaded photos to a check point",
+            description = "Step two: appends the uploaded photos to the check point's photos list, after "
+                    + "checking each key was issued for this inspection and the file is in storage. Allowed "
+                    + "while the inspection is suggested, scheduled or in progress. Returns the whole "
+                    + "inspection, where photoUrls on the check point gives a display URL for each photo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Photos added"),
+            @ApiResponse(responseCode = "400", description = "The inspection is not open, a key was not issued "
+                    + "for this inspection, or its upload did not complete"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No such inspection, or the check point is not on it"),
+            @ApiResponse(responseCode = "409", description = "A version was sent and is no longer current")
+    })
+    public InspectionDto addCheckItemPhotos(@PathVariable UUID id, @PathVariable UUID itemId,
+                                            @Valid @RequestBody InspectionPhotosRequest req) {
+        return service.addCheckItemPhotos(id, itemId, req);
+    }
+
+    @DeleteMapping("/{id}/check-items/{itemId}/photos")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Remove a photo from a check point",
+            description = "Removes the photo with the given key from the check point while the inspection is open."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Photo removed"),
+            @ApiResponse(responseCode = "400", description = "The inspection is not open"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No such inspection, check point or photo"),
+            @ApiResponse(responseCode = "409", description = "A version was sent and is no longer current")
+    })
+    public InspectionDto removeCheckItemPhoto(@PathVariable UUID id, @PathVariable UUID itemId,
+                                              @RequestParam String key,
+                                              @RequestParam(required = false) Long version) {
+        return service.removeCheckItemPhoto(id, itemId, key, version);
+    }
+
+    @PostMapping("/{id}/defects/{defectId}/photos")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Add uploaded photos to a defect",
+            description = "Step two for a defect: as for a check point, but allowed at any status except "
+                    + "cancelled, since corrective work is photographed after the inspection is concluded."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Photos added"),
+            @ApiResponse(responseCode = "400", description = "The inspection is cancelled, a key was not issued "
+                    + "for this inspection, or its upload did not complete"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No such inspection, or the defect is not on it"),
+            @ApiResponse(responseCode = "409", description = "A version was sent and is no longer current")
+    })
+    public InspectionDto addDefectPhotos(@PathVariable UUID id, @PathVariable UUID defectId,
+                                         @Valid @RequestBody InspectionPhotosRequest req) {
+        return service.addDefectPhotos(id, defectId, req);
+    }
+
+    @DeleteMapping("/{id}/defects/{defectId}/photos")
+    @PreAuthorize("@access.can('inspections', 'edit')")
+    @Operation(
+            summary = "Remove a photo from a defect",
+            description = "Removes the photo with the given key from the defect, with any marks drawn on it."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Photo removed"),
+            @ApiResponse(responseCode = "400", description = "The inspection is cancelled"),
+            @ApiResponse(responseCode = "403", description = "Caller may not make this change to inspections"),
+            @ApiResponse(responseCode = "404", description = "No such inspection, defect or photo"),
+            @ApiResponse(responseCode = "409", description = "A version was sent and is no longer current")
+    })
+    public InspectionDto removeDefectPhoto(@PathVariable UUID id, @PathVariable UUID defectId,
+                                           @RequestParam String key,
+                                           @RequestParam(required = false) Long version) {
+        return service.removeDefectPhoto(id, defectId, key, version);
     }
 
     @GetMapping("/{id}/annotations")

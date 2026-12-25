@@ -171,10 +171,10 @@ class InspectionReportPdfServiceTest {
         items.add(new InspectionCheckItemDto(UUID.randomUUID(), "Services",
                 "Conduit pressure test", null, CheckItemStatus.NOT_DONE,
                 "Test pump not on site; deferred to the next visit", false, List.of(),
-                null, null, null, null, null, null, "medium", null, List.of()));
+                null, null, null, null, null, null, "medium", null, List.of(), List.of()));
         items.add(new InspectionCheckItemDto(UUID.randomUUID(), "Services",
                 "Earth continuity", null, CheckItemStatus.PENDING, null, false, List.of(),
-                null, null, null, null, null, null, "medium", null, List.of()));
+                null, null, null, null, null, null, "medium", null, List.of(), List.of()));
         when(inspectionService.findById(INSPECTION_ID)).thenReturn(base.withChildren(items, base.defects()));
         givenAnnotations();
         when(photoLoader.maxPhotos()).thenReturn(12);
@@ -189,13 +189,13 @@ class InspectionReportPdfServiceTest {
         List<InspectionCheckItemDto> items = List.of(
                 new InspectionCheckItemDto(UUID.randomUUID(), "Surface", "Plumb within 3mm", null,
                         CheckItemStatus.PASSED, "Fine", false, List.of(), null, null, null, null,
-                        null, null, "medium", null, List.of()),
+                        null, null, "medium", null, List.of(), List.of()),
                 new InspectionCheckItemDto(UUID.randomUUID(), "Services", "Conduit pressure test",
                         null, CheckItemStatus.NOT_DONE, "Test pump not on site", false, List.of(),
-                        null, null, null, null, null, null, "medium", null, List.of()),
+                        null, null, null, null, null, null, "medium", null, List.of(), List.of()),
                 new InspectionCheckItemDto(UUID.randomUUID(), null, "Earth continuity", null,
                         CheckItemStatus.NOT_DONE, null, false, List.of(), null, null, null, null,
-                        null, null, "medium", null, List.of()));
+                        null, null, "medium", null, List.of(), List.of()));
 
         List<InspectionReportPdfService.NotDoneRow> rows = InspectionReportPdfService.toNotDoneRows(items);
 
@@ -232,7 +232,7 @@ class InspectionReportPdfServiceTest {
                     "Rebar spacing at grid C4", "IS 456", CheckItemStatus.FAILED,
                     "Spacing exceeded", true, List.of(PHOTO), "163", "150",
                     "150 mm centre to centre", "+/- 10 mm", new BigDecimal("13.0000"),
-                    null, "high", null, List.of()));
+                    null, "high", null, List.of(), List.of()));
         }
 
         List<InspectionDefectDto> found = new ArrayList<>();
@@ -242,7 +242,7 @@ class InspectionReportPdfServiceTest {
                     "Column C4, ground floor", List.of(PHOTO),
                     "Chip out and re-pour the affected section", "ABC Contractors",
                     LocalDate.of(2026, 9, 12), DefectStatus.OPEN, null, null, List.of(), null,
-                    INSPECTION_ID, "INS-2026-0001", "Slab check", 3L, "Tower B"));
+                    INSPECTION_ID, "INS-2026-0001", "Slab check", 3L, "Tower B", List.of()));
         }
 
         return new InspectionDto(INSPECTION_ID, "INSP-2026-0001", "Slab pour, level 4",
