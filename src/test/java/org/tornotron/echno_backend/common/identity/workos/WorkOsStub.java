@@ -246,6 +246,26 @@ final class WorkOsStub implements AutoCloseable {
             String user = m.group(1);
             list(exchange, sessions.values().stream().filter(s -> s.get("user_id").asText().equals(user)
                     && s.get("status").asText().equals("active")).toList());
+        } else if (method.equals("PUT") && (m = match("/user_management/users/(ID)", path)) != null) {
+            ObjectNode user = users.get(m.group(1));
+            if (user == null) {
+                notFound(exchange);
+                return;
+            }
+            if (body.has("email")) {
+                String email = body.get("email").asText();
+                boolean taken = users.values().stream().anyMatch(other -> other != user
+                        && other.get("email").asText().equalsIgnoreCase(email));
+                if (taken) {
+                    send(exchange, 400, template("error_email_not_available.json"));
+                    return;
+                }
+                user.put("email", email);
+            }
+            if (body.has("email_verified")) {
+                user.put("email_verified", body.get("email_verified").asBoolean());
+            }
+            send(exchange, 200, user);
         } else if (method.equals("GET") && (m = match("/user_management/users/(ID)", path)) != null) {
             ObjectNode user = users.get(m.group(1));
             if (user == null) {

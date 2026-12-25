@@ -61,9 +61,9 @@ public class UserService {
     private final UserContextService userContext;
 
     /**
-     * What a person signs in with. Only the person may change these once their account is shared
-     * with another organization: an administrator of one organization rewriting them would take the
-     * account over in every other.
+     * What a person signs in with. Nobody changes these through a profile update: the sign-in email
+     * changes only by a request a System Admin approves ({@code EmailChangeService}), which also
+     * changes it at the identity provider so sign-in keeps working.
      */
     static final Set<String> SIGN_IN_FIELDS = Set.of("email");
 
@@ -282,13 +282,13 @@ public class UserService {
      */
     @Transactional
     public UserDto partialUpdateAnUser(Map<String, Object> updates, Long id, MultipartFile profilePicture, MultipartFile cv) {
+        refuseSignInChanges(updates.keySet());
         User user;
         if (id != null && id.equals(userContext.getCurrentUserId())) {
             user = userRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("User with ID " + id + " was not found"));
         } else {
             user = requireInCurrentOrganization(id);
-            refuseSignInChangesOnASharedUser(updates.keySet(), user);
         }
         applyUpdates(updates, user);
 
@@ -305,7 +305,6 @@ public class UserService {
                 case "defaultOrganizationId" -> user.setDefaultOrganizationId(parseDefaultOrganizationId(value));
                 case "gender" -> user.setGender((String) value);
                 case "bloodGroup" -> user.setBloodGroup((String) value);
-                case "email" -> user.setEmail((String) value);
                 case "phone" -> user.setPhone((String) value);
                 case "dateOfBirth" -> user.setDateOfBirth(parseDateOfBirth(value));
                 case "qualification" -> user.setQualification((String) value);
@@ -463,11 +462,9 @@ public class UserService {
         }
 
         Map<Long, User> userMap = users.stream().collect(Collectors.toMap(User::getId, user -> user));
-        Long callerId = userContext.getCurrentUserId();
         for (UserPatchDto update : updates) {
-            User user = userMap.get(update.getId());
-            if (user != null && !user.getId().equals(callerId) && update.getUpdates() != null) {
-                refuseSignInChangesOnASharedUser(update.getUpdates().keySet(), user);
+            if (update.getUpdates() != null) {
+                refuseSignInChanges(update.getUpdates().keySet());
             }
         }
 
@@ -512,12 +509,15 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User with ID " + id + " was not found"));
     }
 
-    /** Refuses a change to what a shared user signs in with, made by somebody other than them. */
-    private void refuseSignInChangesOnASharedUser(Set<String> fields, User user) {
+    /**
+     * Refuses a change to what a person signs in with, whoever asks. The person requests a new address
+     * and a System Admin approves it (ClickUp 14zdkkvx4gf).
+     */
+    private static void refuseSignInChanges(Set<String> fields) {
         List<String> signIn = fields.stream().filter(SIGN_IN_FIELDS::contains).sorted().toList();
-        if (!signIn.isEmpty() && userRepository.countOrganizationsOfUser(user.getId()) > 1) {
-            throw new SharedUserException("User with ID " + user.getId() + " also belongs to another "
-                    + "organization, so only they may change " + String.join(", ", signIn));
+        if (!signIn.isEmpty()) {
+            throw new InvalidRequestException("The sign-in email is not changed by a profile update. Ask for the "
+                    + "change from your profile and a System Admin approves it.");
         }
     }
 

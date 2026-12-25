@@ -1,7 +1,6 @@
 package org.tornotron.echno_backend.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -28,6 +27,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
@@ -132,12 +132,10 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     void aSystemAdminChangesAColleagueInTheirOrganization() {
         signInAs(admin);
 
-        users.partialUpdateAnUser(Map.of("name", "Bala Renamed", "email", "bala.new@northbank.test"),
-                colleague.getId(), null, null);
+        users.partialUpdateAnUser(Map.of("name", "Bala Renamed"), colleague.getId(), null, null);
 
         User reloaded = reload(colleague);
         assertThat(reloaded.getName()).isEqualTo("Bala Renamed");
-        assertThat(reloaded.getEmail()).isEqualTo("bala.new@northbank.test");
     }
 
     @Test
@@ -160,8 +158,8 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> users.partialUpdateAnUser(Map.of("email", "attacker@example.test"),
                 shared.getId(), null, null))
-                .isInstanceOf(SharedUserException.class)
-                .hasMessageContaining("email");
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("sign-in email");
         assertThat(reload(shared).getEmail()).isEqualTo("dev@shared.test");
 
         // The rest of the profile is still this organization's administrator's to keep up.
@@ -177,7 +175,7 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
         patch.setUpdates(Map.of("email", "attacker@example.test"));
 
         assertThatThrownBy(() -> users.batchUpdateUser(List.of(patch)))
-                .isInstanceOf(SharedUserException.class);
+                .isInstanceOf(InvalidRequestException.class);
         assertThat(reload(shared).getEmail()).isEqualTo("dev@shared.test");
     }
 
@@ -202,12 +200,13 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aSharedUserChangesTheirOwnSignInFields() {
+    void nobodyChangesTheirOwnSignInEmailByAProfileUpdate() {
         signInAs(shared);
 
-        assertThatCode(() -> users.partialUpdateAnUser(Map.of("email", "dev.new@shared.test"),
-                shared.getId(), null, null)).doesNotThrowAnyException();
-        assertThat(reload(shared).getEmail()).isEqualTo("dev.new@shared.test");
+        // The person asks for a new address and a System Admin approves it (EmailChangeService).
+        assertThatThrownBy(() -> users.partialUpdateAnUser(Map.of("email", "dev.new@shared.test"),
+                shared.getId(), null, null)).isInstanceOf(InvalidRequestException.class);
+        assertThat(reload(shared).getEmail()).isEqualTo("dev@shared.test");
     }
 
     @Test

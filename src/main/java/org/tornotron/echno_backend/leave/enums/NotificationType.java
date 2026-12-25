@@ -27,5 +27,17 @@ public enum NotificationType {
     DOCUMENT_REVERSAL_APPROVED,
 
     /** A reversal request was refused. Sent to the requester with the approver's reason. */
-    DOCUMENT_REVERSAL_REJECTED
+    DOCUMENT_REVERSAL_REJECTED,
+
+    /** Somebody asked to change the address they sign in with. Sent to the System Admins. */
+    EMAIL_CHANGE_REQUESTED,
+
+    /** A System Admin approved a sign-in email change. Sent to the person who asked. */
+    EMAIL_CHANGE_APPROVED,
+
+    /** A System Admin refused a sign-in email change, with the reason. Sent to the person who asked. */
+    EMAIL_CHANGE_REJECTED,
+
+    /** An approved sign-in email change could not be made at the sign-in provider. Sent to the person. */
+    EMAIL_CHANGE_FAILED
 }
