@@ -10631,7 +10631,7 @@
             "description": "The address to sign in with from now on.",
             "example": "asha.new@example.com",
             "format": "email",
-            "maxLength": 320,
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }

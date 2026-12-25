@@ -8,6 +8,6 @@ import jakarta.validation.constraints.Size;
 @Schema(description = "A request to change the address the caller signs in with.")
 public record EmailChangeRequestCreationDto(
         @Schema(description = "The address to sign in with from now on.", example = "asha.new@example.com")
-        @NotBlank @Email @Size(max = 320)
+        @NotBlank @Email @Size(max = 255)
         String newEmail) {
 }

@@ -1,7 +1,6 @@
 package org.tornotron.echno_backend.user.emailchange;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -68,6 +67,10 @@ public class EmailChangeService implements EmailChangeDelivery {
     static final String PROFILE_PAGE = "/profile";
 
     private static final int REASON_LENGTH = 500;
+    /** Width of {@code notification.message}. */
+    private static final int NOTIFICATION_LENGTH = 1000;
+    /** One answer for every unavailable address, so a refusal reveals nothing about other people's requests. */
+    private static final String UNAVAILABLE = "This address is not available";
 
     private static final String COLUMNS = """
             r.id, r.user_id, u.name AS user_name, r.current_email, r.new_email, r.status, r.requested_at,
@@ -253,16 +256,21 @@ public class EmailChangeService implements EmailChangeDelivery {
         }
         Row row = found.get();
         Optional<ExternalUserId> account = userRepository.findById(row.userId()).flatMap(identities::accountOf);
-        if (account.isPresent()) {
-            try {
-                provider.changeEmail(account.get(), row.newEmail());
-            } catch (EmailUnavailableException taken) {
-                fail(row, "The sign-in provider already has another account with this address.");
-                return;
-            }
+        if (account.isEmpty()) {
+            fail(row, "This account has no sign-in provider link, so the address could not be changed there.",
+                    true);
+            return;
         }
         try {
-            inOrganization(row.organizationId(), () -> transaction.executeWithoutResult(status -> {
+            provider.changeEmail(account.get(), row.newEmail());
+        } catch (EmailUnavailableException taken) {
+            fail(row, "The sign-in provider already has another account with this address.", true);
+            return;
+        }
+        // From here the provider holds the new address. A failure below is thrown back to the identity task,
+        // which retries the whole call (the provider step repeats harmlessly) and, if it never succeeds,
+        // gives up on the request with a notice that does not claim the old address still works.
+        inOrganization(row.organizationId(), () -> transaction.executeWithoutResult(status -> {
                 int moved = jdbc.update("""
                         UPDATE email_change_request SET status = 'APPLIED', applied_at = now()
                         WHERE id = ? AND status = 'APPROVED'
@@ -280,18 +288,19 @@ public class EmailChangeService implements EmailChangeDelivery {
                 changes.record(row.organizationId(), null, APPLIED, TARGET, request.toString(),
                         Map.of("email", nullToEmpty(row.currentEmail())), Map.of("email", row.newEmail()));
             }));
-        } catch (DataIntegrityViolationException taken) {
-            fail(row, "Another Echno account took this address before the change was made.");
-        }
     }
 
     @Override
     public void giveUp(UUID request, String error) {
         byId(request).filter(row -> row.status() == EmailChangeStatus.APPROVED)
-                .ifPresent(row -> fail(row, "The sign-in provider could not be reached: " + error));
+                .ifPresent(row -> fail(row, "The change could not be completed: " + error, false));
     }
 
-    private void fail(Row row, String reason) {
+    /**
+     * @param signInUnchanged true when the provider is known not to have changed the address, so the notice
+     *                        can say the old one still works; false when the outcome there is uncertain.
+     */
+    private void fail(Row row, String reason, boolean signInUnchanged) {
         String kept = reason.length() <= REASON_LENGTH ? reason : reason.substring(0, REASON_LENGTH);
         inOrganization(row.organizationId(), () -> transaction.executeWithoutResult(status -> {
             int moved = jdbc.update("""
@@ -307,7 +316,9 @@ public class EmailChangeService implements EmailChangeDelivery {
             tellRequester(row.organizationId(), row.userId(), row.id(), NotificationType.EMAIL_CHANGE_FAILED,
                     "Your sign-in email could not be changed",
                     "The change to " + row.newEmail() + " was approved but could not be made. " + kept
-                            + " You still sign in with " + row.currentEmail() + ".");
+                            + (signInUnchanged
+                                    ? " You still sign in with " + row.currentEmail() + "."
+                                    : " Ask a System Admin to confirm which address you sign in with."));
         }));
         log.warn("Email change {} failed: {}", row.id(), kept);
     }
@@ -321,14 +332,23 @@ public class EmailChangeService implements EmailChangeDelivery {
                 .toList();
         notifications.deliverToAll(admins, new NotificationDraft(NotificationType.EMAIL_CHANGE_REQUESTED,
                 "Sign-in email change to approve",
-                displayName(caller) + " asked to sign in with " + address + " instead of " + caller.getEmail() + ".",
+                bounded(displayName(caller) + " asked to sign in with " + address + " instead of "
+                        + caller.getEmail() + "."),
                 null, null, ADMIN_PAGE));
     }
 
     private void tellRequester(Long organization, Long userId, UUID id, NotificationType type, String title,
                                String message) {
         employees.findByUserIdAndOrganizationId(userId, organization).ifPresent(person ->
-                notifications.deliver(person, new NotificationDraft(type, title, message, null, null, PROFILE_PAGE)));
+                notifications.deliver(person, new NotificationDraft(type, title, bounded(message), null, null,
+                        PROFILE_PAGE)));
+    }
+
+    /** Fits a notice into {@code notification.message}; the full reason stays on the request. */
+    private static String bounded(String message) {
+        return message.length() <= NOTIFICATION_LENGTH
+                ? message
+                : message.substring(0, NOTIFICATION_LENGTH - 3) + "...";
     }
 
     // --- Reading ---------------------------------------------------------------------------------
@@ -388,14 +408,14 @@ public class EmailChangeService implements EmailChangeDelivery {
         Integer taken = jdbc.queryForObject(
                 "SELECT count(*) FROM users_table WHERE lower(email) = ? AND id <> ?", Integer.class, address, owner);
         if (taken != null && taken > 0) {
-            throw new DuplicateResourceException("Another account already uses this address");
+            throw new DuplicateResourceException(UNAVAILABLE);
         }
         Integer waiting = jdbc.queryForObject("""
                 SELECT count(*) FROM email_change_request
                 WHERE new_email = ? AND user_id <> ? AND status IN ('PENDING', 'APPROVED')
                 """, Integer.class, address, owner);
         if (waiting != null && waiting > 0) {
-            throw new DuplicateResourceException("Another person has already asked for this address");
+            throw new DuplicateResourceException(UNAVAILABLE);
         }
     }
 

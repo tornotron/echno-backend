@@ -230,11 +230,27 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
         signedInAs(person);
         assertThat(emailChanges.mine()).singleElement().satisfies(r -> {
             assertThat(r.status()).isEqualTo(EmailChangeStatus.FAILED);
-            assertThat(r.failureReason()).contains("sign-in provider");
+            assertThat(r.failureReason()).contains("already has another account");
         });
         assertThat(emailOf(person)).endsWith("@old.test");
         verify(notifications).deliver(any(Employee.class),
-                argThat((NotificationDraft draft) -> draft.type() == NotificationType.EMAIL_CHANGE_FAILED));
+                argThat((NotificationDraft draft) -> draft.type() == NotificationType.EMAIL_CHANGE_FAILED
+                        && draft.message().contains("You still sign in with")));
+    }
+
+    @Test
+    void anAccountWithNoProviderLinkFailsTheRequestAndKeepsEchnosAddress() {
+        signedInAs(person);
+        UUID id = emailChanges.request("asha.new@example.test").id();
+        signedInAs(admin);
+        emailChanges.approve(id);
+        jdbc.update("DELETE FROM user_identity WHERE user_id = ?", person.getUser().getId());
+
+        emailChanges.apply(id);
+
+        assertThat(emailChanges.list(EmailChangeStatus.FAILED, new PageQuery())).singleElement()
+                .satisfies(r -> assertThat(r.failureReason()).contains("no sign-in provider link"));
+        assertThat(emailOf(person)).endsWith("@old.test");
     }
 
     @Test
@@ -248,6 +264,9 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
 
         assertThat(emailChanges.list(EmailChangeStatus.FAILED, new PageQuery())).singleElement()
                 .satisfies(r -> assertThat(r.failureReason()).contains("provider down"));
+        verify(notifications).deliver(any(Employee.class),
+                argThat((NotificationDraft draft) -> draft.type() == NotificationType.EMAIL_CHANGE_FAILED
+                        && !draft.message().contains("You still sign in with")));
     }
 
     @Test
