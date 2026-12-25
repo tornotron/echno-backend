@@ -339,7 +339,7 @@ public class InspectionService {
         ChecklistGate.requireRemarksOnNotDone(req.checkItems());
         if (inspection.getStatus().submitsTo(req.status())) {
             ChecklistGate.requireAnswered(inspection, req.checkItems(), oldItemIds);
-            ChecklistGate.requirePhotos(inspection, req.checkItems(), oldItemIds);
+            ChecklistGate.requirePhotos(inspection, req.checkItems(), List.copyOf(inspection.getCheckItems()));
         }
 
         inspection.setTitle(req.title());
