@@ -70,6 +70,9 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     @MockitoBean
     private InvitationDelivery invitations;
 
+    @MockitoBean
+    private EmailChangeDelivery emailChanges;
+
     private final OrgRoleGroups roleGroups = org.mockito.Mockito.mock(OrgRoleGroups.class);
 
     private ExternalUserId account;
@@ -135,6 +138,31 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
         worker.runDue();
 
         assertThat(status()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void anEmailChangeIsHandedToItsDelivery() {
+        UUID request = UUID.randomUUID();
+        queue.changeEmail(request);
+
+        worker.runDue();
+
+        verify(emailChanges).apply(request);
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void anEmailChangeThatNeverWorksIsGivenUpOnTheRequest() {
+        UUID request = UUID.randomUUID();
+        doThrow(new IllegalStateException("provider down")).when(emailChanges).apply(request);
+        queue.changeEmail(request);
+        jdbc.update("UPDATE identity_task SET attempts = ?", IdentityTaskWorker.MOST_ATTEMPTS - 1);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("FAILED");
+        verify(emailChanges).giveUp(org.mockito.ArgumentMatchers.eq(request),
+                org.mockito.ArgumentMatchers.contains("provider down"));
     }
 
     @Test

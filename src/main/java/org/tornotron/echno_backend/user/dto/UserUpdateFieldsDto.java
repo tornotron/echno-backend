@@ -37,9 +37,6 @@ public class UserUpdateFieldsDto {
     @Schema(nullable = true, description = "Blood group recorded for the user.", example = "O+")
     private String bloodGroup;
 
-    @Schema(nullable = true, description = "Contact email of the user.", example = "hrishi@echno.xyz")
-    private String email;
-
     @Schema(nullable = true, description = "Contact phone number of the user.", example = "+91 99400 00000")
     private String phone;
 

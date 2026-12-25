@@ -324,6 +324,41 @@ public abstract class IdentityProviderContract {
     }
 
     @Test
+    void changingTheEmailIsWhatTheProfileThenSays() {
+        ExternalUserId user = existingUser(anEmail(), false, "Priya Raman");
+        String changed = anEmail();
+
+        provider().changeEmail(user, changed);
+
+        assertThat(provider().profile(user)).get().satisfies(profile -> {
+            assertThat(profile.email()).isEqualToIgnoringCase(changed);
+            assertThat(profile.emailVerified()).isTrue();
+        });
+    }
+
+    @Test
+    void changingTheEmailTwiceIsHarmless() {
+        ExternalUserId user = aUser();
+        String changed = anEmail();
+
+        provider().changeEmail(user, changed);
+        provider().changeEmail(user, changed);
+
+        assertThat(provider().profile(user)).get().satisfies(profile ->
+                assertThat(profile.email()).isEqualToIgnoringCase(changed));
+    }
+
+    @Test
+    void anAddressAnotherAccountHasIsRefused() {
+        String taken = anEmail();
+        existingUser(taken, true, "Someone Else");
+        ExternalUserId user = aUser();
+
+        assertThatThrownBy(() -> provider().changeEmail(user, taken))
+                .isInstanceOf(EmailUnavailableException.class);
+    }
+
+    @Test
     void anUnknownPersonHasNoProfile() {
         assertThat(provider().profile(new ExternalUserId(UUID.randomUUID().toString()))).isEmpty();
     }
