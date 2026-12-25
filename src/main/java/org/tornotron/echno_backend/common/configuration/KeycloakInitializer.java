@@ -715,6 +715,10 @@ public class KeycloakInitializer {
     private static final String BUILTIN_BROWSER_FLOW = "browser";
     // Required action that forces TOTP enrolment at next login.
     private static final String CONFIGURE_TOTP = "CONFIGURE_TOTP";
+    // Realm role that keeps an account out of the forced enrolment. The backend never creates or
+    // grants it: an operator does, for scripted staging accounts that sign in without a browser
+    // (the smoke and scenario users), which an enrolment prompt would lock out at every deploy.
+    static final String MFA_EXEMPT_ROLE = "mfa-exempt";
 
     /**
      * Codifies admin-only MFA on every startup (both the fresh-realm and existing-realm paths),
@@ -727,6 +731,7 @@ public class KeycloakInitializer {
      * (forced enrolment on next login); once enrolled the built-in conditional-OTP prompts them
      * every login. Non-admins never receive CONFIGURE_TOTP, so they never hold OTP and are never
      * prompted, i.e. no MFA. New admins added later are picked up on the next deploy reconcile.
+     * An admin holding the realm role {@value #MFA_EXEMPT_ROLE} is skipped.
      */
     private void ensureAdminMfa() {
         try {
@@ -805,7 +810,7 @@ public class KeycloakInitializer {
     // (3) For each member of a '/system-admin' group who has no OTP credential and no pending
     // CONFIGURE_TOTP action, add CONFIGURE_TOTP to force enrolment on next login. Idempotent: never
     // touches an admin who already has OTP (would force needless re-enrolment) or already has the
-    // action pending.
+    // action pending, and never touches an account holding the mfa-exempt realm role.
     private void forceTotpEnrolmentForAdmins() {
         try {
             List<GroupRepresentation> adminGroups = new ArrayList<>();
@@ -833,9 +838,16 @@ public class KeycloakInitializer {
         }
     }
 
-    private void forceTotpForAdmin(String userId, String username) {
+    void forceTotpForAdmin(String userId, String username) {
         try {
             UserResource userResource = admin.realm(REALM_ID).users().get(userId);
+
+            boolean exempt = userResource.roles().realmLevel().listEffective().stream()
+                    .anyMatch(r -> MFA_EXEMPT_ROLE.equals(r.getName()));
+            if (exempt) {
+                log.info("Admin '{}' holds the {} role; not forcing enrolment", username, MFA_EXEMPT_ROLE);
+                return;
+            }
 
             boolean hasOtp = userResource.credentials().stream()
                     .map(CredentialRepresentation::getType)
