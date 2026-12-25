@@ -155,7 +155,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     void aRequestWaitsForASystemAdminAndTellsThem() {
         signedInAs(person);
 
-        EmailChangeRequestDto asked = emailChanges.request("Asha.New@Example.test");
+        EmailChangeRequestDto asked = emailChanges.request(newAddress.toUpperCase(java.util.Locale.ROOT));
 
         assertThat(asked.status()).isEqualTo(EmailChangeStatus.PENDING);
         assertThat(asked.newEmail()).isEqualTo(newAddress);
