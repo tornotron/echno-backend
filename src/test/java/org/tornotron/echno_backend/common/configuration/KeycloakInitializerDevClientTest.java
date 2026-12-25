@@ -51,7 +51,8 @@ class KeycloakInitializerDevClientTest {
 
     private KeycloakInitializer newInitializer() {
         KeycloakInitializer initializer = new KeycloakInitializer(
-                masterKeycloak, properties, new ObjectMapper(), keycloakConfig, devFixtureProvisioner);
+                masterKeycloak, properties, new ObjectMapper(), keycloakConfig, devFixtureProvisioner,
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts.class));
         ReflectionTestUtils.setField(initializer, "admin", adminClient);
         ReflectionTestUtils.setField(KeycloakInitializer.class, "REALM_ID", REALM);
         return initializer;

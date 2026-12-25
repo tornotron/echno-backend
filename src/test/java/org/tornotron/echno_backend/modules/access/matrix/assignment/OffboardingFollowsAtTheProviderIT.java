@@ -67,7 +67,8 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
     }
 
     @Test
-    void aRoleChangeReachesTheProvidersCopyOnlyThroughTheQueue() {
+    void aRoleChangeAsksNothingOfAProviderThatKeepsRoleSubgroups() {
+        // The role assignments are the truth, so the subgroups are no longer written.
         OrgRoleGroups roleGroups = mock(OrgRoleGroups.class);
         when(identityProvider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.of(roleGroups)));
         administrator();
@@ -75,7 +76,7 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
 
         employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
 
-        assertThat(tasksAbout(target)).containsExactly("ASSIGN_ROLE");
+        assertThat(tasksAbout(target)).isEmpty();
         verifyNoInteractions(roleGroups);
     }
 

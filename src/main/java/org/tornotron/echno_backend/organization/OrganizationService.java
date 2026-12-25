@@ -239,12 +239,11 @@ public class OrganizationService {
         EmployeeDto employeeDto = employeeService.joinOrganization(currentUser.getId(), savedOrganization.getId(), joinOrgDto);
         TenantContext.setCurrentOrgId(savedOrganization.getId());
 
-        // Make the creator the system-admin of the organization they just created. This is the
-        // linchpin of self-service onboarding: assignOrgRole adds them to the '/org-{id}/system-admin'
-        // Keycloak subgroup (idempotent), so their next token carries ORG_{id}_ROLE_system-admin and
-        // they can administer their own org. It is critical: assignOrgRole rethrows on a Keycloak
-        // failure, which rolls this creation back so the caller sees the error rather than an
-        // org whose creator cannot manage it.
+        // Make the creator the System Admin of the organization they just created. This is the
+        // linchpin of self-service onboarding: the role assignment, and the old role row kept in step
+        // with it, give them ORG_{id}_ROLE_system-admin on their next request, so they can administer
+        // their own org. It runs in this transaction, so a failure rolls the creation back and the
+        // caller sees the error rather than an org whose creator cannot manage it.
         employeeService.assignOrgRoleAsSystem(employeeDto.getId(), OrgRole.SYSTEM_ADMIN);
 
         if (attachments != null && !attachments.isEmpty()) {

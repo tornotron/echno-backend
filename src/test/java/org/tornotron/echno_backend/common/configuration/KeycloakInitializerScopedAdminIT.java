@@ -134,7 +134,8 @@ class KeycloakInitializerScopedAdminIT {
         ObjectMapper lenientMapper = new ObjectMapper()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         KeycloakInitializer initializer =
-                new KeycloakInitializer(master, props, lenientMapper, keycloakConfig, devFixtureProvisioner);
+                new KeycloakInitializer(master, props, lenientMapper, keycloakConfig, devFixtureProvisioner,
+                        org.mockito.Mockito.mock(org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts.class));
         ReflectionTestUtils.setField(initializer, "configOutput", configDir.toString());
         ReflectionTestUtils.setField(initializer, "appClientId", APP_CLIENT_ID);
         return initializer;

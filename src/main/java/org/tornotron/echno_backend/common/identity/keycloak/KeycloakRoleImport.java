@@ -25,6 +25,11 @@ import org.tornotron.echno_backend.employee.startup.NullEmployeeStatusCleanup;
  * place the two disagreed. A subgroup member with no employee in the organization is logged and left
  * out; that includes machine logins, which keep their groups from the token.
  *
+ * <p>It copies only until it has finished once. After that the role assignments are the truth and
+ * nothing writes the subgroups any more, so a membership left in one is stale: someone whose role was
+ * taken away on the Roles and Permissions screen keeps their subgroup, and copying it again on the next
+ * boot would hand the role back. Later runs only tidy {@code keycloak_group_only_member}.
+ *
  * <p>The Keycloak calls for one organization happen before its transaction, and a failure at Keycloak
  * skips that organization and fails the task at the end. Until the task has finished once,
  * {@link #NAME} stays unrecorded in {@code startup_task_state}, which is what the reader of these
@@ -84,7 +89,11 @@ public class KeycloakRoleImport implements StartupTask {
     }
 
     private int importOrganization(Long organization) {
-        recordMembersWithNoEmployee(organization, !state.hasCompleted(NAME));
+        boolean firstImport = !state.hasCompleted(NAME);
+        recordMembersWithNoEmployee(organization, firstImport);
+        if (!firstImport) {
+            return 0;
+        }
         Map<OrgRole, List<String>> members = groups.roleSubgroupMembers(Long.toString(organization));
         if (members.isEmpty()) {
             return 0;

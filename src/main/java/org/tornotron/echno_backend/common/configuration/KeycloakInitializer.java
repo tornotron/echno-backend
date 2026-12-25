@@ -38,9 +38,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -132,16 +134,26 @@ public class KeycloakInitializer {
     // reads the employee table, not the token.
     private final DevFixtureProvisioner devFixtureProvisioner;
 
+    // Who the System Admins are, from the role assignments, for the forced TOTP enrolment.
+    private final KeycloakAdminAccounts adminAccounts;
+
+    // How often, and how far apart, the System Admins are read before the enrolment falls back to the
+    // '/system-admin' subgroups. Fields, so a test need not wait.
+    int adminLookupAttempts = 3;
+    Duration adminLookupRetryDelay = Duration.ofSeconds(10);
+
     public KeycloakInitializer(Keycloak masterKeycloak,
                                KeycloakInitializerConfigurationProperties keycloakInitializerConfigurationProperties,
                                ObjectMapper objectMapper,
                                KeycloakConfig keycloakConfig,
-                               DevFixtureProvisioner devFixtureProvisioner) {
+                               DevFixtureProvisioner devFixtureProvisioner,
+                               KeycloakAdminAccounts adminAccounts) {
         this.masterKeycloak = masterKeycloak;
         this.keycloakInitializerConfigurationProperties = keycloakInitializerConfigurationProperties;
         this.mapper = objectMapper;
         this.keycloakConfig = keycloakConfig;
         this.devFixtureProvisioner = devFixtureProvisioner;
+        this.adminAccounts = adminAccounts;
     }
 
 
@@ -724,7 +736,10 @@ public class KeycloakInitializer {
      * Codifies admin-only MFA on every startup (both the fresh-realm and existing-realm paths),
      * fully idempotent and guarded so a failure only logs and never aborts startup.
      *
-     * Admins are group members ('/org-{id}/system-admin'). MFA is enforced with the reliable
+     * Admins are the holders of the System Admin role in the role assignments, whichever way they were
+     * given it (Roles and Permissions screen, accepted invitation, first-organization bootstrap), plus
+     * the members of an '/org-{id}/system-admin' subgroup whose token groups still decide access in that
+     * organization. See {@link #systemAdminAccounts}. MFA is enforced with the reliable
      * mechanism (proven live): the built-in 'browser' flow's "Browser - Conditional OTP" subflow
      * already prompts exactly the users who HAVE a TOTP credential, and the CONFIGURE_TOTP required
      * action forces enrolment. So each admin without OTP is given the CONFIGURE_TOTP required action
@@ -807,34 +822,100 @@ public class KeycloakInitializer {
         }
     }
 
-    // (3) For each member of a '/system-admin' group who has no OTP credential and no pending
-    // CONFIGURE_TOTP action, add CONFIGURE_TOTP to force enrolment on next login. Idempotent: never
-    // touches an admin who already has OTP (would force needless re-enrolment) or already has the
-    // action pending, and never touches an account holding the mfa-exempt realm role.
-    private void forceTotpEnrolmentForAdmins() {
+    // (3) For each System Admin who has no OTP credential and no pending CONFIGURE_TOTP action, add
+    // CONFIGURE_TOTP to force enrolment on next login. Idempotent: never touches an admin who already has
+    // OTP (would force needless re-enrolment) or already has the action pending, and never touches an
+    // account holding the mfa-exempt realm role.
+    void forceTotpEnrolmentForAdmins() {
         try {
             List<GroupRepresentation> adminGroups = new ArrayList<>();
             collectSystemAdminGroups(admin.realm(REALM_ID).groups().groups(), adminGroups);
-            if (adminGroups.isEmpty()) {
-                log.info("No '/system-admin' groups found yet; no admins to enrol this reconcile");
+            Set<String> admins = systemAdminAccounts(adminGroups);
+            if (admins.isEmpty()) {
+                log.info("No System Admins found yet; no admins to enrol this reconcile");
                 return;
             }
-
-            Set<String> processed = new HashSet<>();
-            for (GroupRepresentation group : adminGroups) {
-                List<UserRepresentation> members = admin.realm(REALM_ID).groups().group(group.getId()).members();
-                if (members == null) {
-                    continue;
-                }
-                for (UserRepresentation member : members) {
-                    if (member.getId() == null || !processed.add(member.getId())) {
-                        continue;
-                    }
-                    forceTotpForAdmin(member.getId(), member.getUsername());
-                }
+            for (String account : admins) {
+                forceTotpForAdmin(account, account);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted before forcing TOTP enrolment for admins");
         } catch (Exception e) {
             log.error("Failed to force TOTP enrolment for admins: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * The Keycloak accounts of the System Admins: every holder of the role in the role assignments, and
+     * each member of an organization's '/system-admin' subgroup whose token groups still decide access
+     * there (an account with no employee in it, which no assignment can name).
+     *
+     * <p>Fails safe. The assignments are read a few times; if they still cannot be read, every member of
+     * every '/system-admin' subgroup is enrolled instead, as before the role assignments decided, and the
+     * miss is logged as an error, since a System Admin known only to the assignments then waits for the
+     * next restart.
+     */
+    private Set<String> systemAdminAccounts(List<GroupRepresentation> adminGroups) throws InterruptedException {
+        Set<String> fromAssignments = null;
+        RuntimeException lastFailure = null;
+        for (int attempt = 1; attempt <= adminLookupAttempts && fromAssignments == null; attempt++) {
+            try {
+                fromAssignments = adminAccounts.systemAdminSubjects();
+            } catch (RuntimeException e) {
+                lastFailure = e;
+                log.warn("Could not read the System Admins from the role assignments (attempt {} of {}): {}",
+                        attempt, adminLookupAttempts, e.getMessage());
+                if (attempt < adminLookupAttempts) {
+                    Thread.sleep(adminLookupRetryDelay.toMillis());
+                }
+            }
+        }
+        Set<String> admins = new LinkedHashSet<>();
+        if (fromAssignments == null) {
+            log.error("Could not read the System Admins from the role assignments after {} attempts; enrolling "
+                    + "every '/system-admin' subgroup member instead. A System Admin given the role on the Roles "
+                    + "and Permissions screen or by invitation is not enrolled until the next restart reads it.",
+                    adminLookupAttempts, lastFailure);
+            for (GroupRepresentation group : adminGroups) {
+                admins.addAll(memberIdsOf(group));
+            }
+            return admins;
+        }
+        admins.addAll(fromAssignments);
+        Map<Long, Set<String>> groupOnly = adminAccounts.groupOnlyMembers();
+        for (GroupRepresentation group : adminGroups) {
+            Set<String> honoured = groupOnly.get(organizationOf(group.getPath()));
+            if (honoured == null) {
+                continue;
+            }
+            for (String member : memberIdsOf(group)) {
+                if (honoured.contains(member)) {
+                    admins.add(member);
+                }
+            }
+        }
+        return admins;
+    }
+
+    private List<String> memberIdsOf(GroupRepresentation group) {
+        List<UserRepresentation> members = admin.realm(REALM_ID).groups().group(group.getId()).members();
+        if (members == null) {
+            return List.of();
+        }
+        return members.stream().map(UserRepresentation::getId).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** The organization of '/org-5/system-admin', or null for a path of any other shape. */
+    static Long organizationOf(String path) {
+        if (path == null || !path.startsWith("/org-")) {
+            return null;
+        }
+        int slash = path.indexOf('/', 1);
+        try {
+            return Long.parseLong(slash < 0 ? path.substring(5) : path.substring(5, slash));
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.employee.mapper;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
@@ -11,6 +12,7 @@ import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapper;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapper;
 import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.employee.dto.EmployeeAccessRoleDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.modules.access.api.AccessRoleHolders;
 
@@ -53,11 +55,24 @@ public abstract class EmployeeMapper {
     @Mapping(source = "user.attachments", target = "attachments")
     @Mapping(source = "user.id", target = "userId")
     @Mapping(target = "orgRoles", ignore = true)
+    @Mapping(target = "accessRoles", ignore = true)
     public abstract EmployeeDto toDto(Employee employee);
 
     @AfterMapping
     protected void heldOrgRoles(Employee employee, @MappingTarget EmployeeDto dto) {
         dto.setOrgRoles(orgRolesOf(employee));
+        dto.setAccessRoles(accessRolesOf(employee));
+    }
+
+    /** Every role the employee holds, by role name and then project. */
+    public List<EmployeeAccessRoleDto> accessRolesOf(Employee employee) {
+        if (employee.getId() == null || employee.getOrganization() == null) {
+            return List.of();
+        }
+        return roleHolders.rolesOf(employee.getOrganization().getId(), employee.getId()).stream()
+                .map(role -> new EmployeeAccessRoleDto(role.roleId(), role.name(), role.projectId(),
+                        role.projectName()))
+                .toList();
     }
 
     /** The old roles the employee holds through their starting roles, in declaration order. */

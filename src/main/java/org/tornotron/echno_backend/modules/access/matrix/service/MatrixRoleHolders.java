@@ -1,12 +1,15 @@
 package org.tornotron.echno_backend.modules.access.matrix.service;
 
 import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -31,6 +34,9 @@ public class MatrixRoleHolders implements AccessRoleHolders {
 
     /** The transaction resource holding the old roles read so far, by organization, then employee. */
     private static final Object OLD_ROLES = new Object();
+
+    /** The same for every role held, by organization, then employee. */
+    private static final Object HELD_ROLES = new Object();
 
     private final EntityManager em;
 
@@ -69,31 +75,67 @@ public class MatrixRoleHolders implements AccessRoleHolders {
      */
     @Override
     public Set<String> oldRolesOf(Long organizationId, Long employeeId) {
+        return perTransaction(OLD_ROLES, organizationId, employeeId, this::oldRoles, Set.of());
+    }
+
+    /** Read once per organization in a transaction, as {@link #oldRolesOf} is, and forgotten the same way. */
+    @Override
+    public List<HeldRole> rolesOf(Long organizationId, Long employeeId) {
+        return perTransaction(HELD_ROLES, organizationId, employeeId, this::heldRoles, List.of());
+    }
+
+    /** Native, so it reads across every organization whatever filter the session has on. */
+    @Override
+    public List<Long> usersAcrossEveryOrganization(String role) {
+        List<?> users = em.createNativeQuery("""
+                        SELECT DISTINCT e.user_id FROM access_employee_role a
+                        JOIN access_role r ON r.id = a.role_id AND r.organization_id = a.organization_id
+                        JOIN access_role_template t ON t.slug = r.slug
+                        JOIN employee e ON e.id = a.employee_id AND e.organization_id = a.organization_id
+                        WHERE a.project_id IS NULL AND r.created_by IS NULL AND t.slug = ?1
+                        ORDER BY e.user_id
+                        """)
+                .setParameter(1, role)
+                .getResultList();
+        return users.stream().map(user -> ((Number) user).longValue()).toList();
+    }
+
+    /**
+     * Within a transaction, what {@code read} answers for the whole organization is read once and kept
+     * until it ends, so a page that maps a hundred employees reads it in one query, as the batch-fetched
+     * {@code employee_org_roles} collection did. An assignment change in the same transaction forgets
+     * it (see {@link #forgetOldRoles}), so a read after it sees the change. Outside a transaction only the
+     * one employee is read.
+     */
+    private <T> T perTransaction(Object key, Long organizationId, Long employeeId,
+                                 BiFunction<Long, Long, Map<Long, T>> read, T none) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return oldRoles(organizationId, employeeId).getOrDefault(employeeId, Set.of());
+            return read.apply(organizationId, employeeId).getOrDefault(employeeId, none);
         }
         @SuppressWarnings("unchecked")
-        Map<Long, Map<Long, Set<String>>> byOrganization =
-                (Map<Long, Map<Long, Set<String>>>) TransactionSynchronizationManager.getResource(OLD_ROLES);
+        Map<Long, Map<Long, T>> byOrganization =
+                (Map<Long, Map<Long, T>>) TransactionSynchronizationManager.getResource(key);
         if (byOrganization == null) {
             byOrganization = new HashMap<>();
-            TransactionSynchronizationManager.bindResource(OLD_ROLES, byOrganization);
+            TransactionSynchronizationManager.bindResource(key, byOrganization);
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    TransactionSynchronizationManager.unbindResourceIfPossible(OLD_ROLES);
+                    TransactionSynchronizationManager.unbindResourceIfPossible(key);
                 }
             });
         }
-        return byOrganization.computeIfAbsent(organizationId, organization -> oldRoles(organization, null))
-                .getOrDefault(employeeId, Set.of());
+        return byOrganization.computeIfAbsent(organizationId, organization -> read.apply(organization, null))
+                .getOrDefault(employeeId, none);
     }
 
-    /** Drops what this transaction has read, after an assignment that changes someone's old roles. */
+    /** Drops what this transaction has read, old roles and held roles both, after an assignment changes. */
     static void forgetOldRoles() {
-        Object read = TransactionSynchronizationManager.getResource(OLD_ROLES);
-        if (read instanceof Map<?, ?> byOrganization) {
-            byOrganization.clear();
+        for (Object key : List.of(OLD_ROLES, HELD_ROLES)) {
+            Object read = TransactionSynchronizationManager.getResource(key);
+            if (read instanceof Map<?, ?> byOrganization) {
+                byOrganization.clear();
+            }
         }
     }
 
@@ -112,6 +154,25 @@ public class MatrixRoleHolders implements AccessRoleHolders {
         Map<Long, Set<String>> held = new HashMap<>();
         for (Object[] row : rows) {
             held.computeIfAbsent((Long) row[0], employee -> new HashSet<>()).add((String) row[1]);
+        }
+        return held;
+    }
+
+    /** Every role of one employee, or of everyone in the organization when none is named. */
+    private Map<Long, List<HeldRole>> heldRoles(Long organizationId, Long employeeId) {
+        var query = em.createQuery("SELECT a.employeeId, r.id, r.name, a.projectId, p.projectName "
+                        + "FROM AccessEmployeeRole a JOIN a.role r LEFT JOIN Project p ON p.id = a.projectId "
+                        + "WHERE a.organization.id = :organization AND r.organization.id = :organization "
+                        + (employeeId == null ? "" : "AND a.employeeId = :employee ")
+                        + "ORDER BY r.name, a.projectId NULLS FIRST", Object[].class)
+                .setParameter("organization", organizationId);
+        if (employeeId != null) {
+            query.setParameter("employee", employeeId);
+        }
+        Map<Long, List<HeldRole>> held = new HashMap<>();
+        for (Object[] row : query.getResultList()) {
+            held.computeIfAbsent((Long) row[0], employee -> new ArrayList<>())
+                    .add(new HeldRole((UUID) row[1], (String) row[2], (Long) row[3], (String) row[4]));
         }
         return held;
     }

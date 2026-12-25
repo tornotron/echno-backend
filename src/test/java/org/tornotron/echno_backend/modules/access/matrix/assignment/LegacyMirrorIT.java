@@ -40,7 +40,7 @@ class LegacyMirrorIT extends RoleAssignmentITSupport {
         assertThat(assignmentsOf(target)).hasSize(1);
         assertThat(logActionsAbout(target)).containsExactly("role.assigned");
 
-        employeeService.removeOrgRole(target.getId(), role);
+        assignments.removeOrgRole(target.getId(), role);
 
         assertThat(legacyRowsOf(target)).isEmpty();
         assertThat(assignmentsOf(target)).isEmpty();
@@ -54,8 +54,8 @@ class LegacyMirrorIT extends RoleAssignmentITSupport {
 
         assertThat(employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER).getOrgRoles())
                 .contains(OrgRole.STORE_KEEPER);
-        assertThat(employeeService.removeOrgRole(target.getId(), OrgRole.STORE_KEEPER).getOrgRoles())
-                .doesNotContain(OrgRole.STORE_KEEPER);
+        assignments.removeOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        assertThat(employeeService.getOrgRoles(target.getId())).doesNotContain(OrgRole.STORE_KEEPER);
     }
 
     @Test

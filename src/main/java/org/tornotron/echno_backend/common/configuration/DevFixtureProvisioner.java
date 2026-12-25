@@ -39,8 +39,8 @@ import java.time.LocalDateTime;
  *
  * <p>This provisioner supplies the missing half through the application's own onboarding path
  * rather than a second one: {@link EmployeeService#joinOrganization} writes the employee row and the
- * parent-group membership together, and {@link EmployeeService#assignOrgRole} adds the role
- * subgroup. That is exactly the sequence {@code OrganizationService.addOrganization} runs for a
+ * parent-group membership together, and {@link EmployeeService#assignOrgRoleAsSystem} gives the
+ * role. That is exactly the sequence {@code OrganizationService.addOrganization} runs for a
  * self-service signup, so the fixture ends up shaped like a real account instead of a special case.
  *
  * <p>The fixture gets its <b>own</b> organization, created here and used by nothing else. It never
@@ -242,7 +242,7 @@ public class DevFixtureProvisioner {
     }
 
     /**
-     * Adds the role subgroup membership the authority checks read. {@code assignOrgRole} resolves
+     * Gives the role the authority checks read. {@code assignOrgRoleAsSystem} resolves
      * the employee against {@code TenantContext}, so the tenant is set for the call and the previous
      * value restored afterwards, exactly as the onboarding seeder does.
      */

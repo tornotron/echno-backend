@@ -40,7 +40,7 @@ class SelfChangeRefusedIT extends RoleAssignmentITSupport {
         flush();
         signInAs(person, "system-admin");
 
-        assertThatThrownBy(() -> employeeService.removeOrgRole(person.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> assignments.removeOrgRole(person.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(legacyRowsOf(person)).containsExactly("SYSTEM_ADMIN");
     }
