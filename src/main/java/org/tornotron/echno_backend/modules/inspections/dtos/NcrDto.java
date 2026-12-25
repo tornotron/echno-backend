@@ -79,7 +79,18 @@ public record NcrDto(
         Long projectId,
         @Schema(description = "Display name of that project. Null where projectId is null.",
                 nullable = true)
-        String projectName
+        String projectName,
+        @Schema(description = "Name of the site engineer. Null where siteEngineerId is null.", nullable = true)
+        String siteEngineerName,
+        @Schema(description = "Name of the employee who raised the report. Null where raisedById is null.",
+                nullable = true)
+        String raisedByName,
+        @Schema(description = "Name of the employee who verified the corrective work. Null where "
+                + "verifiedById is null.", nullable = true)
+        String verifiedByName,
+        @Schema(description = "Name of the employee who closed the report. Null where closedById is null.",
+                nullable = true)
+        String closedByName
 ) {
 
     /**
@@ -99,6 +110,26 @@ public record NcrDto(
                 correctiveActionRemarks, verificationRemarks, correctiveActionCompletedAt,
                 verifiedAt, closedAt, createdAt, updatedAt, observationId,
                 inspection.inspectionNumber(), inspection.title(), inspection.projectId(),
-                projectName);
+                projectName, siteEngineerName, raisedByName, verifiedByName, closedByName);
+    }
+
+    /**
+     * The same report with the four people it names resolved to names (#1154); the mapper leaves
+     * them null.
+     *
+     * @param names Employee names by id, for this organization. An id missing from it stays unnamed.
+     */
+    public NcrDto withPeopleNamed(java.util.Map<Long, String> names) {
+        return new NcrDto(id, ncrNumber, type, inspectionId, defectId, title, description, severity,
+                status, siteEngineerId, targetDate, raisedById, verifiedById, closedById,
+                correctiveActionRemarks, verificationRemarks, correctiveActionCompletedAt,
+                verifiedAt, closedAt, createdAt, updatedAt, observationId,
+                inspectionNumber, inspectionTitle, projectId, projectName,
+                nameOf(names, siteEngineerId), nameOf(names, raisedById), nameOf(names, verifiedById),
+                nameOf(names, closedById));
+    }
+
+    private static String nameOf(java.util.Map<Long, String> names, Long id) {
+        return id == null ? null : names.get(id);
     }
 }

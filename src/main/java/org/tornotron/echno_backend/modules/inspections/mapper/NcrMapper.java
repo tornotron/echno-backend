@@ -17,5 +17,9 @@ public interface NcrMapper {
     @Mapping(target = "inspectionTitle", ignore = true)
     @Mapping(target = "projectId", ignore = true)
     @Mapping(target = "projectName", ignore = true)
+    @Mapping(target = "siteEngineerName", ignore = true)
+    @Mapping(target = "raisedByName", ignore = true)
+    @Mapping(target = "verifiedByName", ignore = true)
+    @Mapping(target = "closedByName", ignore = true)
     NcrDto toDto(Ncr ncr);
 }

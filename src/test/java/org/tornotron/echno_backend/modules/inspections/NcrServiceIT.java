@@ -35,6 +35,8 @@ import org.tornotron.echno_backend.modules.inspections.dtos.CreateNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrDto;
 import org.tornotron.echno_backend.modules.inspections.mapper.ChecklistTemplateMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.mapper.TradeMapperImpl;
@@ -214,6 +216,75 @@ class NcrServiceIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM org_element_types WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
         });
+    }
+
+    /**
+     * #1154: the inspection list is searched and filtered by date on the server, and names the
+     * project and the inspector, so a client can build its list from this endpoint alone.
+     */
+    @Test
+    void inspectionList_searchesFiltersByDateAndNamesTheProjectAndInspector() {
+        InspectionDto slab = scheduled("Slab pour", "Level 4", LocalDate.of(2026, 8, 1), siteEngineerId);
+        InspectionDto column = scheduled("Column check", "Grid C4", LocalDate.of(2026, 8, 15), qaLeadId);
+        scheduled("Wall plaster", "Block B", LocalDate.of(2026, 9, 1), 987_654_321L);
+        Pageable page = PageRequest.of(0, 20);
+
+        // search covers the title, the location and the number, case-insensitively
+        assertThat(inspectionService.findSummaries(filter("SLAB", null, null), ProjectReach.all(), page)
+                .getContent()).extracting(InspectionSummaryDto::id).containsExactly(slab.id());
+        assertThat(inspectionService.findSummaries(filter("c4", null, null), ProjectReach.all(), page)
+                .getContent()).extracting(InspectionSummaryDto::id).containsExactly(column.id());
+        assertThat(inspectionService.findSummaries(filter(column.inspectionNumber().toLowerCase(), null, null),
+                ProjectReach.all(), page).getContent())
+                .extracting(InspectionSummaryDto::id).containsExactly(column.id());
+        // a wildcard typed by the user is a literal, not "match everything"
+        assertThat(inspectionService.findSummaries(filter("%", null, null), ProjectReach.all(), page)
+                .getTotalElements()).isZero();
+
+        // the date range is inclusive at both ends
+        assertThat(inspectionService.findSummaries(filter(null, LocalDate.of(2026, 8, 15), LocalDate.of(2026, 8, 31)),
+                ProjectReach.all(), page).getContent())
+                .extracting(InspectionSummaryDto::id).containsExactly(column.id());
+        assertThat(inspectionService.findSummaries(filter(null, null, null), ProjectReach.all(), page)
+                .getTotalElements()).isEqualTo(3);
+        assertThatThrownBy(() -> inspectionService.findSummaries(
+                filter(null, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 8, 1)), ProjectReach.all(), page))
+                .isInstanceOf(InvalidRequestException.class);
+
+        // names next to the ids; an inspector id that names nobody here stays unnamed
+        InspectionSummaryDto row = inspectionService.findSummaries(filter("slab", null, null),
+                ProjectReach.all(), page).getContent().get(0);
+        assertThat(row.projectName()).isEqualTo("Tower B");
+        assertThat(row.inspectorName()).isEqualTo("Site Engineer A");
+        assertThat(inspectionService.findSummaries(filter("plaster", null, null), ProjectReach.all(), page)
+                .getContent().get(0).inspectorName()).isNull();
+
+        // the full listing takes the same filters and names, and so does the single read
+        InspectionDto full = inspectionService.findAll(filter("column", null, null), ProjectReach.all(), page)
+                .getContent().get(0);
+        assertThat(full.inspectorName()).isEqualTo("QA Lead A");
+        assertThat(full.projectName()).isEqualTo("Tower B");
+        assertThat(inspectionService.findById(slab.id()).inspectorName()).isEqualTo("Site Engineer A");
+    }
+
+    @Test
+    void ncrList_searchesNumberAndTitleAndNamesThePeople() {
+        UUID id = assignedNcr();
+        NcrDto raised = service.findById(id);
+        Pageable page = PageRequest.of(0, 20);
+
+        Page<NcrDto> byTitle = service.findAll(null, null, null, null, null, null, null, null, null,
+                "HONEYCOMB", ProjectReach.all(), page);
+        assertThat(byTitle.getContent()).extracting(NcrDto::id).containsExactly(id);
+        assertThat(byTitle.getContent().get(0).siteEngineerName()).isEqualTo("Site Engineer A");
+        assertThat(byTitle.getContent().get(0).projectName()).isEqualTo("Tower B");
+
+        assertThat(service.findAll(null, null, null, null, null, null, null, null, null,
+                raised.ncrNumber().toLowerCase(), ProjectReach.all(), page).getContent())
+                .extracting(NcrDto::id).containsExactly(id);
+        assertThat(service.findAll(null, null, null, null, null, null, null, null, null,
+                "nothing like this", ProjectReach.all(), page).getTotalElements()).isZero();
+        assertThat(raised.siteEngineerName()).isEqualTo("Site Engineer A");
     }
 
     @Test
@@ -737,6 +808,18 @@ class NcrServiceIT extends AbstractIntegrationTest {
                 List.of(new InspectionDefectRequest("Structural", "Honeycombing on column C4",
                         DefectSeverity.MAJOR, "Grid C4", null, "Chip out and re-pour",
                         "Contractor", LocalDate.of(2026, 9, 1), null, null, null)), null));
+    }
+
+    private InspectionDto scheduled(String title, String location, LocalDate date, Long inspectorId) {
+        return inspectionService.create(new CreateInspectionRequest(
+                title, InspectionType.QUALITY, null, null, null, projectId,
+                location, null, null, date, null,
+                null, null, null, inspectorId, null, null, null, null, null,
+                null, null, null));
+    }
+
+    private static InspectionListFilter filter(String search, LocalDate from, LocalDate to) {
+        return new InspectionListFilter(null, null, null, null, null, null, null, null, search, from, to);
     }
 
     private InspectionDto inspectionOf(InspectionType type) {

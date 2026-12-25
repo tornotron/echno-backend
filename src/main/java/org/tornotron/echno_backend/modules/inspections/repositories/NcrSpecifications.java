@@ -44,6 +44,17 @@ public final class NcrSpecifications {
         };
     }
 
+    /**
+     * Case-insensitive search over the NCR number and title (#1154). A null or blank term matches
+     * everything.
+     */
+    public static Specification<Ncr> matching(String search) {
+        String pattern = InspectionSpecifications.likePattern(search);
+        return (root, query, cb) -> pattern == null ? cb.conjunction() : cb.or(
+                cb.like(cb.lower(root.get("ncrNumber")), pattern, '\\'),
+                cb.like(cb.lower(root.get("title")), pattern, '\\'));
+    }
+
     public static Specification<Ncr> withFilters(UUID inspectionId,
                                                  NcrType type,
                                                  NcrStatus status,

@@ -77,6 +77,11 @@ class InspectionProjectImmutabilityTest {
     // The save moves the inspection's version through a lock on the entity manager (#1155).
     @Mock
     private jakarta.persistence.EntityManager entityManager;
+    // The response names the project and the inspector (#1154); unstubbed, these resolve no names.
+    @Mock
+    private org.tornotron.echno_backend.project.ProjectRepository projectRepository;
+    @Mock
+    private org.tornotron.echno_backend.employee.EmployeeRepository employeeRepository;
 
     @InjectMocks
     private InspectionService service;
