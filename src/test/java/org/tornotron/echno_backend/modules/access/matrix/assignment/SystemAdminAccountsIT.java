@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.configuration.KeycloakAdminAccounts;
 import org.tornotron.echno_backend.common.identity.keycloak.KeycloakTokenMapper;
+import org.tornotron.echno_backend.common.startup.StartupTaskState;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.dto.EmployeeAccessRoleDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
@@ -25,7 +26,7 @@ import org.tornotron.echno_backend.project.Project;
  * the role, however they were given it, and nobody else. And the employee read, which names every role
  * a person holds where {@code orgRoles} names only the old ones.
  */
-@Import({KeycloakAdminAccounts.class, KeycloakTokenMapper.class})
+@Import({KeycloakAdminAccounts.class, KeycloakTokenMapper.class, StartupTaskState.class})
 class SystemAdminAccountsIT extends RoleAssignmentITSupport {
 
     @Autowired

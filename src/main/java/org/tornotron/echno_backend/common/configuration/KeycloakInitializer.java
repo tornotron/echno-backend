@@ -849,19 +849,20 @@ public class KeycloakInitializer {
     /**
      * The Keycloak accounts of the System Admins: every holder of the role in the role assignments, and
      * each member of an organization's '/system-admin' subgroup whose token groups still decide access
-     * there (an account with no employee in it, which no assignment can name).
+     * there. That is every member until the role import has finished once, and after it only an account
+     * with no employee in that organization, which no assignment can name.
      *
-     * <p>Fails safe. The assignments are read a few times; if they still cannot be read, every member of
-     * every '/system-admin' subgroup is enrolled instead, as before the role assignments decided, and the
-     * miss is logged as an error, since a System Admin known only to the assignments then waits for the
-     * next restart.
+     * <p>Fails safe. The reads are tried a few times; if they still fail, every member of every
+     * '/system-admin' subgroup is enrolled instead, as before the role assignments decided, and the miss
+     * is logged as an error, since a System Admin known only to the assignments then waits for the next
+     * restart.
      */
     private Set<String> systemAdminAccounts(List<GroupRepresentation> adminGroups) throws InterruptedException {
-        Set<String> fromAssignments = null;
+        KeycloakAdminAccounts.SystemAdmins read = null;
         RuntimeException lastFailure = null;
-        for (int attempt = 1; attempt <= adminLookupAttempts && fromAssignments == null; attempt++) {
+        for (int attempt = 1; attempt <= adminLookupAttempts && read == null; attempt++) {
             try {
-                fromAssignments = adminAccounts.systemAdminSubjects();
+                read = adminAccounts.systemAdmins();
             } catch (RuntimeException e) {
                 lastFailure = e;
                 log.warn("Could not read the System Admins from the role assignments (attempt {} of {}): {}",
@@ -872,7 +873,7 @@ public class KeycloakInitializer {
             }
         }
         Set<String> admins = new LinkedHashSet<>();
-        if (fromAssignments == null) {
+        if (read == null) {
             log.error("Could not read the System Admins from the role assignments after {} attempts; enrolling "
                     + "every '/system-admin' subgroup member instead. A System Admin given the role on the Roles "
                     + "and Permissions screen or by invitation is not enrolled until the next restart reads it.",
@@ -882,10 +883,13 @@ public class KeycloakInitializer {
             }
             return admins;
         }
-        admins.addAll(fromAssignments);
-        Map<Long, Set<String>> groupOnly = adminAccounts.groupOnlyMembers();
+        admins.addAll(read.fromAssignments());
         for (GroupRepresentation group : adminGroups) {
-            Set<String> honoured = groupOnly.get(organizationOf(group.getPath()));
+            if (!read.roleImportFinished()) {
+                admins.addAll(memberIdsOf(group));
+                continue;
+            }
+            Set<String> honoured = read.groupOnlyMembers().get(organizationOf(group.getPath()));
             if (honoured == null) {
                 continue;
             }

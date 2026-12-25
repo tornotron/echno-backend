@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.common.identity.ConditionalOnKeycloak;
 import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
+import org.tornotron.echno_backend.common.startup.StartupTaskState;
 import org.tornotron.echno_backend.modules.access.api.AccessRoleHolders;
 
 /**
@@ -27,17 +28,45 @@ import org.tornotron.echno_backend.modules.access.api.AccessRoleHolders;
 @ConditionalOnKeycloak
 public class KeycloakAdminAccounts {
 
+    /**
+     * The name {@code KeycloakRoleImport} records itself under once it has finished. Spelled out, as this
+     * package may not name the Keycloak adapter's classes; a test keeps the two the same.
+     */
+    static final String ROLE_IMPORT = "keycloak-role-import";
+
     /** Large enough that a few System Admins per organization stay one statement. */
     private static final int BATCH = 500;
+
+    /**
+     * Everything the enrolment needs to know who the System Admins are, read together so one failure
+     * stands for all of it.
+     *
+     * @param fromAssignments    the accounts of every holder of System Admin in the role assignments
+     * @param groupOnlyMembers   the accounts whose token groups still decide access, by organization
+     * @param roleImportFinished false while every account's token groups still decide access, which is
+     *                           until the role import has finished once
+     */
+    public record SystemAdmins(Set<String> fromAssignments, Map<Long, Set<String>> groupOnlyMembers,
+                               boolean roleImportFinished) {
+    }
 
     private final AccessRoleHolders holders;
     private final JdbcTemplate jdbc;
     private final IdentityTokenMapper identities;
+    private final StartupTaskState state;
 
-    public KeycloakAdminAccounts(AccessRoleHolders holders, JdbcTemplate jdbc, IdentityTokenMapper identities) {
+    public KeycloakAdminAccounts(AccessRoleHolders holders, JdbcTemplate jdbc, IdentityTokenMapper identities,
+                                 StartupTaskState state) {
         this.holders = holders;
         this.jdbc = jdbc;
         this.identities = identities;
+        this.state = state;
+    }
+
+    /** The three reads below, together. Throws if any of them fails. */
+    public SystemAdmins systemAdmins() {
+        boolean importFinished = state.hasCompleted(ROLE_IMPORT);
+        return new SystemAdmins(systemAdminSubjects(), groupOnlyMembers(), importFinished);
     }
 
     /** The Keycloak subjects of every user who holds System Admin across an organization, in any of them. */
