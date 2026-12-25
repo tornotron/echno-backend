@@ -132,7 +132,7 @@ class OrganizationServiceEntitlementTest {
 
         service().addOrganization(creationDto(), null);
 
-        verify(subscriptionService).recordUsage(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
+        verify(subscriptionService).recordUsageAfterCommit(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
     }
 
     @Test
@@ -214,7 +214,7 @@ class OrganizationServiceEntitlementTest {
         service().addOrganization(creationDto(), null);
 
         verify(repository).save(any(Organization.class));
-        verify(subscriptionService).recordUsage(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
+        verify(subscriptionService).recordUsageAfterCommit(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
     }
 
     @Test

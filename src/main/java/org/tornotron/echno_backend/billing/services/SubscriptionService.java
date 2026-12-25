@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.billing.services;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.billing.*;
 import org.tornotron.echno_backend.billing.components.SubscriptionCache;
@@ -404,6 +405,22 @@ public class SubscriptionService {
                 .build();
 
         usageRecordRepository.save(usageRecord);
+    }
+
+    /**
+     * {@link #recordUsage}, in a transaction of its own, for a caller whose transaction has just
+     * committed (a {@code TransactionSynchronization#afterCommit} callback). The committed
+     * transaction's resources are still bound to the thread there, so {@link #recordUsage} would
+     * join a transaction that never commits again and the usage row would be lost.
+     *
+     * @param organizationId The ID of the organization consuming the feature.
+     * @param userId The ID of the user who triggered the consumption.
+     * @param featureCode The code of the feature being consumed.
+     * @param amount The quantity to record for this usage event.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordUsageAfterCommit(Long organizationId, Long userId, String featureCode, Long amount) {
+        recordUsage(organizationId, userId, featureCode, amount);
     }
 
     /**

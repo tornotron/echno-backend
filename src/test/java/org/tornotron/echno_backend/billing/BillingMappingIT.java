@@ -511,6 +511,44 @@ class BillingMappingIT extends AbstractIntegrationTest {
         }
     }
 
+    /**
+     * The organization-creation path records its usage from an after-commit callback. The committed
+     * transaction's resources are still bound to the thread there, so a usage write that only joins
+     * the current transaction is never committed and the creation is never counted. The after-commit
+     * variant writes in a transaction of its own and is kept. See #1153.
+     */
+    @Test
+    void usageRecordedAfterTheCallersTransactionCommitsIsKept() {
+        inCommittedTx(() -> afterCommit(() ->
+                subscriptionService.recordUsageAfterCommit(SUBSCRIBED_ORG, BUYER, FEATURE_CODE, 1L)));
+
+        assertThat(usageRows(SUBSCRIBED_ORG)).as("the usage row written after commit").isEqualTo(1L);
+    }
+
+    /** Why the variant exists: the plain write, from the same callback, is lost. */
+    @Test
+    void usageRecordedByThePlainWriteAfterCommitIsLost() {
+        inCommittedTx(() -> afterCommit(() ->
+                subscriptionService.recordUsage(SUBSCRIBED_ORG, BUYER, FEATURE_CODE, 1L)));
+
+        assertThat(usageRows(SUBSCRIBED_ORG)).as("the usage row joined to a committed transaction").isZero();
+    }
+
+    private static void afterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
+    }
+
+    private long usageRows(Long organizationId) {
+        return inCommittedTx(() -> ((Number) entityManager
+                .createNativeQuery("SELECT count(*) FROM usage_record WHERE organization_id = " + organizationId)
+                .getSingleResult()).longValue());
+    }
+
     private void executeUpdate(String sql) {
         entityManager.createNativeQuery(sql).executeUpdate();
     }

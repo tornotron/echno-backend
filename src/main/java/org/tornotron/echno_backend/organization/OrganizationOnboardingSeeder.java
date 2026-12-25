@@ -44,6 +44,29 @@ public class OrganizationOnboardingSeeder {
     private final PlatformTransactionManager transactionManager;
 
     /**
+     * One kind of default an organization is given, in the order they are seeded. The chart comes
+     * before the cost categories, which map to its expense accounts by code.
+     */
+    public enum Default {
+        CHART_OF_ACCOUNTS("chart of accounts"),
+        COST_CATEGORIES("cost categories"),
+        FINANCE_SETTINGS("finance settings"),
+        LEAVE_POLICIES("leave policies"),
+        WORK_CATEGORIES("work categories");
+
+        private final String label;
+
+        Default(String label) {
+            this.label = label;
+        }
+
+        /** How it reads in a log line. */
+        public String label() {
+            return label;
+        }
+    }
+
+    /**
      * Seeds the finance defaults for the given organization. Sets the tenant context to that
      * organization for the duration of the seed and restores the previous context afterwards, so it
      * can be called safely outside a request that is already tenant-scoped.
@@ -74,17 +97,40 @@ public class OrganizationOnboardingSeeder {
         Long previous = TenantContext.getCurrentOrgId();
         TenantContext.setCurrentOrgId(organizationId);
         try {
-            runQuietly("chart of accounts", organizationId, ownTransactions, () -> chartOfAccountsSeeder.seedDefaults());
-            runQuietly("cost categories", organizationId, ownTransactions, () -> costCategorySeeder.seedDefaults());
-            runQuietly("finance settings", organizationId, ownTransactions, () -> financeSettingsService.getOrCreate());
-            runQuietly("leave policies", organizationId, ownTransactions, () -> leavePolicyDefaultsSeeder.seedDefaults());
-            runQuietly("work categories", organizationId, ownTransactions, () -> workCategorySeeder.seedDefaults());
+            for (Default what : Default.values()) {
+                runQuietly(what.label(), organizationId, ownTransactions, () -> seedFor(what));
+            }
         } finally {
             if (previous == null) {
                 TenantContext.clear();
             } else {
                 TenantContext.setCurrentOrgId(previous);
             }
+        }
+    }
+
+    /**
+     * Seeds one kind of default for the organization the tenant context names, in the caller's
+     * transaction, and lets any failure through. The caller sets the tenant context before its
+     * transaction starts, since the organization filter is switched on as each seeder is entered.
+     * This is how the startup backfill fills in one missing kind at a time.
+     *
+     * @param what the kind of default to seed.
+     */
+    public void seedOne(Default what) {
+        if (TenantContext.getCurrentOrgId() == null) {
+            throw new IllegalStateException("Seeding " + what.label() + " needs an organization in the tenant context");
+        }
+        seedFor(what);
+    }
+
+    private void seedFor(Default what) {
+        switch (what) {
+            case CHART_OF_ACCOUNTS -> chartOfAccountsSeeder.seedDefaults();
+            case COST_CATEGORIES -> costCategorySeeder.seedDefaults();
+            case FINANCE_SETTINGS -> financeSettingsService.getOrCreate();
+            case LEAVE_POLICIES -> leavePolicyDefaultsSeeder.seedDefaults();
+            case WORK_CATEGORIES -> workCategorySeeder.seedDefaults();
         }
     }
 
