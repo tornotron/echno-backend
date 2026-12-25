@@ -77,12 +77,17 @@ class KeycloakInitializerAdminSourceTest {
         when(realm.groups()).thenReturn(groups);
         when(users.get(any())).thenAnswer(call -> accounts.computeIfAbsent(call.getArgument(0), this::account));
         anOrganizationWithASystemAdminSubgroup();
-        when(adminAccounts.groupOnlyMembers()).thenReturn(Map.of());
+    }
+
+    /** What the reads answer, with the role import finished. */
+    private void read(Set<String> fromAssignments, Map<Long, Set<String>> groupOnly) {
+        when(adminAccounts.systemAdmins())
+                .thenReturn(new KeycloakAdminAccounts.SystemAdmins(fromAssignments, groupOnly, true));
     }
 
     @Test
     void aSystemAdminFromTheAssignmentsIsEnrolledWithNoSubgroup() {
-        when(adminAccounts.systemAdminSubjects()).thenReturn(Set.of("granted-on-the-matrix"));
+        read(Set.of("granted-on-the-matrix"), Map.of());
 
         initializer.forceTotpEnrolmentForAdmins();
 
@@ -91,7 +96,7 @@ class KeycloakInitializerAdminSourceTest {
 
     @Test
     void anExemptSystemAdminIsLeftAsToday() {
-        when(adminAccounts.systemAdminSubjects()).thenReturn(Set.of("scripted-smoke"));
+        read(Set.of("scripted-smoke"), Map.of());
         holdsRealmRoles(accounts.computeIfAbsent("scripted-smoke", this::account), "user", "mfa-exempt");
 
         initializer.forceTotpEnrolmentForAdmins();
@@ -103,7 +108,7 @@ class KeycloakInitializerAdminSourceTest {
     @Test
     void aSubgroupMemberTheAssignmentsDoNotNameIsNotTouched() {
         subgroupMembers.add("removed-on-the-matrix");
-        when(adminAccounts.systemAdminSubjects()).thenReturn(Set.of());
+        read(Set.of(), Map.of());
 
         initializer.forceTotpEnrolmentForAdmins();
 
@@ -113,8 +118,7 @@ class KeycloakInitializerAdminSourceTest {
     @Test
     void aSubgroupMemberWhoseTokenGroupsStillCountIsEnrolled() {
         subgroupMembers.addAll(List.of("bootstrap-admin", "removed-on-the-matrix"));
-        when(adminAccounts.systemAdminSubjects()).thenReturn(Set.of());
-        when(adminAccounts.groupOnlyMembers()).thenReturn(Map.of(ORGANIZATION, Set.of("bootstrap-admin")));
+        read(Set.of(), Map.of(ORGANIZATION, Set.of("bootstrap-admin")));
 
         initializer.forceTotpEnrolmentForAdmins();
 
@@ -123,28 +127,48 @@ class KeycloakInitializerAdminSourceTest {
     }
 
     @Test
+    void everySubgroupMemberIsEnrolledWhileTheRoleImportHasNotFinished() {
+        // Until then every account's token groups still decide access, so each member is an admin.
+        subgroupMembers.add("in-the-subgroup");
+        when(adminAccounts.systemAdmins()).thenReturn(
+                new KeycloakAdminAccounts.SystemAdmins(Set.of("granted-on-the-matrix"), Map.of(), false));
+
+        initializer.forceTotpEnrolmentForAdmins();
+
+        assertThat(requiredActionsGivenTo("in-the-subgroup")).containsExactly("CONFIGURE_TOTP");
+        assertThat(requiredActionsGivenTo("granted-on-the-matrix")).containsExactly("CONFIGURE_TOTP");
+    }
+
+    @Test
     void aFailedReadIsRetriedThenFallsBackToTheSubgroups() {
         subgroupMembers.add("in-the-subgroup");
-        when(adminAccounts.systemAdminSubjects())
+        when(adminAccounts.systemAdmins())
                 .thenThrow(new DataAccessResourceFailureException("database unavailable"));
 
         initializer.forceTotpEnrolmentForAdmins();
 
-        verify(adminAccounts, times(initializer.adminLookupAttempts)).systemAdminSubjects();
+        verify(adminAccounts, times(initializer.adminLookupAttempts)).systemAdmins();
         assertThat(requiredActionsGivenTo("in-the-subgroup")).containsExactly("CONFIGURE_TOTP");
     }
 
     @Test
     void aReadThatSucceedsOnRetryUsesTheAssignments() {
         subgroupMembers.add("in-the-subgroup");
-        when(adminAccounts.systemAdminSubjects())
+        when(adminAccounts.systemAdmins())
                 .thenThrow(new DataAccessResourceFailureException("database starting"))
-                .thenReturn(new LinkedHashSet<>(List.of("granted-by-invitation")));
+                .thenReturn(new KeycloakAdminAccounts.SystemAdmins(
+                        new LinkedHashSet<>(List.of("granted-by-invitation")), Map.of(), true));
 
         initializer.forceTotpEnrolmentForAdmins();
 
         assertThat(requiredActionsGivenTo("granted-by-invitation")).containsExactly("CONFIGURE_TOTP");
         verify(users, never()).get("in-the-subgroup");
+    }
+
+    @Test
+    void theRoleImportIsReadUnderItsOwnName() {
+        assertThat(KeycloakAdminAccounts.ROLE_IMPORT)
+                .isEqualTo(org.tornotron.echno_backend.common.identity.keycloak.KeycloakRoleImport.NAME);
     }
 
     @Test
