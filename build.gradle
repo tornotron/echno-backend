@@ -1,11 +1,26 @@
 plugins {
     id 'java'
     id 'jacoco'
-    id 'org.springframework.boot' version '3.4.13'
-    id 'io.spring.dependency-management' version '1.1.6'
+    id 'org.springframework.boot' version '3.5.16'
+    id 'io.spring.dependency-management' version '1.1.7'
 }
 ext {
-    springCloudVersion = "2024.0.2"
+    // Versions held above (or below) what the Spring Boot BOM manages, for published
+    // advisories. Drop each one once the BOM catches up with it.
+    set('tomcat.version', '10.1.63')
+    set('netty.version', '4.1.142.Final')
+    set('jackson-bom.version', '2.21.10')
+    set('thymeleaf.version', '3.1.8.RELEASE')
+    set('postgresql.version', '42.7.15')
+    set('logback.version', '1.5.38')
+    set('log4j2.version', '2.25.6')
+    set('commons-lang3.version', '3.18.0')
+    set('httpclient5.version', '5.6.6')
+    set('httpcore5.version', '5.4.4')
+    // Held on the 6.4 line: moving Spring Security to 6.5 is a separate decision.
+    set('spring-security.version', '6.4.13')
+
+    springCloudVersion = "2025.0.3"
     // Minimum line-coverage ratio enforced by jacocoTestCoverageVerification.
     // Set just under the current measured level so it locks in no-regression with a
     // small margin for run-to-run variance; raise it as tests are added. Denominator
@@ -70,19 +85,19 @@ dependencies {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     implementation 'org.mapstruct:mapstruct:1.6.3'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
-    implementation 'com.github.librepdf:openpdf:3.0.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
+    implementation 'com.github.librepdf:openpdf:3.0.8'
     // Reads an uploaded .xlsx WBS (streaming, no Apache POI). The writer builds test workbooks only.
     implementation 'org.dhatim:fastexcel-reader:0.20.4'
-    implementation 'software.amazon.awssdk:s3:2.41.10'
+    implementation 'software.amazon.awssdk:s3:2.61.7'
     // Echno's own sign-in email when echno.mail.provider=ses. Same SDK release as the S3 client.
-    implementation 'software.amazon.awssdk:sesv2:2.41.10'
-    implementation 'org.liquibase:liquibase-core:5.0.1'
-    implementation 'org.keycloak:keycloak-admin-client:26.0.7'
+    implementation 'software.amazon.awssdk:sesv2:2.61.7'
+    implementation 'org.liquibase:liquibase-core:5.0.5'
+    implementation 'org.keycloak:keycloak-admin-client:26.0.13'
     implementation 'com.giffing.bucket4j.spring.boot.starter:bucket4j-spring-boot-starter:0.13.0'
     implementation 'javax.cache:cache-api:1.1.1'
-    implementation 'com.github.ben-manes.caffeine:caffeine:3.2.2'
-    implementation 'com.github.ben-manes.caffeine:jcache:3.2.2'
+    implementation 'com.github.ben-manes.caffeine:caffeine:3.2.4'
+    implementation 'com.github.ben-manes.caffeine:jcache:3.2.4'
     // Optional Redis backing for cross-replica shared state (Spring cache + Bucket4j rate
     // limiting). Only wired when echno.cache.provider=redis; the default (caffeine) path
     // never contacts Redis. The Lettuce-based Bucket4j proxy manager version is pinned to
@@ -106,8 +121,8 @@ dependencies {
     implementation 'io.prometheus:prometheus-metrics-exposition-formats'
     implementation 'com.jayway.jsonpath:json-path'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'net.logstash.logback:logstash-logback-encoder:8.0'
-    implementation 'com.github.loki4j:loki-logback-appender:1.5.1'
+    implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
+    implementation 'com.github.loki4j:loki-logback-appender:1.5.2'
     compileOnly 'org.projectlombok:lombok'
     runtimeOnly 'org.postgresql:postgresql'
     annotationProcessor 'org.projectlombok:lombok'
@@ -118,7 +133,7 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:cockroachdb'
     testImplementation 'com.github.dasniko:testcontainers-keycloak:3.7.0'
-    testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.2'
     testImplementation 'org.dhatim:fastexcel:0.20.4'
     runtimeOnly 'org.postgresql:postgresql'
     // Compile scope rather than runtime only: TestHeapHeadroomListener implements the
