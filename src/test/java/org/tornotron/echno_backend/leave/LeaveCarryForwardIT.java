@@ -159,11 +159,11 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
         fixture.request("NEW-SPEND", LocalDate.of(YEAR, 1, 1), LocalDate.of(YEAR, 1, 5),
                 5.0, LeaveStatus.APPROVED);
         new TransactionTemplate(txManager).executeWithoutResult(tx -> {
-            LeaveBalance next = service.lockSuccessor(fixture.employeeId, fixture.policyId, YEAR - 1).orElseThrow();
+            LeaveBalance next = service.lockSuccessors(fixture.employeeId, fixture.policyId, YEAR - 1).getFirst();
             next.setAccrued(2.0);
             next.setUsed(5.0);
             assertThat(next.getBookableBalance()).isZero();
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.checkSuccessor(next, 1.0))
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.checkSuccessors(List.of(next), YEAR - 1, 1.0, LocalDate.of(YEAR - 1, 12, 31)))
                     .hasMessageContaining("following cycle");
             assertThat(next.getBookableBalance()).isZero();
         });

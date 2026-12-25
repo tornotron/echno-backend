@@ -75,4 +75,8 @@ public interface LeaveBalanceRepository extends JpaRepository<LeaveBalance, Long
     @Query("SELECT COALESCE(SUM(lb.used), 0) FROM LeaveBalance lb " +
            "WHERE lb.employee.id = :employeeId AND lb.year = :year")
     Double sumUsedByEmployeeAndYear(@Param("employeeId") Long employeeId, @Param("year") Integer year);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<LeaveBalance> findByEmployeeIdAndLeavePolicyIdAndYearGreaterThanOrderByYearDesc(
+            Long employeeId, Long policyId, Integer year);
 }
