@@ -33,6 +33,10 @@ import org.tornotron.echno_backend.risk.dto.RiskDto;
 import org.tornotron.echno_backend.risk.dto.RiskImportRequest;
 import org.tornotron.echno_backend.risk.dto.RiskRequest;
 import org.tornotron.echno_backend.user.UserContextService;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Raises a project risk from a contract term or an obligation in the registers (design section 4.5),
@@ -67,6 +71,15 @@ public class RiskRaiser {
     private final ProjectRiskService risks;
     private final TransactionRetryTemplate retry;
     private final UserContextService userContextService;
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     public RiskRaiser(ApplyGuard guard, ContractTermEntryRepository terms, ObligationEntryRepository obligations,
                       IngestPackageRepository packages, CandidateRepository candidates, SourceRefRepository sources,
@@ -160,7 +173,7 @@ public class RiskRaiser {
                 DESCRIPTION_MAX), firstOf(r.category(), DEFAULT_CATEGORY), null, "identified", blank(r.owner()),
                 firstOf(r.probability(), DEFAULT_PROBABILITY), firstOf(r.impact(), DEFAULT_IMPACT),
                 firstOf(r.probability(), DEFAULT_PROBABILITY), firstOf(r.impact(), DEFAULT_IMPACT),
-                firstOf(r.responseType(), DEFAULT_RESPONSE), null, LocalDate.now(), null, null, null, null, null, ref);
+                firstOf(r.responseType(), DEFAULT_RESPONSE), null, LocalDate.now(siteClock), null, null, null, null, null, ref);
         List<RiskDto> added = risks.importRisks(seed.projectId(), new RiskImportRequest(List.of(line)));
         boolean created = !added.isEmpty();
         // A second raise that arrived at the same moment lost the import; the risk is the winner's.

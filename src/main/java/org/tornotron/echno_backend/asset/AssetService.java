@@ -49,6 +49,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 
 @Service
@@ -84,6 +88,15 @@ public class AssetService {
     private final AttachmentService attachmentService;
     private final SiteTransferItemRepository siteTransferItemRepository;
     private final AssetAccess assetAccess;
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     public AssetService(AssetRepository assetRepository,
                         AssetMapper assetMapper,
@@ -352,7 +365,7 @@ public class AssetService {
         if (withinDays < 0) {
             throw new InvalidRequestException("withinDays must not be negative");
         }
-        LocalDate cutoff = LocalDate.now().plusDays(withinDays);
+        LocalDate cutoff = LocalDate.now(siteClock).plusDays(withinDays);
         AccessFilter visible = assetAccess.filter(AccessPermission.READ);
         if (visible.isEmpty()) {
             return List.of();

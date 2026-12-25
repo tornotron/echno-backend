@@ -45,6 +45,7 @@ class AttachmentDocumentMetadataTest {
 
     private static final Long ORG = 100L;
     private static final Long ATTACHMENT = 88L;
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 26);
 
     @Mock private AttachmentRepository attachmentRepository;
     @Mock private FileStorageService fileStorageService;
@@ -72,7 +73,7 @@ class AttachmentDocumentMetadataTest {
             dto.setDocumentType(attachment.getDocumentType());
             dto.setIssuedOn(attachment.getIssuedOn());
             dto.setExpiresOn(attachment.getExpiresOn());
-            AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto);
+            AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now());
             return dto;
         });
     }
@@ -120,7 +121,7 @@ class AttachmentDocumentMetadataTest {
     @Test
     void aDocumentThatHasLapsedReadsAsExpired() {
         AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(LocalDate.now().minusDays(7), dto);
+        AttachmentMapper.fillExpiry(TODAY.minusDays(7), dto, TODAY);
 
         assertThat(dto.getExpired()).isTrue();
         assertThat(dto.getDaysUntilExpiry()).isEqualTo(-7L);
@@ -129,7 +130,7 @@ class AttachmentDocumentMetadataTest {
     @Test
     void aDocumentExpiringTodayHasNotLapsedYet() {
         AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(LocalDate.now(), dto);
+        AttachmentMapper.fillExpiry(TODAY, dto, TODAY);
 
         assertThat(dto.getExpired()).isFalse();
         assertThat(dto.getDaysUntilExpiry()).isZero();
@@ -138,7 +139,7 @@ class AttachmentDocumentMetadataTest {
     @Test
     void aFileWithNoExpiryCarriesNoExpiryFlagsRatherThanFalseOnes() {
         AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(null, dto);
+        AttachmentMapper.fillExpiry(null, dto, TODAY);
 
         assertThat(dto.getExpired()).isNull();
         assertThat(dto.getDaysUntilExpiry()).isNull();

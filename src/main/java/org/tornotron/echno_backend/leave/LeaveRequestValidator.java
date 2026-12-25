@@ -15,6 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Validates a leave request against policy rules, computes the leave-day total,
@@ -229,10 +233,10 @@ public class LeaveRequestValidator {
                     "Start date " + dto.getStartDate() + " cannot be after end date " + dto.getEndDate());
         }
 
-        requireStartDateAllowed(policy, dto.getStartDate(), LocalDate.now());
+        requireStartDateAllowed(policy, dto.getStartDate(), LocalDate.now(siteClock));
 
         if (policy.getAdvanceNoticeDays() != null && policy.getAdvanceNoticeDays() > 0) {
-            long daysUntilStart = ChronoUnit.DAYS.between(LocalDate.now(), dto.getStartDate());
+            long daysUntilStart = ChronoUnit.DAYS.between(LocalDate.now(siteClock), dto.getStartDate());
             if (daysUntilStart < policy.getAdvanceNoticeDays()) {
                 throw new InvalidRequestException(
                         "Leave policy '" + policy.getLeaveTypeName() + "' requires at least " +
@@ -294,5 +298,14 @@ public class LeaveRequestValidator {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " already has leave requests overlapping these dates: " + conflicts);
         }
+    }
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
     }
 }

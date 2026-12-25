@@ -37,6 +37,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Service for managing attachments across different modules.
@@ -62,6 +66,15 @@ public class AttachmentService {
     private final AttendanceRepository attendanceRepository;
     private final TenantEntityHelper tenantEntityHelper;
     private final AttachmentMapper attachmentMapper;
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     public AttachmentService(AttachmentRepository attachmentRepository, FileStorageService fileStorageService, ProjectRepository projectRepository, TaskRepository taskRepository, IssueRepository issueRepository, UserRepository userRepository, AttendanceRepository attendanceRepository, TenantEntityHelper tenantEntityHelper, AttachmentMapper attachmentMapper) {
         this.attachmentMapper = attachmentMapper;
@@ -209,7 +222,7 @@ public class AttachmentService {
                     dto.setIssuedOn(attachment.getIssuedOn());
                     dto.setExpiresOn(attachment.getExpiresOn());
                     dto.setSharedWithClient(attachment.isSharedWithClient());
-                    AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto);
+                    AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now(siteClock));
                     return dto;
                 }).toList();
     }

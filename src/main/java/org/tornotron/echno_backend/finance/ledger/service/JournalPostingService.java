@@ -37,6 +37,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Double-entry posting and reversal core for the general ledger.
@@ -60,6 +64,15 @@ public class JournalPostingService {
     private final EntryNumberGenerator numberGen;
     private final JournalEntryMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     /** Source type of an entry a person posted by hand; also how a null source_type is read. */
     static final String SOURCE_MANUAL = "MANUAL";
@@ -273,7 +286,7 @@ public class JournalPostingService {
                 .toList();
 
         PostJournalRequest reversalReq = new PostJournalRequest(
-                LocalDate.now(),
+                LocalDate.now(siteClock),
                 JournalLimits.reversalDescription(original.getEntryNumber(), reason),
                 original.getEntryNumber(),
                 reversedLines
@@ -404,7 +417,7 @@ public class JournalPostingService {
         if (req.lines() == null || req.lines().size() < 2) {
             throw new InvalidJournalException("Journal entry must contain at least 2 lines");
         }
-        if (req.entryDate().isAfter(LocalDate.now())) {
+        if (req.entryDate().isAfter(LocalDate.now(siteClock))) {
             throw new InvalidJournalException(
                     "Entry date " + req.entryDate() + " cannot be in the future");
         }
