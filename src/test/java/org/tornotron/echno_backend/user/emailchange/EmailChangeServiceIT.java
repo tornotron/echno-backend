@@ -94,6 +94,11 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     private Employee person;
     private ExternalUserId personAccount;
     private Employee admin;
+    /**
+     * Unique per test: the fake provider is one bean for the cached context and keeps every address a
+     * previous test applied, so a shared literal would read as taken by another account.
+     */
+    private String newAddress;
 
     @BeforeEach
     void anOrganizationWithAPersonAndAnAdmin() {
@@ -103,6 +108,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
         admin = fixtures.employee(organization, "admin-" + System.nanoTime());
         em.flush();
         personAccount = linkedAtTheProvider(person, "asha." + System.nanoTime() + "@old.test");
+        newAddress = "asha.new." + System.nanoTime() + "@example.test";
         linkedAtTheProvider(admin, "admin." + System.nanoTime() + "@example.test");
         when(roleHolders.acrossOrganization(eq(organization.getId()), anyCollection()))
                 .thenReturn(List.of(admin.getId()));
@@ -152,7 +158,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
         EmailChangeRequestDto asked = emailChanges.request("Asha.New@Example.test");
 
         assertThat(asked.status()).isEqualTo(EmailChangeStatus.PENDING);
-        assertThat(asked.newEmail()).isEqualTo("asha.new@example.test");
+        assertThat(asked.newEmail()).isEqualTo(newAddress);
         assertThat(emailOf(person)).endsWith("@old.test");
         assertThat(provider.profile(personAccount)).get().satisfies(p -> assertThat(p.email()).endsWith("@old.test"));
         assertThat(logActionsAbout(asked.id())).containsExactly(EmailChangeService.REQUESTED);
@@ -164,7 +170,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void anApprovalChangesTheProviderThenEchnosRecord() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
 
         EmailChangeRequestDto approved = emailChanges.approve(id);
@@ -179,12 +185,12 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
         emailChanges.apply(id);
 
         assertThat(provider.profile(personAccount)).get().satisfies(p -> {
-            assertThat(p.email()).isEqualTo("asha.new@example.test");
+            assertThat(p.email()).isEqualTo(newAddress);
             assertThat(p.emailVerified()).isTrue();
         });
-        assertThat(emailOf(person)).isEqualTo("asha.new@example.test");
+        assertThat(emailOf(person)).isEqualTo(newAddress);
         assertThat(jdbc.queryForObject("SELECT email_address FROM employee WHERE id = ?", String.class, person.getId()))
-                .isEqualTo("asha.new@example.test");
+                .isEqualTo(newAddress);
         assertThat(emailChanges.mine()).isEmpty();
         signedInAs(person);
         assertThat(emailChanges.mine()).singleElement()
@@ -196,7 +202,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void applyingTwiceIsHarmless() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
         emailChanges.approve(id);
 
@@ -209,7 +215,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void aRejectionChangesNothingAndTellsThePersonWhy() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
 
         EmailChangeRequestDto rejected = emailChanges.reject(id, "Use the company address");
@@ -248,7 +254,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void anAccountWithNoProviderLinkFailsTheRequestAndKeepsEchnosAddress() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
         emailChanges.approve(id);
         jdbc.update("DELETE FROM user_identity WHERE user_id = ?", person.getUser().getId());
@@ -263,7 +269,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void givingUpFailsAnApprovedRequestOnly() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
         emailChanges.approve(id);
 
@@ -301,7 +307,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void nobodyCancelsSomeoneElsesRequest() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         signedInAs(admin);
 
         assertThatThrownBy(() -> emailChanges.cancel(id)).isInstanceOf(ResourceNotFoundException.class);
@@ -310,7 +316,7 @@ class EmailChangeServiceIT extends AbstractIntegrationTest {
     @Test
     void anotherOrganizationsAdminDoesNotSeeOrDecideTheRequest() {
         signedInAs(person);
-        UUID id = emailChanges.request("asha.new@example.test").id();
+        UUID id = emailChanges.request(newAddress).id();
         Organization other = new AccessFixtures(em, new FakeIdentityTokenMapper()).organization("Other " + System.nanoTime());
         em.flush();
         TenantContext.setCurrentOrgId(other.getId());
