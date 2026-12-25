@@ -7,6 +7,8 @@ import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemR
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistGate;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException.UnansweredCheckItem;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException.MissingPhotoCheckItem;
 
 import java.util.List;
 import java.util.UUID;
@@ -154,6 +156,46 @@ class ChecklistGateTest {
         }
     }
 
+    @Test
+    void aPassedOrFailedCheckPointThatRequiresAPhotoNeedsOneToSubmit() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        List<InspectionCheckItemRequest> submitted = List.of(
+                photoItem("Reinforcement", "Rebar spacing", CheckItemStatus.PASSED, List.of("inspection-photos/a.jpg")),
+                photoItem("Reinforcement", "Cover blocks", CheckItemStatus.FAILED, List.of()),
+                photoItem("Formwork", "Shutter alignment", CheckItemStatus.PASSED, null));
+
+        assertThatThrownBy(() -> ChecklistGate.requirePhotos(INSPECTION, submitted, List.of(first, second, third)))
+                .isInstanceOf(RequiredPhotosMissingException.class)
+                .hasMessageContaining("INSP-2026-0007 cannot be submitted")
+                .hasMessageContaining("2 check points need a photo")
+                .hasMessageContaining("Reinforcement / Cover blocks")
+                .hasMessageContaining("Formwork / Shutter alignment")
+                .satisfies(ex -> assertThat(((RequiredPhotosMissingException) ex).getItems()).containsExactly(
+                        new MissingPhotoCheckItem(1, second, "Reinforcement", "Cover blocks"),
+                        new MissingPhotoCheckItem(2, third, "Formwork", "Shutter alignment")));
+    }
+
+    @Test
+    void thePhotoRuleLeavesUncheckedAndOptionalCheckPointsAlone() {
+        List<InspectionCheckItemRequest> submitted = List.of(
+                // nothing was checked, so there is nothing to photograph
+                photoItem("Services", "Conduit test", CheckItemStatus.NOT_DONE, null),
+                photoItem("Services", "Earth pit", CheckItemStatus.NOT_APPLICABLE, List.of()),
+                // a photo is optional here
+                item("Formwork", "Shutter alignment", CheckItemStatus.PASSED, null));
+
+        assertThatCode(() -> ChecklistGate.requirePhotos(INSPECTION, submitted, List.of()))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> ChecklistGate.requirePhotos(INSPECTION, null, List.of()))
+                .doesNotThrowAnyException();
+        // a blank entry is not a photo
+        assertThat(ChecklistGate.missingPhotos(List.of(
+                photoItem("Cat", "Point", CheckItemStatus.PASSED, List.of(" "))), null))
+                .extracting(MissingPhotoCheckItem::index).containsExactly(0);
+    }
+
     private static Inspection inspection() {
         Inspection inspection = new Inspection();
         inspection.setId(ID);
@@ -165,5 +207,11 @@ class ChecklistGateTest {
                                                    CheckItemStatus status, String remarks) {
         return new InspectionCheckItemRequest(category, checkPoint, null, status, remarks,
                 false, null, null, null, null, null, null, "medium", null);
+    }
+
+    private static InspectionCheckItemRequest photoItem(String category, String checkPoint,
+                                                        CheckItemStatus status, List<String> photos) {
+        return new InspectionCheckItemRequest(category, checkPoint, null, status, null,
+                true, photos, null, null, null, null, null, "medium", null);
     }
 }

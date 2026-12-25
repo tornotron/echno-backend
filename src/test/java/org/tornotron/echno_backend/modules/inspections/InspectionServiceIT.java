@@ -42,6 +42,7 @@ import org.tornotron.echno_backend.modules.inspections.mapper.DefectPhotoAnnotat
 import org.tornotron.echno_backend.modules.inspections.mapper.NcrMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRepository;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistTemplateService;
 import org.tornotron.echno_backend.modules.inspections.service.TradeService;
@@ -541,6 +542,61 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                 .isEqualTo(InspectionStatus.PASSED_WITH_REMARKS);
     }
 
+    @Test
+    void update_refusesTheSubmissionWhileACheckPointThatRequiresAPhotoHasNone() {
+        InspectionDto created = service.create(scheduleFor("plastering", List.of(
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.PENDING, null),
+                checkPoint("Edges", "Corner beads fixed", CheckItemStatus.PENDING, null))));
+        UUID id = created.id();
+        UUID plumbId = created.checkItems().get(0).id();
+        assertThat(created.checkItems().get(0).photosRequired()).isTrue();
+
+        // answered, but the check point that requires a photo carries none: refused, and the
+        // refusal names it with the id the client holds for that position
+        assertThatThrownBy(() -> service.update(id, submitWith(InspectionStatus.COMPLETED,
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED, List.of()),
+                checkPoint("Edges", "Corner beads fixed", CheckItemStatus.PASSED, null))))
+                .isInstanceOf(RequiredPhotosMissingException.class)
+                .hasMessageContaining("1 check point needs a photo")
+                .hasMessageContaining("Surface / Plumb within 3mm")
+                .satisfies(ex -> assertThat(((RequiredPhotosMissingException) ex).getItems())
+                        .containsExactly(new RequiredPhotosMissingException.MissingPhotoCheckItem(
+                                0, plumbId, "Surface", "Plumb within 3mm")));
+
+        // straight to a verdict is held to the same rule
+        assertThatThrownBy(() -> service.update(id, submitWith(InspectionStatus.FAILED,
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.FAILED, null),
+                checkPoint("Edges", "Corner beads fixed", CheckItemStatus.PASSED, null))))
+                .isInstanceOf(RequiredPhotosMissingException.class);
+
+        // the refusal wrote nothing
+        assertThat(service.findById(id).status()).isEqualTo(InspectionStatus.SCHEDULED);
+
+        // saving progress without the photo is not a submission and goes through
+        assertThat(service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED, null),
+                checkPoint("Edges", "Corner beads fixed", CheckItemStatus.PASSED, null))).status())
+                .isEqualTo(InspectionStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void update_submitsOnceEveryCheckPointThatRequiresAPhotoHasOne() {
+        UUID id = service.create(scheduleFor("plastering", List.of(
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.PENDING, null),
+                photoCheckPoint("Services", "Conduit pressure test", CheckItemStatus.PENDING, null)))).id();
+
+        // the photographed check point passes; the one not carried out needs its remark, not a photo
+        InspectionDto submitted = service.update(id, submitWith(InspectionStatus.COMPLETED,
+                photoCheckPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED,
+                        List.of("inspection-photos/plumb.jpg")),
+                new InspectionCheckItemRequest("Services", "Conduit pressure test", null,
+                        CheckItemStatus.NOT_DONE, "Test pump not on site", true, null,
+                        null, null, null, null, null, "medium", null)));
+
+        assertThat(submitted.status()).isEqualTo(InspectionStatus.COMPLETED);
+        assertThat(submitted.checkItems().get(0).photos()).containsExactly("inspection-photos/plumb.jpg");
+    }
+
     /**
      * #1155: two people open the same inspection and both save. The second save, made from the
      * copy read before the first, used to replace the whole checklist and erase the first
@@ -816,6 +872,12 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                                                          CheckItemStatus status, String remarks) {
         return new InspectionCheckItemRequest(category, checkPoint, null, status, remarks,
                 false, null, null, null, null, null, null, "medium", null);
+    }
+
+    private static InspectionCheckItemRequest photoCheckPoint(String category, String checkPoint,
+                                                              CheckItemStatus status, List<String> photos) {
+        return new InspectionCheckItemRequest(category, checkPoint, null, status, null,
+                true, photos, null, null, null, null, null, "medium", null);
     }
 
     private UpdateInspectionRequest concludeAs(InspectionStatus status) {

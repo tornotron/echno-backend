@@ -193,7 +193,10 @@ public class InspectionControllerWeb {
             @ApiResponse(responseCode = "422", description = "The status move submits the inspection for a "
                     + "verdict while check points are still pending. The body lists them under "
                     + "unansweredItems (index, id, category, checkPoint); answer each one, or mark it "
-                    + "not-done with a remark, and submit again")
+                    + "not-done with a remark, and submit again. Also 422 when a passed or failed "
+                    + "check point marked photosRequired carries no photo: the body lists them under "
+                    + "missingPhotoItems (index, id, category, checkPoint); add a photo to each and "
+                    + "submit again")
     })
     public InspectionDto update(@PathVariable UUID id,
                                 @Valid @RequestBody UpdateInspectionRequest req) {

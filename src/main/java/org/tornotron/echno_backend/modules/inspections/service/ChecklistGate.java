@@ -5,6 +5,7 @@ import org.tornotron.echno_backend.modules.inspections.CheckItemStatus;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException.UnansweredCheckItem;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException.MissingPhotoCheckItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,13 @@ import java.util.UUID;
  * whatever state the inspection is in. Otherwise "not done" would be a way to
  * empty the checklist past the gate.
  *
- * <p>Both rules read the payload, and run before the stored inspection is touched:
+ * <p>The third sits on the same submission as the gate: a check point marked
+ * photos-required must carry at least one photo before the inspection goes for a
+ * verdict. Only a passed or failed result is held to it. Not-applicable and
+ * not-done record that nothing was checked, so there is nothing to photograph,
+ * and the not-done remark already says why.
+ *
+ * <p>All the rules read the payload, and run before the stored inspection is touched:
  * a refusal then leaves nothing half-applied on the managed entity, which matters
  * wherever the service call shares a transaction with its caller. Pure functions,
  * so the rules are testable without a context and cannot drift between the update
@@ -78,6 +85,55 @@ public final class ChecklistGate {
             }
         }
         return unanswered;
+    }
+
+    /**
+     * Refuses the submission while any passed or failed check point that requires a
+     * photo carries none. Run after {@link #requireAnswered}, so a pending check point
+     * is reported as unanswered rather than as missing a photo.
+     *
+     * @param inspection The stored inspection being submitted, for the message.
+     * @param submitted  The checklist as the payload carries it. Null or empty passes.
+     * @param storedIds  The ids of the stored check items, in order, reported by position
+     *                   when the payload carries the checklist at the same length.
+     * @throws RequiredPhotosMissingException listing every such check point.
+     */
+    public static void requirePhotos(Inspection inspection,
+                                     List<InspectionCheckItemRequest> submitted,
+                                     List<UUID> storedIds) {
+        List<MissingPhotoCheckItem> missing = missingPhotos(submitted, storedIds);
+        if (!missing.isEmpty()) {
+            throw new RequiredPhotosMissingException(
+                    inspection.getId(), inspection.getInspectionNumber(), missing);
+        }
+    }
+
+    /** The check points that require a photo and have none, in order. */
+    public static List<MissingPhotoCheckItem> missingPhotos(List<InspectionCheckItemRequest> submitted,
+                                                            List<UUID> storedIds) {
+        List<MissingPhotoCheckItem> missing = new ArrayList<>();
+        if (submitted == null) {
+            return missing;
+        }
+        boolean idsLineUp = storedIds != null && storedIds.size() == submitted.size();
+        for (int i = 0; i < submitted.size(); i++) {
+            InspectionCheckItemRequest item = submitted.get(i);
+            if (needsPhoto(item) && !hasPhoto(item.photos())) {
+                missing.add(new MissingPhotoCheckItem(
+                        i, idsLineUp ? storedIds.get(i) : null,
+                        item.category(), item.checkPoint()));
+            }
+        }
+        return missing;
+    }
+
+    private static boolean needsPhoto(InspectionCheckItemRequest item) {
+        return item.photosRequired()
+                && (item.status() == CheckItemStatus.PASSED || item.status() == CheckItemStatus.FAILED);
+    }
+
+    private static boolean hasPhoto(List<String> photos) {
+        return photos != null && photos.stream().anyMatch(p -> p != null && !p.isBlank());
     }
 
     /**
