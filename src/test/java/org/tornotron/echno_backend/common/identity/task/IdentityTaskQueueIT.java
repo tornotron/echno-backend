@@ -166,6 +166,27 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aRequestThatCannotBeClosedKeepsItsTaskForTheNextPass() {
+        UUID request = UUID.randomUUID();
+        doThrow(new IllegalStateException("provider down")).when(emailChanges).apply(request);
+        doThrow(new IllegalStateException("database busy")).doNothing().when(emailChanges)
+                .giveUp(org.mockito.ArgumentMatchers.eq(request), org.mockito.ArgumentMatchers.anyString());
+        queue.changeEmail(request);
+        jdbc.update("UPDATE identity_task SET attempts = ?", IdentityTaskWorker.MOST_ATTEMPTS - 1);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("PENDING");
+
+        jdbc.update("UPDATE identity_task SET next_attempt_at = now()");
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("FAILED");
+        verify(emailChanges, times(2)).giveUp(org.mockito.ArgumentMatchers.eq(request),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void theWaitGrowsAndStopsGrowing() {
         assertThat(IdentityTaskWorker.waitAfter(1)).isEqualTo(Duration.ofSeconds(30));
         assertThat(IdentityTaskWorker.waitAfter(2)).isEqualTo(Duration.ofMinutes(1));

@@ -119,6 +119,9 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             UserRepresentation current = account.toRepresentation();
             current.setEmail(email);
             current.setEmailVerified(true);
+            // Left out of the update: a temporarily locked-out account reads as disabled on some Keycloak
+            // versions, and writing that back would keep it disabled after the lockout ends.
+            current.setEnabled(null);
             account.update(current);
         } catch (WebApplicationException refused) {
             if (refused.getResponse() != null && refused.getResponse().getStatus() == CONFLICT) {

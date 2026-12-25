@@ -44,8 +44,12 @@ public class User {
     @Column(name = "blood_group", nullable = true)
     private String bloodGroup;
 
-    /** The email address of the user. Must be unique. */
-    @Column(name = "email", unique = true)
+    /**
+     * The email address of the user. Must be unique. Written once when the row is created; after that only
+     * an approved email change request moves it (EmailChangeService, by SQL), so a profile save that loaded
+     * the old address can never write it back.
+     */
+    @Column(name = "email", unique = true, updatable = false)
     private String email;
 
     /** The phone number of the user. Must be unique. */

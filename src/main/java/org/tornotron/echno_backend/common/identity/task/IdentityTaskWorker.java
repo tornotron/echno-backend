@@ -188,14 +188,43 @@ public class IdentityTaskWorker {
         String error = truncated(failure);
         int attempts = task.attempts();
         if (attempts >= MOST_ATTEMPTS) {
+            if (task.kind() == Kind.CHANGE_EMAIL && !gaveUpOnRequest(task, error)) {
+                reschedule(task, attempts, error);
+                return;
+            }
             log.error("Identity task {} {} gave up after {} attempts: {}", task.kind(), task.id(), attempts, error);
             finish(task, "FAILED", error);
-            if (task.kind() == Kind.CHANGE_EMAIL) {
-                emailChanges.getObject().giveUp(task.emailChange(), error);
-            }
             return;
         }
         log.warn("Identity task {} {} failed on attempt {}: {}", task.kind(), task.id(), attempts, error);
+        reschedule(task, attempts, error);
+    }
+
+    /**
+     * Closes the email change request before the task is marked failed, so a crash or an error in between
+     * leaves the task pending and the next pass closes it, never a failed task beside an approved request.
+     * Skipped when this attempt has lost the row: whoever holds it now owns the outcome.
+     *
+     * @return false if the request could not be closed and the task should run again
+     */
+    private boolean gaveUpOnRequest(Task task, String error) {
+        Integer held = jdbc.queryForObject("""
+                SELECT count(*) FROM identity_task WHERE id = ? AND claim_id = ? AND generation = ?
+                """, Integer.class, task.id(), task.claim(), task.generation());
+        if (held == null || held == 0) {
+            return true;
+        }
+        try {
+            emailChanges.getObject().giveUp(task.emailChange(), error);
+            return true;
+        } catch (RuntimeException failure) {
+            log.warn("Could not close email change {} after its task gave up: {}", task.emailChange(),
+                    truncated(failure));
+            return false;
+        }
+    }
+
+    private void reschedule(Task task, int attempts, String error) {
         int rescheduled = jdbc.update("""
                 UPDATE identity_task
                 SET next_attempt_at = now() + (? * INTERVAL '1 second'), last_error = ?, claim_id = NULL
