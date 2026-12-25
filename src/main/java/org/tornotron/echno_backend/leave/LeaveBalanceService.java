@@ -288,6 +288,8 @@ public class LeaveBalanceService {
      */
     @Transactional
     public LeaveTransactionDto adjustBalance(LeaveBalanceAdjustmentDto dto) {
+        LeaveDays.requireHalfDayStep(dto.getDays(), "days");
+
         Employee employee = employeeRepository.findByIdAndOrganizationId(dto.getEmployeeId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + dto.getEmployeeId() + " was not found in this organization"));
