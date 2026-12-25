@@ -683,7 +683,7 @@ final class ReviewedResponseSchemas {
                         Set.of("attendees", "category", "checkItems", "createdAt", "defects",
                                 "defectsFound", "failedCheckPoints", "id", "inspectionNumber",
                                 "origin", "passedCheckPoints", "spatialPath", "status", "title",
-                                "totalCheckPoints", "type", "updatedAt")),
+                                "totalCheckPoints", "type", "updatedAt", "version")),
                 new ReviewedSchema(
                         InspectionCheckItemDto.class,
                         Set.of("acceptanceCriterion", "bimElementGuid", "deviation",
