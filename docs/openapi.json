@@ -13187,6 +13187,13 @@
               "null"
             ]
           },
+          "inspectorName": {
+            "description": "Name of the inspector. Null where inspectorId is null or names no employee of this organization.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "location": {
             "description": "Site or building location of the inspection. Null where none was recorded.",
             "type": [
@@ -13210,6 +13217,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "projectName": {
+            "description": "Display name of the project. Null where projectId is null.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -13430,6 +13444,200 @@
               "OBSERVATION",
               "REINSPECTION"
             ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "InspectionSummaryDto": {
+        "description": "An inspection as a list row: its scalar fields and counts, the project and inspector by name, and no check items or defects. Read the inspection by id for those.",
+        "properties": {
+          "areaInspected": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "enum": [
+              "safety",
+              "qa-qc",
+              "compliance",
+              "other"
+            ],
+            "type": "string"
+          },
+          "contractorId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "defectsFound": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "failedCheckPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inspectionNumber": {
+            "type": "string"
+          },
+          "inspectorId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "inspectorName": {
+            "description": "Name of the inspector. Null where inspectorId is null or names no employee of this organization.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "enum": [
+              "manual",
+              "ai-generated"
+            ],
+            "type": "string"
+          },
+          "passedCheckPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "projectId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "projectName": {
+            "description": "Display name of the project. Null where projectId is null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "passed-with-remarks",
+              "pending"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "riskLevel": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduledDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduledTime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spatialNodeId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "in-progress",
+              "completed",
+              "failed",
+              "passed",
+              "passed-with-remarks",
+              "cancelled",
+              "suggested"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalCheckPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "trade": {
+            "description": "Trade slug. Null on safety and compliance inspections.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tradeId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tradeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "safety",
+              "quality",
+              "progress",
+              "final",
+              "structural",
+              "electrical",
+              "plumbing",
+              "finishing",
+              "compliance"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
             "type": "string"
           }
         },
@@ -18936,6 +19144,13 @@
               "null"
             ]
           },
+          "closedByName": {
+            "description": "Name of the employee who closed the report. Null where closedById is null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "correctiveActionCompletedAt": {
             "description": "When the corrective action was marked complete. Null until it is.",
             "format": "date-time",
@@ -19022,6 +19237,13 @@
               "null"
             ]
           },
+          "raisedByName": {
+            "description": "Name of the employee who raised the report. Null where raisedById is null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "severity": {
             "description": "How serious the non-conformance is. Null where none was recorded when the report was raised.",
             "enum": [
@@ -19039,6 +19261,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "siteEngineerName": {
+            "description": "Name of the site engineer. Null where siteEngineerId is null.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -19096,6 +19325,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "verifiedByName": {
+            "description": "Name of the employee who verified the corrective work. Null where verifiedById is null.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -21376,6 +21612,52 @@
           "content": {
             "items": {
               "$ref": "#/components/schemas/InspectionEventDto"
+            },
+            "type": "array"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "numberOfElements": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageInspectionSummaryDto": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionSummaryDto"
             },
             "type": "array"
           },
@@ -96634,7 +96916,7 @@
     },
     "/api/v1/inspections": {
       "get": {
-        "description": "Returns a page of inspections in the current tenant. The projectId, status, type, category, trade and result parameters are optional filters; omitting all of them returns every inspection, subject to paging.",
+        "description": "Returns a page of inspections in the current tenant, each with its check items and defects and with the project and inspector named. Every parameter is an optional filter and they narrow together; omitting all of them returns every inspection, subject to paging. For a list screen use /summary, which takes the same parameters and leaves out the check items and defects.",
         "operationId": "InspectionController_list",
         "parameters": [
           {
@@ -96739,6 +97021,35 @@
             }
           },
           {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "pageable",
             "required": true,
@@ -96766,7 +97077,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "from is after to"
           },
           "402": {
             "content": {
@@ -99025,6 +99336,248 @@
         ]
       }
     },
+    "/api/v1/inspections/summary": {
+      "get": {
+        "description": "The list endpoint for lists and cards: the same filters, search and date range as the full listing, each row carrying the scalar fields, the counts and the project and inspector by name, and no check items or defects. Read an inspection by id for its checklist.",
+        "operationId": "InspectionController_listSummaries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "scheduled",
+                "in-progress",
+                "completed",
+                "failed",
+                "passed",
+                "passed-with-remarks",
+                "cancelled",
+                "suggested"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "quality",
+                "progress",
+                "final",
+                "structural",
+                "electrical",
+                "plumbing",
+                "finishing",
+                "compliance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trade",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tradeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "enum": [
+                "passed",
+                "failed",
+                "passed-with-remarks",
+                "pending"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Site structure node; matches inspections on it and on every node under it.",
+            "in": "query",
+            "name": "spatialNodeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageable",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageInspectionSummaryDto"
+                }
+              }
+            },
+            "description": "Page of matching inspection summaries"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List inspections as summaries",
+        "tags": [
+          "Inspections (Mobile)"
+        ]
+      }
+    },
     "/api/v1/inspections/trades": {
       "get": {
         "description": "Active trades by default, in sort order then name. Pass includeInactive=true to see retired ones too.",
@@ -99481,7 +100034,7 @@
     },
     "/api/v1/inspections/web": {
       "get": {
-        "description": "Returns a page of inspections in the current tenant. The projectId, status, type, category, trade and result parameters are optional filters; omitting all of them returns every inspection, subject to paging.",
+        "description": "Returns a page of inspections in the current tenant, each with its check items and defects and with the project and inspector named. Every parameter is an optional filter and they narrow together; omitting all of them returns every inspection, subject to paging. For a list screen use /summary, which takes the same parameters and leaves out the check items and defects.",
         "operationId": "InspectionControllerWeb_list",
         "parameters": [
           {
@@ -99586,6 +100139,35 @@
             }
           },
           {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "pageable",
             "required": true,
@@ -99613,7 +100195,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "from is after to"
           },
           "402": {
             "content": {
@@ -102648,6 +103230,248 @@
         "summary": "Record what the reinspection found",
         "tags": [
           "Reinspections"
+        ]
+      }
+    },
+    "/api/v1/inspections/web/summary": {
+      "get": {
+        "description": "The list endpoint for lists and cards: the same filters, search and date range as the full listing, each row carrying the scalar fields, the counts and the project and inspector by name, and no check items or defects. Read an inspection by id for its checklist.",
+        "operationId": "InspectionControllerWeb_listSummaries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "scheduled",
+                "in-progress",
+                "completed",
+                "failed",
+                "passed",
+                "passed-with-remarks",
+                "cancelled",
+                "suggested"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "quality",
+                "progress",
+                "final",
+                "structural",
+                "electrical",
+                "plumbing",
+                "finishing",
+                "compliance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trade",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tradeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "enum": [
+                "passed",
+                "failed",
+                "passed-with-remarks",
+                "pending"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Site structure node; matches inspections on it and on every node under it.",
+            "in": "query",
+            "name": "spatialNodeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageable",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageInspectionSummaryDto"
+                }
+              }
+            },
+            "description": "Page of matching inspection summaries"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List inspections as summaries",
+        "tags": [
+          "Inspections"
         ]
       }
     },
@@ -130271,7 +131095,7 @@
     },
     "/api/v1/ncrs": {
       "get": {
-        "description": "Returns a page of NCRs in the current tenant. Every parameter is an optional filter, and they narrow together. projectId matches every report whose inspection belongs to that project, which is also the project each row reports. Setting open=true returns the punch list: every NCR that has not been closed, whatever stage it has reached. siteEngineerId, raisedById, verifiedById and closedById are employee ids, the same ids the employee directory hands out, and they answer a person's trail through the register: what they were given, what they raised, what they accepted on re-inspection and what they closed.",
+        "description": "Returns a page of NCRs in the current tenant. Every parameter is an optional filter, and they narrow together. projectId matches every report whose inspection belongs to that project, which is also the project each row reports. Setting open=true returns the punch list: every NCR that has not been closed, whatever stage it has reached. siteEngineerId, raisedById, verifiedById and closedById are employee ids, the same ids the employee directory hands out, and they answer a person's trail through the register: what they were given, what they raised, what they accepted on re-inspection and what they closed. search matches the NCR number or title. Each row names the project and the four people next to their ids.",
         "operationId": "NcrController_list",
         "parameters": [
           {
@@ -130363,6 +131187,15 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the NCR number or title.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -130728,7 +131561,7 @@
     },
     "/api/v1/ncrs/web": {
       "get": {
-        "description": "Returns a page of NCRs in the current tenant. Every parameter is an optional filter, and they narrow together. projectId matches every report whose inspection belongs to that project, which is also the project each row reports. Setting open=true returns the punch list: every NCR that has not been closed, whatever stage it has reached. siteEngineerId, raisedById, verifiedById and closedById are employee ids, the same ids the employee directory hands out, and they answer a person's trail through the register: what they were given, what they raised, what they accepted on re-inspection and what they closed.",
+        "description": "Returns a page of NCRs in the current tenant. Every parameter is an optional filter, and they narrow together. projectId matches every report whose inspection belongs to that project, which is also the project each row reports. Setting open=true returns the punch list: every NCR that has not been closed, whatever stage it has reached. siteEngineerId, raisedById, verifiedById and closedById are employee ids, the same ids the employee directory hands out, and they answer a person's trail through the register: what they were given, what they raised, what they accepted on re-inspection and what they closed. search matches the NCR number or title. Each row names the project and the four people next to their ids.",
         "operationId": "NcrControllerWeb_list",
         "parameters": [
           {
@@ -130820,6 +131653,15 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the NCR number or title.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
