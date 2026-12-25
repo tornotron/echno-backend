@@ -12,6 +12,9 @@ import org.tornotron.echno_backend.common.service.FileStorageService;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.time.Clock;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Maps {@link Attachment} to its DTO, resolving a short-lived presigned download URL
@@ -27,6 +30,15 @@ public abstract class AttachmentMapper {
     @Autowired
     protected FileStorageService fileStorageService;
 
+    /** "Today" is a site date, so expiry is judged in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
+
     @Mapping(target = "url", ignore = true) // filled from a presigned URL in fillUrl
     @Mapping(source = "originalFilename", target = "fileName")
     @Mapping(target = "createdAt", expression = "java(attachment.getCreatedAt().toString())")
@@ -38,7 +50,7 @@ public abstract class AttachmentMapper {
     @AfterMapping
     protected void fillUrl(Attachment attachment, @MappingTarget AttachmentDto dto) {
         dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
-        fillExpiry(attachment.getExpiresOn(), dto);
+        fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now(siteClock));
     }
 
     /**
@@ -47,12 +59,12 @@ public abstract class AttachmentMapper {
      *
      * @param expiresOn The document's expiry date, or null where it has none.
      * @param dto The DTO being filled.
+     * @param today Today's date at the sites.
      */
-    public static void fillExpiry(LocalDate expiresOn, AttachmentDto dto) {
+    public static void fillExpiry(LocalDate expiresOn, AttachmentDto dto, LocalDate today) {
         if (expiresOn == null) {
             return;
         }
-        LocalDate today = LocalDate.now();
         dto.setExpired(expiresOn.isBefore(today));
         dto.setDaysUntilExpiry(ChronoUnit.DAYS.between(today, expiresOn));
     }

@@ -24,6 +24,10 @@ import org.tornotron.echno_backend.holiday.dto.WorkingWeekUpdateDto;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * The web surface of the holiday calendar: the twin of {@link HolidayController} that addresses a
@@ -43,6 +47,15 @@ public class HolidayControllerWeb {
 
     private final HolidayService holidayService;
 
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
+
     public HolidayControllerWeb(HolidayService holidayService) {
         this.holidayService = holidayService;
     }
@@ -57,7 +70,7 @@ public class HolidayControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read working time")
     })
     public ResponseEntity<List<HolidayDto>> listForYear(@RequestParam(required = false) Integer year) {
-        int y = year != null ? year : LocalDate.now().getYear();
+        int y = year != null ? year : LocalDate.now(siteClock).getYear();
         return ResponseEntity.ok(holidayService.listForYear(y));
     }
 

@@ -29,6 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 /**
  * Drives the approval of leave requests and the balance moves it triggers.
@@ -653,7 +657,7 @@ public class LeaveApprovalService {
                     transaction.setDays(-request.getTotalDays());
                     transaction.setBalanceBefore(balanceBefore);
                     transaction.setBalanceAfter(balanceAfter);
-                    transaction.setTransactionDate(LocalDate.now());
+                    transaction.setTransactionDate(LocalDate.now(siteClock));
                     transaction.setDescription("Leave approved: " + request.getRequestNumber());
 
                     transactionRepository.save(transaction);
@@ -669,5 +673,14 @@ public class LeaveApprovalService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No pending approval record was found for leave request " + requestId +
                         " at approval level " + approvalLevel));
+    }
+
+    /** "Today" is a site date, so it is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
     }
 }

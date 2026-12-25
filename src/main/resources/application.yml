@@ -637,6 +637,10 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
+        # Read and write zone-less timestamps as UTC at the JDBC boundary, whatever zone the
+        # JVM or the database session is in (#1109). The image also pins the JVM to UTC.
+        jdbc:
+          time_zone: UTC
         # Batch-load lazy associations and collections in IN-clause groups instead of
         # one query per parent row. Turns the N+1 on list endpoints (each row pulling
         # its own to-one/to-many) into a handful of batched queries. No effect on the

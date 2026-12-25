@@ -55,6 +55,8 @@ EXPOSE 8080
 
 # Container-aware heap sizing. Without this the JVM sizes itself against the
 # host's memory and ignores the container limit, then gets OOM-killed.
-ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=50"
+# The zone is pinned to UTC so zone-less audit timestamps (createdAt, approvedAt)
+# keep meaning UTC even if a host sets TZ or mounts /etc/localtime (#1109).
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=50 -Duser.timezone=UTC"
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/echno-backend.jar"]

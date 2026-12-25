@@ -163,6 +163,12 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add('-parameters')
 }
 
+// Every test JVM runs in UTC, as the image does (#1109), so a test that passes here passes for
+// the same reason in the container and never because of the zone of the machine running it.
+tasks.withType(Test).configureEach {
+    systemProperty 'user.timezone', 'UTC'
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     // Testcontainers' bundled docker-java pings the daemon with API 1.32, which
