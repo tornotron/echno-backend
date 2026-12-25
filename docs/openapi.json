@@ -13350,6 +13350,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "version": {
+            "description": "Version of the inspection as read. Send it back as version on PUT, or on a check point PATCH, and a save made from an older copy is refused with 409 instead of replacing what someone else recorded. Changes on every save.",
+            "example": 3,
+            "format": "int64",
+            "type": "integer"
+          },
           "weatherConditions": {
             "description": "Weather at the time of the inspection. Null where none was recorded.",
             "type": [
@@ -26803,6 +26809,56 @@
         ],
         "type": "object"
       },
+      "RecordCheckItemRequest": {
+        "description": "Result of a single check point. Fields left null keep their stored value.",
+        "properties": {
+          "measurement": {
+            "description": "Measured value recorded on site. An empty string clears it. The deviation is recomputed from it and the expected value.",
+            "example": "148mm",
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remarks": {
+            "description": "Remarks recorded against the check point. An empty string clears them.",
+            "example": "Within tolerance",
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Result of the check. not-done needs a remark, either in this request or already stored.",
+            "enum": [
+              "passed",
+              "failed",
+              "not-applicable",
+              "pending",
+              "not-done"
+            ],
+            "example": "passed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "Optional. The inspection's version as the client last read it. When sent and no longer current the save is refused with 409. Leave it out to record this check point whatever has happened to the others, which is the point of saving one at a time.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "RecordPaymentRequest": {
         "description": "Payload to record a customer payment and allocate it across outstanding invoices. The allocations must sum to the payment amount.",
         "properties": {
@@ -32645,6 +32701,15 @@
             ],
             "example": "SAFETY",
             "type": "string"
+          },
+          "version": {
+            "description": "The version field of the inspection as the editor loaded it. When it is no longer current, someone else saved in between and the update is refused with 409; reload and apply the change again. Omitting it skips the check, which is kept only for clients that predate it.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "weatherConditions": {
             "description": "Weather conditions at the time of inspection.",
@@ -103153,7 +103218,7 @@
         ]
       },
       "put": {
-        "description": "Updates the status, result, checklist items and defects of an existing inspection identified by id. The project the inspection is against is fixed when it is created and cannot be changed here.",
+        "description": "Updates the status, result, checklist items and defects of an existing inspection identified by id. The checklist and defects in the payload replace the stored ones, so send the version the inspection was read at: a save from an older copy is then refused with 409 instead of erasing results recorded in between. The project the inspection is against is fixed when it is created and cannot be changed here.",
         "operationId": "InspectionControllerWeb_update",
         "parameters": [
           {
@@ -103235,7 +103300,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "The payload's version is no longer current: someone else saved the inspection after this copy was read. The body carries sentVersion and currentVersion; reload the inspection and apply the change again"
           },
           "422": {
             "content": {
@@ -103514,6 +103579,138 @@
           }
         },
         "summary": "Replace the marks drawn over an inspection's defect photos",
+        "tags": [
+          "Inspections"
+        ]
+      }
+    },
+    "/api/v1/inspections/web/{id}/check-items/{itemId}": {
+      "patch": {
+        "description": "Sets the result, remarks and measurement of a single check point and leaves every other check point as stored, so two inspectors working through different check points of the same inspection do not overwrite each other. Null fields keep their stored value. Allowed while the inspection is suggested, scheduled or in progress. Returns the whole inspection with its new version and counts. Check point ids change when a full PUT rebuilds the checklist, so a 404 on the check point means the client should reload the inspection.",
+        "operationId": "InspectionControllerWeb_recordCheckItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCheckItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionDto"
+                }
+              }
+            },
+            "description": "Check point recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed, the inspection is no longer open, the status is pending, or not-done has no remark"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such inspection in the current tenant, or the check point is not on it"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A version was sent and is no longer current"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Record one check point",
         "tags": [
           "Inspections"
         ]
@@ -104491,7 +104688,7 @@
         ]
       },
       "put": {
-        "description": "Updates the status, result, checklist items and defects of an existing inspection identified by id. The project the inspection is against is fixed when it is created and cannot be changed here.",
+        "description": "Updates the status, result, checklist items and defects of an existing inspection identified by id. The checklist and defects in the payload replace the stored ones, so send the version the inspection was read at: a save from an older copy is then refused with 409 instead of erasing results recorded in between. The project the inspection is against is fixed when it is created and cannot be changed here.",
         "operationId": "InspectionController_update",
         "parameters": [
           {
@@ -104573,7 +104770,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "The payload's version is no longer current: someone else saved the inspection after this copy was read. The body carries sentVersion and currentVersion; reload the inspection and apply the change again"
           },
           "422": {
             "content": {
@@ -104852,6 +105049,138 @@
           }
         },
         "summary": "Replace the marks drawn over an inspection's defect photos",
+        "tags": [
+          "Inspections (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/inspections/{id}/check-items/{itemId}": {
+      "patch": {
+        "description": "Sets the result, remarks and measurement of a single check point and leaves every other check point as stored, so two inspectors working through different check points of the same inspection do not overwrite each other. Null fields keep their stored value. Allowed while the inspection is suggested, scheduled or in progress. Returns the whole inspection with its new version and counts. Check point ids change when a full PUT rebuilds the checklist, so a 404 on the check point means the client should reload the inspection.",
+        "operationId": "InspectionController_recordCheckItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCheckItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionDto"
+                }
+              }
+            },
+            "description": "Check point recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed, the inspection is no longer open, the status is pending, or not-done has no remark"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such inspection in the current tenant, or the check point is not on it"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A version was sent and is no longer current"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Record one check point",
         "tags": [
           "Inspections (Mobile)"
         ]
