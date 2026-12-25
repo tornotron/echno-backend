@@ -313,6 +313,9 @@ public class InspectionService {
      * @throws ChecklistIncompleteException if the status move submits the inspection for
      *                                      a verdict while a check point is still pending.
      *                                      See {@link ChecklistGate}.
+     * @throws RequiredPhotosMissingException if the status move submits the inspection while a
+     *                                      passed or failed check point that requires a photo
+     *                                      carries none.
      * @throws InspectionVersionConflictException if the payload names a version that is no
      *                                      longer current: someone else saved in between.
      */
@@ -336,6 +339,7 @@ public class InspectionService {
         ChecklistGate.requireRemarksOnNotDone(req.checkItems());
         if (inspection.getStatus().submitsTo(req.status())) {
             ChecklistGate.requireAnswered(inspection, req.checkItems(), oldItemIds);
+            ChecklistGate.requirePhotos(inspection, req.checkItems(), oldItemIds);
         }
 
         inspection.setTitle(req.title());

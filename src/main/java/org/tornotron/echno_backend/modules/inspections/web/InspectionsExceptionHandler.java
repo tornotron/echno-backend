@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.tornotron.echno_backend.modules.inspections.api.IntakeRejectedException;
 import org.tornotron.echno_backend.modules.inspections.service.ChecklistIncompleteException;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException;
 
 import java.time.LocalDateTime;
 
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
 public class InspectionsExceptionHandler {
 
     public static final String TITLE = "Checklist Incomplete";
+    public static final String PHOTOS_MISSING_TITLE = "Photos Missing";
 
     @ExceptionHandler(ChecklistIncompleteException.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
@@ -38,6 +40,24 @@ public class InspectionsExceptionHandler {
         pd.setProperty("inspectionNumber", ex.getInspectionNumber());
         pd.setProperty("unansweredCount", ex.getItems().size());
         pd.setProperty("unansweredItems", ex.getItems());
+        return pd;
+    }
+
+    /**
+     * A submission with check points that require a photo and have none. Same shape as the
+     * unanswered refusal, with the list under {@code missingPhotoItems}.
+     */
+    @ExceptionHandler(RequiredPhotosMissingException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ProblemDetail handleRequiredPhotosMissing(RequiredPhotosMissingException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+        pd.setTitle(PHOTOS_MISSING_TITLE);
+        pd.setProperty("message", ex.getMessage());
+        pd.setProperty("timestamp", LocalDateTime.now());
+        pd.setProperty("inspectionId", ex.getInspectionId());
+        pd.setProperty("inspectionNumber", ex.getInspectionNumber());
+        pd.setProperty("missingPhotoCount", ex.getItems().size());
+        pd.setProperty("missingPhotoItems", ex.getItems());
         return pd;
     }
 

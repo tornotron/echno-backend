@@ -30,7 +30,9 @@ public record InspectionCheckItemRequest(
         @Schema(description = "Free-text remarks recorded against the check point. Mandatory when the "
                 + "status is not-done.", example = "Minor deviation at grid line C4, within tolerance")
         @Size(max = 1000) String remarks,
-        @Schema(description = "Whether supporting photos are required for this check point.", example = "true")
+        @Schema(description = "Whether supporting photos are required for this check point. A passed or "
+                + "failed check point with this set needs at least one photo before the inspection can "
+                + "be submitted.", example = "true")
         boolean photosRequired,
         @Schema(description = "URLs or references of photos attached to this check point.")
         List<@Size(max = 500) String> photos,

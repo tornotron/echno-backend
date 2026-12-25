@@ -15,6 +15,8 @@ import org.tornotron.echno_backend.modules.inspections.service.DefectAnnotationS
 import org.tornotron.echno_backend.modules.inspections.service.InspectionEvidenceService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionService;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionVersionConflictException;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException;
+import org.tornotron.echno_backend.modules.inspections.service.RequiredPhotosMissingException.MissingPhotoCheckItem;
 import org.tornotron.echno_backend.modules.inspections.web.InspectionControllerWeb;
 import org.tornotron.echno_backend.modules.inspections.web.InspectionsExceptionHandler;
 
@@ -87,6 +89,28 @@ class ChecklistIncompleteResponseTest {
                 .andExpect(jsonPath("$.unansweredItems[1].index").value(4))
                 .andExpect(jsonPath("$.unansweredItems[1].id").value(nullValue()))
                 .andExpect(jsonPath("$.unansweredItems[1].checkPoint").value("Shutter alignment"));
+    }
+
+    @Test
+    void aSubmissionMissingRequiredPhotosIsA422ThatListsTheCheckPoints() throws Exception {
+        when(service.update(eq(INSPECTION_ID), any())).thenThrow(new RequiredPhotosMissingException(
+                INSPECTION_ID, "INSP-2026-0007", List.of(
+                        new MissingPhotoCheckItem(2, ITEM_ID, "Reinforcement", "Cover blocks"))));
+
+        mockMvc.perform(put("/api/v1/inspections/web/{id}", INSPECTION_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new ObjectMapper().findAndRegisterModules().writeValueAsString(submit())))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.title").value("Photos Missing"))
+                .andExpect(jsonPath("$.detail").value(containsString("1 check point needs a photo")))
+                .andExpect(jsonPath("$.message").value(containsString("Reinforcement / Cover blocks")))
+                .andExpect(jsonPath("$.inspectionNumber").value("INSP-2026-0007"))
+                .andExpect(jsonPath("$.missingPhotoCount").value(1))
+                .andExpect(jsonPath("$.missingPhotoItems", hasSize(1)))
+                .andExpect(jsonPath("$.missingPhotoItems[0].index").value(2))
+                .andExpect(jsonPath("$.missingPhotoItems[0].id").value(ITEM_ID.toString()))
+                .andExpect(jsonPath("$.missingPhotoItems[0].checkPoint").value("Cover blocks"));
     }
 
     @Test
