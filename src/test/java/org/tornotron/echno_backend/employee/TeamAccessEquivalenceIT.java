@@ -58,6 +58,7 @@ class TeamAccessEquivalenceIT extends RoleAssignmentITSupport {
             Map.entry("EmployeeController#partialUpdateAnEmployee", SELF_OR_PERSONNEL),
             Map.entry("EmployeeController#batchUpdateEmployees", PERSONNEL_ONLY),
             Map.entry("EmployeeController#deleteEmployee", PERSONNEL_ONLY),
+            Map.entry("EmployeeController#lookupEmployees", ANY_MEMBER),
             Map.entry("EmployeeControllerWeb#lookupEmployees", ANY_MEMBER),
             Map.entry("EmployeeControllerWeb#readAllEmployees", READS_EVERYONE),
             Map.entry("EmployeeControllerWeb#readAllEmployeesPaginated", READS_EVERYONE),
