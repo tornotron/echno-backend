@@ -428,6 +428,14 @@ public class LeaveBalanceService {
         return balance;
     }
 
+    java.util.Optional<LeaveBalance> lockSuccessor(Long employeeId, Long policyId, int year) {
+        return leaveCarryService.lockSuccessor(employeeId, policyId, year);
+    }
+
+    void checkSuccessor(LeaveBalance next, double days) {
+        leaveCarryService.checkSuccessor(next, days, leaveCarryService.today());
+    }
+
     public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
                                LocalDate start, Long excludeRequestId) {
         return leaveCarryService.bookableFrom(balance, employeeId, policyId, start, excludeRequestId);
