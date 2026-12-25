@@ -560,6 +560,7 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                 checkPoint("Surface", "Plumb within 3mm", CheckItemStatus.PASSED, null),
                 checkPoint("Surface", "No hollow patches", CheckItemStatus.PASSED, null)).withVersion(readAt));
         assertThat(afterA.version()).isGreaterThan(readAt);
+        nextRequest();
 
         // B, still on the copy read before A saved, records one check point and saves
         assertThatThrownBy(() -> service.update(id, submitWith(InspectionStatus.IN_PROGRESS,
@@ -573,8 +574,10 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                 });
 
         // A's results are still there
+        nextRequest();
         assertThat(service.findById(id).checkItems()).extracting(InspectionCheckItemDto::status)
                 .containsOnly(CheckItemStatus.PASSED);
+        nextRequest();
 
         // B reloads and saves a remark only: header, statuses and counts are unchanged, and the
         // version still moves, because the rebuilt checklist is a change a third copy must not undo
@@ -584,6 +587,16 @@ class InspectionServiceIT extends AbstractIntegrationTest {
                 .withVersion(afterA.version()));
         assertThat(afterB.version()).isGreaterThan(afterA.version());
         assertThat(afterB.checkItems().get(1).remarks()).isEqualTo("Checked with a hammer");
+    }
+
+    /**
+     * Ends the persistence context the way the end of a request does. The test runs in one
+     * transaction, and inside it a second save would find the inspection already locked by the
+     * first and skip the version increment, which no real pair of requests does.
+     */
+    private void nextRequest() {
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

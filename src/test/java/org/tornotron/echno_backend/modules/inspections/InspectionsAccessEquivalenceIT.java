@@ -61,6 +61,7 @@ class InspectionsAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("InspectionControllerWeb#get", READ),
             entry("InspectionControllerWeb#list", READ),
             entry("InspectionControllerWeb#update", MANAGE),
+            entry("InspectionControllerWeb#recordCheckItem", MANAGE),
             entry("InspectionControllerWeb#listAnnotations", READ),
             entry("InspectionControllerWeb#replaceAnnotations", MANAGE),
             entry("InspectionControllerWeb#downloadReport", READ),
