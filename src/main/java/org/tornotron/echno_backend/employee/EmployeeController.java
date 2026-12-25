@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.employee.dto.EmployeeCreationDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
+import org.tornotron.echno_backend.employee.dto.EmployeeLookupDto;
 import org.tornotron.echno_backend.employee.dto.EmployeePatchDto;
 
 import java.util.List;
@@ -50,6 +51,32 @@ public class EmployeeController {
      */
     public EmployeeController(EmployeeService employeeService) {
         this.employeeService = employeeService;
+    }
+
+    /**
+     * The picker list on the mobile path (#1157): the same handler, response and guard as
+     * {@code GET /api/v1/employee/web/lookup}. The full list on this controller asks for team
+     * access across the organization, which most people who pick an inspector do not hold.
+     */
+    @GetMapping("/lookup")
+    @PreAuthorize(EmployeeControllerWeb.LOOKUP_GUARD)
+    @Operation(
+            summary = "List employees for pickers",
+            description = "Returns a minimal, non-sensitive list of employees (id and name) for "
+                    + "populating selection widgets, such as choosing an inspector. Narrow the feed "
+                    + "with search, which matches the employee name or the employee id, and size it "
+                    + "with limit, which is capped at 500. X-Total-Count carries the true match count "
+                    + "and X-Result-Capped is set when rows were left out. Same as "
+                    + "GET /api/v1/employee/web/lookup."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employees returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read employee records")
+    })
+    public ResponseEntity<List<EmployeeLookupDto>> lookupEmployees(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "500") int limit) {
+        return UnpagedResultCap.respond(employeeService.lookupEmployees(search, limit));
     }
 
     /**

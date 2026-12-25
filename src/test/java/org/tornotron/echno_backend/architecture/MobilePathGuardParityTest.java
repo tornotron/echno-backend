@@ -9,6 +9,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.tornotron.echno_backend.modules.access.web.CurrentUserAccessController;
+import org.tornotron.echno_backend.modules.access.web.CurrentUserAccessControllerWeb;
+import org.tornotron.echno_backend.employee.EmployeeController;
+import org.tornotron.echno_backend.employee.EmployeeControllerWeb;
 import org.tornotron.echno_backend.chat.ChatController;
 import org.tornotron.echno_backend.chat.ChatControllerWeb;
 import org.tornotron.echno_backend.asset.AssetController;
@@ -88,7 +92,8 @@ class MobilePathGuardParityTest {
                 Arguments.of(InspectionEventController.class, InspectionEventControllerWeb.class),
                 Arguments.of(ReinspectionController.class, ReinspectionControllerWeb.class),
                 Arguments.of(TradeController.class, TradeControllerWeb.class),
-                Arguments.of(ElementTypeController.class, ElementTypeControllerWeb.class));
+                Arguments.of(ElementTypeController.class, ElementTypeControllerWeb.class),
+                Arguments.of(CurrentUserAccessController.class, CurrentUserAccessControllerWeb.class));
     }
 
     /** One endpoint as a client sees it: method and path, and the guard in front of it. */
@@ -153,6 +158,26 @@ class MobilePathGuardParityTest {
     }
 
     /** The web twin updates a line item with PATCH, and so does the mobile one, under the same guard. */
+    /**
+     * The employee picker list is the one web employee call the mobile controller serves (#1157);
+     * the rest of the web employee surface has its own mobile counterparts or none by design, so
+     * the controller is not a subclass and the one handler is pinned here.
+     */
+    @Test
+    void theEmployeeLookupHasAMobilePathUnderTheSameGuard() throws NoSuchMethodException {
+        Method web = EmployeeControllerWeb.class.getMethod("lookupEmployees", String.class, int.class);
+        Method mobile = EmployeeController.class.getMethod("lookupEmployees", String.class, int.class);
+
+        assertThat(AnnotatedElementUtils.findMergedAnnotation(web, RequestMapping.class).path())
+                .containsExactly("/lookup");
+        assertThat(AnnotatedElementUtils.findMergedAnnotation(mobile, RequestMapping.class).path())
+                .containsExactly("/lookup");
+        assertThat(AnnotatedElementUtils.findMergedAnnotation(EmployeeController.class, RequestMapping.class).path())
+                .containsExactly("/api/v1/employee");
+        assertThat(mobile.getAnnotation(PreAuthorize.class).value())
+                .isEqualTo(web.getAnnotation(PreAuthorize.class).value());
+    }
+
     @Test
     void thePurchaseOrderItemUpdateTakesTheWebVerbOnMobile() throws NoSuchMethodException {
         Class<?> dto = org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemUpdateDto.class;

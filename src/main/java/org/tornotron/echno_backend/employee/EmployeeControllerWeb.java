@@ -66,8 +66,11 @@ public class EmployeeControllerWeb {
      * Minimal, non-sensitive employee list for populating pickers. Readable by any
      * tenant member; the full employee reads below are restricted to management roles.
      */
+    /** The guard on the picker list, shared with the mobile path in {@link EmployeeController}. */
+    static final String LOOKUP_GUARD = "@access.can('team', 'read')";
+
     @GetMapping("/lookup")
-    @PreAuthorize("@access.can('team', 'read')")
+    @PreAuthorize(LOOKUP_GUARD)
     @Operation(
             summary = "List employees for pickers",
             description = "Returns a minimal, non-sensitive list of employees (id and name) for "
