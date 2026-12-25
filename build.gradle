@@ -80,8 +80,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-slf4j:1.1.75'
-    implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.75') {
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-slf4j:1.4.0'
+    implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.0') {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     implementation 'org.mapstruct:mapstruct:1.6.3'
@@ -95,16 +95,16 @@ dependencies {
     implementation 'software.amazon.awssdk:sesv2:2.61.7'
     implementation 'org.liquibase:liquibase-core:5.0.5'
     implementation 'org.keycloak:keycloak-admin-client:26.0.13'
-    implementation 'com.giffing.bucket4j.spring.boot.starter:bucket4j-spring-boot-starter:0.13.0'
+    implementation 'com.giffing.bucket4j.spring.boot.starter:bucket4j-spring-boot-starter:0.14.0'
     implementation 'javax.cache:cache-api:1.1.1'
-    implementation 'com.github.ben-manes.caffeine:caffeine:3.2.4'
-    implementation 'com.github.ben-manes.caffeine:jcache:3.2.4'
+    implementation 'com.github.ben-manes.caffeine:caffeine:3.3.1'
+    implementation 'com.github.ben-manes.caffeine:jcache:3.3.1'
     // Optional Redis backing for cross-replica shared state (Spring cache + Bucket4j rate
     // limiting). Only wired when echno.cache.provider=redis; the default (caffeine) path
     // never contacts Redis. The Lettuce-based Bucket4j proxy manager version is pinned to
     // match the bucket4j core the giffing starter pulls (8.14.0).
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.14.0'
+    implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.23.0'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // The VECTOR column of the assistant's document chunks (modules/assistant). Not managed by
     // the Boot BOM, and it must match hibernate-core exactly, so the version is Boot's own.
@@ -134,7 +134,7 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:cockroachdb'
     testImplementation 'com.github.dasniko:testcontainers-keycloak:3.7.0'
-    testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.2'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
     testImplementation 'org.dhatim:fastexcel:0.20.4'
     runtimeOnly 'org.postgresql:postgresql'
     // Compile scope rather than runtime only: TestHeapHeadroomListener implements the
