@@ -33,14 +33,14 @@ public class VisionModule implements EchnoModule {
     public static final String PERMISSION_RUN = ID + ":run";
     // An organization's own settings: its admin decides whether every new photo is run.
     public static final String PERMISSION_SETTINGS_MANAGE = ID + ":settings-manage";
-    public static final String PERMISSION_MODELS_MANAGE = ID + ":models-manage";
 
     // The registry is global, so writing it is a platform job. An organization's system-admin is
-    // whoever created that organization, and must not choose what every organization runs.
+    // whoever created that organization, and must not choose what every organization runs. For that
+    // reason it is no organization permission: the manifest used to declare vision:models-manage,
+    // which no guard checked, so a role granted it gained nothing.
     public static final String MODELS_MANAGE_GUARD = "hasRole('platform-admin')";
 
-    static final List<String> PERMISSIONS = List.of(PERMISSION_READ, PERMISSION_RUN, PERMISSION_SETTINGS_MANAGE,
-            PERMISSION_MODELS_MANAGE);
+    static final List<String> PERMISSIONS = List.of(PERMISSION_READ, PERMISSION_RUN, PERMISSION_SETTINGS_MANAGE);
 
     private static final ModuleManifest MANIFEST = new ModuleManifest(
             ID,

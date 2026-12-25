@@ -30,8 +30,9 @@ class WorkProgressModuleTest {
     @Test
     void permissionsUseTheColonVocabulary() {
         assertThat(module.manifest().permissions())
-                .containsExactly("work-progress:read", "work-progress:record", "work-progress:billing-setup",
-                        "work-progress:bill", "work-progress:certify", "work-progress:approve", "work-progress:pay")
+                .containsExactly("progress:read", "progress:create", "progress-bills:read", "progress-bills:prepare",
+                        "progress-bills:edit", "progress-bills:verify", "progress-bills:certify",
+                        "progress-bills:approve", "progress-bills:authorize-payment")
                 .allMatch(ModuleManifest.PERMISSION_KEY.asMatchPredicate());
     }
 

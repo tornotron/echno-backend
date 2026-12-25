@@ -14,9 +14,12 @@ import org.tornotron.echno_backend.common.module.NavDescriptor;
  * read by the registry for the request surface and by {@link ToolboxTalksModuleEnabled} for
  * anything scheduled.
  *
- * <p>Permission keys use the {@code <module>:<action>} vocabulary, the same form as the web nav
- * gate. The endpoints ask the access matrix's {@code toolbox-talks} area instead: any member reads a
- * talk, and the system admin, the project manager and the safety officer run one.
+ * <p>The permissions are the {@code toolbox-talks} actions its endpoints check through
+ * {@code @access.can}: {@code read} for the list, a talk, its photos and its PDF, {@code create} to
+ * schedule one, and {@code edit} for everything done to a scheduled talk (details, attendees,
+ * photos, recording it). Any member reads a talk; the system admin, the project manager and the
+ * safety officer run one. The manifest used to declare {@code toolbox-talks:manage}, which no guard
+ * checked, so granting it did nothing.
  */
 @Component
 public class ToolboxTalksModule implements EchnoModule {
@@ -25,14 +28,15 @@ public class ToolboxTalksModule implements EchnoModule {
     public static final String FEATURE_KEY = "MODULE_TOOLBOX_TALKS";
 
     public static final String PERMISSION_READ = ID + ":read";
-    public static final String PERMISSION_MANAGE = ID + ":manage";
+    public static final String PERMISSION_CREATE = ID + ":create";
+    public static final String PERMISSION_EDIT = ID + ":edit";
 
     static final String ROUTE_ROOT = "/users/dashboard/" + ID;
     // The web sidebar has no safety section of its own; talks sit with the inspections, the
     // other site-safety records, so the safety officer finds them in one place.
     static final String NAV_SECTION = "inspections";
 
-    static final List<String> PERMISSIONS = List.of(PERMISSION_READ, PERMISSION_MANAGE);
+    static final List<String> PERMISSIONS = List.of(PERMISSION_READ, PERMISSION_CREATE, PERMISSION_EDIT);
 
     static final List<NavDescriptor> NAV = List.of(
             new NavDescriptor("Toolbox Talks", NAV_SECTION, ROUTE_ROOT, "hard-hat", List.of(PERMISSION_READ)));
