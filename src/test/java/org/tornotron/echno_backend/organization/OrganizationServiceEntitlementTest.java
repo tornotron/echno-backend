@@ -39,8 +39,8 @@ import org.tornotron.echno_backend.common.payload.PayloadValidator;
  * <p>A self-registered account holds no subscription and belongs to nothing, so charging it for the
  * organization it needs in order to do anything at all is a closed loop: the account cannot act and
  * cannot buy its way out. Creating the first organization is therefore treated as part of signing
- * up. Everything after the first still goes through the feature check, which is what these tests
- * hold apart.
+ * up. Everything after the first still goes through the feature check, and that check counts the
+ * first, which is what these tests hold apart.
  */
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceEntitlementTest {
@@ -113,34 +113,52 @@ class OrganizationServiceEntitlementTest {
         // Before this, the entitlement check refused him with 402 "No active subscription" and
         // onboarding had nowhere left to go.
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(false);
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(0L);
         stubSuccessfulCreation();
 
         service().addOrganization(creationDto(), null);
 
         verify(repository).save(any(Organization.class));
         verify(subscriptionService, never()).checkFeatureAccess(any(), any());
+        verify(subscriptionService, never()).checkFeatureAccess(any(), any(), org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
-    void firstOrganizationIsStillCountedAgainstTheQuota() {
-        // Exempt from the check is not the same as invisible: the meter must still show it, or the
-        // second organization looks like the first.
+    void theFirstOrganizationIsCountedWhenTheSecondIsChecked() {
+        // The first creation needed no plan, but it is one of the organizations the plan's limit
+        // covers. The check for the second is handed the one that already exists, not zero. #1161
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(false);
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
+        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
+                .thenReturn(FeatureAccessResultDto.allowed(1L, 3L));
         stubSuccessfulCreation();
 
         service().addOrganization(creationDto(), null);
 
-        verify(subscriptionService).recordUsageAfterCommit(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
+        verify(subscriptionService).checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L);
+    }
+
+    @Test
+    void creatingAnOrganizationWritesNoUsageRecord() {
+        // The limit is a count of the organizations that exist, so a usage row as well would
+        // count each one twice. Before #1161 the first creation's row was silently dropped and
+        // every later one was written.
+        creator();
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(0L);
+        stubSuccessfulCreation();
+
+        service().addOrganization(creationDto(), null);
+
+        verify(subscriptionService, never()).recordUsage(any(), any(), any(), any());
+        verify(subscriptionService, never()).recordUsageAfterCommit(any(), any(), any(), any());
     }
 
     @Test
     void aSecondOrganizationIsRefusedWhenThePlanDoesNotCoverIt() {
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(true);
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
         when(repository.existsByOrganizationEmail(any())).thenReturn(false);
-        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION))
+        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
                 .thenReturn(FeatureAccessResultDto.noSubscription());
 
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
@@ -155,7 +173,8 @@ class OrganizationServiceEntitlementTest {
                     // decision. See #642.
                     org.assertj.core.api.Assertions.assertThat(ex.getMessage())
                             .contains("needs a plan")
-                            .contains("first organization is always free");
+                            .contains("first organization needed no plan")
+                            .contains("counts toward the organization limit");
                 });
 
         // Nothing was created, and no Keycloak group was left behind for an org that does not exist.
@@ -169,17 +188,17 @@ class OrganizationServiceEntitlementTest {
         // possible. A caller who has used their allowance needs to be told the number, not handed
         // the bare reason "Quota exceeded".
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(true);
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
         when(repository.existsByOrganizationEmail(any())).thenReturn(false);
-        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION))
+        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
                 .thenReturn(FeatureAccessResultDto.quotaExceeded(3L, 3L));
 
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
                 .isThrownBy(() -> service().addOrganization(creationDto(), null))
                 .satisfies(ex -> {
                     org.assertj.core.api.Assertions.assertThat(ex.getMessage())
-                            .contains("covers 3 organizations")
-                            .contains("already created 3");
+                            .contains("covers 3 organizations in total, your first one included")
+                            .contains("already have 3");
                     // The numbers still travel on the result for the frontend to render.
                     org.assertj.core.api.Assertions.assertThat(ex.getQuotaLimit()).isEqualTo(3L);
                     org.assertj.core.api.Assertions.assertThat(ex.getCurrentUsage()).isEqualTo(3L);
@@ -192,29 +211,28 @@ class OrganizationServiceEntitlementTest {
     void aRefusalOnASingleOrganizationLimitReadsAsSingular() {
         // The free tier's limit is 1, so this is the wording most callers will actually meet.
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(true);
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
         when(repository.existsByOrganizationEmail(any())).thenReturn(false);
-        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION))
+        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
                 .thenReturn(FeatureAccessResultDto.quotaExceeded(1L, 1L));
 
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
                 .isThrownBy(() -> service().addOrganization(creationDto(), null))
-                .withMessageContaining("covers 1 organization and")
+                .withMessageContaining("covers 1 organization in total")
                 .withMessageNotContaining("1 organizations");
     }
 
     @Test
     void aSecondOrganizationIsCreatedWhenThePlanCoversIt() {
         creator();
-        when(repository.existsByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(true);
-        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION))
+        when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
+        when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
                 .thenReturn(FeatureAccessResultDto.allowed());
         stubSuccessfulCreation();
 
         service().addOrganization(creationDto(), null);
 
         verify(repository).save(any(Organization.class));
-        verify(subscriptionService).recordUsageAfterCommit(CURRENT_ORG_ID, CREATOR_USER_ID, CREATE_ORGANIZATION, 1L);
     }
 
     @Test

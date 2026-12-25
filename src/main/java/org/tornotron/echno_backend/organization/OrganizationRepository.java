@@ -35,12 +35,13 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
     boolean existsByOrganizationEmail(String organizationEmail);
 
     /**
-     * Whether the given user has ever created an organization.
+     * How many organizations record the given user as their creator. This is what the
+     * CREATE_ORGANIZATION limit is measured against.
      *
-     * @param creatorId The ID of the user to check.
-     * @return {@code true} if at least one organization records them as its creator.
+     * @param creatorId The ID of the user to count for.
+     * @return The number of organizations they created that still exist.
      */
-    boolean existsByCreatorId(Integer creatorId);
+    long countByCreatorId(Integer creatorId);
 
     @Query(
             "SELECT DISTINCT o FROM Organization o " +

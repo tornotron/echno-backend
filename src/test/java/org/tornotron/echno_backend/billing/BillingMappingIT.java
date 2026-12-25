@@ -454,8 +454,9 @@ class BillingMappingIT extends AbstractIntegrationTest {
     /**
      * The plan catalogue the organization-creation gate reads is seeded by the changelog.
      *
-     * <p>{@code requireCreateOrganizationEntitlement} exempts a caller's first organization and
-     * puts every one after it through {@code checkFeatureAccess} on {@code CREATE_ORGANIZATION}.
+     * <p>{@code requireCreateOrganizationEntitlement} needs no plan for a caller's first
+     * organization and puts every one after it through {@code checkFeatureAccess} on
+     * {@code CREATE_ORGANIZATION}.
      * Nothing had ever configured what that reads: no changelog inserted a plan, a feature or a
      * plan_feature, and the rows on staging were typed in by hand and existed nowhere else. So a
      * gate that was working as designed refused everybody, in every environment built from this
@@ -512,10 +513,11 @@ class BillingMappingIT extends AbstractIntegrationTest {
     }
 
     /**
-     * The organization-creation path records its usage from an after-commit callback. The committed
-     * transaction's resources are still bound to the thread there, so a usage write that only joins
-     * the current transaction is never committed and the creation is never counted. The after-commit
-     * variant writes in a transaction of its own and is kept. See #1153.
+     * A usage write made from an after-commit callback, as the organization-creation path did
+     * until #1161 stopped metering creations. The committed transaction's resources are still
+     * bound to the thread there, so a usage write that only joins the current transaction is never
+     * committed and the usage is never counted. The after-commit variant writes in a transaction
+     * of its own and is kept. See #1153.
      */
     @Test
     void usageRecordedAfterTheCallersTransactionCommitsIsKept() {

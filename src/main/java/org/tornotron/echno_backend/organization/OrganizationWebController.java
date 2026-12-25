@@ -51,8 +51,8 @@ public class OrganizationWebController {
      * <p>This is the endpoint a freshly registered account uses to bootstrap itself, so the guard
      * is authentication alone: the caller starts a tenant of their own, touches no existing one,
      * and becomes its system-admin. The billing rule lives in {@code OrganizationService}, which
-     * exempts a user's first organization from the CREATE_ORGANIZATION entitlement and charges
-     * every one after it. Gating the first creation on a subscription left a self-registered
+     * lets a user create their first organization without a plan and counts it toward the
+     * CREATE_ORGANIZATION limit that governs every one after it. Gating the first creation on a subscription left a self-registered
      * account with nothing it could do, which is what the onboarding screen walked into.
      *
      * organizationCreationDto DTO containing the details for the new organization.
@@ -65,8 +65,10 @@ public class OrganizationWebController {
             description = "Creates an organization from a multipart request. The data part carries the "
                     + "organization details as JSON and the optional attachments part carries supporting "
                     + "files such as a logo. The caller becomes the organization's system admin. A "
-                    + "user's first organization is part of signing up and needs no subscription; "
-                    + "each one after it counts against the CREATE_ORGANIZATION subscription feature. "
+                    + "user's first organization is part of signing up and needs no subscription. "
+                    + "Each further one needs a plan whose CREATE_ORGANIZATION limit covers it, and that "
+                    + "limit counts every organization the user has created that still exists, the first "
+                    + "included. "
                     + "Where echno.identity.self-service-organizations is off, only a platform administrator "
                     + "may create one."
     )

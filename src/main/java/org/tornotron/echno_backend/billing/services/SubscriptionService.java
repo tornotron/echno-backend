@@ -33,6 +33,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToLongFunction;
 
 /**
  * Subscription lifecycle and feature-access checks for the SaaS billing model.
@@ -205,15 +206,43 @@ public class SubscriptionService {
      */
     @Transactional(readOnly = true)
     public FeatureAccessResultDto checkFeatureAccess(Long organizationId, String featureCode) {
+        return checkFeatureAccess(organizationId, featureCode,
+                planFeature -> recordedUsage(organizationId, planFeature));
+    }
+
+    /**
+     * {@link #checkFeatureAccess(Long, String)} for a quota whose usage the caller measures
+     * itself instead of reading it from the usage records.
+     *
+     * <p>Some limits are a count of things that exist, not a sum of events in a period. The
+     * organization limit is the case in point: how many organizations an account has is a row
+     * count on the organization table, which a creation and a deletion keep correct on their
+     * own. Metering it as events made it depend on every creation and every deletion having
+     * written a usage row against the right organization, and the first creation never could
+     * (#1161). Everything else, the subscription, a trial that has ended, past-due grace and the
+     * limit itself, is decided exactly as for a recorded quota.
+     *
+     * @param organizationId The organization whose plan supplies the limit.
+     * @param featureCode    The code of the feature to check.
+     * @param currentUsage   What has been used against the limit, as measured by the caller.
+     * @return The access result, carrying the caller's figure as the current usage.
+     */
+    @Transactional(readOnly = true)
+    public FeatureAccessResultDto checkFeatureAccess(Long organizationId, String featureCode, long currentUsage) {
+        return checkFeatureAccess(organizationId, featureCode, planFeature -> currentUsage);
+    }
+
+    private FeatureAccessResultDto checkFeatureAccess(Long organizationId, String featureCode,
+                                                      ToLongFunction<PlanFeatureSnapshot> usage) {
         Optional<SubscriptionSnapshot> subscriptionOptional = loadActiveSubscription(organizationId);
 
         if(subscriptionOptional.isEmpty()) {
-            return afterEndedManualTrial(organizationId, featureCode)
+            return afterEndedManualTrial(organizationId, featureCode, usage)
                     .orElseGet(() -> noEntitlement(organizationId));
         }
 
         SubscriptionSnapshot subscription = subscriptionOptional.get();
-        FeatureAccessResultDto access = checkPlanAccess(organizationId, subscription.plan(), featureCode);
+        FeatureAccessResultDto access = checkPlanAccess(subscription.plan(), featureCode, usage);
         if (access.isAllowed() && subscription.status() == SubscriptionStatus.PAST_DUE) {
             // Only an allowed result says so; a denial keeps its own reason (disabled, quota).
             return access.withinPastDueGrace(gracePolicy.entitledUntil(subscription), gracePolicy.graceDays());
@@ -229,7 +258,8 @@ public class SubscriptionService {
      * disabled, over quota) is the Free plan's own. Empty when the organization has no such
      * trial, or when no Free plan exists to fall back to.
      */
-    private Optional<FeatureAccessResultDto> afterEndedManualTrial(Long organizationId, String featureCode) {
+    private Optional<FeatureAccessResultDto> afterEndedManualTrial(Long organizationId, String featureCode,
+                                                                   ToLongFunction<PlanFeatureSnapshot> usage) {
         Optional<Subscription> endedTrial = subscriptionRepository
                 .findEndedManualTrials(organizationId, Instant.now()).stream().findFirst();
         if (endedTrial.isEmpty()) {
@@ -240,10 +270,11 @@ public class SubscriptionService {
                 .map(BillingMapper::toPlanSnapshot)
                 .map(free -> free.feature(featureCode).isEmpty()
                         ? FeatureAccessResultDto.trialEnded(trialEnd)
-                        : checkPlanAccess(organizationId, free, featureCode));
+                        : checkPlanAccess(free, featureCode, usage));
     }
 
-    private FeatureAccessResultDto checkPlanAccess(Long organizationId, PlanSnapshot plan, String featureCode) {
+    private FeatureAccessResultDto checkPlanAccess(PlanSnapshot plan, String featureCode,
+                                                   ToLongFunction<PlanFeatureSnapshot> usage) {
         Optional<PlanFeatureSnapshot> planFeatureOptional = plan == null ? Optional.empty() : plan.feature(featureCode);
 
         if(planFeatureOptional.isEmpty()) {
@@ -259,34 +290,33 @@ public class SubscriptionService {
         }
 
         if(planFeature.hasQuota()) {
-            return checkQuotaAccess(organizationId, planFeature);
+            return checkQuotaAccess(planFeature, usage.applyAsLong(planFeature));
         }
 
         return FeatureAccessResultDto.allowed();
     }
 
     /**
-     * Counts what the organization has already used of a metered feature in the current period
-     * and compares it against the plan's limit.
+     * Counts what the organization has already used of a metered feature in the current period.
      *
      * <p>The count is always a query. Usage moves on every metered request and is the one input
      * to an entitlement decision that could not be cached behind the subscription without being
      * wrong almost immediately, so it is deliberately left out of the snapshot. The snapshot
-     * supplies the limit, the period and the feature id the usage rows are keyed on.
+     * supplies the period and the feature id the usage rows are keyed on.
      */
-    private FeatureAccessResultDto checkQuotaAccess(Long organizationId, PlanFeatureSnapshot planFeature) {
-        Long quotaLimit = planFeature.quotaLimit();
-        QuotaPeriod period = planFeature.quotaPeriod();
-
-        Instant[] periodBounds = calculatePeriodBounds(period);
-
-        Long currentUsage = usageRecordRepository.sumUsageForPeriod(
+    private long recordedUsage(Long organizationId, PlanFeatureSnapshot planFeature) {
+        Instant[] periodBounds = calculatePeriodBounds(planFeature.quotaPeriod());
+        return usageRecordRepository.sumUsageForPeriod(
                 organizationId,
                 planFeature.featureId(),
                 periodBounds[0],
                 periodBounds[1]
         );
+    }
 
+    /** Compares what has been used of a metered feature against the plan's limit. */
+    private static FeatureAccessResultDto checkQuotaAccess(PlanFeatureSnapshot planFeature, long currentUsage) {
+        Long quotaLimit = planFeature.quotaLimit();
         if(currentUsage >= quotaLimit) {
             return FeatureAccessResultDto.quotaExceeded(currentUsage, quotaLimit);
         }
@@ -298,7 +328,7 @@ public class SubscriptionService {
      * The start and end of the quota window a usage record falls in, for a given period.
      *
      * <p>Computed in UTC, deliberately. These bounds are both the window
-     * {@link #checkQuotaAccess} sums existing usage over and the {@code periodStart} and
+     * {@link #recordedUsage} sums existing usage over and the {@code periodStart} and
      * {@code periodEnd} {@link #recordUsage} stamps on every {@link UsageRecord} it writes, so
      * the two only line up while every process computing them agrees on where a period begins.
      * They were derived from {@code ZoneId.systemDefault()}, which made that agreement a
@@ -362,7 +392,7 @@ public class SubscriptionService {
      *
      * <p>It does not evict the organization's cached subscription, and used to. Nothing about the
      * subscription or its plan changes here, and the usage this writes is not part of what the
-     * cache holds: {@link #checkQuotaAccess} sums it from the usage table on every check. The
+     * cache holds: {@link #recordedUsage} sums it from the usage table on every check. The
      * eviction bought no freshness and cost the entry, on the one path that runs on every
      * metered request, which is where the cache is meant to earn its keep.
      *
