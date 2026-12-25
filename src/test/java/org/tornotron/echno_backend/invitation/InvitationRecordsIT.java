@@ -124,8 +124,10 @@ class InvitationRecordsIT extends InvitationITSupport {
         signedInAs(OrgRole.SYSTEM_ADMIN);
         invitations.invite(invitation(invited));
         Employee existing = employee("existing");
-        existing.getUser().setEmail("existing@example.test");
         em.flush();
+        // By SQL: the sign-in email column is not updatable through the entity once the row exists.
+        jdbc.update("UPDATE users_table SET email = ? WHERE id = ?", "existing@example.test",
+                existing.getUser().getId());
 
         assertThatThrownBy(() -> invitations.invite(invitation(invited)))
                 .isInstanceOf(DuplicateResourceException.class);
