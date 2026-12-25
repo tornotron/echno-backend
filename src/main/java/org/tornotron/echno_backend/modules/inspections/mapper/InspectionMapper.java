@@ -30,6 +30,7 @@ public interface InspectionMapper {
     InspectionSummaryDto toSummaryDto(Inspection inspection);
 
     @Mapping(target = "spatialPath", expression = "java(java.util.List.of())")
+    @Mapping(target = "photoUrls", expression = "java(java.util.List.of())") // filled by InspectionService
     InspectionCheckItemDto toCheckItemDto(InspectionCheckItem item);
 
     @Mapping(target = "spatialPath", expression = "java(java.util.List.of())")
@@ -38,5 +39,6 @@ public interface InspectionMapper {
     @Mapping(target = "inspectionTitle", source = "inspection.title")
     @Mapping(target = "projectId", source = "inspection.projectId")
     @Mapping(target = "projectName", ignore = true) // filled by InspectionService from one name read
+    @Mapping(target = "photoUrls", expression = "java(java.util.List.of())") // filled by InspectionService
     InspectionDefectDto toDefectDto(InspectionDefect defect);
 }

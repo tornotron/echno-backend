@@ -16,10 +16,12 @@ public final class InspectionEventType {
 
     public static final String CHECK_ITEM_RESULT_RECORDED = "check_item.result.recorded";
     public static final String CHECK_ITEM_REMARKS_RECORDED = "check_item.remarks.recorded";
+    public static final String CHECK_ITEM_PHOTOS_CHANGED = "check_item.photos.changed";
 
     public static final String DEFECT_CREATED = "defect.created";
     public static final String DEFECT_UPDATED = "defect.updated";
     public static final String DEFECT_STATUS_CHANGED = "defect.status.changed";
+    public static final String DEFECT_PHOTOS_CHANGED = "defect.photos.changed";
 
     public static final String NCR_CREATED = "ncr.created";
     public static final String NCR_ASSIGNED = "ncr.assigned";
