@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
@@ -29,7 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.tornotron.echno_backend.common.enums.OrgRole;
+import org.tornotron.echno_backend.common.identity.AdminSecondFactor;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityCapabilities;
@@ -75,13 +76,16 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
 
     private final OrgRoleGroups roleGroups = org.mockito.Mockito.mock(OrgRoleGroups.class);
 
+    private final AdminSecondFactor secondFactor = org.mockito.Mockito.mock(AdminSecondFactor.class);
+
     private ExternalUserId account;
 
     @BeforeEach
     void anAccountAndAnEmptyQueue() {
         jdbc.update("DELETE FROM identity_task");
         account = new ExternalUserId("subject-" + UUID.randomUUID());
-        when(provider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.of(roleGroups)));
+        when(provider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.of(roleGroups),
+                Optional.empty(), Optional.of(secondFactor)));
     }
 
     @AfterEach
@@ -214,35 +218,89 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void theLastOfAGiveAndATakeIsWhatTheProviderHears() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+    void theLastOfASendAndARevokeIsWhatTheProviderHears() {
+        UUID invitation = UUID.randomUUID();
+        queue.sendInvitation(invitation);
+        queue.revokeInvitation(invitation);
 
         worker.runDue();
 
-        verify(roleGroups, never()).assign(any(), any(), any());
-        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        verify(invitations, never()).send(any());
+        verify(invitations, times(1)).revoke(invitation);
     }
 
     @Test
-    void differentRolesDoNotReplaceEachOther() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
-        queue.recordRole(account, ORGANIZATION, OrgRole.STORE_KEEPER, true);
+    void differentInvitationsDoNotReplaceEachOther() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        queue.sendInvitation(first);
+        queue.sendInvitation(second);
 
         worker.runDue();
 
-        verify(roleGroups, times(1)).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
-        verify(roleGroups, times(1)).assign(account, ORGANIZATION, OrgRole.STORE_KEEPER);
+        verify(invitations, times(1)).send(first);
+        verify(invitations, times(1)).send(second);
+    }
+
+    /** A role row an earlier release queued, as it left it. */
+    private void aRoleRowQueuedByAnEarlierRelease(String kind) {
+        jdbc.update("""
+                INSERT INTO identity_task (id, kind, dedupe_key, account, organization_id, org_role, status, attempts,
+                                           next_attempt_at, created_at)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, 'HR_ADMIN', 'PENDING', 0, now(), now())
+                """, kind, "role:" + account.value() + ":" + ORGANIZATION.value() + ":HR_ADMIN:" + kind,
+                account.value(), ORGANIZATION.value());
     }
 
     @Test
-    void aProviderWithNoRoleGroupsFinishesARoleTaskWithNoCall() {
+    void aRoleRowFromAnEarlierReleaseIsFinishedWithNoCall() {
+        aRoleRowQueuedByAnEarlierRelease("ASSIGN_ROLE");
+        aRoleRowQueuedByAnEarlierRelease("REMOVE_ROLE");
+
+        worker.runDue();
+
+        assertThat(jdbc.queryForList("SELECT status FROM identity_task", String.class)).containsExactly("DONE", "DONE");
+        verifyNoInteractions(roleGroups);
+        verify(provider, never()).removeMember(any(), any());
+    }
+
+    @Test
+    void aSecondFactorIsRequiredOfTheAccount() {
+        queue.requireSecondFactor(account);
+
+        worker.runDue();
+
+        verify(secondFactor, times(1)).requireEnrolment(account);
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void aSecondFactorTheProviderRefusesIsTriedAgain() {
+        doThrow(new IllegalStateException("keycloak down")).when(secondFactor).requireEnrolment(account);
+        queue.requireSecondFactor(account);
+
+        worker.runDue();
+
+        assertThat(status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT last_error FROM identity_task", String.class)).contains("keycloak down");
+
+        reset(secondFactor);
+        makeItDueAgain();
+        worker.runDue();
+
+        verify(secondFactor, times(1)).requireEnrolment(account);
+        assertThat(status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void aProviderWithNoSecondFactorFinishesTheRequestWithNoCall() {
         when(provider.capabilities()).thenReturn(IdentityCapabilities.none());
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        queue.requireSecondFactor(account);
 
         worker.runDue();
 
         assertThat(status()).isEqualTo("DONE");
+        verifyNoInteractions(secondFactor);
     }
 
     @Test
@@ -294,59 +352,63 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
 
     @Test
     void aRequestReplacedAfterTheBatchWasReadIsMadeAsReplaced() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
-        queue.recordRole(account, ORGANIZATION, OrgRole.STORE_KEEPER, true);
-        jdbc.update("UPDATE identity_task SET created_at = created_at + INTERVAL '1 minute' WHERE org_role = ?",
-                OrgRole.STORE_KEEPER.name());
-        // While the first call of the pass is made, Echno takes the second role back: the pass has
-        // already read the give, but must make the take.
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        queue.sendInvitation(first);
+        queue.sendInvitation(second);
+        jdbc.update("UPDATE identity_task SET created_at = created_at + INTERVAL '1 minute' WHERE invitation_id = ?",
+                second);
+        // While the first call of the pass is made, Echno revokes the second invitation: the pass has
+        // already read the send, but must make the revoke.
         doAnswer(call -> {
-            queue.recordRole(account, ORGANIZATION, OrgRole.STORE_KEEPER, false);
+            queue.revokeInvitation(second);
             return null;
-        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        }).when(invitations).send(first);
 
         worker.runDue();
 
-        verify(roleGroups, never()).assign(account, ORGANIZATION, OrgRole.STORE_KEEPER);
-        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.STORE_KEEPER);
+        verify(invitations, never()).send(second);
+        verify(invitations, times(1)).revoke(second);
         assertThat(jdbc.queryForList("SELECT status FROM identity_task", String.class)).containsOnly("DONE");
     }
 
     @Test
     void aReplacementDuringACallWaitsForItAndRunsAfterIt() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        UUID invitation = UUID.randomUUID();
+        queue.sendInvitation(invitation);
         doAnswer(call -> {
-            queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+            queue.revokeInvitation(invitation);
             // Another replica's pass while this call is still going: the row is held, so nothing runs.
             worker.runDue();
-            verify(roleGroups, never()).remove(any(), any(), any());
+            verify(invitations, never()).revoke(any());
             return null;
-        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        }).when(invitations).send(invitation);
 
         worker.runDue();
 
         assertThat(status()).isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT kind FROM identity_task", String.class)).isEqualTo("REMOVE_ROLE");
+        assertThat(jdbc.queryForObject("SELECT kind FROM identity_task", String.class)).isEqualTo("REVOKE_INVITATION");
         assertThat(jdbc.queryForObject("SELECT attempts FROM identity_task", Integer.class)).isZero();
         assertThat(generation()).isEqualTo(1L);
 
         worker.runDue();
 
-        InOrder order = inOrder(roleGroups);
-        order.verify(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
-        order.verify(roleGroups).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
-        verify(roleGroups, times(1)).assign(any(), any(), any());
-        verify(roleGroups, times(1)).remove(any(), any(), any());
+        InOrder order = inOrder(invitations);
+        order.verify(invitations).send(invitation);
+        order.verify(invitations).revoke(invitation);
+        verify(invitations, times(1)).send(any());
+        verify(invitations, times(1)).revoke(any());
         assertThat(status()).isEqualTo("DONE");
     }
 
     @Test
     void aReplacementDuringACallThatFailsRunsAtOnceWithItsOwnAttempts() {
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        UUID invitation = UUID.randomUUID();
+        queue.sendInvitation(invitation);
         doAnswer(call -> {
-            queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+            queue.revokeInvitation(invitation);
             throw new IllegalStateException("provider down");
-        }).when(roleGroups).assign(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        }).when(invitations).send(invitation);
 
         worker.runDue();
 
@@ -357,21 +419,22 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
 
         worker.runDue();
 
-        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        verify(invitations, times(1)).revoke(invitation);
         assertThat(status()).isEqualTo("DONE");
     }
 
     @Test
     void aReplacementOfARequestWaitingToRetryIsDueAtOnce() {
-        doThrow(new IllegalStateException("provider down")).when(roleGroups).assign(any(), any(), any());
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, true);
+        UUID invitation = UUID.randomUUID();
+        doThrow(new IllegalStateException("provider down")).when(invitations).send(any());
+        queue.sendInvitation(invitation);
         worker.runDue();
         assertThat(jdbc.queryForObject("SELECT next_attempt_at > now() FROM identity_task", Boolean.class)).isTrue();
 
-        queue.recordRole(account, ORGANIZATION, OrgRole.HR_ADMIN, false);
+        queue.revokeInvitation(invitation);
         worker.runDue();
 
-        verify(roleGroups, times(1)).remove(account, ORGANIZATION, OrgRole.HR_ADMIN);
+        verify(invitations, times(1)).revoke(invitation);
         assertThat(status()).isEqualTo("DONE");
     }
 

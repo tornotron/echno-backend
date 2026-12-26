@@ -745,7 +745,9 @@ public class KeycloakInitializer {
      * action forces enrolment. So each admin without OTP is given the CONFIGURE_TOTP required action
      * (forced enrolment on next login); once enrolled the built-in conditional-OTP prompts them
      * every login. Non-admins never receive CONFIGURE_TOTP, so they never hold OTP and are never
-     * prompted, i.e. no MFA. New admins added later are picked up on the next deploy reconcile.
+     * prompted, i.e. no MFA. A System Admin given the role while the application runs is asked at once
+     * through the identity task queue ({@code AdminSecondFactorOnGrant}); this reconcile catches anyone
+     * that missed, and any request that failed.
      * An admin holding the realm role {@value #MFA_EXEMPT_ROLE} is skipped.
      */
     private void ensureAdminMfa() {

@@ -14,14 +14,10 @@ import org.tornotron.echno_backend.common.enums.OrgRole;
  */
 public interface AccessRoleAssignments {
 
-    /** Gives the person the role that stands in for this old role, across the organization. */
-    void assignOrgRole(Long employeeId, OrgRole role);
-
-    void removeOrgRole(Long employeeId, OrgRole role);
-
     /**
-     * The same, made by the system and so outside the caller's rules: the first administrator of a new
-     * organization has nobody to be given the role by. An organization still keeps an administrator.
+     * Gives the person the role that stands in for this old role, across the organization, made by the
+     * system and so outside the caller's rules: the first administrator of a new organization has nobody
+     * to be given the role by. An organization still keeps an administrator.
      */
     void assignOrgRoleAsSystem(Long employeeId, OrgRole role);
 

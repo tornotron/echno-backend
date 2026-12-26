@@ -23,6 +23,7 @@ import org.testcontainers.containers.Network;
 import org.testcontainers.utility.DockerImageName;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
+import org.tornotron.echno_backend.common.identity.AdminSecondFactor;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalInvitationId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -338,6 +339,34 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
         registration.deleteAccount(account);
 
         assertThat(provider.profile(account)).isEmpty();
+    }
+
+    @Test
+    void aSystemAdminsSecondFactorIsAskedForOnceAndNeverOfAnExemptAccount() {
+        AdminSecondFactor secondFactor = provider.capabilities().adminSecondFactor().orElseThrow();
+        ExternalUserId admin = existingUser("admin-" + UUID.randomUUID() + "@example.test", true, "An Admin");
+
+        secondFactor.requireEnrolment(admin);
+        secondFactor.requireEnrolment(admin);
+
+        UserRepresentation asked = master.realm(REALM).users().get(admin.value()).toRepresentation();
+        assertThat(asked.getRequiredActions()).containsOnlyOnce(KeycloakAdminSecondFactor.CONFIGURE_TOTP);
+        assertThat(asked.isEnabled()).isTrue();
+
+        if (master.realm(REALM).roles().list().stream()
+                .noneMatch(role -> KeycloakAdminSecondFactor.MFA_EXEMPT_ROLE.equals(role.getName()))) {
+            RoleRepresentation exemptRole = new RoleRepresentation();
+            exemptRole.setName(KeycloakAdminSecondFactor.MFA_EXEMPT_ROLE);
+            master.realm(REALM).roles().create(exemptRole);
+        }
+        ExternalUserId exempt = existingUser("exempt-" + UUID.randomUUID() + "@example.test", true, "A Script");
+        master.realm(REALM).users().get(exempt.value()).roles().realmLevel().add(List.of(
+                master.realm(REALM).roles().get(KeycloakAdminSecondFactor.MFA_EXEMPT_ROLE).toRepresentation()));
+
+        secondFactor.requireEnrolment(exempt);
+
+        assertThat(master.realm(REALM).users().get(exempt.value()).toRepresentation().getRequiredActions())
+                .doesNotContain(KeycloakAdminSecondFactor.CONFIGURE_TOTP);
     }
 
     @Test

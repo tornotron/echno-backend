@@ -229,6 +229,24 @@ public abstract class RoleAssignmentITSupport extends AbstractIntegrationTest {
         return admin;
     }
 
+    /** Gives the person, as the caller, the role that stands in for this old one, across the organization. */
+    protected void give(Long employeeId, OrgRole role) {
+        assignments.assign(employeeId, counterpartOf(role), null);
+    }
+
+    /** Takes from the person, as the caller, the role that stands in for this old one. */
+    protected void takeAway(Long employeeId, OrgRole role) {
+        assignments.remove(employeeId, counterpartOf(role), null);
+    }
+
+    /** The current organization's role standing in for this old one, once its starting roles exist. */
+    protected UUID counterpartOf(OrgRole role) {
+        Long current = TenantContext.getCurrentOrgId();
+        reconciler.reconcile(current);
+        return jdbc.queryForObject("SELECT id FROM access_role WHERE organization_id = ? AND legacy_org_role = ?",
+                UUID.class, current, role.getGroupName());
+    }
+
     protected UUID roleId(String slug) {
         flush();
         return jdbc.queryForObject("SELECT id FROM access_role WHERE organization_id = ? AND slug = ?",

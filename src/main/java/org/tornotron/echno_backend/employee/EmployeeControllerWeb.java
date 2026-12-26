@@ -19,7 +19,6 @@ import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeLookupDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeUpdateFieldsDto;
-import org.tornotron.echno_backend.employee.dto.OrgRoleAssignmentDto;
 
 import java.util.List;
 import java.util.Map;
@@ -309,22 +308,6 @@ public class EmployeeControllerWeb {
     })
     public ResponseEntity<List<EmployeeDto>> getAllManagersForAnOrganization(@PathVariable Long organizationId) {
         return ResponseEntity.status(HttpStatus.OK).body(employeeService.readAllTheManagersByOrganizationId(organizationId));
-    }
-
-    @PostMapping("/{employeeId}/roles")
-    @PreAuthorize("@access.can('team', 'edit') and @teamAccess.acrossOrganization('edit')")
-    @Operation(
-            summary = "Assign an org role",
-            description = "Grants the given organization role to the employee."
-    )
-    @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Role assigned"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A field failed validation"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to employee records"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
-    })
-    public ResponseEntity<EmployeeDto> assignOrgRole(@PathVariable Long employeeId, @Valid @RequestBody OrgRoleAssignmentDto dto) {
-        return ResponseEntity.status(HttpStatus.OK).body(employeeService.assignOrgRole(employeeId, dto.getRole()));
     }
 
     /**

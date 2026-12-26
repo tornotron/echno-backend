@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +50,7 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee admin = theOnlyAdministrator();
         signInAsSomeoneWithNoEmployeeHolding("system-admin");
 
-        assertThatThrownBy(() -> assignments.removeOrgRole(admin.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> takeAway(admin.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("last active System Admin");
         assertThat(legacyRowsOf(admin)).containsExactly("SYSTEM_ADMIN");
@@ -61,7 +62,7 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee second = aSecondAdministrator();
         signInAs(admin, "system-admin");
 
-        assignments.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN);
+        takeAway(second.getId(), OrgRole.SYSTEM_ADMIN);
 
         assertThat(legacyRowsOf(second)).isEmpty();
         assertThat(assignmentsOf(second)).isEmpty();
@@ -108,11 +109,11 @@ class LastAdminIT extends RoleAssignmentITSupport {
         Employee active = aSecondAdministrator();
         signInAs(active, "system-admin");
 
-        assignments.removeOrgRole(stopped.getId(), OrgRole.SYSTEM_ADMIN);
+        takeAway(stopped.getId(), OrgRole.SYSTEM_ADMIN);
 
         assertThat(legacyRowsOf(stopped)).isEmpty();
         signInAsSomeoneWithNoEmployeeHolding("system-admin");
-        assertThatThrownBy(() -> assignments.removeOrgRole(active.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> takeAway(active.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
@@ -141,11 +142,13 @@ class LastAdminIT extends RoleAssignmentITSupport {
             employeeService.assignOrgRoleAsSystem(ids[2], OrgRole.SYSTEM_ADMIN);
         });
         TenantContext.clear();
+        UUID systemAdmin = jdbc.queryForObject(
+                "SELECT id FROM access_role WHERE organization_id = ? AND slug = 'system-admin'", UUID.class, ids[0]);
 
         CountDownLatch start = new CountDownLatch(1);
         List<Boolean> succeeded = Collections.synchronizedList(new ArrayList<>());
-        Thread oneWay = removal(transaction, start, succeeded, ids[0], firstSubject, ids[2]);
-        Thread otherWay = removal(transaction, start, succeeded, ids[0], secondSubject, ids[1]);
+        Thread oneWay = removal(transaction, start, succeeded, ids[0], firstSubject, ids[2], systemAdmin);
+        Thread otherWay = removal(transaction, start, succeeded, ids[0], secondSubject, ids[1], systemAdmin);
         start.countDown();
         oneWay.join(60_000);
         otherWay.join(60_000);
@@ -165,14 +168,14 @@ class LastAdminIT extends RoleAssignmentITSupport {
     }
 
     private Thread removal(TransactionTemplate transaction, CountDownLatch start, List<Boolean> succeeded,
-                           Long org, String callerSubject, Long target) {
+                           Long org, String callerSubject, Long target, UUID systemAdmin) {
         Thread thread = new Thread(() -> {
             TenantContext.setCurrentOrgId(org);
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                     callerSubject, null, List.of(new SimpleGrantedAuthority("ORG_" + org + "_ROLE_system-admin"))));
             try {
                 start.await();
-                transaction.executeWithoutResult(status -> assignments.removeOrgRole(target, OrgRole.SYSTEM_ADMIN));
+                transaction.executeWithoutResult(status -> assignments.remove(target, systemAdmin, null));
                 succeeded.add(true);
             } catch (Exception refusedOrAborted) {
                 succeeded.add(false);
