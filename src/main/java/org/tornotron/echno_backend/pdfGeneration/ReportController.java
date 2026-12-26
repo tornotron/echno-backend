@@ -86,7 +86,6 @@ public class ReportController {
         ctx.setVariable("tasks", tasks.getContent());
         ctx.setVariable("taskTotal", tasks.getTotalElements());
         ctx.setVariable("counts", pdfReportService.statusCount());
-        ctx.setVariable("delayedCounts", pdfReportService.statusCount());
         ctx.setVariable("dateConverter", dateConversion);
         ctx.setVariable("project",projectService);
         ctx.setVariable("organization",organizationService);

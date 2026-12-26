@@ -88,6 +88,7 @@ class ReportPdfRenderTest {
         assertThat(text).contains("IND-2026-000001");
         assertThat(text).contains("Echno Admin");
         assertThat(text).contains("Formwork");
+        assertThat(text.replaceAll("\\s+", " ")).contains("COMPLETED 2 IN PROGRESS 5 NOT STARTED 1");
     }
 
     @Test

@@ -65,22 +65,32 @@ public interface TaskRepository extends JpaRepository<Task,Long>, JpaSpecificati
                       Pageable pageable);
 
     /**
-     * Counts the current tenant's tasks by status.
+     * How many of the current tenant's tasks are completed and in progress, out of how many.
      *
-     * <p>Aggregated in the database rather than by loading every task and grouping in memory, so
-     * the cost stays flat as a tenant's task history grows. The tenant filter applies to the query
-     * exactly as it does to a finder.
-     *
-     * @return One row per status present, each carrying the status and its count.
+     * <p>A task is completed when its status is {@code completed} or its progress has reached 100,
+     * the rule {@code ProjectCompletion} applies. Of the rest, one is in progress when its status is
+     * {@code onGoing} or some progress is recorded; what remains has not started. Aggregated in the
+     * database, and the tenant filter applies to it as it does to a finder.
      */
-    @Query("select t.status as status, count(t) as total from Task t group by t.status")
-    List<TaskStatusCount> countByStatus();
+    @Query("""
+            select count(t) as total,
+              coalesce(sum(case when t.status = org.tornotron.echno_backend.task.enums.TaskStatus.completed
+                                  or t.progress >= 100 then 1 else 0 end), 0) as completed,
+              coalesce(sum(case when t.status <> org.tornotron.echno_backend.task.enums.TaskStatus.completed
+                                  and (t.progress is null or t.progress < 100)
+                                  and (t.status = org.tornotron.echno_backend.task.enums.TaskStatus.onGoing
+                                       or t.progress > 0) then 1 else 0 end), 0) as inProgress
+            from Task t
+            """)
+    TaskStageCounts countByStage();
 
-    /** Row of {@link #countByStatus()}: one task status and how many tasks hold it. */
-    interface TaskStatusCount {
-        TaskStatus getStatus();
-
+    /** The result of {@link #countByStage()}. */
+    interface TaskStageCounts {
         long getTotal();
+
+        long getCompleted();
+
+        long getInProgress();
     }
 
 
