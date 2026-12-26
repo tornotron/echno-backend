@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.common.exception;
 
+import java.time.Duration;
 import org.tornotron.echno_backend.billing.gateway.BillingGatewayException;
 import org.tornotron.echno_backend.billing.gateway.BillingNotConfiguredException;
 import org.tornotron.echno_backend.billing.gateway.MandatePolicyViolationException;
@@ -376,7 +377,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleTooManyAttempts(TooManyAttemptsException ex, WebRequest request) {
         logger.warn("Attempt allowance exhausted: {}", ex.getMessage());
         ProblemDetail body = problem(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", ex.getMessage(), request);
-        long retryAfterSeconds = Math.max(1, ex.getRetryAfter().toSeconds());
+        Duration retryAfter = ex.getRetryAfter();
+        long seconds = retryAfter.toSeconds();
+        long retryAfterSeconds = Math.max(1L, retryAfter.toNanosPart() > 0 ? seconds + 1L : seconds);
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds))
                 .body(body);
