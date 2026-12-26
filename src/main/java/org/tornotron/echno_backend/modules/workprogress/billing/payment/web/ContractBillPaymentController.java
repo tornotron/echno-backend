@@ -40,7 +40,8 @@ public class ContractBillPaymentController {
 
     @GetMapping("/bills/{id}/payments")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
-    @Operation(summary = "A bill's payments and what is left to pay")
+    @Operation(summary = "A bill's payments and what is left to pay",
+            description = "Returns the payments recorded against the bill and the balance still unpaid.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The payments, newest first, with the payable's figures"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")

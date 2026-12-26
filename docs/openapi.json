@@ -2,6 +2,7 @@
   "components": {
     "schemas": {
       "AccessAssignmentDto": {
+        "description": "A role assigned to a user.",
         "properties": {
           "employeeId": {
             "format": "int64",
@@ -15,6 +16,7 @@
         "type": "object"
       },
       "AccessCatalogDto": {
+        "description": "Every permission area and action the access matrix can grant.",
         "properties": {
           "areas": {
             "items": {
@@ -38,6 +40,7 @@
         "type": "object"
       },
       "AccessGrantDto": {
+        "description": "One permission of a role and the records it covers.",
         "properties": {
           "permission": {
             "type": "string"
@@ -49,6 +52,7 @@
         "type": "object"
       },
       "AccessGrantRequest": {
+        "description": "A permission to give a role, with the scope it covers.",
         "properties": {
           "permission": {
             "minLength": 1,
@@ -66,6 +70,7 @@
         "type": "object"
       },
       "AccessGrantsRequest": {
+        "description": "The full set of permissions a role is to have.",
         "properties": {
           "grants": {
             "items": {
@@ -80,6 +85,7 @@
         "type": "object"
       },
       "AccessRoleCreatedDto": {
+        "description": "The role that was just created.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -92,6 +98,7 @@
         "type": "object"
       },
       "AccessRoleDto": {
+        "description": "An organization's access role and its permissions.",
         "properties": {
           "assignments": {
             "items": {
@@ -144,6 +151,7 @@
         "type": "object"
       },
       "AccessRoleIdsRequest": {
+        "description": "The roles to assign.",
         "properties": {
           "roleIds": {
             "items": {
@@ -159,6 +167,7 @@
         "type": "object"
       },
       "AccessRoleRequest": {
+        "description": "Name and details of an access role.",
         "properties": {
           "description": {
             "maxLength": 2000,
@@ -182,6 +191,7 @@
         "type": "object"
       },
       "AccessUserDto": {
+        "description": "A user with the roles and permissions they hold.",
         "properties": {
           "active": {
             "type": "boolean"
@@ -215,6 +225,7 @@
         "type": "object"
       },
       "AccessUserGrantDto": {
+        "description": "A permission a user holds, its scope and, if limited to one, its project.",
         "properties": {
           "permission": {
             "type": "string"
@@ -230,6 +241,7 @@
         "type": "object"
       },
       "AccessUserRoleDto": {
+        "description": "A role a user holds.",
         "properties": {
           "projectId": {
             "format": "int64",
@@ -243,6 +255,7 @@
         "type": "object"
       },
       "AccessUserRoleRequest": {
+        "description": "A role to give a user.",
         "properties": {
           "projectId": {
             "format": "int64",
@@ -259,6 +272,7 @@
         "type": "object"
       },
       "AccessUserRolesRequest": {
+        "description": "The full set of roles a user is to have.",
         "properties": {
           "roles": {
             "items": {
@@ -409,6 +423,7 @@
         "type": "object"
       },
       "ActionEntry": {
+        "description": "One action of a permission area, and whether any guard checks it.",
         "properties": {
           "action": {
             "type": "string"
@@ -546,6 +561,7 @@
         "type": "object"
       },
       "ApiResponse": {
+        "description": "A plain message reporting what was done.",
         "properties": {
           "message": {
             "type": "string"
@@ -554,6 +570,7 @@
         "type": "object"
       },
       "ApplyResultDto": {
+        "description": "Outcome of one apply call; remaining above zero means another call carries on.",
         "properties": {
           "applied": {
             "format": "int32",
@@ -585,6 +602,7 @@
         "type": "object"
       },
       "AreaEntry": {
+        "description": "One permission area with its actions.",
         "properties": {
           "actions": {
             "items": {
@@ -4032,6 +4050,7 @@
         "type": "object"
       },
       "BimHierarchyConfirmResult": {
+        "description": "What confirming a proposed site structure created or matched.",
         "properties": {
           "confirmedAt": {
             "format": "date-time",
@@ -4487,6 +4506,7 @@
         "type": "object"
       },
       "BoqPreviewRow": {
+        "description": "One sheet row as shown when mapping BOQ columns.",
         "properties": {
           "cells": {
             "items": {
@@ -4610,6 +4630,7 @@
         "type": "object"
       },
       "BoqSheetSummary": {
+        "description": "A workbook sheet with its mapping and what reading it found.",
         "properties": {
           "flaggedItems": {
             "format": "int32",
@@ -4662,6 +4683,7 @@
         "type": "object"
       },
       "BoqWarning": {
+        "description": "Something on a BOQ sheet the reviewer should check.",
         "properties": {
           "code": {
             "type": "string"
@@ -4840,6 +4862,7 @@
         "type": "object"
       },
       "CandidateDto": {
+        "description": "A value read from a document, awaiting or past review.",
         "properties": {
           "acceptedPayload": {
             "additionalProperties": {
@@ -4962,6 +4985,7 @@
         "type": "object"
       },
       "CandidateFlag": {
+        "description": "A warning on a candidate, which accepting it must acknowledge.",
         "properties": {
           "code": {
             "type": "string"
@@ -5070,6 +5094,7 @@
         "type": "object"
       },
       "Change": {
+        "description": "One past change of a setting.",
         "properties": {
           "changedAt": {
             "format": "date-time",
@@ -9235,6 +9260,7 @@
         "type": "object"
       },
       "CurrentUserAccessDto": {
+        "description": "The caller's permissions, across the organization and per project.",
         "properties": {
           "employeeId": {
             "format": "int64",
@@ -9610,6 +9636,7 @@
         "type": "object"
       },
       "DecideCandidatesRequest": {
+        "description": "Review decisions on several candidates.",
         "properties": {
           "decisions": {
             "items": {
@@ -9626,6 +9653,7 @@
         "type": "object"
       },
       "DecisionOutcomeDto": {
+        "description": "What became of one review decision.",
         "properties": {
           "candidateId": {
             "format": "uuid",
@@ -10049,6 +10077,7 @@
         "type": "object"
       },
       "DocumentDto": {
+        "description": "A file of an ingestion package and the state of its reading.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -10138,6 +10167,7 @@
         "type": "object"
       },
       "DocumentIngestionStatusDto": {
+        "description": "Id and version of the document ingestion module.",
         "properties": {
           "moduleId": {
             "type": "string"
@@ -10362,6 +10392,7 @@
         "type": "object"
       },
       "DocumentUploadDto": {
+        "description": "Where to upload a new file and the key to register it with.",
         "properties": {
           "documentId": {
             "format": "uuid",
@@ -10374,6 +10405,7 @@
         "type": "object"
       },
       "DownloadUrlDto": {
+        "description": "A temporary download link and how long it lasts.",
         "properties": {
           "expiresInSeconds": {
             "format": "int64",
@@ -11155,6 +11187,7 @@
         "type": "object"
       },
       "EmployeeLookupDto": {
+        "description": "The short form of an employee, for pickers.",
         "properties": {
           "designation": {
             "type": "string"
@@ -11401,6 +11434,7 @@
         "type": "object"
       },
       "EvidenceUploadDto": {
+        "description": "Where to upload an evidence file and the key to register it with.",
         "properties": {
           "evidenceId": {
             "format": "uuid",
@@ -11413,6 +11447,7 @@
         "type": "object"
       },
       "EvidenceValueSchema": {
+        "description": "A value of an evidence field: text, number, flag, object or list.",
         "type": [
           "object",
           "string",
@@ -12570,6 +12605,7 @@
         "type": "object"
       },
       "IndentItemDto": {
+        "description": "A material line of an indent.",
         "properties": {
           "additionalSpecifications": {
             "type": "string"
@@ -12602,6 +12638,7 @@
         "type": "object"
       },
       "IndentItemUpdateDto": {
+        "description": "Changes to an indent line.",
         "properties": {
           "additionalSpecifications": {
             "type": "string"
@@ -13616,6 +13653,7 @@
         "type": "object"
       },
       "InspectionEventDto": {
+        "description": "One entry of an inspection's history.",
         "properties": {
           "actorId": {
             "type": "string"
@@ -14710,6 +14748,7 @@
         "type": "object"
       },
       "IssueCommentDto": {
+        "description": "A comment on an issue.",
         "properties": {
           "authorId": {
             "format": "int64",
@@ -14737,6 +14776,7 @@
         "type": "object"
       },
       "IssueCommentSimpleDto": {
+        "description": "The short form of an issue comment.",
         "properties": {
           "authorId": {
             "format": "int64",
@@ -14780,6 +14820,7 @@
         "type": "object"
       },
       "IssueCreationDto": {
+        "description": "Details of a new issue.",
         "properties": {
           "assignedToId": {
             "format": "int64",
@@ -14844,6 +14885,7 @@
         "type": "object"
       },
       "IssueDto": {
+        "description": "An issue raised on a project.",
         "properties": {
           "assignedToId": {
             "format": "int64",
@@ -14952,6 +14994,7 @@
         "type": "object"
       },
       "IssueSimpleDto": {
+        "description": "The short form of an issue.",
         "properties": {
           "assignedToId": {
             "format": "int64",
@@ -15039,6 +15082,7 @@
         "type": "object"
       },
       "IssueStatsDto": {
+        "description": "Counts of issues.",
         "properties": {
           "byStatus": {
             "additionalProperties": {
@@ -19047,6 +19091,7 @@
         "type": "object"
       },
       "ModuleDescriptorDto": {
+        "description": "A module, whether it is switched on and whether the organization holds it.",
         "properties": {
           "enabled": {
             "type": "boolean"
@@ -19085,6 +19130,7 @@
         "type": "object"
       },
       "ModuleNavDescriptorDto": {
+        "description": "A navigation entry a module adds to the clients.",
         "properties": {
           "icon": {
             "type": [
@@ -20338,6 +20384,7 @@
         "type": "object"
       },
       "OrganizationCreationDto": {
+        "description": "Details of a new organization.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -20382,6 +20429,7 @@
         "type": "object"
       },
       "OrganizationDto": {
+        "description": "An organization.",
         "properties": {
           "attachments": {
             "items": {
@@ -20619,6 +20667,7 @@
         "type": "object"
       },
       "PackageDto": {
+        "description": "A set of tender files read together.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -23752,6 +23801,7 @@
         "type": "object"
       },
       "Pageable": {
+        "description": "Paging and sorting of a list request.",
         "properties": {
           "page": {
             "format": "int32",
@@ -23773,6 +23823,7 @@
         "type": "object"
       },
       "ParseJobDto": {
+        "description": "One attempt at reading a file.",
         "properties": {
           "attempt": {
             "format": "int32",
@@ -23821,6 +23872,7 @@
         "type": "object"
       },
       "PayableCreationDto": {
+        "description": "Details of a new payable.",
         "properties": {
           "amountPaid": {
             "minimum": 0,
@@ -23872,6 +23924,7 @@
         "type": "object"
       },
       "PayableDto": {
+        "description": "An amount the organization owes.",
         "properties": {
           "amountDue": {
             "type": "number"
@@ -24117,6 +24170,7 @@
         "type": "object"
       },
       "PaymentRecordDto": {
+        "description": "A payment recorded against a payable.",
         "properties": {
           "paymentAmount": {
             "exclusiveMinimum": 0,
@@ -24597,6 +24651,7 @@
         "type": "object"
       },
       "PresignedUpload": {
+        "description": "A temporary upload link and the key of the object it writes.",
         "properties": {
           "contentType": {
             "type": "string"
@@ -24615,6 +24670,7 @@
         "type": "object"
       },
       "PreviewCell": {
+        "description": "A cell of a previewed row: column, reference and shown text.",
         "properties": {
           "col": {
             "format": "int32",
@@ -24630,6 +24686,7 @@
         "type": "object"
       },
       "ProblemDetail": {
+        "description": "An error, in the RFC 7807 problem format.",
         "properties": {
           "detail": {
             "type": "string"
@@ -25756,6 +25813,7 @@
         "type": "object"
       },
       "ProposedBuilding": {
+        "description": "A building found in a BIM model, proposed for the site structure.",
         "properties": {
           "code": {
             "type": "string"
@@ -25780,6 +25838,7 @@
         "type": "object"
       },
       "ProposedElement": {
+        "description": "An element found in a BIM model, proposed for the site structure.",
         "properties": {
           "code": {
             "type": "string"
@@ -25804,6 +25863,7 @@
         "type": "object"
       },
       "ProposedFloor": {
+        "description": "A floor found in a BIM model, proposed for the site structure.",
         "properties": {
           "code": {
             "type": "string"
@@ -25836,6 +25896,7 @@
         "type": "object"
       },
       "ProposedZone": {
+        "description": "A zone found in a BIM model, proposed for the site structure.",
         "properties": {
           "code": {
             "type": "string"
@@ -25863,6 +25924,7 @@
         "type": "object"
       },
       "ProvenanceDto": {
+        "description": "Which source a field of a live record came from.",
         "properties": {
           "acceptedAt": {
             "format": "date-time",
@@ -27991,6 +28053,7 @@
         "type": "object"
       },
       "RegisterUploadRequest": {
+        "description": "Confirms a finished upload by its key.",
         "properties": {
           "contentType": {
             "type": "string"
@@ -28224,6 +28287,7 @@
         "type": "object"
       },
       "ReinspectionDto": {
+        "description": "A follow-up inspection of work that failed.",
         "properties": {
           "assignedInspectorId": {
             "format": "int64",
@@ -29794,6 +29858,7 @@
         "type": "object"
       },
       "SourceRef": {
+        "description": "Where a piece of evidence can be opened.",
         "properties": {
           "charEnd": {
             "description": "End character offset on the page, or null for entity records.",
@@ -29829,6 +29894,7 @@
         "type": "object"
       },
       "SourceRefDto": {
+        "description": "Where a value came from in a document, with the quoted text.",
         "properties": {
           "box": {
             "items": {
@@ -30144,6 +30210,7 @@
         "type": "object"
       },
       "SseEmitter": {
+        "description": "A server-sent event stream.",
         "properties": {
           "timeout": {
             "format": "int64",
@@ -31014,6 +31081,7 @@
         "type": "object"
       },
       "StoreyTile": {
+        "description": "The 3D tile of one storey and the link to load it.",
         "properties": {
           "elementCount": {
             "format": "int32",
@@ -31771,6 +31839,7 @@
         "type": "object"
       },
       "SubscriptionErrorResponse": {
+        "description": "Refusal because the organization's subscription does not cover the feature.",
         "properties": {
           "details": {
             "additionalProperties": {
@@ -32628,6 +32697,7 @@
         "type": "object"
       },
       "UnreadPage": {
+        "description": "A page that could not be read, and why.",
         "properties": {
           "detail": {
             "type": "string"
@@ -33582,6 +33652,7 @@
         "type": "object"
       },
       "UploadRequest": {
+        "description": "A file the caller wants to upload.",
         "properties": {
           "contentType": {
             "type": "string"
@@ -33650,6 +33721,7 @@
         "type": "object"
       },
       "UserDto": {
+        "description": "A user account.",
         "properties": {
           "address": {
             "type": "string"
@@ -33754,6 +33826,7 @@
         "type": "object"
       },
       "UserRegistrationDto": {
+        "description": "Details for registering a user.",
         "properties": {
           "acceptTerms": {
             "type": "boolean"
@@ -33969,6 +34042,7 @@
         "type": "object"
       },
       "VendorBankAccountCreationDto": {
+        "description": "Details of a new vendor bank account.",
         "properties": {
           "accountHolderName": {
             "type": "string"
@@ -33998,6 +34072,7 @@
         "type": "object"
       },
       "VendorBankAccountDto": {
+        "description": "A vendor's bank account.",
         "properties": {
           "accountHolderName": {
             "description": "Name the account is held in, where it differs from the vendor's own name. Null where it was not recorded.",
@@ -34037,6 +34112,7 @@
         "type": "object"
       },
       "VendorContactCreationDto": {
+        "description": "Details of a new vendor contact.",
         "properties": {
           "alternatePhone": {
             "type": "string"
@@ -34066,6 +34142,7 @@
         "type": "object"
       },
       "VendorContactDto": {
+        "description": "A contact person of a vendor.",
         "properties": {
           "alternatePhone": {
             "description": "Second number for this contact. Null where only one was given.",
@@ -34094,6 +34171,7 @@
         "type": "object"
       },
       "VendorCreationDto": {
+        "description": "Details of a new vendor.",
         "properties": {
           "bankAccounts": {
             "items": {
@@ -34171,6 +34249,7 @@
         "type": "object"
       },
       "VendorDto": {
+        "description": "A vendor.",
         "properties": {
           "bankAccounts": {
             "items": {
@@ -34301,6 +34380,7 @@
         "type": "object"
       },
       "VendorPaymentTermsCreationDto": {
+        "description": "Details of new vendor payment terms.",
         "properties": {
           "creditDays": {
             "format": "int32",
@@ -34329,6 +34409,7 @@
         "type": "object"
       },
       "VendorPaymentTermsDto": {
+        "description": "Payment terms agreed with a vendor.",
         "properties": {
           "creditDays": {
             "description": "Days allowed before payment falls due. Null where no period was agreed, leaving the due date to whatever the invoice states.",
@@ -34356,6 +34437,7 @@
         "type": "object"
       },
       "VendorSummaryDto": {
+        "description": "The short form of a vendor.",
         "properties": {
           "grnCount": {
             "format": "int64",
@@ -34391,6 +34473,7 @@
         "type": "object"
       },
       "VendorTaxIdentifierCreationDto": {
+        "description": "Details of a new vendor tax registration.",
         "properties": {
           "type": {
             "type": "string"
@@ -34407,6 +34490,7 @@
         "type": "object"
       },
       "VendorTaxIdentifierDto": {
+        "description": "A vendor's tax registration.",
         "properties": {
           "id": {
             "format": "int64",
@@ -62067,7 +62151,7 @@
     },
     "/api/v1/contract-billing/bills/{id}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the bill with the figures of its contract's running account.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_getBill",
         "parameters": [
           {
@@ -62179,7 +62263,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Changes the claim. A line whose claimed quantity changes loses its earlier measurement.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateBill",
         "parameters": [
           {
@@ -62303,7 +62387,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/adjustments": {
       "put": {
-        "description": "Access: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces all manual adjustments with the ones sent; refused once the bill is certified.\n\nAccess: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_replaceAdjustments",
         "parameters": [
           {
@@ -62541,7 +62625,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/cancel": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Only a draft or a returned bill can be cancelled.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_cancelBill",
         "parameters": [
           {
@@ -62769,7 +62853,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the files filed against the bill.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listDocuments",
         "parameters": [
           {
@@ -63155,7 +63239,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents/{attachmentId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the file from the bill. The bill's status must still allow changes.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteDocument",
         "parameters": [
           {
@@ -63272,7 +63356,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/events": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns each status change, correction and note with who made it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_billEvents",
         "parameters": [
           {
@@ -63513,7 +63597,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/notes": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Records a note without changing the bill's status.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addNote",
         "parameters": [
           {
@@ -63637,7 +63721,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/payments": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the payments recorded against the bill and the balance still unpaid.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_list",
         "parameters": [
           {
@@ -63873,7 +63957,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/pdf": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the bill rendered as a PDF file.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_billPdf",
         "parameters": [
           {
@@ -64112,7 +64196,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/submit": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Needs a claim: a quantity on at least one item, or a percent for a milestone bill.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_submitBill",
         "parameters": [
           {
@@ -64226,7 +64310,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/verify": {
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The bill must be submitted and its joint measurement date and accepted values recorded.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_verifyBill",
         "parameters": [
           {
@@ -64340,7 +64424,7 @@
     },
     "/api/v1/contract-billing/boq-items/{itemId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the item from the contract's BOQ. Refused once a bill uses it.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteBoqItem",
         "parameters": [
           {
@@ -64736,7 +64820,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns everything billing holds for one subcontract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_contract",
         "parameters": [
           {
@@ -64850,7 +64934,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the items of the contract's bill of quantities.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listBoq",
         "parameters": [
           {
@@ -64965,7 +65049,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The item code must not already be on the contract's BOQ.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addBoqItem",
         "parameters": [
           {
@@ -65089,7 +65173,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the rules that add deductions to the contract's bills.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRules",
         "parameters": [
           {
@@ -65204,7 +65288,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "A percent rule takes a rate and a fixed rule takes an amount.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addRule",
         "parameters": [
           {
@@ -65328,7 +65412,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the conditions recorded for one milestone of the contract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRequirements",
         "parameters": [
           {
@@ -65453,7 +65537,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Records a condition the milestone has to meet.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addRequirement",
         "parameters": [
           {
@@ -65587,7 +65671,7 @@
     },
     "/api/v1/contract-billing/deduction-rules/{ruleId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the rule from the contract. Refused once a certified bill has applied it.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteRule",
         "parameters": [
           {
@@ -65816,7 +65900,7 @@
     },
     "/api/v1/contract-billing/overview": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns totals across the projects whose bills the caller reads.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_overview",
         "responses": {
           "200": {
@@ -66084,7 +66168,7 @@
     },
     "/api/v1/contract-billing/projects/{projectId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the billing totals of one project.\n\nAccess: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_project",
         "parameters": [
           {
@@ -66546,7 +66630,7 @@
     },
     "/api/v1/contract-billing/requirements/{requirementId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the requirement from its contract milestone.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteRequirement",
         "parameters": [
           {
@@ -66651,7 +66735,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces the requirement's details and status.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateRequirement",
         "parameters": [
           {
@@ -67697,7 +67781,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the bill with the figures of its contract's running account.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_getBill",
         "parameters": [
           {
@@ -67809,7 +67893,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Changes the claim. A line whose claimed quantity changes loses its earlier measurement.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateBill",
         "parameters": [
           {
@@ -67933,7 +68017,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/adjustments": {
       "put": {
-        "description": "Access: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces all manual adjustments with the ones sent; refused once the bill is certified.\n\nAccess: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_replaceAdjustments",
         "parameters": [
           {
@@ -68171,7 +68255,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/cancel": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Only a draft or a returned bill can be cancelled.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_cancelBill",
         "parameters": [
           {
@@ -68399,7 +68483,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the files filed against the bill.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listDocuments",
         "parameters": [
           {
@@ -68785,7 +68869,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents/{attachmentId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the file from the bill. The bill's status must still allow changes.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteDocument",
         "parameters": [
           {
@@ -68902,7 +68986,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/events": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns each status change, correction and note with who made it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_billEvents",
         "parameters": [
           {
@@ -69143,7 +69227,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/notes": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Records a note without changing the bill's status.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addNote",
         "parameters": [
           {
@@ -69267,7 +69351,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/payments": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the payments recorded against the bill and the balance still unpaid.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_list",
         "parameters": [
           {
@@ -69503,7 +69587,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/pdf": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the bill rendered as a PDF file.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_billPdf",
         "parameters": [
           {
@@ -69742,7 +69826,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/submit": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Needs a claim: a quantity on at least one item, or a percent for a milestone bill.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_submitBill",
         "parameters": [
           {
@@ -69856,7 +69940,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/verify": {
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The bill must be submitted and its joint measurement date and accepted values recorded.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_verifyBill",
         "parameters": [
           {
@@ -69970,7 +70054,7 @@
     },
     "/api/v1/contract-billing/web/boq-items/{itemId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the item from the contract's BOQ. Refused once a bill uses it.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteBoqItem",
         "parameters": [
           {
@@ -70366,7 +70450,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns everything billing holds for one subcontract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_contract",
         "parameters": [
           {
@@ -70480,7 +70564,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the items of the contract's bill of quantities.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listBoq",
         "parameters": [
           {
@@ -70595,7 +70679,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The item code must not already be on the contract's BOQ.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addBoqItem",
         "parameters": [
           {
@@ -70719,7 +70803,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the rules that add deductions to the contract's bills.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRules",
         "parameters": [
           {
@@ -70834,7 +70918,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "A percent rule takes a rate and a fixed rule takes an amount.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addRule",
         "parameters": [
           {
@@ -70958,7 +71042,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the conditions recorded for one milestone of the contract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRequirements",
         "parameters": [
           {
@@ -71083,7 +71167,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Records a condition the milestone has to meet.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addRequirement",
         "parameters": [
           {
@@ -71217,7 +71301,7 @@
     },
     "/api/v1/contract-billing/web/deduction-rules/{ruleId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the rule from the contract. Refused once a certified bill has applied it.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteRule",
         "parameters": [
           {
@@ -71446,7 +71530,7 @@
     },
     "/api/v1/contract-billing/web/overview": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns totals across the projects whose bills the caller reads.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_overview",
         "responses": {
           "200": {
@@ -71714,7 +71798,7 @@
     },
     "/api/v1/contract-billing/web/projects/{projectId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the billing totals of one project.\n\nAccess: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_project",
         "parameters": [
           {
@@ -72176,7 +72260,7 @@
     },
     "/api/v1/contract-billing/web/requirements/{requirementId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Removes the requirement from its contract milestone.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteRequirement",
         "parameters": [
           {
@@ -72281,7 +72365,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces the requirement's details and status.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateRequirement",
         "parameters": [
           {
