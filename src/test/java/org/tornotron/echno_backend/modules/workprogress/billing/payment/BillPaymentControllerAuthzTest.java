@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
@@ -35,6 +37,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizerChangedException;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.web.ContractBillPaymentController;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.web.ContractBillPaymentControllerWeb;
@@ -194,6 +197,18 @@ class BillPaymentControllerAuthzTest {
         mockMvc.perform(delete(prefix + "/projects/7/payment-authorizer").with(member())).andExpect(status().isOk());
         mockMvc.perform(get(prefix + "/projects/8/payment-authorizer").with(member())).andExpect(status().isForbidden());
         mockMvc.perform(delete(prefix + "/projects/8/payment-authorizer").with(member())).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @MethodSource("prefixes")
+    void anAuthorizationOvertakenByAChangeOfAuthorizerIsAConflict(String prefix) throws Exception {
+        holds(MEMBER);
+        when(payments.authorize(ID)).thenThrow(new PaymentAuthorizerChangedException("Arun Finance"));
+        mockMvc.perform(post(prefix + "/bill-payments/" + ID + "/authorize").with(member()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Payment Authorizer Changed"))
+                .andExpect(jsonPath("$.currentAuthorizer").value("Arun Finance"))
+                .andExpect(jsonPath("$.message").value(containsString("was not recorded")));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

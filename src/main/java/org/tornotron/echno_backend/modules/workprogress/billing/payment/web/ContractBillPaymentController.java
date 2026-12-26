@@ -107,7 +107,8 @@ public class ContractBillPaymentController {
             @ApiResponse(responseCode = "200", description = "Authorized, and sent if a provider carries it"),
             @ApiResponse(responseCode = "400", description = "The caller raised it, it is not waiting for a signature, or it is now more than is due"),
             @ApiResponse(responseCode = "403", description = "Caller is not the project's payment authorizer, or the project has none"),
-            @ApiResponse(responseCode = "404", description = "No such payment in the current tenant")
+            @ApiResponse(responseCode = "404", description = "No such payment in the current tenant"),
+            @ApiResponse(responseCode = "409", description = "The project's payment authorizer was changed while this authorization was in progress; nothing was recorded")
     })
     public BillPaymentsDto authorize(@PathVariable UUID paymentId) {
         return payments.authorize(paymentId);
