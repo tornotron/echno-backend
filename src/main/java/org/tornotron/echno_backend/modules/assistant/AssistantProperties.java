@@ -106,15 +106,17 @@ public class AssistantProperties {
         private int asksPerUser = 20;
 
         /**
-         * Refill window for the per-user {@code ask} bucket (at most 1h under the default
-         * {@code echno.attempts.window}; longer windows require updating Redis expiration or
-         * {@code InProcessAttemptBuckets} retention).
+         * Refill window for the per-user {@code ask} bucket. Refused at startup by
+         * {@code AssistantAskLimiter} if longer than bucket retention (6h in process,
+         * {@code echno.attempts.window} on Redis).
          */
         private Duration userWindow = Duration.ofHours(1);
 
         /**
-         * Maximum total language-model tokens an organization may consume per site day before
-         * further model calls are declined; zero disables it.
+         * Best-effort daily ceiling on language-model tokens an organization may consume per site
+         * day before further model calls are declined; zero disables it. Because the check reads
+         * logged usage plus the current run only, concurrent asks can overshoot this ceiling by
+         * whatever tokens are in flight.
          */
         private long orgDailyTokenCap = 200_000L;
     }

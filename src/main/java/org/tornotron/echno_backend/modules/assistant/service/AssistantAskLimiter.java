@@ -2,8 +2,11 @@ package org.tornotron.echno_backend.modules.assistant.service;
 
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
+import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -24,15 +27,48 @@ import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 @AssistantModuleEnabled
 public class AssistantAskLimiter {
 
+    /** Matches {@code InProcessAttemptBuckets.IDLE_RETENTION} (6h). */
+    static final Duration IN_PROCESS_MAX_WINDOW = Duration.ofHours(6);
+
     private static final String USER_KEY_PREFIX = "assistant-ask:user:";
     private static final String FALLBACK_CALLER = "unauthenticated";
 
     private final AttemptBuckets buckets;
     private final AssistantProperties props;
+    private final String cacheProvider;
+    private final Duration redisRetentionWindow;
 
-    public AssistantAskLimiter(AttemptBuckets buckets, AssistantProperties props) {
+    @Autowired
+    public AssistantAskLimiter(AttemptBuckets buckets,
+                               AssistantProperties props,
+                               @Value("${echno.cache.provider:caffeine}") String cacheProvider,
+                               @Value("${echno.attempts.window:1h}") Duration redisRetentionWindow) {
         this.buckets = buckets;
         this.props = props;
+        this.cacheProvider = cacheProvider;
+        this.redisRetentionWindow = redisRetentionWindow;
+    }
+
+    AssistantAskLimiter(AttemptBuckets buckets, AssistantProperties props) {
+        this(buckets, props, "caffeine", Duration.ofHours(1));
+    }
+
+    /** Fails loudly at startup if {@code userWindow} exceeds the active bucket store's retention. */
+    @PostConstruct
+    void validateWindow() {
+        if (props.getLimits().getAsksPerUser() <= 0) {
+            return;
+        }
+        Duration userWindow = props.getLimits().getUserWindow();
+        if (userWindow == null || userWindow.isZero() || userWindow.isNegative()) {
+            return;
+        }
+        Duration maxAllowed = "redis".equals(cacheProvider) ? redisRetentionWindow : IN_PROCESS_MAX_WINDOW;
+        if (userWindow.compareTo(maxAllowed) > 0) {
+            throw new IllegalStateException(
+                    "echno.assistant.limits.user-window (" + userWindow + ") exceeds bucket retention ("
+                            + maxAllowed + ") for cache provider '" + cacheProvider + "'.");
+        }
     }
 
     /**
