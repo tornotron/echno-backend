@@ -169,9 +169,11 @@ public class InspectionControllerWeb {
                                     @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                     @Parameter(description = "Employee id of the inspector.")
-                                    @RequestParam(required = false) Long inspectorId) {
+                                    @RequestParam(required = false) Long inspectorId,
+                                    @Parameter(description = "Only the inspections the caller is the inspector of, in place of inspectorId.")
+                                    @RequestParam(defaultValue = "false") boolean mine) {
         return service.stats(new InspectionListFilter(projectId, null, type, category, trade, tradeId, null,
-                spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached());
+                spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), mine);
     }
 
     @GetMapping("/summary")

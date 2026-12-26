@@ -33,6 +33,7 @@ class ProjectGuardsTest {
             Map.entry("ProjectControllerWeb#readAllProjectsPaginated", "read"),
             Map.entry("ProjectControllerWeb#readAllProjectSummaries", "read"),
             Map.entry("ProjectControllerWeb#readProjectStats", "read"),
+            Map.entry("ProjectControllerWeb#readProjectActivity", "read"),
             Map.entry("ProjectControllerWeb#readAProject", "read"),
             Map.entry("ProjectControllerWeb#readStatusHistory", "read"),
             Map.entry("ProjectControllerWeb#partialUpdateAProject", "edit"),

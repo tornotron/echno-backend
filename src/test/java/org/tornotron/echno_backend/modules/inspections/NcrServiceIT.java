@@ -1,5 +1,11 @@
 package org.tornotron.echno_backend.modules.inspections;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import java.util.Optional;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.Set;
@@ -808,6 +814,19 @@ class NcrServiceIT extends AbstractIntegrationTest {
                 .doesNotContainValue(1L);
         assertThat(none.overdue()).isZero();
 
+        // mine narrows to the caller's own inspections, within the same organization and reach.
+        CurrentEmployeeService caller = mock(CurrentEmployeeService.class);
+        Employee me = new Employee();
+        me.setId(100L);
+        when(caller.currentEmployee()).thenReturn(Optional.of(me), Optional.empty());
+        ReflectionTestUtils.setField(AopTestUtils.<InspectionService>getTargetObject(inspectionService),
+                "currentEmployeeService", caller);
+        InspectionListFilter everyone = filter(null, null, null);
+        assertThat(inspectionService.stats(everyone, ProjectReach.all(), true).total())
+                .isEqualTo(inspectionService.stats(everyone.withInspector(100L), ProjectReach.all()).total());
+        assertThat(inspectionService.stats(everyone, ProjectReach.all(), true).total())
+                .as("a caller with no employee record").isZero();
+
         // A period, and the one of equal length before it for the change.
         InspectionStatsDto august = inspectionService.stats(
                 filter(null, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)), ProjectReach.all());
@@ -870,6 +889,9 @@ class NcrServiceIT extends AbstractIntegrationTest {
                 .containsEntry("minor", 0L);
         assertThat(all.awaitingActionBySeverity()).containsEntry("major", 1L).containsEntry("critical", 1L);
         assertThat(all.averageDaysToClose()).as("(3.5 + 1) / 2").isEqualTo(2.3);
+
+        assertThat(service.stats(NcrStatsFilter.none(), ProjectReach.all(), true).total())
+                .as("a caller with no employee record has no report assigned").isZero();
 
         NcrStatsDto towerOnly = service.stats(NcrStatsFilter.none(), new ProjectReach(false, Set.of(projectId)));
         assertThat(towerOnly.total()).isEqualTo(3);

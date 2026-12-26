@@ -213,6 +213,21 @@ public class NcrService {
     }
 
     /**
+     * The figures of {@link #stats(NcrStatsFilter, ProjectReach)}, narrowed with {@code mine} to the reports
+     * assigned to the caller as site engineer, in place of any site engineer the filter names. A caller with no
+     * employee record in this organization has none, so every count is zero.
+     */
+    @Transactional(readOnly = true)
+    public NcrStatsDto stats(NcrStatsFilter filter, ProjectReach reach, boolean mine) {
+        if (!mine) {
+            return stats(filter, reach);
+        }
+        Long employeeId = currentEmployeeId();
+        // No employee has a negative id, so a caller with no record matches nothing.
+        return stats(filter.withSiteEngineer(employeeId == null ? -1L : employeeId), reach);
+    }
+
+    /**
      * Headline figures for the reports a filter matches, counted in the database over the
      * register's own specification, project reach included, so a caller limited to some projects
      * gets figures for those projects only (#1130). With both {@code from} and {@code to}, the

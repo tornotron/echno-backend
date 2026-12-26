@@ -291,6 +291,25 @@ public class AttachmentService {
     }
 
     /**
+     * How many attachments of one type expire in a range, by the same conditions as the expiring
+     * listing and without its cap (#1130).
+     *
+     * @param from  earliest expiry counted, inclusive; null for no lower bound
+     * @param to    latest expiry counted, inclusive
+     * @param among a condition on the attachment, or null for every one in the organization
+     */
+    @Transactional(readOnly = true)
+    public long countExpiringDocuments(String entityType, LocalDate from, LocalDate to,
+                                       Specification<Attachment> among) {
+        Specification<Attachment> expiring = (root, query, cb) -> cb.and(
+                cb.equal(root.get("entityType"), entityType),
+                cb.equal(root.get("organization").get("id"), TenantContext.getCurrentOrgId()),
+                cb.lessThanOrEqualTo(root.get("expiresOn"), to),
+                from == null ? cb.conjunction() : cb.greaterThanOrEqualTo(root.get("expiresOn"), from));
+        return attachmentRepository.count(among == null ? expiring : expiring.and(among));
+    }
+
+    /**
      * The same documents, narrowed to those {@code among} admits, for a caller who may see only some of
      * the records they are filed against. The narrowing is part of the query, so the cap counts only
      * documents the caller may see.

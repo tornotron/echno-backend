@@ -1,5 +1,21 @@
 package org.tornotron.echno_backend.task;
 
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.persistence.PersistenceContext;
+import java.time.Clock;
+import java.time.LocalDate;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Subquery;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Tuple;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
+import org.tornotron.echno_backend.task.dto.TaskStatsDto;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -90,6 +106,16 @@ public class TaskService {
     private final PayloadValidator payloadValidator;
     private final ProjectCompletion projectCompletion;
     private final TaskAccess taskAccess;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    @Autowired
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     /**
      * Constructs a TaskService with the necessary repositories.
@@ -273,6 +299,61 @@ public class TaskService {
                 ? taskRepository.search(projectId, pattern, pageable)
                 : taskRepository.findAll(matching(projectId, pattern).and(TaskAccess.admittedBy(visible)), pageable);
         return tasks.map(task -> taskMapper.toDto(task));
+    }
+
+    /**
+     * Task counts over the listing's own filters and access filter, so a caller who sees only some
+     * tasks gets figures for those, and zeros when they see none (#1130).
+     *
+     * @param mine only the tasks the caller is assigned to
+     */
+    @Transactional(readOnly = true)
+    public TaskStatsDto getTaskStats(Long projectId, String search, boolean mine) {
+        AccessFilter visible = taskAccess.filter(AccessPermission.READ);
+        Long assignee = mine ? currentEmployeeService.currentEmployee().map(Employee::getId).orElse(null) : null;
+        Specification<Task> spec = visible.isEmpty() || (mine && assignee == null)
+                ? (root, query, cb) -> cb.disjunction()
+                : matching(projectId, searchPattern(search)).and(TaskAccess.admittedBy(visible));
+        if (assignee != null) {
+            spec = spec.and((root, query, cb) -> {
+                Subquery<Long> assigned = query.subquery(Long.class);
+                Root<Task> same = assigned.from(Task.class);
+                Join<Task, Employee> member = same.join("assignees");
+                assigned.select(same.get("id"))
+                        .where(cb.equal(same.get("id"), root.get("id")), cb.equal(member.get("id"), assignee));
+                return cb.exists(assigned);
+            });
+        }
+        LocalDateTime startOfToday = LocalDate.now(siteClock).atStartOfDay();
+        Map<TaskStatus, Long> byStatus = SpecificationAggregates.tally(TaskStatus.class);
+        long total = 0;
+        long overdue = 0;
+        for (Tuple row : SpecificationAggregates.groupBy(entityManager, Task.class, spec,
+                new SpecificationAggregates.Shape<>() {
+                    @Override
+                    public List<Expression<?>> groups(Root<Task> root, CriteriaBuilder cb) {
+                        return List.of(root.get("status"));
+                    }
+
+                    @Override
+                    public List<Expression<?>> measures(Root<Task> root, AbstractQuery<?> query, CriteriaBuilder cb) {
+                        return List.of(cb.count(root), cb.sum(cb.<Integer>selectCase()
+                                .when(cb.lessThan(root.<LocalDateTime>get("endDate"), startOfToday), 1)
+                                .otherwise(0)));
+                    }
+                })) {
+            TaskStatus status = (TaskStatus) row.get(0);
+            long count = SpecificationAggregates.asLong(row.get(1));
+            SpecificationAggregates.add(byStatus, status, count);
+            total += count;
+            if (status != TaskStatus.completed) {
+                overdue += SpecificationAggregates.asLong(row.get(2));
+            }
+        }
+        return new TaskStatsDto(total,
+                SpecificationAggregates.breakdown(TaskStatus.class, byStatus, Enum::name),
+                byStatus.getOrDefault(TaskStatus.upcoming, 0L) + byStatus.getOrDefault(TaskStatus.onGoing, 0L),
+                overdue);
     }
 
     /**

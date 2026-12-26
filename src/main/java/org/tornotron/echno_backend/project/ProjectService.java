@@ -1,5 +1,10 @@
 package org.tornotron.echno_backend.project;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import java.time.Clock;
+import java.time.LocalDate;
 import org.tornotron.echno_backend.common.service.ClientDocuments;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
@@ -121,6 +126,15 @@ public class ProjectService {
     private final StatusTransitionRepository statusTransitionRepository;
     private final StatusTransitionMapper statusTransitionMapper;
     private final ProjectAccess projectAccess;
+
+    /** "Today", for the project figures, is a site date (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     /**
      * Constructs a ProjectService with the necessary repositories.
@@ -308,10 +322,20 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public Page<ProjectSummaryDto> getProjectsSummaryPaginated(int pageNo, int pageSize, String search) {
+        return getProjectsSummaryPaginated(pageNo, pageSize, search, null);
+    }
+
+    /** As {@link #getProjectsSummaryPaginated(int, int, String)}, narrowed to one status when given one. */
+    @Transactional(readOnly = true)
+    public Page<ProjectSummaryDto> getProjectsSummaryPaginated(int pageNo, int pageSize, String search,
+                                                               ProjectCreationStatus status) {
         int page = Math.max(pageNo, 0);
         int size = Math.clamp(pageSize, 1, UnpagedResultCap.MAX_ROWS);
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<Project> projects = searchVisible(searchPattern(search), pageable);
+        Page<Project> projects = status == null
+                ? searchVisible(searchPattern(search), pageable)
+                : repository.findAll(counted(search)
+                        .and((root, query, cb) -> cb.equal(root.get("status"), status)), pageable);
         ProjectSummaryLookup totals = totalsFor(projects.getContent());
         return projects.map(project -> projectMapper.toSummaryDto(project, totals));
     }
@@ -326,11 +350,35 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public ProjectStatsDto getProjectStats(String search) {
+        return ProjectStats.of(entityManager, counted(search), LocalDateTime.now(siteClock));
+    }
+
+    /**
+     * Projects started and completed by month of a year, or by week of a month, over the same access filter
+     * and search as {@link #getProjectStats} (#1130).
+     *
+     * @param year  The year; null means the current one.
+     * @param month 1 to 12 for weekly figures; null for monthly ones.
+     */
+    @Transactional(readOnly = true)
+    public ProjectActivityDto getProjectActivity(String search, Integer year, Integer month) {
+        if (month != null && (month < 1 || month > 12)) {
+            throw new InvalidRequestException("month must be between 1 and 12");
+        }
+        int currentYear = LocalDate.now(siteClock).getYear();
+        int counted = year == null ? currentYear : year;
+        if (counted < 1900 || counted > 9999) {
+            throw new InvalidRequestException("year must be between 1900 and 9999");
+        }
+        return ProjectStats.activity(entityManager, counted(search), counted, month, currentYear);
+    }
+
+    /** The projects the figures are counted over: those the caller may read that match the search. */
+    private Specification<Project> counted(String search) {
         AccessFilter visible = projectAccess.filter(AccessPermission.READ);
-        Specification<Project> spec = visible.isEmpty()
+        return visible.isEmpty()
                 ? (root, query, cb) -> cb.disjunction()
                 : named(searchPattern(search)).and(ProjectAccess.admittedBy(visible));
-        return ProjectStats.of(entityManager, spec);
     }
 
     /**

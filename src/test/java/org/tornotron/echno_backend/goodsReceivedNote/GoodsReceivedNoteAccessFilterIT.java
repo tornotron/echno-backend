@@ -1,5 +1,16 @@
 package org.tornotron.echno_backend.goodsReceivedNote;
 
+import org.tornotron.echno_backend.documentReversal.enums.ReversibleDocumentType;
+import org.tornotron.echno_backend.documentReversal.DocumentReversal;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import java.time.LocalDate;
+import org.tornotron.echno_backend.goodsReceivedNote.dto.GrnStatsDto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
@@ -111,6 +122,73 @@ class GoodsReceivedNoteAccessFilterIT extends AbstractIntegrationTest {
                 .map(GoodsReceivedNote::getInvoiceNumber))
                 .containsExactlyInAnyOrder("On first", "Received by the receiver on second",
                         "From the vendor, no project", "From the vendor on second");
+    }
+
+    /**
+     * #1130: the receipt figures count the receipts the filter admits, by received date with the
+     * period before, and never another organization's.
+     */
+    @Test
+    void statsCountOnlyTheReceiptsTheFilterAdmits() {
+        GoodsReceivedNoteAccess access = mock(GoodsReceivedNoteAccess.class);
+        CurrentEmployeeService caller = mock(CurrentEmployeeService.class);
+        Employee me = new Employee();
+        me.setId(receiver.getId());
+        when(caller.currentEmployee()).thenReturn(Optional.of(me));
+        GoodsReceivedNoteService service = new GoodsReceivedNoteService(receipts, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, access);
+        ReflectionTestUtils.setField(service, "entityManager", em);
+        service.setCurrentEmployeeService(caller);
+        Long org = mine.getId();
+        GoodsReceivedNote earlier = receipt(em.getReference(Organization.class, org), "October", null, null, null);
+        earlier.setReceivedOn(LocalDateTime.of(2026, 10, 31, 23, 0));
+        earlier.setInvoiceAmount(5.0);
+        GoodsReceivedNote over = receipt(em.getReference(Organization.class, org), "Over", null, null, null);
+        over.setOverReceiptAcknowledged(true);
+        over.setInvoiceAmount(100.0);
+        GoodsReceivedNote reversed = receipt(em.getReference(Organization.class, org), "Reversed", null, null, null);
+        reversed.setReversalId(reversalOf(org));
+        reversed.setInvoiceAmount(1000.0);
+        em.flush();
+        LocalDate from = LocalDate.of(2026, 11, 1);
+        LocalDate to = LocalDate.of(2026, 11, 30);
+
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(org));
+        GrnStatsDto november = service.getGrnStats(null, null, from, to, false);
+        assertThat(november.total()).as("six of mine and the two added in November").isEqualTo(8);
+        assertThat(november.reversed()).isEqualTo(1);
+        assertThat(november.overReceipts()).isEqualTo(1);
+        assertThat(november.invoiceAmount()).isEqualTo(100.0);
+        assertThat(november.previousPeriod().total()).isEqualTo(1);
+        assertThat(november.previousPeriod().invoiceAmount()).isEqualTo(5.0);
+        assertThat(service.getGrnStats(null, null, null, null, false).previousPeriod()).isNull();
+        assertThat(service.getGrnStats(first.getId(), null, from, to, false).total()).isEqualTo(1);
+        assertThat(service.getGrnStats(null, vendor.getId(), from, to, false).total()).isEqualTo(2);
+        assertThat(service.getGrnStats(null, null, from, to, true).total()).isEqualTo(1);
+
+        when(access.filter(AccessPermission.READ))
+                .thenReturn(new AccessFilter(org, false, Set.of(first.getId()), null, null));
+        assertThat(service.getGrnStats(null, null, null, null, false).total()).isEqualTo(1);
+
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.none(org));
+        GrnStatsDto none = service.getGrnStats(null, null, from, to, false);
+        assertThat(none.total()).isZero();
+        assertThat(none.invoiceAmount()).isZero();
+        assertThat(none.previousPeriod().total()).isZero();
+    }
+
+    /** A reversal request for the reversed receipt's foreign key to point at. */
+    private Long reversalOf(Long organizationId) {
+        DocumentReversal reversal = new DocumentReversal();
+        reversal.setOrganization(em.getReference(Organization.class, organizationId));
+        reversal.setDocumentType(ReversibleDocumentType.values()[0]);
+        reversal.setDocumentId(1L);
+        reversal.setDocumentNumber("GRN-REVERSED");
+        reversal.setReason("Entered twice");
+        reversal.setRequestedBy(receiver.getId());
+        reversal.setRequestedAt(LocalDateTime.of(2026, 11, 2, 9, 0));
+        em.persist(reversal);
+        return reversal.getId();
     }
 
     private Links owned() {

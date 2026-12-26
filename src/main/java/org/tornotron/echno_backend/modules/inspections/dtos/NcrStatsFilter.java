@@ -32,6 +32,12 @@ public record NcrStatsFilter(Long projectId,
         return new NcrStatsFilter(null, null, null, null, null, null, null, null, null, null, null);
     }
 
+    /** This filter narrowed to another site engineer, in place of the one it names. */
+    public NcrStatsFilter withSiteEngineer(Long employeeId) {
+        return new NcrStatsFilter(projectId, inspectionId, type, category, employeeId, raisedById,
+                verifiedById, closedById, search, from, to);
+    }
+
     /** This filter over another raised-date period. */
     public NcrStatsFilter withPeriod(LocalDate periodFrom, LocalDate periodTo) {
         return new NcrStatsFilter(projectId, inspectionId, type, category, siteEngineerId, raisedById,

@@ -1,5 +1,19 @@
 package org.tornotron.echno_backend.goodsReceivedNote;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.persistence.PersistenceContext;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import java.time.temporal.ChronoUnit;
+import java.time.LocalDate;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Tuple;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
+import org.tornotron.echno_backend.goodsReceivedNote.dto.GrnStatsDto;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -81,6 +95,16 @@ public class GoodsReceivedNoteService {
     private final TransactionRetryTemplate retryTemplate;
     private final PurchaseOrderReceiptReconciler purchaseOrderReceiptReconciler;
     private final GoodsReceivedNoteAccess grnAccess;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private CurrentEmployeeService currentEmployeeService;
+
+    @Autowired
+    void setCurrentEmployeeService(CurrentEmployeeService currentEmployeeService) {
+        this.currentEmployeeService = currentEmployeeService;
+    }
 
     public GoodsReceivedNoteService(GoodsReceivedNoteRepository goodsReceivedNoteRepository,
                                     GrnItemRepository grnItemRepository,
@@ -320,6 +344,80 @@ public class GoodsReceivedNoteService {
                 ? goodsReceivedNoteRepository.findAll(pageable)
                 : goodsReceivedNoteRepository.findAll(GoodsReceivedNoteAccess.admittedBy(visible), pageable);
         return grns.map(grn -> goodsReceivedNoteMapper.toDto(grn));
+    }
+
+    /**
+     * Receipt figures over the listing's own access filter, so a caller who sees only some receipts
+     * gets figures for those, and zeros when they see none (#1130). Dates are on the received-on time.
+     * With both from and to, the period of equal length just before is counted too.
+     *
+     * @param mine only the receipts the caller received
+     * @throws InvalidRequestException if from is after to
+     */
+    @Transactional(readOnly = true)
+    public GrnStatsDto getGrnStats(Long projectId, Long vendorId, LocalDate from, LocalDate to, boolean mine) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new InvalidRequestException("from (" + from + ") is after to (" + to + ")");
+        }
+        AccessFilter visible = grnAccess.filter(AccessPermission.READ);
+        Long receiver = mine ? currentEmployeeService.currentEmployee().map(Employee::getId).orElse(null) : null;
+        Specification<GoodsReceivedNote> spec = visible.isEmpty() || (mine && receiver == null)
+                ? (root, query, cb) -> cb.disjunction()
+                : GoodsReceivedNoteAccess.admittedBy(visible).and((root, query, cb) -> {
+                    List<Predicate> all = new ArrayList<>();
+                    if (projectId != null) {
+                        all.add(cb.equal(root.get("project").get("id"), projectId));
+                    }
+                    if (vendorId != null) {
+                        all.add(cb.equal(root.get("vendor").get("id"), vendorId));
+                    }
+                    if (mine) {
+                        all.add(cb.equal(root.get("receivedBy").get("id"), receiver));
+                    }
+                    return cb.and(all.toArray(Predicate[]::new));
+                });
+        GrnStatsDto current = statsOver(spec, from, to, null);
+        if (from == null || to == null) {
+            return current;
+        }
+        long days = ChronoUnit.DAYS.between(from, to) + 1;
+        return statsOver(spec, from, to, statsOver(spec, from.minusDays(days), from.minusDays(1), null));
+    }
+
+    private GrnStatsDto statsOver(Specification<GoodsReceivedNote> spec, LocalDate from, LocalDate to,
+                                  GrnStatsDto previousPeriod) {
+        Specification<GoodsReceivedNote> inPeriod = spec.and((root, query, cb) -> {
+            List<Predicate> all = new ArrayList<>();
+            if (from != null) {
+                all.add(cb.greaterThanOrEqualTo(root.get("receivedOn"), from.atStartOfDay()));
+            }
+            if (to != null) {
+                all.add(cb.lessThan(root.get("receivedOn"), to.plusDays(1).atStartOfDay()));
+            }
+            return cb.and(all.toArray(Predicate[]::new));
+        });
+        Tuple row = SpecificationAggregates.groupBy(entityManager, GoodsReceivedNote.class, inPeriod,
+                new SpecificationAggregates.Shape<>() {
+                    @Override
+                    public List<Expression<?>> groups(Root<GoodsReceivedNote> root, CriteriaBuilder cb) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<Expression<?>> measures(Root<GoodsReceivedNote> root, AbstractQuery<?> query,
+                                                        CriteriaBuilder cb) {
+                        Predicate standing = cb.isNull(root.get("reversalId"));
+                        Predicate over = cb.and(standing, cb.isTrue(root.get("overReceiptAcknowledged")));
+                        return List.of(cb.count(root), cb.count(root.get("reversalId")),
+                                cb.sum(cb.<Integer>selectCase().when(over, 1).otherwise(0)),
+                                cb.sum(cb.<Double>selectCase()
+                                        .when(standing, cb.coalesce(root.<Double>get("invoiceAmount"), 0.0))
+                                        .otherwise(0.0)));
+                    }
+                }).get(0);
+        return new GrnStatsDto(SpecificationAggregates.asLong(row.get(0)), SpecificationAggregates.asLong(row.get(1)),
+                SpecificationAggregates.asLong(row.get(2)), SpecificationAggregates.asDouble(row.get(3)),
+                previousPeriod);
     }
 
     /**

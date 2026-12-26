@@ -30,5 +30,14 @@ public record ProjectStatsDto(
         @Schema(nullable = true, description = "Mean progress of the projects, each project's progress being the "
                 + "mean of its tasks' progress as on the project itself, and 0 for a project with none. One decimal "
                 + "place; null when no project matches.")
-        Double averageProgress) {
+        Double averageProgress,
+        @Schema(description = "Projects that have a team, that is at least one employee assigned.")
+        long teams,
+        @Schema(description = "Projects with an end date.")
+        long withEndDate,
+        @Schema(description = "Projects whose end date is still ahead.")
+        long endingLater,
+        @Schema(nullable = true, description = "Mean over the projects with tasks of the share of each project's "
+                + "tasks that are completed, as a percentage to one decimal place; null when no project has tasks.")
+        Double taskCompletion) {
 }

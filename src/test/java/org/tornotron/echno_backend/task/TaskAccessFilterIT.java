@@ -1,5 +1,14 @@
 package org.tornotron.echno_backend.task;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import java.time.LocalDateTime;
+import org.tornotron.echno_backend.task.dto.TaskStatsDto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
@@ -107,6 +116,53 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
         assertThat(all.stream().filter(task -> mix.admits(TaskAccess.facts(task))).map(Task::getTitle))
                 .containsExactlyInAnyOrder("On first", "Created by me on second",
                         "Assigned to me and another on second", "Assigned to me on first");
+    }
+
+    /**
+     * #1130: the task counts cover the tasks the filter admits, and never another organization's.
+     */
+    @Test
+    void statsCountOnlyTheTasksTheFilterAdmits() {
+        TaskAccess access = mock(TaskAccess.class);
+        CurrentEmployeeService caller = mock(CurrentEmployeeService.class);
+        Employee current = new Employee();
+        current.setId(me.getId());
+        when(caller.currentEmployee()).thenReturn(Optional.of(current));
+        TaskService service = new TaskService(tasks, null, null, null, null, caller, null, null, null, access);
+        ReflectionTestUtils.setField(service, "entityManager", em);
+        Long org = mine.getId();
+        Task onFirst = em.find(Task.class, idOf("On first"));
+        onFirst.setStatus(TaskStatus.completed);
+        onFirst.setEndDate(LocalDateTime.now().minusDays(3));
+        Task onSecond = em.find(Task.class, idOf("On second"));
+        onSecond.setStatus(TaskStatus.onGoing);
+        onSecond.setEndDate(LocalDateTime.now().minusDays(3));
+        em.flush();
+
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(org));
+        TaskStatsDto everything = service.getTaskStats(null, null, false);
+        assertThat(everything.total()).isEqualTo(5);
+        assertThat(everything.byStatus()).containsEntry("completed", 1L).containsEntry("onGoing", 1L)
+                .containsEntry("upcoming", 3L).containsEntry("onHold", 0L);
+        assertThat(everything.active()).isEqualTo(4);
+        assertThat(everything.overdue()).as("the completed one is not overdue").isEqualTo(1);
+        assertThat(service.getTaskStats(null, null, true).total()).as("the two assigned to me").isEqualTo(2);
+        assertThat(service.getTaskStats(first.getId(), null, false).total()).isEqualTo(2);
+        assertThat(service.getTaskStats(null, "created by me", false).total()).isEqualTo(1);
+
+        when(access.filter(AccessPermission.READ))
+                .thenReturn(new AccessFilter(org, false, Set.of(first.getId()), null, null));
+        assertThat(service.getTaskStats(null, null, false).total()).isEqualTo(2);
+
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.none(org));
+        TaskStatsDto none = service.getTaskStats(null, null, false);
+        assertThat(none.total()).isZero();
+        assertThat(none.overdue()).isZero();
+    }
+
+    private Long idOf(String title) {
+        return em.createQuery("select t.id from Task t where t.title = :title and t.organization.id = :org", Long.class)
+                .setParameter("title", title).setParameter("org", mine.getId()).getSingleResult();
     }
 
     private Links owned() {

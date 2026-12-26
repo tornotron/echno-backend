@@ -161,9 +161,11 @@ public class NcrControllerWeb {
                              @Parameter(description = "Earliest raised date, inclusive (yyyy-MM-dd), in the sites' zone.")
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                              @Parameter(description = "Latest raised date, inclusive (yyyy-MM-dd), in the sites' zone.")
-                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                             @Parameter(description = "Only the reports assigned to the caller as site engineer, in place of siteEngineerId.")
+                             @RequestParam(defaultValue = "false") boolean mine) {
         return service.stats(new NcrStatsFilter(projectId, inspectionId, type, category, siteEngineerId, raisedById,
-                verifiedById, closedById, search, from, to), reads.ncrsReached());
+                verifiedById, closedById, search, from, to), reads.ncrsReached(), mine);
     }
 
     @PostMapping("/{id}/assign")

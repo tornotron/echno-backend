@@ -47,6 +47,7 @@ class AssetAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("readMovements", ANY_MEMBER),
             entry("readPlacementHistory", ANY_MEMBER),
             entry("readDocuments", ANY_MEMBER),
+            entry("readAssetStats", ANY_MEMBER),
             entry("readExpiringDocuments", ANY_MEMBER),
             entry("createAsset", ADMIN_OR_PM),
             entry("recordMovement", ADMIN_OR_PM),
