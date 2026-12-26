@@ -11,7 +11,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.thymeleaf.context.Context;
@@ -24,6 +26,8 @@ import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.task.TaskService;
 
 import java.io.IOException;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.indent.dto.IndentDto;
@@ -35,7 +39,8 @@ import org.tornotron.echno_backend.task.dto.TaskDto;
         name = "PDF Reports",
         description = "Generates a consolidated PDF report covering tasks, task status counts, projects "
                 + "and indents. The report is rendered from a Thymeleaf template and returned as a "
-                + "downloadable file."
+                + "downloadable file. A reader limited to the projects they are on gets a report on "
+                + "those projects only."
 )
 public class ReportController {
 
@@ -51,6 +56,7 @@ public class ReportController {
     private final DateConversion dateConversion;
     private final ProjectService projectService;
     private final IndentService indentService;
+    private final ReportScope reportScope;
 
     public ReportController(TaskService taskService,
                             PdfReportService pdfReportService,
@@ -59,7 +65,8 @@ public class ReportController {
                             PdfRenderer pdfRenderer,
                             ProjectService projectService,
                             OrganizationService organizationService,
-                            IndentService indentService) {
+                            IndentService indentService,
+                            ReportScope reportScope) {
         this.organizationService = organizationService;
         this.projectService = projectService;
         this.dateConversion = dateConversion;
@@ -68,6 +75,7 @@ public class ReportController {
         this.pdfTemplateEngine = pdfTemplateEngine;
         this.pdfRenderer = pdfRenderer;
         this.indentService = indentService;
+        this.reportScope = reportScope;
     }
 
     /**
@@ -79,13 +87,26 @@ public class ReportController {
      * lists, so the report states its real counts and says when it is showing only part of them.
      */
     private Context populateContext() {
-        Page<TaskDto> tasks = taskService.getAllTasks(0, UnpagedResultCap.MAX_ROWS);
-        Page<IndentDto> indents = indentService.getAllIndentsForReport(0, UnpagedResultCap.MAX_ROWS);
+        return populateContext(taskService.getAllTasks(0, UnpagedResultCap.MAX_ROWS),
+                indentService.getAllIndentsForReport(0, UnpagedResultCap.MAX_ROWS),
+                pdfReportService.statusCount());
+    }
 
+    /**
+     * The same context over some projects only: their tasks, the stage counts of those tasks and their
+     * indents (#1105).
+     */
+    private Context populateContext(Set<Long> projects) {
+        return populateContext(taskService.getTasksOnProjectsForReport(projects, 0, UnpagedResultCap.MAX_ROWS),
+                indentService.getIndentsOnProjectsForReport(projects, 0, UnpagedResultCap.MAX_ROWS),
+                taskService.countTasksByStageOnProjects(projects));
+    }
+
+    private Context populateContext(Page<TaskDto> tasks, Page<IndentDto> indents, Map<String, Long> counts) {
         Context ctx = new Context();
         ctx.setVariable("tasks", tasks.getContent());
         ctx.setVariable("taskTotal", tasks.getTotalElements());
-        ctx.setVariable("counts", pdfReportService.statusCount());
+        ctx.setVariable("counts", counts);
         ctx.setVariable("dateConverter", dateConversion);
         ctx.setVariable("project",projectService);
         ctx.setVariable("organization",organizationService);
@@ -98,22 +119,29 @@ public class ReportController {
         return ctx;
     }
 
-    @PreAuthorize("@access.can('documents', 'read-reports')")
+    @PreAuthorize("@access.canOnAnyProject('documents', 'read-reports')")
     @GetMapping("/pdf")
     @Operation(
             summary = "Generate a PDF report",
             description = "Renders and returns a PDF covering the current tenant's tasks, their status "
-                    + "breakdown, projects and indents. The task and indent sections show at most "
-                    + "500 rows each; the report states the true totals and flags itself when it "
-                    + "is showing only part of them."
+                    + "breakdown, projects and indents. A reader limited to the projects they are on, "
+                    + "such as a client or owner, gets the tasks and indents of those projects only; "
+                    + "projectId narrows the report to one project. The task and indent sections show "
+                    + "at most 500 rows each; the report states the true totals and flags itself when "
+                    + "it is showing only part of them."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "PDF report generated and returned as an attachment"),
-            @ApiResponse(responseCode = "403", description = "Caller may not read the organization's reports"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read reports, or not this project's"),
+            @ApiResponse(responseCode = "404", description = "No project with the given id in the current tenant"),
             @ApiResponse(responseCode = "500", description = "PDF rendering failed")
     })
-    public ResponseEntity<byte[]> pdfReport() {
-        byte[] pdf = render(populateContext());
+    public ResponseEntity<byte[]> pdfReport(
+            @Parameter(description = "Only this project's tasks and indents.")
+            @RequestParam(required = false) Long projectId) {
+        byte[] pdf = render(reportScope.projects(projectId)
+                .map(this::populateContext)
+                .orElseGet(this::populateContext));
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=report.pdf")

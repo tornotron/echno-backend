@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        The client or owner reads the PDF report (documents:read-reports) of the projects they are a
+        member of, the last cell of their row in the access table the product owner approved on
+        7 Dec 2026 (echno-backend #1105). access-036 held it back because the report rendered the whole
+        organization. The report now asks @access.canOnAnyProject and, for a reader without an
+        organization-wide grant, covers only the tasks and indents of the projects they reach
+        (ReportScope); naming a project outside that reach is refused.
+
+        Scope ASSIGNED_PROJECTS, like the role's other grants. The precondition makes the changeset
+        add the grant only where the template lacks it, and it adds nothing else: no grant is removed
+        or widened. The reconciler carries it to every organization's client or owner on the next boot,
+        customized roles included, once; a grant an organization later takes off the role stays off
+        (access-028).
+
+        A file of its own, for the same reason as access-034.
+    -->
+
+    <changeSet id="access-039-client-reports" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM access_role_template_grant
+                WHERE template_id = 'cddea2e1-c211-506a-aded-1f1660e0dc20'
+                  AND permission_key = 'documents:read-reports'
+            </sqlCheck>
+        </preConditions>
+        <loadData tableName="access_role_template_grant" file="db/data/access/role-template-grants-client-reports.csv" separator=",">
+            <column name="id" type="UUID"/>
+            <column name="template_id" type="UUID"/>
+            <column name="permission_key" type="STRING"/>
+            <column name="scope" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+</databaseChangeLog>

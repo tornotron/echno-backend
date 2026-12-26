@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.common.configuration.ThymeleafConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
@@ -28,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -111,6 +114,21 @@ class NcrReportPdfServiceTest {
         assertThat(new String(report.content(), 0, 5)).startsWith("%PDF-");
     }
 
+    /**
+     * A reader limited to some projects, such as a client or owner, gets the punch list of those
+     * projects only: the reach goes into the query, so the rows and the stated total agree (#1105).
+     */
+    @Test
+    void thePunchListIsNarrowedToTheProjectsTheReaderReaches() throws Exception {
+        givenOutstanding(1);
+        ProjectReach theirs = new ProjectReach(false, java.util.Set.of(3L));
+
+        service.renderPunchList(null, null, null, null, theirs);
+
+        verify(ncrService).findAll(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(Boolean.TRUE), eq(theirs), any(Pageable.class));
+    }
+
     @Test
     void rendersAnEmptyPunchList() throws Exception {
         givenOutstanding(0);
@@ -167,7 +185,8 @@ class NcrReportPdfServiceTest {
                     "INS-2026-0001", "Slab check", 3L, "Tower B", null, null, null, null));
         }
         Page<NcrDto> page = new PageImpl<>(content, PageRequest.of(0, 500), rows);
-        when(ncrService.findAll(any(), any(), any(), any(), any(), any(), any(), any(), eq(Boolean.TRUE), any()))
+        when(ncrService.findAll(any(), any(), any(), any(), any(), any(), any(), any(), eq(Boolean.TRUE),
+                any(ProjectReach.class), any(Pageable.class)))
                 .thenReturn(page);
     }
 

@@ -35,6 +35,14 @@ class DocumentsGuardsTest {
             Map.entry("AttachmentControllerWeb#deleteAttachment", "documents:delete"),
             Map.entry("ReportController#pdfReport", "documents:read-reports"));
 
+    /**
+     * The handlers that ask about any project and narrow to the projects reached: the attachment list
+     * to the shared files of those projects (ClientDocuments), the report to their tasks and indents
+     * (ReportScope).
+     */
+    static final java.util.Set<String> NARROWED_BY_PROJECT = java.util.Set.of(
+            "AttachmentControllerWeb#readAttachments", "ReportController#pdfReport");
+
     @Test
     void everyHandlerNeedsTheActionItPerforms() {
         Map<String, String> guards = handlers().stream().collect(Collectors.toMap(DocumentsGuardsTest::key,
@@ -44,9 +52,8 @@ class DocumentsGuardsTest {
         PERMISSION_BY_HANDLER.forEach((handler, permission) -> {
             String[] parts = permission.split(":");
             assertThat(guards.get(handler)).as(handler)
-                    .isEqualTo(handler.equals("AttachmentControllerWeb#readAttachments")
-                            // Narrowed in the service to the shared files of the projects reached (ClientDocuments).
-                            ? "@access.canOnAnyProject('documents', 'read')"
+                    .isEqualTo(NARROWED_BY_PROJECT.contains(handler)
+                            ? "@access.canOnAnyProject('" + parts[0] + "', '" + parts[1] + "')"
                             : "@access.can('" + parts[0] + "', '" + parts[1] + "')");
         });
     }

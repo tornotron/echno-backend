@@ -16,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.modules.access.api.AccessScope;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuardExpressions;
@@ -30,7 +31,7 @@ import org.tornotron.echno_backend.modules.access.matrix.assignment.RoleAssignme
  *
  * <p>Roles are given the way the old screens give them, through the assignment writer, so its legacy
  * mirror writes the {@code employee_org_roles} row the old checks read in the same transaction.
- * The area is not scope aware, so the check is on the area alone.
+ * The check is on the permission alone; the client or owner's project scope is checked on its own.
  */
 class DocumentsAccessEquivalenceIT extends RoleAssignmentITSupport {
 
@@ -75,6 +76,31 @@ class DocumentsAccessEquivalenceIT extends RoleAssignmentITSupport {
                 .collect(Collectors.toSet());
         assertThat(oldRoles).containsExactly(role.getGroupName());
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
+    }
+
+    // The client or owner holds no baseline. Since access-036 it reads the documents shared with it, and
+    // since access-039 the report, on the projects it is a member of: those two only, and never across
+    // the organization (#1105).
+    @Test
+    void theClientOrOwnerReadsSharedDocumentsAndTheReportOnTheirProjectsOnly() {
+        Employee person = employee("documents-eq-client-owner");
+        assignments.assignAsSystem(person.getId(), roleId("client-owner"), null);
+        flush();
+        AccessSubject subject = new AccessSubject(organization.getId(), person.getId(), person.getUser().getId());
+        Set<AccessPermission> clientReads = Set.of(AccessPermission.of("documents:read"),
+                AccessPermission.of("documents:read-reports"));
+
+        assertThat(legacyRowsOf(person)).isEmpty();
+        for (Method handler : DocumentsGuardsTest.handlers()) {
+            AccessPermission permission = permissionOf(handler);
+            assertThat(access.check(subject, permission)).as(DocumentsGuardsTest.key(handler))
+                    .isEqualTo(clientReads.contains(permission));
+            assertThat(access.grantsFor(subject).scopesFor(permission)).as(DocumentsGuardsTest.key(handler))
+                    .doesNotContain(AccessScope.ALL);
+        }
+        for (AccessPermission permission : clientReads) {
+            assertThat(access.grantsFor(subject).scopesFor(permission)).containsExactly(AccessScope.ASSIGNED_PROJECTS);
+        }
     }
 
     @Test

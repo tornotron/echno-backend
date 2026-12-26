@@ -288,13 +288,14 @@ public class NcrControllerWeb {
      * "punch-list" is never offered to the UUID converter.
      */
     @GetMapping("/punch-list/pdf")
-    @PreAuthorize("@access.can('ncrs', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read')")
     @Operation(
             summary = "Download the punch list",
             description = "Renders every non-conformance that is not yet closed, newest first. This "
                     + "is the same query the open=true filter on the listing answers, rendered rather "
                     + "than recomputed. The projectId, inspectionId, type and siteEngineerId "
-                    + "parameters narrow it the same way they narrow the listing. At most 500 rows print; the document "
+                    + "parameters narrow it the same way they narrow the listing, and so does the caller's project "
+                    + "reach: a reader limited to some projects gets theirs only. At most 500 rows print; the document "
                     + "states the true total and flags itself when it is showing only part of it."
     )
     @ApiResponses({
@@ -307,7 +308,8 @@ public class NcrControllerWeb {
             @RequestParam(required = false) UUID inspectionId,
             @RequestParam(required = false) NcrType type,
             @RequestParam(required = false) Long siteEngineerId) throws IOException {
-        return asAttachment(reportService.renderPunchList(projectId, inspectionId, type, siteEngineerId));
+        return asAttachment(reportService.renderPunchList(projectId, inspectionId, type, siteEngineerId,
+                reads.ncrsReached()));
     }
 
     @GetMapping("/{id}/pdf")

@@ -388,6 +388,35 @@ public class TaskService {
     }
 
     /**
+     * A page of the tasks on some projects of the caller's organization, for the PDF report narrowed
+     * to those projects (#1105). Not narrowed to the tasks the caller may read: a report on a project
+     * is open to readers who hold no tasks permission, such as a client or owner, and the projects it
+     * covers are decided with the report.
+     *
+     * @param projectIds the projects whose tasks are listed; none lists nothing
+     */
+    @Transactional(readOnly = true)
+    public Page<TaskDto> getTasksOnProjectsForReport(Collection<Long> projectIds, int pageNo, int pageSize) {
+        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        return taskRepository.findAll(onProjects(TenantContext.getCurrentOrgId(), projectIds), pageable)
+                .map(taskMapper::toDto);
+    }
+
+    /** {@link #countTasksByStage()} over the tasks {@link #getTasksOnProjectsForReport} lists. */
+    @Transactional(readOnly = true)
+    public Map<String, Long> countTasksByStageOnProjects(Collection<Long> projectIds) {
+        return new TaskStageCounter(taskRepository).count(onProjects(TenantContext.getCurrentOrgId(), projectIds));
+    }
+
+    /** The tasks of one organization on some of its projects; nothing when no project is named. */
+    public static Specification<Task> onProjects(Long organizationId, Collection<Long> projectIds) {
+        return (task, query, cb) -> projectIds == null || projectIds.isEmpty()
+                ? cb.disjunction()
+                : cb.and(cb.equal(task.get("organization").get("id"), organizationId),
+                        task.get("project").get("id").in(projectIds));
+    }
+
+    /**
      * Retrieves a single task by its ID.
      *
      * @param id The ID of the task to retrieve.

@@ -29,6 +29,8 @@ import org.tornotron.echno_backend.task.dto.TaskDto;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +38,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyInt;
 
 /**
  * The consolidated PDF report, rendered through the real Thymeleaf template and the
@@ -66,18 +71,19 @@ class ReportPdfRenderTest {
     private final ProjectService projectService = mock(ProjectService.class);
     private final OrganizationService organizationService = mock(OrganizationService.class);
     private final IndentService indentService = mock(IndentService.class);
+    private final ReportScope reportScope = mock(ReportScope.class);
 
     private final ReportController controller = new ReportController(
             taskService, pdfReportService, new DateConversion(),
             new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer(),
-            projectService, organizationService, indentService);
+            projectService, organizationService, indentService, reportScope);
 
     @Test
     void reportRenders_whenTheTenantHasIndents() throws Exception {
         given(List.of(task(1L, "Slab shuttering, block C", category("Formwork"))),
                 List.of(indent(1L, "IND-2026-000001", IndentStatus.ON_SITE, employee("Echno Admin"))));
 
-        ResponseEntity<byte[]> response = controller.pdfReport();
+        ResponseEntity<byte[]> response = controller.pdfReport(null);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
@@ -96,11 +102,35 @@ class ReportPdfRenderTest {
         given(List.of(task(1L, "Rebar tying, block C", null)),
                 List.of(indent(2L, "IND-2026-000002", IndentStatus.ORDERED, null)));
 
-        ResponseEntity<byte[]> response = controller.pdfReport();
+        ResponseEntity<byte[]> response = controller.pdfReport(null);
 
         String text = textOf(response.getBody());
         assertThat(text).contains("IND-2026-000002");
         assertThat(text).contains("Rebar tying, block C");
+    }
+
+    /**
+     * A reader limited to some projects, such as a client or owner, gets a report built from those
+     * projects' tasks, stage counts and indents only, never from the organization-wide reads (#1105).
+     */
+    @Test
+    void aReaderLimitedToSomeProjects_getsAReportOnThoseProjectsOnly() throws Exception {
+        Set<Long> theirs = Set.of(7L);
+        when(reportScope.projects(null)).thenReturn(Optional.of(theirs));
+        when(taskService.getTasksOnProjectsForReport(theirs, 0, UnpagedResultCap.MAX_ROWS))
+                .thenReturn(page(List.of(task(1L, "Column casting, their tower", null))));
+        when(indentService.getIndentsOnProjectsForReport(theirs, 0, UnpagedResultCap.MAX_ROWS))
+                .thenReturn(page(List.of(indent(3L, "IND-2026-000003", IndentStatus.ORDERED, null))));
+        when(taskService.countTasksByStageOnProjects(theirs))
+                .thenReturn(Map.of("COMPLETED", 0L, "IN_PROGRESS", 1L, "NOT_STARTED", 0L));
+
+        String text = textOf(controller.pdfReport(null).getBody());
+
+        assertThat(text).contains("Column casting, their tower").contains("IND-2026-000003");
+        assertThat(text.replaceAll("\\s+", " ")).contains("COMPLETED 0 IN PROGRESS 1 NOT STARTED 0");
+        verify(taskService, never()).getAllTasks(anyInt(), anyInt());
+        verify(indentService, never()).getAllIndentsForReport(anyInt(), anyInt());
+        verify(pdfReportService, never()).statusCount();
     }
 
     @Test
@@ -109,7 +139,7 @@ class ReportPdfRenderTest {
         unstarted.setProgress(null);
         given(List.of(unstarted), List.of());
 
-        String text = textOf(controller.pdfReport().getBody());
+        String text = textOf(controller.pdfReport(null).getBody());
 
         // The value is floated right, so it is extracted on a line of its own.
         assertThat(text.lines()).contains("0%");
@@ -130,10 +160,10 @@ class ReportPdfRenderTest {
                         "Exception evaluating SpringEL expression: \"indent.createdBy.name\""));
         ReportController withBrokenTemplate = new ReportController(
                 taskService, pdfReportService, new DateConversion(),
-                broken, new PdfRenderer(), projectService, organizationService, indentService);
+                broken, new PdfRenderer(), projectService, organizationService, indentService, reportScope);
         given(List.of(), List.of(indent(1L, "IND-2026-000001", IndentStatus.ON_SITE, employee("Echno Admin"))));
 
-        assertThatThrownBy(withBrokenTemplate::pdfReport)
+        assertThatThrownBy(() -> withBrokenTemplate.pdfReport(null))
                 .isInstanceOf(ReportRenderingException.class)
                 .hasMessageContaining("report/report")
                 .hasMessageContaining("indent.createdBy.name");

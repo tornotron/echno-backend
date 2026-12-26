@@ -11,6 +11,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.inspections.NcrType;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrDto;
 import org.tornotron.echno_backend.modules.inspections.repositories.InspectionRepository;
@@ -137,8 +138,17 @@ public class NcrReportPdfService {
      */
     public RenderedReport renderPunchList(Long projectId, UUID inspectionId, NcrType type,
                                           Long siteEngineerId) throws IOException {
+        return renderPunchList(projectId, inspectionId, type, siteEngineerId, ProjectReach.all());
+    }
+
+    /**
+     * As above, narrowed in the query to the projects a reader reaches (#1105): a client or owner
+     * gets the outstanding reports of their own projects only, and the stated total counts only those.
+     */
+    public RenderedReport renderPunchList(Long projectId, UUID inspectionId, NcrType type,
+                                          Long siteEngineerId, ProjectReach reach) throws IOException {
         Page<NcrDto> page = ncrService.findAll(
-                projectId, inspectionId, type, null, siteEngineerId, null, null, null, Boolean.TRUE,
+                projectId, inspectionId, type, null, siteEngineerId, null, null, null, Boolean.TRUE, reach,
                 PageRequest.of(0, UnpagedResultCap.MAX_ROWS,
                         Sort.by(Sort.Direction.DESC, "createdAt")));
 

@@ -32,8 +32,12 @@ record TaskStageCounter(TaskRepository tasks) {
             TaskRepository.TaskStageCounts counts = tasks.countByStage();
             return split(counts.getTotal(), counts.getCompleted(), counts.getInProgress());
         }
-        Specification<Task> admitted = TaskAccess.admittedBy(visible);
-        return split(tasks.count(admitted), tasks.count(admitted.and(COMPLETED)), tasks.count(admitted.and(IN_PROGRESS)));
+        return count(TaskAccess.admittedBy(visible));
+    }
+
+    /** The same split over the tasks {@code among} admits. */
+    Map<String, Long> count(Specification<Task> among) {
+        return split(tasks.count(among), tasks.count(among.and(COMPLETED)), tasks.count(among.and(IN_PROGRESS)));
     }
 
     private static Map<String, Long> split(long total, long completed, long inProgress) {

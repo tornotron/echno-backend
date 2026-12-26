@@ -44,6 +44,7 @@ class IndentAccessFilterIT extends AbstractIntegrationTest {
     private Organization mine;
     private Project first;
     private Project second;
+    private Project theirProject;
     private Employee raiser;
     private List<Indent> all;
 
@@ -54,7 +55,7 @@ class IndentAccessFilterIT extends AbstractIntegrationTest {
         Organization theirs = fixtures.organization("Filter other " + System.nanoTime());
         first = fixtures.project(mine, "First");
         second = fixtures.project(mine, "Second");
-        Project theirProject = fixtures.project(theirs, "Theirs");
+        theirProject = fixtures.project(theirs, "Theirs");
         raiser = fixtures.employee(mine, "raiser-" + System.nanoTime());
         Employee someoneElse = fixtures.employee(mine, "someone-" + System.nanoTime());
         all = List.of(
@@ -111,6 +112,23 @@ class IndentAccessFilterIT extends AbstractIntegrationTest {
                 Map.of(second.getId(), own()));
         assertThat(all.stream().filter(indent -> mix.admits(IndentAccess.facts(indent))).map(Indent::getRemarks))
                 .containsExactlyInAnyOrder("On first", "Raised by them on first", "Raised by them on second");
+    }
+
+    /**
+     * The report narrowed to some projects lists the indents on those projects of this organization only
+     * (#1105): another project's indents stay out, and so does another organization's project, even
+     * when its id is passed.
+     */
+    @Test
+    void theReportOnSomeProjectsListsTheirIndentsOnly() {
+        Set<String> onFirst = indents.findAll(IndentService.onProjects(mine.getId(),
+                        Set.of(first.getId(), theirProject.getId())), PageRequest.of(0, 50)).stream()
+                .map(Indent::getRemarks)
+                .collect(Collectors.toSet());
+
+        assertThat(onFirst).containsExactlyInAnyOrder("On first", "Raised by them on first");
+        assertThat(indents.count(IndentService.onProjects(mine.getId(), Set.of()))).isZero();
+        assertThat(indents.count(IndentService.onProjects(mine.getId(), Set.of(theirProject.getId())))).isZero();
     }
 
     private Links own() {

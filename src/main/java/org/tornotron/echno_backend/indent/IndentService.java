@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.indent;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -228,6 +229,27 @@ public class IndentService {
     @Transactional(readOnly = true)
     public Page<IndentDto> getAllIndentsForReport(int pageNo, int pageSize) {
         return toDtos(indentRepository.findAll(PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "id"))));
+    }
+
+    /**
+     * {@link #getAllIndentsForReport} narrowed to some projects of the caller's organization, for the
+     * report on those projects (#1105). Not narrowed to the indents the caller may read, for the same
+     * reason.
+     *
+     * @param projectIds the projects whose indents are listed; none lists nothing
+     */
+    @Transactional(readOnly = true)
+    public Page<IndentDto> getIndentsOnProjectsForReport(Collection<Long> projectIds, int pageNo, int pageSize) {
+        return toDtos(indentRepository.findAll(onProjects(TenantContext.getCurrentOrgId(), projectIds),
+                PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "id"))));
+    }
+
+    /** The indents of one organization on some of its projects; nothing when no project is named. */
+    public static Specification<Indent> onProjects(Long organizationId, Collection<Long> projectIds) {
+        return (indent, query, cb) -> projectIds == null || projectIds.isEmpty()
+                ? cb.disjunction()
+                : cb.and(cb.equal(indent.get("organization").get("id"), organizationId),
+                        indent.get("project").get("id").in(projectIds));
     }
 
     private Page<IndentDto> toDtos(Page<Indent> indents) {

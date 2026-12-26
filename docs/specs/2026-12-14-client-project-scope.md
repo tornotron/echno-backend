@@ -48,11 +48,12 @@ projects. Links never match a record that names only a project, so they are left
 | `progress` | `ProgressAccess` | list, one inspection, its evidence (`canOnAnyProject`, service narrows) | `progress:read` (access-034) |
 | `inspections` | `InspectionAreas` | one inspection, its annotations, PDF, evidence and timeline, one reinspection (`canOnAnyProject` and `@inspectionReads`); the list narrows in the query | `inspections:read` (access-035) |
 | `ncrs` | `InspectionAreas` | one report, its PDF, timeline and reinspections; the register narrows in the query | `ncrs:read` (access-035) |
-| `documents` | later PR | see below | later changeset |
+| `documents` | `DocumentsAccess` | the attachment list and a project's files (shared files only); the PDF report (`canOnAnyProject`, `ReportScope` narrows) | `documents:read` (access-036), `documents:read-reports` (access-039) |
 | `progress-bills` | `BillingArea` | every handler, reads and writes (see below) | none |
 
 Writes keep their plain guards in this change, so they stay organization-wide. So do the
-observation reads, the NCR punch-list PDF and the inspection event search: a client is refused there.
+observation reads and the inspection event search: a client is refused there. The NCR punch-list PDF
+was converted later (#1105): it asks `canOnAnyProject` and narrows its query to the NCRs reached.
 The checklist templates (`inspection-checklists`) are the organization's catalogue and sit on no
 project, so the client gets no grant on them; an inspection carries its own check points.
 
@@ -96,9 +97,23 @@ requirements can no longer move to another project (`SubContractService`, throug
 
 ## Documents and reports
 
-Attachments carry no "shared with the client" marker today, and the PDF report covers the whole
-organization. Both need a decision on what a client may see before they can be granted; they are
-tracked as the remaining part of #1105.
+Documents were finished in #1144: attachments carry a "shared with the client" flag, and a reader
+without an organization-wide `documents:read` gets only the shared files of the projects they reach
+(`ClientDocuments`).
+
+The PDF report (`GET /generate-report/pdf`) asks `@access.canOnAnyProject('documents', 'read-reports')`.
+`ReportScope` decides what it covers from `CallerAccess.projectsReached('documents', 'read-reports')`:
+
+- a reader across the organization gets the organization's report, exactly as before;
+- a reader limited to some projects, such as the client or owner, gets a report built from those
+  projects' tasks, stage counts and indents only (`TaskService.getTasksOnProjectsForReport`,
+  `countTasksByStageOnProjects`, `IndentService.getIndentsOnProjectsForReport`), never from the
+  organization-wide reads;
+- `projectId` narrows the report to one project. A project outside the reach is refused (403); one the
+  organization does not hold is missing (404).
+
+The report's tasks and indents follow the report grant, not `tasks:read` or `indents:read`: the client
+holds neither, and the report on their project is what the approved table gives them.
 
 ## Tests
 
@@ -109,4 +124,10 @@ tracked as the remaining part of #1105.
 - `WbsScheduleServiceIT`: an element read through another project is missing.
 - `NcrServiceIT`: the register and the inspection list narrow to the reach, page and total alike.
 - `InspectionReadsTest`: one inspection, report and reinspection are decided on their project.
+- `ReportScopeTest`, `ReportPdfRenderTest`: the report covers the whole organization, the projects
+  reached, or one named project, and refuses a project outside the reach.
+- `TaskAccessFilterIT`, `IndentAccessFilterIT`: the report's task and indent queries keep only the
+  named projects of the caller's organization.
+- `NcrReportPdfServiceTest`: the punch list passes the reach into its query.
+- `NcrServiceIT`: the inspection and NCR figures (`/stats`) count only the projects reached.
 - The equivalence ITs and guard tests for both areas pass unchanged apart from the new guard strings.
