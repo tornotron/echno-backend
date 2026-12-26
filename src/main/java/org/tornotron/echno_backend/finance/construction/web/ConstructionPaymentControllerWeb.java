@@ -98,7 +98,7 @@ public class ConstructionPaymentControllerWeb {
                                              @RequestParam(required = false) Long employeeId,
                                              @RequestParam(required = false) Long verifiedBy,
                                              @RequestParam(required = false) Long raisedBy,
-                                             PageQuery20 pageQuery) {
+                                             @Valid PageQuery20 pageQuery) {
         return PageResponse.of(service.findAll(projectId, vendorId, status, type, payeeType,
                 employeeId, verifiedBy, raisedBy,
                 pageQuery.getPageNo(), pageQuery.getPageSize()));

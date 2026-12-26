@@ -185,7 +185,7 @@ public class AttendanceRegularizationControllerWeb {
             @RequestParam(required = false) RegularizationStatus status,
             @RequestParam(required = false) Long approvedById,
             @RequestParam(required = false) Long requestedById,
-            PageQuery pageQuery) {
+            @Valid PageQuery pageQuery) {
         return PageResponse.of(regularizationService.findAll(status, approvedById, requestedById,
                 pageQuery.getPageNo(), pageQuery.getPageSize()));
     }
