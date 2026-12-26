@@ -32,7 +32,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.multitenancy.TenantIsolationListenerRegistrar;
 import org.tornotron.echno_backend.common.multitenancy.UnscopedAccessGuard;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionEvent;
@@ -117,7 +117,7 @@ import static org.mockito.Mockito.times;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class,
         TenantIsolationListenerRegistrar.class, UnscopedAccessGuard.class})
@@ -205,7 +205,7 @@ class ObservationIntakeIT extends AbstractIntegrationTest {
                 deleteForOrgs("DELETE FROM inspection_trades WHERE organization_id IN (:a,:b)");
                 deleteForOrgs("DELETE FROM org_element_types WHERE organization_id IN (:a,:b)");
                 deleteForOrgs("DELETE FROM project_spatial_node WHERE organization_id IN (:a,:b)");
-                deleteForOrgs("DELETE FROM document_sequence WHERE organization_id IN (:a,:b)");
+                deleteForOrgs("DELETE FROM document_number_sequence WHERE organization_id IN (:a,:b)");
                 deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
                 deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
             });

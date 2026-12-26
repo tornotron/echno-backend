@@ -13,7 +13,8 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.finance.budget.domain.CostCategory;
 import org.tornotron.echno_backend.finance.budget.repositories.CostCategoryRepository;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceStatus;
@@ -78,12 +79,11 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class ConstructionInvoiceService {
 
-    private static final String DOC_TYPE = "CINV";
     private static final String SOURCE_TYPE = "CONSTRUCTION_INVOICE";
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final ConstructionInvoiceRepository invoiceRepo;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final ConstructionInvoiceMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final JournalEntryRepository journalRepo;
@@ -125,7 +125,7 @@ public class ConstructionInvoiceService {
         }
 
         ConstructionInvoice inv = new ConstructionInvoice();
-        inv.setInvoiceNumber(numberGen.next(DOC_TYPE));
+        inv.setInvoiceNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.CONSTRUCTION_INVOICE, TenantContext.getCurrentOrgId()));
         inv.setType(req.type());
         inv.setStatus(ConstructionInvoiceStatus.DRAFT);
         inv.setPaymentStatus(ConstructionPaymentStatus.UNPAID);

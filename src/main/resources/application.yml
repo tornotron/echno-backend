@@ -529,12 +529,6 @@ echno:
   attempts:
     # How long a spent attempt allowance takes to refill, for the attempt limiters in the service.
     window: ${ECHNO_ATTEMPT_WINDOW:1h}
-  document-number:
-    # Site transfer, purchase order, indent and GRN numbers carry the year they were issued in,
-    # and the counter behind them resets with it. The year is read in this zone rather than the
-    # container's, so a document raised at eight in the morning in Kerala is not stamped with
-    # the previous year because the server happens to run on UTC.
-    zone: ${ECHNO_DOCUMENT_NUMBER_ZONE:Asia/Kolkata}
   multitenancy:
     # What happens when work reaches tenant-scoped data with no tenant scope declared at all:
     # no organization id, no @BypassTenantFilter, no @WithoutTenant. ALLOW proceeds silently,

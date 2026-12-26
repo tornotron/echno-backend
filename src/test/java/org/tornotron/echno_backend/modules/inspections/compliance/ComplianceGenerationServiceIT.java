@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.retry.SqlStateDetector;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
@@ -86,7 +86,7 @@ import static org.mockito.Mockito.when;
         ObservationService.class, ObservationMapperImpl.class, SpatialNodeService.class,
         ComplianceAiProperties.class,
         InspectionEventRecorder.class, UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, TransactionalWorkRunner.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class, TransactionalWorkRunner.class,
         TransactionRetryTemplate.class, ComplianceGenerationServiceIT.RetryMetrics.class})
 class ComplianceGenerationServiceIT extends AbstractIntegrationTest {
 
@@ -196,7 +196,7 @@ class ComplianceGenerationServiceIT extends AbstractIntegrationTest {
                             "DELETE FROM inspections WHERE organization_id = :org")
                     .setParameter("org", orgAId).executeUpdate();
             entityManager.createNativeQuery(
-                            "DELETE FROM document_sequence WHERE organization_id = :org")
+                            "DELETE FROM document_number_sequence WHERE organization_id = :org")
                     .setParameter("org", orgAId).executeUpdate();
             entityManager.createNativeQuery(
                             "DELETE FROM project WHERE organization_id = :org")

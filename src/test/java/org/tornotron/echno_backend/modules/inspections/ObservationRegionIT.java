@@ -22,7 +22,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionEvent;
 import org.tornotron.echno_backend.modules.inspections.domain.Observation;
@@ -102,7 +102,7 @@ import java.math.BigDecimal;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class})
 class ObservationRegionIT extends AbstractIntegrationTest {
 

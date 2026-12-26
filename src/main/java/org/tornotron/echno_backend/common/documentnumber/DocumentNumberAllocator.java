@@ -1,20 +1,32 @@
 package org.tornotron.echno_backend.common.documentnumber;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.common.retry.SerializationFailureDetector;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntToLongFunction;
 
 /**
- * Hands out the next document number for a tenant, a document family and a year.
+ * Hands out the next document number for a tenant, a document family and a year. It is the
+ * only place a document number is issued: the finance and inspection families that used to
+ * draw from the separate {@code document_sequence} counter were moved here, and that counter is
+ * no longer written (see {@code docs/specs/2026-12-26-single-document-numbering.md}).
  *
  * <p>Numbers used to be invented by the browser from the list it happened to have loaded, so
  * two people on the New Purchase Order screen at the same moment proposed the same number and
  * the second save was rejected. The number is issued here instead, from a counter row per
- * {@code (organization, document type, year)} in {@code document_number_sequence}.
+ * {@code (organization, document type, year)} in {@code document_number_sequence}. The year is
+ * the calendar or the fiscal year as {@link DocumentNumberType#getNumberingYear()} says, read on
+ * the {@link SiteClock} so it turns over at midnight at the sites.
  *
  * <h2>Why one statement</h2>
  *
@@ -38,13 +50,24 @@ import java.util.function.IntToLongFunction;
  * require both to have read the same counter value and both to have committed, which is exactly
  * what SERIALIZABLE forbids.
  *
- * <h2>What the caller still owes</h2>
+ * <h2>Which transaction the number is drawn in</h2>
  *
- * <p>This runs in the caller's transaction, so the counter advances only if the create commits;
+ * <p>{@link #allocate} and {@link #allocateAbove} run in the caller's transaction, so the counter advances only if the create commits;
  * a rolled back create returns its number to the pool rather than leaving a gap. The cost is
  * that the counter row stays locked until the caller commits, which serialises concurrent
  * creates of the same document type within one tenant. That is the intended trade at the volume
  * these documents are raised, and it is why the lock is taken as late as the create flow allows.
+ * The caller must restart its whole transaction on 40001, through
+ * {@link org.tornotron.echno_backend.common.retry.TransactionRetryTemplate}.
+ *
+ * <p>{@link #allocateInOwnTransaction} draws the number in a short transaction of its own and
+ * commits it before returning, so the counter row is locked for one statement whatever the
+ * caller goes on to do. It restarts that short transaction itself on 40001, which is safe
+ * because it holds nothing but the counter. The price is a gap when the caller then rolls back.
+ * The finance and inspection families use it because their create flows were written against
+ * the old counter, which behaved this way: they are not wrapped in a retry, and some (journal
+ * posting inside an invoice approval, a compliance batch) hold their transaction for longer
+ * than a single create.
  *
  * <p>The per-organization unique index on the number column is the backstop, not the mechanism.
  * If a number ever were issued twice (a counter seeded behind the rows already in the table, say)
@@ -89,14 +112,33 @@ public class DocumentNumberAllocator {
     /** Matches the six-digit padding the browser used, so old and new numbers sort together. */
     private static final String NUMBER_FORMAT = "%s-%d-%06d";
 
-    private final JdbcTemplate jdbcTemplate;
-    private final ZoneId zone;
+    /**
+     * How many times {@link #allocateInOwnTransaction} starts its short transaction again after a
+     * serialization abort. The transaction is one statement on one row, so an abort means another
+     * allocation for the same counter committed in between, and the next attempt simply follows it.
+     */
+    static final int OWN_TRANSACTION_ATTEMPTS = 8;
 
-    public DocumentNumberAllocator(
-            JdbcTemplate jdbcTemplate,
-            @Value("${echno.document-number.zone:Asia/Kolkata}") String zone) {
+    /** Upper bound of the jittered pause between two attempts, per attempt so far. */
+    private static final long BACKOFF_STEP_MILLIS = 10L;
+
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate ownTransaction;
+
+    /** "Today" is a site date, so the year in the number is read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    public DocumentNumberAllocator(JdbcTemplate jdbcTemplate, PlatformTransactionManager transactionManager) {
         this.jdbcTemplate = jdbcTemplate;
-        this.zone = ZoneId.of(zone);
+        this.ownTransaction = new TransactionTemplate(transactionManager);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.ownTransaction.setName("DocumentNumberAllocator.allocateInOwnTransaction");
+    }
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
     }
 
     /**
@@ -110,7 +152,7 @@ public class DocumentNumberAllocator {
      * @return the formatted number, for example {@code PO-2026-000007}
      */
     public String allocate(DocumentNumberType type, Long organizationId) {
-        int year = LocalDate.now(zone).getYear();
+        int year = currentYear(type);
         Long sequence = jdbcTemplate.queryForObject(
                 ALLOCATE_SQL, Long.class, organizationId, type.name(), year);
         return NUMBER_FORMAT.formatted(type.getPrefix(), year, sequence);
@@ -132,11 +174,68 @@ public class DocumentNumberAllocator {
      * @return the formatted number, for example {@code LR-2026-000007}
      */
     public String allocateAbove(DocumentNumberType type, Long organizationId, IntToLongFunction highestInUse) {
-        int year = LocalDate.now(zone).getYear();
+        int year = currentYear(type);
         long floor = highestInUse.applyAsLong(year) + 1;
         Long sequence = jdbcTemplate.queryForObject(
                 ALLOCATE_ABOVE_SQL, Long.class, organizationId, type.name(), year, floor);
         return NUMBER_FORMAT.formatted(type.getPrefix(), year, sequence);
+    }
+
+    /**
+     * Issues the next number of {@code type} in a transaction of its own, committed before this
+     * returns, so the number is spent whether or not the caller's transaction later commits.
+     *
+     * <p>Safe to call inside or outside a caller's transaction: the caller's is suspended for the
+     * length of the one statement. A serialization abort restarts the short transaction here, up
+     * to {@value #OWN_TRANSACTION_ATTEMPTS} times, and never reaches the caller's.
+     *
+     * @param type           the document family, which decides the prefix, the year and the counter row
+     * @param organizationId the tenant the counter belongs to, which must already be committed
+     * @return the formatted number, for example {@code INV-2027-000007}
+     */
+    public String allocateInOwnTransaction(DocumentNumberType type, Long organizationId) {
+        RuntimeException lastFailure = null;
+        for (int attempt = 1; attempt <= OWN_TRANSACTION_ATTEMPTS; attempt++) {
+            try {
+                return ownTransaction.execute(status -> allocate(type, organizationId));
+            } catch (RuntimeException failure) {
+                if (!SerializationFailureDetector.isSerializationFailure(failure)) {
+                    throw failure;
+                }
+                lastFailure = failure;
+                if (attempt < OWN_TRANSACTION_ATTEMPTS) {
+                    pauseBefore(attempt + 1);
+                }
+            }
+        }
+        throw lastFailure;
+    }
+
+    /**
+     * The year label a number of {@code type} issued on {@code siteDate} carries: the calendar
+     * year, or for a fiscal-year family the year its fiscal year ends in.
+     */
+    public static int sequenceYear(DocumentNumberType type, LocalDate siteDate) {
+        return type.getNumberingYear().labelFor(siteDate);
+    }
+
+    private int currentYear(DocumentNumberType type) {
+        return sequenceYear(type, LocalDate.now(siteClock));
+    }
+
+    /**
+     * Full jitter, growing with the attempt, so two allocations that aborted against each other
+     * do not retry in step. Bounded at a few tens of milliseconds: the conflict is on one row and
+     * clears as soon as the other statement commits.
+     */
+    private static void pauseBefore(int nextAttempt) {
+        long ceiling = BACKOFF_STEP_MILLIS * nextAttempt;
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextLong(ceiling + 1));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting to allocate a document number", interrupted);
+        }
     }
 
     /**

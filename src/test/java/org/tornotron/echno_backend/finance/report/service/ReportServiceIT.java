@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.ledger.AccountType;
 import org.tornotron.echno_backend.finance.ledger.JournalStatus;
 import org.tornotron.echno_backend.finance.ledger.domain.Account;
@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ReportService.class, JournalPostingService.class, JournalEntryMapperImpl.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, JpaAuditingConfig.class})
+        TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class})
 class ReportServiceIT extends AbstractIntegrationTest {
 
     @Autowired
@@ -75,7 +75,7 @@ class ReportServiceIT extends AbstractIntegrationTest {
     private final LocalDate today = LocalDate.now(SiteClockConfiguration.defaultClock());
 
     // The tenant seed (org + accounts) is committed, not held in the test's rolled-back
-    // transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW and only sees committed
+    // transaction: the document number is drawn in its own transaction and only sees committed
     // rows. The journal entries themselves are posted inside the test transaction, which the
     // report queries read in the same transaction.
     @BeforeEach
@@ -111,7 +111,7 @@ class ReportServiceIT extends AbstractIntegrationTest {
             exec("DELETE FROM journal_entry_lines WHERE journal_entry_id IN "
                     + "(SELECT id FROM journal_entries WHERE organization_id = :org)");
             exec("DELETE FROM journal_entries WHERE organization_id = :org");
-            exec("DELETE FROM document_sequence WHERE organization_id = :org");
+            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
             exec("DELETE FROM accounts WHERE organization_id = :org");
             exec("DELETE FROM organization WHERE id = :org");
         });

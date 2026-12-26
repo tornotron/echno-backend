@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.DefectPhotoAnnotationDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.DefectPhotoAnnotationRequest;
@@ -87,7 +87,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class})
 class DefectAnnotationServiceIT extends AbstractIntegrationTest {
 
@@ -150,7 +150,7 @@ class DefectAnnotationServiceIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM inspection_events WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM inspection_observations WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM inspections WHERE organization_id IN (:a,:b)");
-            deleteForOrgs("DELETE FROM document_sequence WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM document_number_sequence WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM inspection_trades WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM org_element_types WHERE organization_id IN (:a,:b)");

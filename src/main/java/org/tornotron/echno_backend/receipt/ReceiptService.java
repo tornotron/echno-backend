@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.expense.ExpenseAccess;
 import org.tornotron.echno_backend.modules.access.api.AccessFilter;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
@@ -36,18 +37,16 @@ import java.util.UUID;
 @Service
 public class ReceiptService {
 
-    private static final String DOC_TYPE = "RCP";
-
     private final ReceiptRepository receiptRepository;
     private final ReceiptMapper receiptMapper;
     private final TenantEntityHelper tenantEntityHelper;
-    private final EntryNumberGenerator numberGenerator;
+    private final DocumentNumberAllocator numberGenerator;
     private final ExpenseAccess access;
 
     public ReceiptService(ReceiptRepository receiptRepository,
                           ReceiptMapper receiptMapper,
                           TenantEntityHelper tenantEntityHelper,
-                          EntryNumberGenerator numberGenerator,
+                          DocumentNumberAllocator numberGenerator,
                           ExpenseAccess access) {
         this.receiptRepository = receiptRepository;
         this.receiptMapper = receiptMapper;
@@ -61,7 +60,7 @@ public class ReceiptService {
         Organization organization = tenantEntityHelper.resolveCurrentOrganization();
         Receipt receipt = new Receipt();
         receipt.setOrganization(organization);
-        receipt.setReceiptNumber(numberGenerator.next(DOC_TYPE));
+        receipt.setReceiptNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, TenantContext.getCurrentOrgId()));
         applyFields(receipt, creationDto.getType(), creationDto.getStatus(), creationDto.getAmount(),
                 creationDto.getCurrency(), creationDto.getReceiptDate(), creationDto.getPaymentMethod(),
                 creationDto.getTransactionId(), creationDto.getReferenceNumber(), creationDto.getReceivedFrom(),

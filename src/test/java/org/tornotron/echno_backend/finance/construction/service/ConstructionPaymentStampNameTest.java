@@ -13,7 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.construction.domain.ConstructionPayment;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionPaymentDto;
 import org.tornotron.echno_backend.finance.construction.mapper.ConstructionPaymentMapper;
@@ -55,7 +55,7 @@ class ConstructionPaymentStampNameTest {
     private static final long DELETED_USER = 43L;
 
     @Mock private ConstructionPaymentRepository paymentRepo;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private UserNameDirectory userNameDirectory;
     @Mock private UserContextService userContextService;

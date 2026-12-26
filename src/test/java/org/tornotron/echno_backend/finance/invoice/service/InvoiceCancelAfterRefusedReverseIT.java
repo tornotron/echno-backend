@@ -17,7 +17,7 @@ import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.bank.domain.CompanyBankAccount;
 import org.tornotron.echno_backend.finance.construction.ConstructionPostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
@@ -67,7 +67,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({InvoiceService.class, InvoiceMapperImpl.class, PaymentService.class, PaymentMapperImpl.class,
-        JournalPostingService.class, JournalEntryMapperImpl.class, EntryNumberGenerator.class,
+        JournalPostingService.class, JournalEntryMapperImpl.class, DocumentNumberAllocator.class,
         TenantEntityHelper.class, InvoicePostingProperties.class, JpaAuditingConfig.class,
         PostingAccountResolver.class, ConstructionPostingProperties.class})
 class InvoiceCancelAfterRefusedReverseIT extends AbstractIntegrationTest {
@@ -131,7 +131,7 @@ class InvoiceCancelAfterRefusedReverseIT extends AbstractIntegrationTest {
                     + "(SELECT id FROM invoices WHERE organization_id = :org)");
             exec("DELETE FROM invoices WHERE organization_id = :org");
             exec("DELETE FROM company_bank_accounts WHERE organization_id = :org");
-            exec("DELETE FROM document_sequence WHERE organization_id = :org");
+            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
             exec("DELETE FROM accounts WHERE organization_id = :org");
             exec("DELETE FROM customers WHERE organization_id = :org");
             exec("DELETE FROM organization WHERE id = :org");

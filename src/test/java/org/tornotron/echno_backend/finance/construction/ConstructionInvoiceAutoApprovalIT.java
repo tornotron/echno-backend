@@ -20,7 +20,7 @@ import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionInvoiceDto;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionInvoiceLineRequest;
@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, JpaAuditingConfig.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
         JournalPostingService.class, JournalEntryMapperImpl.class, ConstructionPostingProperties.class,
         InvoicePostingProperties.class, UserContextService.class, ChartOfAccountsSeeder.class,
         PostingAccountResolver.class, FinanceSettingsService.class,
@@ -117,7 +117,7 @@ class ConstructionInvoiceAutoApprovalIT extends AbstractIntegrationTest {
                     + "(SELECT id FROM construction_invoices WHERE organization_id = :org)");
             exec("DELETE FROM construction_invoices WHERE organization_id = :org");
             exec("DELETE FROM finance_settings WHERE organization_id = :org");
-            exec("DELETE FROM document_sequence WHERE organization_id = :org");
+            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
             exec("DELETE FROM accounts WHERE organization_id = :org");
             exec("DELETE FROM organization WHERE id = :org");
         });

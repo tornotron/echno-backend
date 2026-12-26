@@ -25,7 +25,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.expense.dto.ExpenseCreationDto;
@@ -49,7 +49,7 @@ class ExpenseServiceAccessTest {
     @Mock private ExpenseRepository expenseRepository;
     @Mock private ExpenseMapper expenseMapper;
     @Mock private TenantEntityHelper tenantEntityHelper;
-    @Mock private EntryNumberGenerator numberGenerator;
+    @Mock private DocumentNumberAllocator numberGenerator;
     @Mock private CurrentEmployeeService currentEmployee;
 
     private final OneProjectExpenseAccess access = new OneProjectExpenseAccess(MY_PROJECT);

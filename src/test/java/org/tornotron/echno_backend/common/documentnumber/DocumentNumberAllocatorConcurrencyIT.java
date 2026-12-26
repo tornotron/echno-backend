@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -131,6 +132,76 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         assertThat(firstPo).endsWith("-000001");
         assertThat(secondPo).endsWith("-000001");
         assertThat(firstIndent).endsWith("-000001").startsWith("IND-");
+    }
+
+    /**
+     * The finance and inspection families draw their number in a transaction of their own while
+     * the caller's create is still open, and none of those callers restart on 40001. Twelve
+     * callers, each holding its own outer transaction the way a service method does, must still
+     * come away with exactly the first twelve numbers: the short transaction restarts itself on
+     * a serialization abort and never hands one to the caller.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentOwnTransactionAllocations_insideCallerTransactions_eachGetTheirOwnNumber() throws Exception {
+        // Below the pool size: each caller holds one connection for its own transaction and
+        // borrows a second for the allocation.
+        int callers = 12;
+        Long orgId = newOrganization("own-tx@example.test");
+        TransactionTemplate callerTransaction = new TransactionTemplate(txManager);
+
+        CountDownLatch startLine = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        List<Future<String>> results = new ArrayList<>();
+        try {
+            for (int caller = 0; caller < callers; caller++) {
+                results.add(pool.submit(() -> {
+                    startLine.await();
+                    return callerTransaction.execute(status ->
+                            allocator.allocateInOwnTransaction(DocumentNumberType.INSPECTION, orgId));
+                }));
+            }
+            startLine.countDown();
+
+            List<String> numbers = new ArrayList<>();
+            for (Future<String> result : results) {
+                numbers.add(result.get(60, TimeUnit.SECONDS));
+            }
+
+            assertThat(numbers).doesNotHaveDuplicates();
+            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("INSP-\\d{4}-\\d{6}"));
+            List<Integer> sequences = numbers.stream()
+                    .map(n -> Integer.parseInt(n.substring(n.lastIndexOf('-') + 1)))
+                    .sorted()
+                    .toList();
+            assertThat(sequences).containsExactlyElementsOf(
+                    IntStream.rangeClosed(1, callers).boxed().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * A number drawn in its own transaction is spent even when the caller's create then rolls
+     * back, which is how the old counter behaved and what the finance and inspection flows were
+     * written against. The next caller gets the number after it, never the same one.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void ownTransactionAllocation_survivesTheCallersRollback() {
+        Long orgId = newOrganization("own-tx-rollback@example.test");
+        TransactionTemplate callerTransaction = new TransactionTemplate(txManager);
+
+        String rolledBack = callerTransaction.execute(status -> {
+            String number = allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId);
+            status.setRollbackOnly();
+            return number;
+        });
+        String next = callerTransaction.execute(status ->
+                allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId));
+
+        assertThat(rolledBack).endsWith("-000001").startsWith("RCP-");
+        assertThat(next).endsWith("-000002").startsWith("RCP-");
     }
 
     private Long newOrganization(String email) {

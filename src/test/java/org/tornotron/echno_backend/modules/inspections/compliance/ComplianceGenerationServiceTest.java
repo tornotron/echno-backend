@@ -15,7 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.modules.inspections.compliance.ai.OpenAiCompatibleComplianceService;
 import org.tornotron.echno_backend.modules.inspections.compliance.repository.ComplianceRuleRepository;
@@ -60,7 +60,7 @@ class ComplianceGenerationServiceTest {
     @Mock
     private InspectionRepository inspectionRepository;
     @Mock
-    private EntryNumberGenerator numberGen;
+    private DocumentNumberAllocator numberGen;
     @Mock
     private TenantEntityHelper tenantEntityHelper;
     @Mock

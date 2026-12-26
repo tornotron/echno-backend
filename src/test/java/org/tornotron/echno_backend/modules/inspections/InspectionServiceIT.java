@@ -24,7 +24,7 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.repository.AttachmentRepository;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.dtos.ChecklistTemplateItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.ChecklistTemplateRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateInspectionRequest;
@@ -103,7 +103,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         JpaAuditingConfig.class})
 class InspectionServiceIT extends AbstractIntegrationTest {
@@ -133,8 +133,8 @@ class InspectionServiceIT extends AbstractIntegrationTest {
     private Long projectId;
 
     // The tenant seed (orgs + project) must be committed, not held in the test's
-    // rolled-back transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW, so
-    // the document_sequence insert commits in a separate transaction that only sees
+    // rolled-back transaction: the document number is drawn in its own transaction, so
+    // the counter insert commits in a separate transaction that only sees
     // committed rows. The inspection itself stays in the rolled-back test transaction.
     @BeforeEach
     void seed() {
@@ -188,7 +188,7 @@ class InspectionServiceIT extends AbstractIntegrationTest {
             return;
         }
         // Committed seed rows survive the test rollback, so remove them by hand in
-        // FK-safe order (also clears the committed document_sequence rows).
+        // FK-safe order (also clears the committed document_number_sequence rows).
         inCommittedTx(() -> {
             deleteForOrgs("DELETE FROM inspection_defect_photos WHERE defect_id IN "
                     + "(SELECT d.id FROM inspection_defects d JOIN inspections i ON d.inspection_id = i.id "
@@ -208,7 +208,7 @@ class InspectionServiceIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM checklist_template_items WHERE template_id IN "
                     + "(SELECT id FROM checklist_templates WHERE organization_id IN (:a,:b))");
             deleteForOrgs("DELETE FROM checklist_templates WHERE organization_id IN (:a,:b)");
-            deleteForOrgs("DELETE FROM document_sequence WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM document_number_sequence WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM inspection_trades WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM org_element_types WHERE organization_id IN (:a,:b)");

@@ -12,7 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionDefect;
@@ -60,7 +60,7 @@ class NcrProjectTraceTest {
     @Mock private InspectionRepository inspectionRepo;
     @Mock private EmployeeRepository employeeRepository;
     @Mock private UserContextService userContextService;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Spy private NcrMapper mapper = new NcrMapperImpl();
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private InspectionEventRecorder events;

@@ -20,7 +20,7 @@ import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({InvoiceService.class, InvoiceMapperImpl.class, JournalPostingService.class,
-        JournalEntryMapperImpl.class, EntryNumberGenerator.class, TenantEntityHelper.class,
+        JournalEntryMapperImpl.class, DocumentNumberAllocator.class, TenantEntityHelper.class,
         InvoicePostingProperties.class, JpaAuditingConfig.class,
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
         org.tornotron.echno_backend.finance.construction.ConstructionPostingProperties.class})
@@ -85,7 +85,7 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
     private UUID otherCustomerId;
 
     // The tenant seed must be committed, not held in the rolled-back test transaction:
-    // EntryNumberGenerator.next() runs in REQUIRES_NEW and only sees committed rows.
+    // the document number is drawn in its own transaction and only sees committed rows.
     @BeforeEach
     void seed() {
         TenantContext.clear();
@@ -132,7 +132,7 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
         exec(org, "DELETE FROM invoice_lines WHERE invoice_id IN "
                 + "(SELECT id FROM invoices WHERE organization_id = :org)");
         exec(org, "DELETE FROM invoices WHERE organization_id = :org");
-        exec(org, "DELETE FROM document_sequence WHERE organization_id = :org");
+        exec(org, "DELETE FROM document_number_sequence WHERE organization_id = :org");
         exec(org, "DELETE FROM accounts WHERE organization_id = :org");
         exec(org, "DELETE FROM customers WHERE organization_id = :org");
         exec(org, "DELETE FROM organization WHERE id = :org");

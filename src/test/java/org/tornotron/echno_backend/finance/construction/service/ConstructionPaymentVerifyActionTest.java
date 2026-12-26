@@ -11,7 +11,7 @@ import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.finance.construction.ConstructionPayeeType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentMethod;
@@ -59,7 +59,7 @@ class ConstructionPaymentVerifyActionTest {
     private static final long VERIFIER = 52L;
 
     @Mock private ConstructionPaymentRepository paymentRepo;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private UserNameDirectory userNameDirectory;
     @Mock private UserContextService userContextService;

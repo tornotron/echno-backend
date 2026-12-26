@@ -15,7 +15,7 @@ import org.tornotron.echno_backend.common.dto.PresignedUpload;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionCheckItem;
@@ -68,7 +68,7 @@ class InspectionPhotoTest {
     private static final String PREFIX = "inspection-photos/7/" + INSPECTION_ID + "/";
 
     @Mock private InspectionRepository inspectionRepo;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Spy private InspectionMapper mapper = new InspectionMapperImpl();
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private ChecklistTemplateService checklistTemplateService;

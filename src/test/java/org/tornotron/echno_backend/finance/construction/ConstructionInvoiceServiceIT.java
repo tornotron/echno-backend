@@ -21,7 +21,7 @@ import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.construction.ConstructionPostingProperties;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionInvoiceDto;
@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, JpaAuditingConfig.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
         JournalPostingService.class, JournalEntryMapperImpl.class, ConstructionPostingProperties.class,
         InvoicePostingProperties.class, UserContextService.class,
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
@@ -87,8 +87,8 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
     private Long projectId;
 
     // The tenant seed (orgs + project) must be committed, not held in the test's
-    // rolled-back transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW, so
-    // the document_sequence insert commits in a separate transaction that only sees
+    // rolled-back transaction: the document number is drawn in its own transaction, so
+    // the counter insert commits in a separate transaction that only sees
     // committed rows. The invoice itself stays in the rolled-back test transaction.
     @BeforeEach
     void seed() {
@@ -119,12 +119,12 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
             return;
         }
         // Committed seed rows survive the test rollback, so remove them by hand in
-        // FK-safe order (also clears the committed document_sequence rows).
+        // FK-safe order (also clears the committed document_number_sequence rows).
         inCommittedTx(() -> {
             deleteForOrgs("DELETE FROM construction_invoice_lines WHERE invoice_id IN "
                     + "(SELECT id FROM construction_invoices WHERE organization_id IN (:a,:b))");
             deleteForOrgs("DELETE FROM construction_invoices WHERE organization_id IN (:a,:b)");
-            deleteForOrgs("DELETE FROM document_sequence WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM document_number_sequence WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
         });
