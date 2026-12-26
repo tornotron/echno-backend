@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,6 +19,7 @@ import org.tornotron.echno_backend.common.identity.task.IdentityTaskQueue;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.employee.dto.EmployeeJoinOrgDto;
+import org.tornotron.echno_backend.invitation.dto.InvitationAssignableRoleDto;
 import org.tornotron.echno_backend.invitation.dto.InvitationCreationDto;
 import org.tornotron.echno_backend.invitation.dto.InvitationDto;
 import org.tornotron.echno_backend.invitation.dto.InvitationRoleDto;
@@ -163,6 +167,21 @@ public class InvitationService {
                 state(address, roles, InvitationStage.PENDING));
         tasks.sendInvitation(id);
         return read(organization, id);
+    }
+
+    /**
+     * The roles the caller may give in an invitation: those {@link #invite} accepts, since both ask the
+     * same assignment rule.
+     */
+    @Transactional
+    public Page<InvitationAssignableRoleDto> assignableRoles(PageQuery page) {
+        currentOrganization();
+        List<InvitationAssignableRoleDto> all = assignments.assignableRoles().stream()
+                .map(InvitationAssignableRoleDto::of).toList();
+        long first = (long) page.getPageNo() * page.getPageSize();
+        List<InvitationAssignableRoleDto> rows = first >= all.size() ? List.of()
+                : all.subList((int) first, (int) Math.min(all.size(), first + page.getPageSize()));
+        return new PageImpl<>(rows, PageRequest.of(page.getPageNo(), page.getPageSize()), all.size());
     }
 
     /** The organization's invitations, newest first. */

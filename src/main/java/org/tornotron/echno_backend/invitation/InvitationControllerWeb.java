@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQuery30;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
+import org.tornotron.echno_backend.invitation.dto.InvitationAssignableRoleDto;
 import org.tornotron.echno_backend.invitation.dto.InvitationCreationDto;
 import org.tornotron.echno_backend.invitation.dto.InvitationDto;
 
@@ -65,6 +68,23 @@ public class InvitationControllerWeb {
     @Operation(summary = "List invitations", description = "The organization's invitations, newest first.")
     public ResponseEntity<List<InvitationDto>> list(@Valid @ParameterObject PageQuery pageQuery) {
         return ResponseEntity.ok(invitations.list(pageQuery));
+    }
+
+    @GetMapping("/assignable-roles")
+    @PreAuthorize(GUARD)
+    @Operation(summary = "List the roles the caller may give",
+            description = "The organization's roles the caller's own roles may assign, by name and paged: what an "
+                    + "invitation form can offer. The same rule checks each role when the invitation is sent, so every role "
+                    + "listed is accepted and no other is. The role every employee holds is left out. Reading "
+                    + "this needs the invite permission only, not the roles and permissions screen's.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "A page of the roles the caller may give; empty if none"),
+            @ApiResponse(responseCode = "400", description = "The page or page size is out of range"),
+            @ApiResponse(responseCode = "403", description = "Caller may not invite")
+    })
+    public ResponseEntity<PageResponse<InvitationAssignableRoleDto>> assignableRoles(
+            @Valid @ParameterObject PageQuery30 pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(invitations.assignableRoles(pageQuery)));
     }
 
     @GetMapping("/{id}")
