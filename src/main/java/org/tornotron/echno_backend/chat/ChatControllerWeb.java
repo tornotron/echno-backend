@@ -105,7 +105,7 @@ public class ChatControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to chat")
     })
     public ResponseEntity<ChatRoomDto> openDirectRoom(@Valid @RequestBody CreateDirectRoomDto dto) {
-        return new ResponseEntity<>(chatService.openDirectRoom(dto.getEmployeeId()), HttpStatus.OK);
+        return new ResponseEntity<>(chatService.openDirectRoom(dto.employeeId()), HttpStatus.OK);
     }
 
     @PostMapping("/rooms/web/{roomId}/read")
@@ -158,7 +158,7 @@ public class ChatControllerWeb {
     public ResponseEntity<ChatMessageDto> sendMessage(@PathVariable Long roomId,
                                                       @Valid @RequestBody SendMessageDto dto) {
         return new ResponseEntity<>(
-                chatService.sendMessage(roomId, dto.getContent(), dto.getReplyToId()), HttpStatus.CREATED);
+                chatService.sendMessage(roomId, dto.content(), dto.replyToId()), HttpStatus.CREATED);
     }
 
     @PostMapping(value = "/rooms/web/{roomId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -183,7 +183,7 @@ public class ChatControllerWeb {
             throws JsonProcessingException {
         SendMessageDto dto = jsonPartBinder.read(data, SendMessageDto.class);
         return new ResponseEntity<>(
-                chatService.sendMessage(roomId, dto.getContent(), dto.getReplyToId(), attachments),
+                chatService.sendMessage(roomId, dto.content(), dto.replyToId(), attachments),
                 HttpStatus.CREATED);
     }
 
@@ -201,7 +201,7 @@ public class ChatControllerWeb {
     })
     public ResponseEntity<ChatMessageDto> editMessage(@PathVariable Long id,
                                                       @Valid @RequestBody EditMessageDto dto) {
-        return new ResponseEntity<>(chatService.editMessage(id, dto.getContent()), HttpStatus.OK);
+        return new ResponseEntity<>(chatService.editMessage(id, dto.content()), HttpStatus.OK);
     }
 
     @PostMapping("/messages/web/{id}/reactions")
@@ -219,7 +219,7 @@ public class ChatControllerWeb {
     })
     public ResponseEntity<ChatMessageDto> toggleReaction(@PathVariable Long id,
                                                          @Valid @RequestBody ReactionRequestDto dto) {
-        return new ResponseEntity<>(chatService.toggleReaction(id, dto.getEmoji()), HttpStatus.OK);
+        return new ResponseEntity<>(chatService.toggleReaction(id, dto.emoji()), HttpStatus.OK);
     }
 
     @DeleteMapping("/messages/web/{id}")
@@ -253,7 +253,7 @@ public class ChatControllerWeb {
     })
     public ResponseEntity<ChatRoomDto> archiveRoom(@PathVariable Long roomId,
                                                    @Valid @RequestBody ArchiveRoomRequestDto dto) {
-        return new ResponseEntity<>(chatService.setArchived(roomId, dto.getArchived()), HttpStatus.OK);
+        return new ResponseEntity<>(chatService.setArchived(roomId, dto.archived()), HttpStatus.OK);
     }
 
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

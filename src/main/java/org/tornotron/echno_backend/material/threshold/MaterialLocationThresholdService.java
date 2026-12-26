@@ -97,11 +97,11 @@ public class MaterialLocationThresholdService {
                     return created;
                 });
 
-        threshold.setMinStock(upsertDto.getMinStock());
-        threshold.setMaxStock(upsertDto.getMaxStock());
-        threshold.setSafetyStock(upsertDto.getSafetyStock());
-        threshold.setReorderLevel(upsertDto.getReorderLevel());
-        threshold.setMoq(upsertDto.getMoq());
+        threshold.setMinStock(upsertDto.minStock());
+        threshold.setMaxStock(upsertDto.maxStock());
+        threshold.setSafetyStock(upsertDto.safetyStock());
+        threshold.setReorderLevel(upsertDto.reorderLevel());
+        threshold.setMoq(upsertDto.moq());
 
         threshold = thresholdRepository.save(threshold);
         return toDto(threshold);

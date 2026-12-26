@@ -373,26 +373,26 @@ public class IndentService {
             throw new ResourceNotFoundException("Indent item with ID " + itemId + " does not belong to indent " + indentId);
         }
 
-        if (dto.getMaterialId() != null) {
-            Material material = materialRepository.findByIdAndOrganization_Id(dto.getMaterialId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + dto.getMaterialId() + " was not found in this organization"));
+        if (dto.materialId() != null) {
+            Material material = materialRepository.findByIdAndOrganization_Id(dto.materialId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + dto.materialId() + " was not found in this organization"));
             item.setMaterial(material);
         }
 
-        if (dto.getAdditionalSpecifications() != null) {
-            item.setAdditionalSpecifications(dto.getAdditionalSpecifications());
+        if (dto.additionalSpecifications() != null) {
+            item.setAdditionalSpecifications(dto.additionalSpecifications());
         }
 
-        if (dto.getRequestedQuantity() != null) {
-            item.setRequestedQuantity(dto.getRequestedQuantity());
+        if (dto.requestedQuantity() != null) {
+            item.setRequestedQuantity(dto.requestedQuantity());
         }
 
-        if (dto.getOrderedQuantity() != null) {
-            item.setOrderedQuantity(dto.getOrderedQuantity());
+        if (dto.orderedQuantity() != null) {
+            item.setOrderedQuantity(dto.orderedQuantity());
         }
 
-        if (dto.getRemarks() != null) {
-            item.setRemarks(dto.getRemarks());
+        if (dto.remarks() != null) {
+            item.setRemarks(dto.remarks());
         }
 
         item = indentItemRepository.save(item);

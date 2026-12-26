@@ -288,15 +288,15 @@ public class LeaveBalanceService {
      */
     @Transactional
     public LeaveTransactionDto adjustBalance(LeaveBalanceAdjustmentDto dto) {
-        LeaveDays.requireHalfDayStep(dto.getDays(), "days");
+        LeaveDays.requireHalfDayStep(dto.days(), "days");
 
-        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.getEmployeeId(),TenantContext.getCurrentOrgId())
+        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.employeeId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Employee with ID " + dto.getEmployeeId() + " was not found in this organization"));
+                        "Employee with ID " + dto.employeeId() + " was not found in this organization"));
 
-        LeavePolicy policy = policyRepository.findByIdAndOrganization_Id(dto.getLeavePolicyId(),TenantContext.getCurrentOrgId())
+        LeavePolicy policy = policyRepository.findByIdAndOrganization_Id(dto.leavePolicyId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Leave policy with ID " + dto.getLeavePolicyId() + " was not found in this organization"));
+                        "Leave policy with ID " + dto.leavePolicyId() + " was not found in this organization"));
 
         LocalDateTime startedAt = leaveAccrualService.calculationTime();
         int year = LeaveYear.endingYear(policy, startedAt.toLocalDate());
@@ -305,12 +305,12 @@ public class LeaveBalanceService {
         LeaveBalance balance = openBalance(employee, policy, year, startedAt);
 
         double balanceBefore = balance.getAvailableBalance();
-        double balanceAfter = LeaveDays.round(balanceBefore + dto.getDays());
+        double balanceAfter = LeaveDays.round(balanceBefore + dto.days());
 
-        if (dto.getDays() > 0) {
-            balance.setAccrued(LeaveDays.round(balance.getAccrued() + dto.getDays()));
+        if (dto.days() > 0) {
+            balance.setAccrued(LeaveDays.round(balance.getAccrued() + dto.days()));
         } else {
-            balance.setUsed(LeaveDays.round(balance.getUsed() + Math.abs(dto.getDays())));
+            balance.setUsed(LeaveDays.round(balance.getUsed() + Math.abs(dto.days())));
         }
 
         balance = balanceRepository.save(balance);
@@ -320,12 +320,12 @@ public class LeaveBalanceService {
         transaction.setOrganization(employee.getOrganization());
         transaction.setLeaveBalance(balance);
         transaction.setTransactionType(TransactionType.ADJUSTMENT);
-        transaction.setDays(dto.getDays());
+        transaction.setDays(dto.days());
         transaction.setBalanceBefore(balanceBefore);
         transaction.setBalanceAfter(balanceAfter);
         transaction.setTransactionDate(startedAt.toLocalDate());
-        transaction.setDescription(dto.getReason());
-        transaction.setCreatedById(dto.getAdjustedById());
+        transaction.setDescription(dto.reason());
+        transaction.setCreatedById(dto.adjustedById());
 
         LeaveTransaction saved = transactionRepository.save(transaction);
         return leaveTransactionMapper.toDto(saved);

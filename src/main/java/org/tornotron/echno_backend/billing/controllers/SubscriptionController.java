@@ -231,7 +231,7 @@ public class SubscriptionController {
     public ResponseEntity<ApiResponse> recordUsage(@Valid @RequestBody UsageRecordDto dto)
             throws AuthenticationException {
         Long userId = userContextService.getCurrentUserIdOrThrow();
-        subscriptionService.recordUsage(currentOrganizationId(), userId, dto.getFeatureCode(), dto.getAmount());
+        subscriptionService.recordUsage(currentOrganizationId(), userId, dto.featureCode(), dto.amount());
         return ResponseEntity.ok(new ApiResponse("Usage recorded successfully"));
     }
 

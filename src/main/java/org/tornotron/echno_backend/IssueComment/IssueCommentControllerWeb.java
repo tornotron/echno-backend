@@ -137,7 +137,7 @@ public class IssueCommentControllerWeb {
     })
     public ResponseEntity<IssueCommentDto> updateIssueComment(@PathVariable Long id,
                                                               @Valid @RequestBody IssueCommentUpdateDto dto) {
-        return ResponseEntity.status(HttpStatus.OK).body(issueCommentService.updateIssueComment(id, dto.getComment()));
+        return ResponseEntity.status(HttpStatus.OK).body(issueCommentService.updateIssueComment(id, dto.comment()));
     }
 
     @DeleteMapping("{id}")

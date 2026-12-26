@@ -72,7 +72,7 @@ public class PayableController {
             @PathVariable Long id,
             @Valid @RequestBody PaymentRecordDto paymentDto
     ) {
-        PayableDto updated = payableService.recordPayment(id, paymentDto.getPaymentAmount());
+        PayableDto updated = payableService.recordPayment(id, paymentDto.paymentAmount());
         return ResponseEntity.ok(updated);
     }
 

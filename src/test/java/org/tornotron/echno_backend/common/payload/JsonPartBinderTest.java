@@ -62,8 +62,8 @@ class JsonPartBinderTest {
                 "{\"content\":\"Concrete pour on block C is done.\",\"replyToId\":1198}",
                 SendMessageDto.class);
 
-        assertThat(dto.getContent()).isEqualTo("Concrete pour on block C is done.");
-        assertThat(dto.getReplyToId()).isEqualTo(1198L);
+        assertThat(dto.content()).isEqualTo("Concrete pour on block C is done.");
+        assertThat(dto.replyToId()).isEqualTo(1198L);
     }
 
     @Test

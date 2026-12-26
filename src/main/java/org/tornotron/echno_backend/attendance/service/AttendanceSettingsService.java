@@ -57,28 +57,28 @@ public class AttendanceSettingsService {
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
 
         ShiftTiming shift = null;
-        if (dto.getDefaultShiftTimingId() != null) {
-            shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.getDefaultShiftTimingId(),TenantContext.getCurrentOrgId())
+        if (dto.defaultShiftTimingId() != null) {
+            shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.defaultShiftTimingId(),TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Shift timing with ID " + dto.getDefaultShiftTimingId() + " was not found in this organization"));
+                            "Shift timing with ID " + dto.defaultShiftTimingId() + " was not found in this organization"));
         }
 
         AttendanceSettings settings = AttendanceSettings.builder()
                 .organization(org)
-                .projectId(dto.getProjectId())
-                .settingName(dto.getSettingName())
-                .checkInOutCycles(dto.getCheckInOutCycles())
-                .photoRequiredOnCheckIn(dto.getPhotoRequiredOnCheckIn())
-                .photoRequiredOnCheckOut(dto.getPhotoRequiredOnCheckOut())
-                .geolocationRequired(dto.getGeolocationRequired())
-                .geofenceRadiusMeters(dto.getGeofenceRadiusMeters())
-                .movementTrackingEnabled(dto.getMovementTrackingEnabled())
-                .movementPhotoRequired(dto.getMovementPhotoRequired())
-                .movementGeolocationRequired(dto.getMovementGeolocationRequired())
-                .autoMarkAbsentAfterHours(dto.getAutoMarkAbsentAfterHours())
-                .allowSelfRegularization(dto.getAllowSelfRegularization())
-                .regularizationApprovalRequired(dto.getRegularizationApprovalRequired())
-                .maxRegularizationDaysPerMonth(dto.getMaxRegularizationDaysPerMonth())
+                .projectId(dto.projectId())
+                .settingName(dto.settingName())
+                .checkInOutCycles(dto.checkInOutCycles())
+                .photoRequiredOnCheckIn(dto.photoRequiredOnCheckIn())
+                .photoRequiredOnCheckOut(dto.photoRequiredOnCheckOut())
+                .geolocationRequired(dto.geolocationRequired())
+                .geofenceRadiusMeters(dto.geofenceRadiusMeters())
+                .movementTrackingEnabled(dto.movementTrackingEnabled())
+                .movementPhotoRequired(dto.movementPhotoRequired())
+                .movementGeolocationRequired(dto.movementGeolocationRequired())
+                .autoMarkAbsentAfterHours(dto.autoMarkAbsentAfterHours())
+                .allowSelfRegularization(dto.allowSelfRegularization())
+                .regularizationApprovalRequired(dto.regularizationApprovalRequired())
+                .maxRegularizationDaysPerMonth(dto.maxRegularizationDaysPerMonth())
                 .defaultShiftTiming(shift)
                 .isActive(true)
                 .build();
@@ -114,24 +114,24 @@ public class AttendanceSettingsService {
         AttendanceSettings settings = settingsRepository.findByIdAndOrganization_Id(id,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance settings with ID " + id + " were not found"));
 
-        if (dto.getSettingName() != null) settings.setSettingName(dto.getSettingName());
-        if (dto.getCheckInOutCycles() != null) settings.setCheckInOutCycles(dto.getCheckInOutCycles());
-        if (dto.getPhotoRequiredOnCheckIn() != null) settings.setPhotoRequiredOnCheckIn(dto.getPhotoRequiredOnCheckIn());
-        if (dto.getPhotoRequiredOnCheckOut() != null) settings.setPhotoRequiredOnCheckOut(dto.getPhotoRequiredOnCheckOut());
-        if (dto.getGeolocationRequired() != null) settings.setGeolocationRequired(dto.getGeolocationRequired());
-        if (dto.getGeofenceRadiusMeters() != null) settings.setGeofenceRadiusMeters(dto.getGeofenceRadiusMeters());
-        if (dto.getMovementTrackingEnabled() != null) settings.setMovementTrackingEnabled(dto.getMovementTrackingEnabled());
-        if (dto.getMovementPhotoRequired() != null) settings.setMovementPhotoRequired(dto.getMovementPhotoRequired());
-        if (dto.getMovementGeolocationRequired() != null) settings.setMovementGeolocationRequired(dto.getMovementGeolocationRequired());
-        if (dto.getAutoMarkAbsentAfterHours() != null) settings.setAutoMarkAbsentAfterHours(dto.getAutoMarkAbsentAfterHours());
-        if (dto.getAllowSelfRegularization() != null) settings.setAllowSelfRegularization(dto.getAllowSelfRegularization());
-        if (dto.getRegularizationApprovalRequired() != null) settings.setRegularizationApprovalRequired(dto.getRegularizationApprovalRequired());
-        if (dto.getMaxRegularizationDaysPerMonth() != null) settings.setMaxRegularizationDaysPerMonth(dto.getMaxRegularizationDaysPerMonth());
+        if (dto.settingName() != null) settings.setSettingName(dto.settingName());
+        if (dto.checkInOutCycles() != null) settings.setCheckInOutCycles(dto.checkInOutCycles());
+        if (dto.photoRequiredOnCheckIn() != null) settings.setPhotoRequiredOnCheckIn(dto.photoRequiredOnCheckIn());
+        if (dto.photoRequiredOnCheckOut() != null) settings.setPhotoRequiredOnCheckOut(dto.photoRequiredOnCheckOut());
+        if (dto.geolocationRequired() != null) settings.setGeolocationRequired(dto.geolocationRequired());
+        if (dto.geofenceRadiusMeters() != null) settings.setGeofenceRadiusMeters(dto.geofenceRadiusMeters());
+        if (dto.movementTrackingEnabled() != null) settings.setMovementTrackingEnabled(dto.movementTrackingEnabled());
+        if (dto.movementPhotoRequired() != null) settings.setMovementPhotoRequired(dto.movementPhotoRequired());
+        if (dto.movementGeolocationRequired() != null) settings.setMovementGeolocationRequired(dto.movementGeolocationRequired());
+        if (dto.autoMarkAbsentAfterHours() != null) settings.setAutoMarkAbsentAfterHours(dto.autoMarkAbsentAfterHours());
+        if (dto.allowSelfRegularization() != null) settings.setAllowSelfRegularization(dto.allowSelfRegularization());
+        if (dto.regularizationApprovalRequired() != null) settings.setRegularizationApprovalRequired(dto.regularizationApprovalRequired());
+        if (dto.maxRegularizationDaysPerMonth() != null) settings.setMaxRegularizationDaysPerMonth(dto.maxRegularizationDaysPerMonth());
 
-        if (dto.getDefaultShiftTimingId() != null) {
-            ShiftTiming shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.getDefaultShiftTimingId(),TenantContext.getCurrentOrgId())
+        if (dto.defaultShiftTimingId() != null) {
+            ShiftTiming shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.defaultShiftTimingId(),TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Shift timing with ID " + dto.getDefaultShiftTimingId() + " was not found in this organization"));
+                            "Shift timing with ID " + dto.defaultShiftTimingId() + " was not found in this organization"));
             settings.setDefaultShiftTiming(shift);
         }
 

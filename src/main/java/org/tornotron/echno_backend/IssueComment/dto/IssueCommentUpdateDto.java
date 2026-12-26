@@ -3,7 +3,6 @@ package org.tornotron.echno_backend.IssueComment.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.Data;
 
 /**
  * Payload to change the text of a comment already posted.
@@ -21,12 +20,11 @@ import lombok.Data;
  */
 @Schema(description = "Payload to change the text of a comment. Only the comment's own author may "
         + "send it, and the comment is marked edited once they do.")
-@Data
-public class IssueCommentUpdateDto {
-
-    @Schema(description = "The corrected comment text.",
-            example = "Rebar spacing on the east face still needs checking, west face is signed off.")
-    @NotBlank(message = "comment is required")
-    @Size(max = 500, message = "Comment must not exceed 500 characters")
-    private String comment;
+public record IssueCommentUpdateDto(
+        @Schema(description = "The corrected comment text.",
+                example = "Rebar spacing on the east face still needs checking, west face is signed off.")
+        @NotBlank(message = "comment is required")
+        @Size(max = 500, message = "Comment must not exceed 500 characters")
+        String comment
+) {
 }

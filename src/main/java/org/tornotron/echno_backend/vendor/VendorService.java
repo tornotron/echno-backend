@@ -59,8 +59,8 @@ public class VendorService {
      */
     @Transactional
     public VendorDto createVendor(VendorCreationDto creationDto) {
-        if (vendorRepository.existsByVendorEmailAndOrganization_Id(creationDto.getVendorEmail(),TenantContext.getCurrentOrgId())) {
-            throw new DuplicateResourceException("Vendor with email '" + creationDto.getVendorEmail() + "' already exists in this organization");
+        if (vendorRepository.existsByVendorEmailAndOrganization_Id(creationDto.vendorEmail(),TenantContext.getCurrentOrgId())) {
+            throw new DuplicateResourceException("Vendor with email '" + creationDto.vendorEmail() + "' already exists in this organization");
         }
 
         Vendor vendor = new Vendor();
@@ -68,32 +68,32 @@ public class VendorService {
         vendor.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
         // Add nested child entities if provided
-        if (creationDto.getContacts() != null) {
-            for (VendorContactCreationDto contactDto : creationDto.getContacts()) {
+        if (creationDto.contacts() != null) {
+            for (VendorContactCreationDto contactDto : creationDto.contacts()) {
                 VendorContact contact = mapToContactEntity(contactDto);
                 contact.setOrganization(vendor.getOrganization());
                 vendor.addContact(contact);
             }
         }
 
-        if (creationDto.getTaxIdentifiers() != null) {
-            for (VendorTaxIdentifierCreationDto taxDto : creationDto.getTaxIdentifiers()) {
+        if (creationDto.taxIdentifiers() != null) {
+            for (VendorTaxIdentifierCreationDto taxDto : creationDto.taxIdentifiers()) {
                 VendorTaxIdentifier taxId = mapToTaxIdentifierEntity(taxDto);
                 taxId.setOrganization(vendor.getOrganization());
                 vendor.addTaxIdentifier(taxId);
             }
         }
 
-        if (creationDto.getBankAccounts() != null) {
-            for (VendorBankAccountCreationDto bankDto : creationDto.getBankAccounts()) {
+        if (creationDto.bankAccounts() != null) {
+            for (VendorBankAccountCreationDto bankDto : creationDto.bankAccounts()) {
                 VendorBankAccount bankAccount = mapToBankAccountEntity(bankDto);
                 bankAccount.setOrganization(vendor.getOrganization());
                 vendor.addBankAccount(bankAccount);
             }
         }
 
-        if (creationDto.getPaymentTerms() != null) {
-            VendorPaymentTerms terms = mapToPaymentTermsEntity(creationDto.getPaymentTerms());
+        if (creationDto.paymentTerms() != null) {
+            VendorPaymentTerms terms = mapToPaymentTermsEntity(creationDto.paymentTerms());
             terms.setOrganization(vendor.getOrganization());
             vendor.setPaymentTerms(terms);
         }
@@ -172,9 +172,9 @@ public class VendorService {
         Vendor vendor = findVendorByIdAndOrg(id);
 
         // Check email uniqueness if changed
-        if (!updateDto.getVendorEmail().equals(vendor.getVendorEmail())) {
-            if (vendorRepository.existsByVendorEmailAndOrganization_Id(updateDto.getVendorEmail(),TenantContext.getCurrentOrgId())) {
-                throw new DuplicateResourceException("Vendor with email '" + updateDto.getVendorEmail() + "' already exists in this organization");
+        if (!updateDto.vendorEmail().equals(vendor.getVendorEmail())) {
+            if (vendorRepository.existsByVendorEmailAndOrganization_Id(updateDto.vendorEmail(),TenantContext.getCurrentOrgId())) {
+                throw new DuplicateResourceException("Vendor with email '" + updateDto.vendorEmail() + "' already exists in this organization");
             }
         }
 
@@ -270,17 +270,17 @@ public class VendorService {
     }
 
     private void mapVendorFields(Vendor vendor, VendorCreationDto dto) {
-        vendor.setVendorName(dto.getVendorName());
-        vendor.setVendorAddress(dto.getVendorAddress());
-        vendor.setVendorEmail(dto.getVendorEmail());
-        vendor.setCity(dto.getCity());
-        vendor.setState(dto.getState());
-        vendor.setPinCode(dto.getPinCode());
-        vendor.setCountry(dto.getCountry());
-        vendor.setWebsite(dto.getWebsite());
-        vendor.setType(VendorType.valueOf(dto.getType()));
-        vendor.setStatus(VendorStatus.valueOf(dto.getStatus()));
-        vendor.setNotes(dto.getNotes());
+        vendor.setVendorName(dto.vendorName());
+        vendor.setVendorAddress(dto.vendorAddress());
+        vendor.setVendorEmail(dto.vendorEmail());
+        vendor.setCity(dto.city());
+        vendor.setState(dto.state());
+        vendor.setPinCode(dto.pinCode());
+        vendor.setCountry(dto.country());
+        vendor.setWebsite(dto.website());
+        vendor.setType(VendorType.valueOf(dto.type()));
+        vendor.setStatus(VendorStatus.valueOf(dto.status()));
+        vendor.setNotes(dto.notes());
     }
 
     private VendorContact mapToContactEntity(VendorContactCreationDto dto) {

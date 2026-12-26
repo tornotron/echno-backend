@@ -177,7 +177,7 @@ public class WbsElementService {
      */
     @Transactional
     public List<WbsElementDto> bulkCreateWbsElements(Long projectId, WbsBulkCreateDto dto) {
-        return dto.getElements().stream()
+        return dto.elements().stream()
                 .map(elementDto -> createWbsElement(projectId, elementDto))
                 .collect(Collectors.toList());
     }

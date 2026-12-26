@@ -50,11 +50,11 @@ public class FeatureService {
     @Transactional
     public Feature createFeature(FeatureCreateDto dto) {
         Feature feature = Feature.builder()
-                .code(dto.getCode())
-                .name(dto.getName())
-                .description(dto.getDescription())
-                .featureType(FeatureType.valueOf(dto.getFeatureType()))
-                .category(dto.getCategory())
+                .code(dto.code())
+                .name(dto.name())
+                .description(dto.description())
+                .featureType(FeatureType.valueOf(dto.featureType()))
+                .category(dto.category())
                 .build();
 
         feature = featureRepository.save(feature);
@@ -66,11 +66,11 @@ public class FeatureService {
     public Feature updateFeature(Long id, FeatureCreateDto dto) {
         Feature feature = getFeatureById(id);
 
-        feature.setCode(dto.getCode());
-        feature.setName(dto.getName());
-        feature.setDescription(dto.getDescription());
-        feature.setFeatureType(FeatureType.valueOf(dto.getFeatureType()));
-        feature.setCategory(dto.getCategory());
+        feature.setCode(dto.code());
+        feature.setName(dto.name());
+        feature.setDescription(dto.description());
+        feature.setFeatureType(FeatureType.valueOf(dto.featureType()));
+        feature.setCategory(dto.category());
 
         feature = featureRepository.save(feature);
         log.info("Updated feature: {}", feature.getCode());

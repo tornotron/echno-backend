@@ -103,8 +103,8 @@ class IssueCommentAuthorAttributionTest {
     void anAuthorIdFromAnOlderClientIsAcceptedRatherThanRefused() throws Exception {
         IssueCommentCreationDto dto = deployedClientPayload();
 
-        assertThat(dto.getIssueId()).isEqualTo(ISSUE_ID);
-        assertThat(dto.getComment()).startsWith("Rebar spacing");
+        assertThat(dto.issueId()).isEqualTo(ISSUE_ID);
+        assertThat(dto.comment()).startsWith("Rebar spacing");
     }
 
     @Test

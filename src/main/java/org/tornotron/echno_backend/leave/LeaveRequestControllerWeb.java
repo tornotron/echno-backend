@@ -246,7 +246,7 @@ public class LeaveRequestControllerWeb {
             @RequestParam Long requestId,
             @RequestParam Long employeeId,
             @Valid @RequestBody LeaveCancellationDto dto) {
-        return ResponseEntity.ok(requestService.cancelRequest(requestId, dto.getReason()));
+        return ResponseEntity.ok(requestService.cancelRequest(requestId, dto.reason()));
     }
 
     @PostMapping({"employee-id/{employeeId}/withdraw", "employeeId/{employeeId}/withdraw"})
@@ -301,11 +301,11 @@ public class LeaveRequestControllerWeb {
     public ResponseEntity<LeaveDaysCalculationResultDto> calculateDays(
             @Valid @RequestBody LeaveDaysCalculationDto dto) {
         LeaveCharge charge = requestService.charge(
-                dto.getLeavePolicyId(),
-                dto.getStartDate(),
-                dto.getStartHalfDayType(),
-                dto.getEndDate(),
-                dto.getEndHalfDayType());
+                dto.leavePolicyId(),
+                dto.startDate(),
+                dto.startHalfDayType(),
+                dto.endDate(),
+                dto.endHalfDayType());
 
         LeaveDaysCalculationResultDto result = new LeaveDaysCalculationResultDto();
         result.setTotalDays(charge.chargedDays());

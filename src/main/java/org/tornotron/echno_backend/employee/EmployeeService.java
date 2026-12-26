@@ -514,15 +514,15 @@ public class EmployeeService {
      */
     @Transactional
     public void batchUpdateEmployees(List<EmployeePatchDto> updates) {
-        List<Long> employeeIds = updates.stream().map(EmployeePatchDto::getId).collect(Collectors.toList());
+        List<Long> employeeIds = updates.stream().map(EmployeePatchDto::id).collect(Collectors.toList());
         List<Employee> employees = employeeRepository.findAllById(employeeIds);
 
         Map<Long, Employee> employeeMap = employees.stream().collect(Collectors.toMap(Employee::getId, employee -> employee));
 
         updates.forEach(update -> {
-            Employee employee = employeeMap.get(update.getId());
+            Employee employee = employeeMap.get(update.id());
             if (employee != null) {
-                partialUpdateAnEmployee(update.getUpdates(), employee);
+                partialUpdateAnEmployee(update.updates(), employee);
             }
         });
 
