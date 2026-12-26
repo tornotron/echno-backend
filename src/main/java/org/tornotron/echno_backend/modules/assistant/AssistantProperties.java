@@ -1,6 +1,8 @@
 package org.tornotron.echno_backend.modules.assistant;
 
+import java.time.Duration;
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +27,12 @@ public class AssistantProperties {
 
     private Cost cost = new Cost();
 
+    private Embeddings embeddings = new Embeddings();
+
+    private Ingest ingest = new Ingest();
+
+    private Limits limits = new Limits();
+
     @Data
     public static class Retrieval {
 
@@ -42,6 +50,12 @@ public class AssistantProperties {
 
         /** Bounded queue capacity for waiting retrieval tasks before rejecting as unavailable. */
         private int maxQueueSize = 16;
+
+        /** Maximum chunks to retrieve from vector search. */
+        private int documentK = 8;
+
+        /** Maximum cosine/L2 distance threshold for document chunks to be accepted. */
+        private double documentMaxDistance = 0.35;
     }
 
     /** Price per token in millionths of the billing currency; zero records tokens only. */
@@ -51,5 +65,59 @@ public class AssistantProperties {
         private long promptTokenMicros = 0;
 
         private long completionTokenMicros = 0;
+
+        private long embeddingTokenMicros = 0;
+    }
+
+    /** OpenAI-compatible embeddings endpoint and batch sizing used during document ingestion and query embedding. */
+    @Data
+    public static class Embeddings {
+
+        private String baseUrl = "https://inference.do-ai.run/v1";
+
+        /** Kept out of {@code toString()} so credentials never reach a log. */
+        @ToString.Exclude
+        private String apiKey = "";
+
+        private String model = "";
+
+        private int dimension = 1024;
+
+        private int batchSize = 32;
+    }
+
+    /** Chunk sizing and overlap applied when indexing document attachments. */
+    @Data
+    public static class Ingest {
+
+        private int targetChunkSize = 800;
+
+        private int chunkOverlap = 100;
+    }
+
+    /**
+     * Spending and request-rate guardrails checked before model calls run. A zero limit disables
+     * that guardrail explicitly.
+     */
+    @Data
+    public static class Limits {
+
+        /** Maximum {@code ask} calls one user may start per {@link #userWindow}; zero disables it. */
+        private int asksPerUser = 20;
+
+        /**
+         * Refill window for the per-user {@code ask} bucket. Refused at startup by
+         * {@code AssistantAskLimiter} if longer than bucket retention (6h in process,
+         * {@code echno.attempts.window} on Redis).
+         */
+        private Duration userWindow = Duration.ofHours(1);
+
+        /**
+         * Best-effort daily ceiling on language-model tokens an organization may consume per site
+         * day before further model calls are declined; zero disables it. Because the check reads
+         * logged usage plus the current run only, concurrent asks can overshoot this ceiling by
+         * whatever tokens are in flight.
+         */
+        private long orgDailyTokenCap = 200_000L;
     }
 }

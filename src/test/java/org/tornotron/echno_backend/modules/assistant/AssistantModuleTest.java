@@ -20,6 +20,7 @@ import org.tornotron.echno_backend.common.module.ModuleRegistry;
 import org.tornotron.echno_backend.modules.assistant.provider.AttendanceProvider;
 import org.tornotron.echno_backend.modules.assistant.provider.ProviderRegistry;
 import org.tornotron.echno_backend.modules.assistant.provider.TaskProvider;
+import org.tornotron.echno_backend.modules.assistant.service.AssistantAskLimiter;
 
 /**
  * The module's contract with the registry, the permission vocabulary, and the dark-by-default
@@ -117,13 +118,18 @@ class AssistantModuleTest {
         assertThat(AttendanceProvider.class.isAnnotationPresent(AssistantModuleEnabled.class)).isTrue();
         assertThat(TaskProvider.class.isAnnotationPresent(AssistantModuleEnabled.class)).isTrue();
         assertThat(ProviderRegistry.class.isAnnotationPresent(AssistantModuleEnabled.class)).isTrue();
+        assertThat(AssistantProperties.class.isAnnotationPresent(AssistantModuleEnabled.class)).isTrue();
+        assertThat(AssistantAskLimiter.class.isAnnotationPresent(AssistantModuleEnabled.class)).isTrue();
         new ApplicationContextRunner()
                 .withInitializer(AssistantModuleTest::loadApplicationYml)
-                .withUserConfiguration(AttendanceProvider.class, TaskProvider.class, ProviderRegistry.class)
+                .withUserConfiguration(AttendanceProvider.class, TaskProvider.class, ProviderRegistry.class,
+                        AssistantProperties.class, AssistantAskLimiter.class)
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(AttendanceProvider.class);
                     assertThat(context).doesNotHaveBean(TaskProvider.class);
                     assertThat(context).doesNotHaveBean(ProviderRegistry.class);
+                    assertThat(context).doesNotHaveBean(AssistantProperties.class);
+                    assertThat(context).doesNotHaveBean(AssistantAskLimiter.class);
                 });
     }
 

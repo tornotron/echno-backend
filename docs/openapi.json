@@ -8382,6 +8382,11 @@
             "format": "int32",
             "type": "integer"
           },
+          "embeddingTokens": {
+            "description": "Tokens used for embeddings.",
+            "format": "int32",
+            "type": "integer"
+          },
           "estimatedCostMicros": {
             "description": "Estimated cost in millionths of the billing currency; zero when no price is configured.",
             "format": "int64",
@@ -27873,6 +27878,11 @@
             "format": "date-time",
             "type": "string"
           },
+          "embeddingTokens": {
+            "description": "Tokens used for embeddings.",
+            "format": "int32",
+            "type": "integer"
+          },
           "estimatedCostMicros": {
             "description": "Estimated cost in millionths of the billing currency; zero when no price is configured.",
             "format": "int64",
@@ -41213,6 +41223,16 @@
             },
             "description": "Unprocessable Entity"
           },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait."
+          },
           "500": {
             "content": {
               "*/*": {
@@ -41481,6 +41501,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller exceeded the per-user question rate limit; Retry-After gives seconds to wait."
           },
           "500": {
             "content": {
