@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.siteTransfer.dto.SiteTransferCancellationDto;
 import org.tornotron.echno_backend.siteTransfer.dto.SiteTransferCreationDto;
@@ -105,11 +106,11 @@ public class SiteTransferController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of site transfers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers")
     })
-    public ResponseEntity<Page<SiteTransferDto>> getAllSiteTransfersPaginated(
+    public ResponseEntity<PageResponse<SiteTransferDto>> getAllSiteTransfersPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<SiteTransferDto> transfers = siteTransferService.getAllSiteTransfers(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transfers);
+        return ResponseEntity.ok(PageResponse.of(transfers));
     }
 
     @GetMapping("/status/{status}")
@@ -123,12 +124,12 @@ public class SiteTransferController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Site transfers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers")
     })
-    public ResponseEntity<Page<SiteTransferDto>> getSiteTransfersByStatus(
+    public ResponseEntity<PageResponse<SiteTransferDto>> getSiteTransfersByStatus(
             @PathVariable SiteTransferStatus status,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<SiteTransferDto> transfers = siteTransferService.getSiteTransfersByStatus(
                 status, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transfers);
+        return ResponseEntity.ok(PageResponse.of(transfers));
     }
 
     @GetMapping("/sending-project/{projectId}")
@@ -141,12 +142,12 @@ public class SiteTransferController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Site transfers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers")
     })
-    public ResponseEntity<Page<SiteTransferDto>> getSiteTransfersBySendingProject(
+    public ResponseEntity<PageResponse<SiteTransferDto>> getSiteTransfersBySendingProject(
             @PathVariable Long projectId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<SiteTransferDto> transfers = siteTransferService.getSiteTransfersBySendingProject(
                 projectId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transfers);
+        return ResponseEntity.ok(PageResponse.of(transfers));
     }
 
     @GetMapping("/receiving-project/{projectId}")
@@ -159,12 +160,12 @@ public class SiteTransferController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Site transfers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers")
     })
-    public ResponseEntity<Page<SiteTransferDto>> getSiteTransfersByReceivingProject(
+    public ResponseEntity<PageResponse<SiteTransferDto>> getSiteTransfersByReceivingProject(
             @PathVariable Long projectId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<SiteTransferDto> transfers = siteTransferService.getSiteTransfersByReceivingProject(
                 projectId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transfers);
+        return ResponseEntity.ok(PageResponse.of(transfers));
     }
 
     @PatchMapping("/{id}/status")

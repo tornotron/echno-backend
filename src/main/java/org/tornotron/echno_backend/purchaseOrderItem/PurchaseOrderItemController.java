@@ -1,7 +1,6 @@
 package org.tornotron.echno_backend.purchaseOrderItem;
 
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -13,6 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemCreationDto;
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemResponseDto;
@@ -115,9 +115,9 @@ public class PurchaseOrderItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of purchase order items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderItemResponseDto>> getPurchaseOrderItemsPaginated(
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getPurchaseOrderItemsPaginated(
             @Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(purchaseOrderItemService.getPurchaseOrderItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getPurchaseOrderItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'read')")
@@ -167,11 +167,11 @@ public class PurchaseOrderItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "pageNo or pageSize is out of range"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderItemResponseDto>> getItemsByPurchaseOrderIdPaginated(
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getItemsByPurchaseOrderIdPaginated(
             @PathVariable Long purchaseOrderId,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(purchaseOrderItemService.getItemsByPurchaseOrderId(
-                purchaseOrderId, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getItemsByPurchaseOrderId(
+                purchaseOrderId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'read')")
@@ -186,11 +186,11 @@ public class PurchaseOrderItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "pageNo or pageSize is out of range"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderItemResponseDto>> getItemsByMaterialIdPaginated(
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getItemsByMaterialIdPaginated(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(purchaseOrderItemService.getItemsByMaterialId(
-                materialId, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getItemsByMaterialId(
+                materialId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'edit')")

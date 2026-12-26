@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -17,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.ledger.JournalLimits;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceStatus;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceType;
@@ -115,12 +115,12 @@ public class ConstructionInvoiceControllerWeb {
             @ApiResponse(responseCode = "200", description = "Page of matching invoices"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public Page<ConstructionInvoiceDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<ConstructionInvoiceDto> list(@RequestParam(required = false) Long projectId,
                                              @RequestParam(required = false) Long vendorId,
                                              @RequestParam(required = false) ConstructionInvoiceStatus status,
                                              @RequestParam(required = false) ConstructionInvoiceType type,
                                              Pageable pageable) {
-        return service.findAll(projectId, vendorId, status, type, pageable);
+        return PageResponse.of(service.findAll(projectId, vendorId, status, type, pageable));
     }
 
     @PutMapping("/{id}")

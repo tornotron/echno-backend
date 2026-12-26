@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.employee.dto.EmployeeCreationDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.employee.dto.EmployeeUpdateFieldsDto;
-import org.springframework.data.domain.Page;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 
@@ -155,9 +155,9 @@ public class EmployeeController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employees returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read employee records")
     })
-    public ResponseEntity<Page<EmployeeDto>> readAllEmployees(@Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(employeeService.displayAllEmployees(
-                pageQuery.getPageNo(), pageQuery.getPageSize(), null, null, null));
+    public ResponseEntity<PageResponse<EmployeeDto>> readAllEmployees(@Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(employeeService.displayAllEmployees(
+                pageQuery.getPageNo(), pageQuery.getPageSize(), null, null, null)));
     }
 
     /**
@@ -225,10 +225,10 @@ public class EmployeeController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller named an organization that is not the current tenant, or may not read employee records across it"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
     })
-    public ResponseEntity<Page<EmployeeDto>> readEmployeesByOrganizationId(
+    public ResponseEntity<PageResponse<EmployeeDto>> readEmployeesByOrganizationId(
             @PathVariable Long id, @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.status(HttpStatus.OK).body(employeeService.displayEmployeesByOrganization(
-                id, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.status(HttpStatus.OK).body(PageResponse.of(employeeService.displayEmployeesByOrganization(
+                id, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     /**

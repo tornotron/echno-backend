@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteCreationDto;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteDto;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteUpdateDto;
@@ -105,11 +106,11 @@ public class GoodsReceivedNoteController {
             @ApiResponse(responseCode = "200", description = "Page of GRNs"),
             @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
-    public ResponseEntity<Page<GoodsReceivedNoteDto>> getAllGrnsPaginated(
+    public ResponseEntity<PageResponse<GoodsReceivedNoteDto>> getAllGrnsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<GoodsReceivedNoteDto> grns = goodsReceivedNoteService.getAllGrns(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(grns);
+        return ResponseEntity.ok(PageResponse.of(grns));
     }
 
     @GetMapping("/vendor/{vendorId}")
@@ -122,12 +123,12 @@ public class GoodsReceivedNoteController {
             @ApiResponse(responseCode = "200", description = "List of GRNs for the vendor"),
             @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
-    public ResponseEntity<Page<GoodsReceivedNoteDto>> getGrnsByVendor(
+    public ResponseEntity<PageResponse<GoodsReceivedNoteDto>> getGrnsByVendor(
             @PathVariable Long vendorId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<GoodsReceivedNoteDto> grns = goodsReceivedNoteService.getGrnsByVendor(
                 vendorId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(grns);
+        return ResponseEntity.ok(PageResponse.of(grns));
     }
 
     @PatchMapping
@@ -161,12 +162,12 @@ public class GoodsReceivedNoteController {
             @ApiResponse(responseCode = "400", description = "startDate or endDate is missing or not a valid ISO date-time"),
             @ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
-    public ResponseEntity<Page<GoodsReceivedNoteDto>> getGrnsByDateRange(
+    public ResponseEntity<PageResponse<GoodsReceivedNoteDto>> getGrnsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<GoodsReceivedNoteDto> grns = goodsReceivedNoteService.getGrnsByDateRange(
                 startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(grns);
+        return ResponseEntity.ok(PageResponse.of(grns));
     }
 }

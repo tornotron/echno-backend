@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +18,7 @@ import org.tornotron.echno_backend.asset.dto.AssetPlacementSpanDto;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
@@ -71,9 +71,9 @@ public class AssetControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of assets returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read assets")
     })
-    public ResponseEntity<Page<AssetDto>> readAllAssetsPaginated(
+    public ResponseEntity<PageResponse<AssetDto>> readAllAssetsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
-        return new ResponseEntity<>(assetService.getAllAssets(pageQuery.getPageNo(), pageQuery.getPageSize()), HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(assetService.getAllAssets(pageQuery.getPageNo(), pageQuery.getPageSize())), HttpStatus.OK);
     }
 
     @GetMapping("/{id}")
@@ -156,9 +156,9 @@ public class AssetControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read assets"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No asset with the given id")
     })
-    public ResponseEntity<Page<AssetMovementDto>> readMovements(@PathVariable Long id,
+    public ResponseEntity<PageResponse<AssetMovementDto>> readMovements(@PathVariable Long id,
                                                                 @Valid @ParameterObject PageQuery20 pageQuery) {
-        return new ResponseEntity<>(assetService.getMovements(id, pageQuery.getPageNo(), pageQuery.getPageSize()), HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(assetService.getMovements(id, pageQuery.getPageNo(), pageQuery.getPageSize())), HttpStatus.OK);
     }
 
     @GetMapping("/{id}/placement-history")

@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.apply.RiskRaiser;
 import org.tornotron.echno_backend.modules.documentingestion.dto.ContractTermCoverageDto;
@@ -87,10 +87,10 @@ public class DocumentIngestionContractController {
             @ApiResponse(responseCode = "200", description = "A page of obligations, by clause"),
             @ApiResponse(responseCode = "404", description = "No such package in the current tenant")
     })
-    public Page<ObligationEntryDto> listObligations(@PathVariable UUID packageId,
+    public PageResponse<ObligationEntryDto> listObligations(@PathVariable UUID packageId,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "50") int size) {
-        return registers.obligations(packageId, page, size);
+        return PageResponse.of(registers.obligations(packageId, page, size));
     }
 
     @PostMapping("/contract-terms/{termId}/risk")

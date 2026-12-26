@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryMaterialStockDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryTransactionDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.MaterialLocationStockDto;
@@ -91,11 +92,11 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "Page of transactions"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getAllTransactionsPaginated(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getAllTransactionsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getAllTransactions(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/material/{materialId}")
@@ -109,12 +110,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "List of transactions for the material"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByMaterial(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByMaterial(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByMaterial(
                 materialId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/material/{materialId}/history")
@@ -131,12 +132,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "Page of movement-history entries for the material"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<MaterialMovementHistoryDto>> getMaterialMovementHistory(
+    public ResponseEntity<PageResponse<MaterialMovementHistoryDto>> getMaterialMovementHistory(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<MaterialMovementHistoryDto> history = inventoryTransactionService.getMaterialMovementHistory(materialId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(history);
+        return ResponseEntity.ok(PageResponse.of(history));
     }
 
     @GetMapping("/project/{projectId}")
@@ -149,12 +150,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "List of transactions for the project"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByProject(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByProject(
             @PathVariable Long projectId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByProject(
                 projectId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/type/{transactionType}")
@@ -169,12 +170,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "400", description = "The path value is not a recognised transaction type"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByType(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByType(
             @PathVariable InventoryTransactionType transactionType,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByType(
                 transactionType, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/date-range")
@@ -189,13 +190,13 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "400", description = "startDate or endDate is missing or not a valid ISO date-time"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByDateRange(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByDateRange(
                 startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/storage-location/{storageLocationId}")
@@ -208,12 +209,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "List of transactions for the storage location"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByStorageLocation(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByStorageLocation(
             @PathVariable Long storageLocationId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByStorageLocation(
                 storageLocationId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/storage-location/{storageLocationId}/stock")
@@ -263,12 +264,12 @@ public class InventoryTransactionController {
             @ApiResponse(responseCode = "200", description = "List of transactions for the task"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getTransactionsByTask(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByTask(
             @PathVariable Long taskId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByTask(
                 taskId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/project/{projectId}/task-summary")

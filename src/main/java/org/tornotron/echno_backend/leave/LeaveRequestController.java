@@ -6,12 +6,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.leave.dto.LeaveCancellationDto;
 import org.tornotron.echno_backend.leave.dto.LeaveDaysCalculationDto;
@@ -99,11 +99,11 @@ public class LeaveRequestController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
     })
-    public ResponseEntity<Page<LeaveRequestDto>> getEmployeeRequests(
+    public ResponseEntity<PageResponse<LeaveRequestDto>> getEmployeeRequests(
             @PathVariable Long employeeId,
             @Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(requestService.getRequestsByEmployee(
-                employeeId, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(requestService.getRequestsByEmployee(
+                employeeId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/employee-id/{employeeId}/status/{status}")
@@ -118,12 +118,12 @@ public class LeaveRequestController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
     })
-    public ResponseEntity<Page<LeaveRequestDto>> getEmployeeRequestsByStatus(
+    public ResponseEntity<PageResponse<LeaveRequestDto>> getEmployeeRequestsByStatus(
             @PathVariable Long employeeId,
             @PathVariable LeaveStatus status,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(requestService.getRequestsByEmployeeAndStatus(
-                employeeId, status, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(requestService.getRequestsByEmployeeAndStatus(
+                employeeId, status, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/organization-id/{organizationId}")
@@ -148,10 +148,10 @@ public class LeaveRequestController {
     // which the service's TenantContext read is the same organization. Whether the route should
     // keep the segment at all is a contract decision; no client calls this route today, both
     // reach the /web twin. See issue #700.
-    public ResponseEntity<Page<LeaveRequestDto>> getOrganizationRequests(
+    public ResponseEntity<PageResponse<LeaveRequestDto>> getOrganizationRequests(
             @PathVariable Long organizationId, @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(requestService.getRequestsByOrganization(
-                pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(requestService.getRequestsByOrganization(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/pending-approvals")
@@ -169,8 +169,8 @@ public class LeaveRequestController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Pending requests returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave, or has no employee record in it, so there is no queue to serve")
     })
-    public ResponseEntity<Page<LeaveRequestDto>> getPendingApprovals(@Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(requestService.getPendingApprovals(pageQuery.getPageNo(), pageQuery.getPageSize()));
+    public ResponseEntity<PageResponse<LeaveRequestDto>> getPendingApprovals(@Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(requestService.getPendingApprovals(pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/pending-approvals/count")

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -106,10 +107,10 @@ public class TaskController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of tasks returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read tasks")
     })
-    public ResponseEntity<Page<TaskDto>> readAllTasks(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<TaskDto>> readAllTasks(@Valid @ParameterObject PageQuery pageQuery) {
         Page<TaskDto> tasks = service.getAllTasks(pageQuery.getPageNo(), pageQuery.getPageSize());
         logger.info("All Tasks Retrieved Successfully");
-        return new ResponseEntity<>(tasks, HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(tasks), HttpStatus.OK);
     }
 
     /**

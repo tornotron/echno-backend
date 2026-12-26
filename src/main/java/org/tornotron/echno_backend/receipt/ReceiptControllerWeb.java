@@ -5,13 +5,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.receipt.dto.ReceiptCreationDto;
 import org.tornotron.echno_backend.receipt.dto.ReceiptDto;
@@ -65,11 +65,11 @@ public class ReceiptControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of receipts returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read receipts")
     })
-    public ResponseEntity<Page<ReceiptDto>> readAllReceiptsPaginated(
+    public ResponseEntity<PageResponse<ReceiptDto>> readAllReceiptsPaginated(
             @Valid @ParameterObject PageQuery pageQuery,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status) {
-        return new ResponseEntity<>(receiptService.getPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search, status), HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(receiptService.getPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search, status)), HttpStatus.OK);
     }
 
     @GetMapping("/{id}")

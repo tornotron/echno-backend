@@ -16,6 +16,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
+import java.util.List;
 
 /**
  * The regularization register can be asked for a status other than pending, and narrowed to the
@@ -130,12 +134,16 @@ class RegularizationListingTest {
     /** The page envelope reaches the caller, so a client can tell a last page from a cut one. */
     @Test
     void theResponseCarriesThePageEnvelope() {
-        Page<?> page = Page.empty();
+        Page<?> page = new PageImpl<>(List.of(), PageRequest.of(2, 20), 45);
         when(service.findAll(any(), any(), any(), anyInt(), anyInt()))
                 .thenAnswer(invocation -> page);
 
-        assertThat(new AttendanceRegularizationControllerWeb(service, null)
-                .list(null, null, null, new PageQuery()))
-                .isSameAs(page);
+        PageResponse<?> response = new AttendanceRegularizationControllerWeb(service, null)
+                .list(null, null, null, new PageQuery());
+
+        assertThat(response.page()).isEqualTo(2);
+        assertThat(response.size()).isEqualTo(20);
+        assertThat(response.totalElements()).isEqualTo(45);
+        assertThat(response.totalPages()).isEqualTo(3);
     }
 }

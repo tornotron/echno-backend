@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.dto.ClassificationRequest;
 import org.tornotron.echno_backend.modules.documentingestion.dto.ConfirmAllResultDto;
@@ -52,10 +52,10 @@ public class DocumentIngestionExtractionController {
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's documents with their proposed or confirmed classes and page segments",
             description = "Returns a page of the package's documents with their page segments.")
-    public Page<DocumentClassificationDto> classification(@PathVariable UUID packageId,
+    public PageResponse<DocumentClassificationDto> classification(@PathVariable UUID packageId,
                                                           @RequestParam(defaultValue = "0") int page,
                                                           @RequestParam(defaultValue = "50") int size) {
-        return classificationService.list(packageId, page, size);
+        return PageResponse.of(classificationService.list(packageId, page, size));
     }
 
     @PutMapping("/documents/{documentId}/classification")
@@ -84,10 +84,10 @@ public class DocumentIngestionExtractionController {
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's extract jobs, with the pages each could not read",
             description = "Returns a page of the jobs that extract values from the package's documents.")
-    public Page<ExtractJobDto> extractJobs(@PathVariable UUID packageId,
+    public PageResponse<ExtractJobDto> extractJobs(@PathVariable UUID packageId,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "50") int size) {
-        return extractionService.jobs(packageId, page, size);
+        return PageResponse.of(extractionService.jobs(packageId, page, size));
     }
 
     @PostMapping("/extract-jobs/{jobId}/retry-failed")
@@ -107,22 +107,22 @@ public class DocumentIngestionExtractionController {
     @Operation(summary = "List the calls that sent pages to the outside AI service, newest first",
             description = "Which pages of which file left Echno, when, with which model and prompt version, and what "
                     + "they cost. Holds no document text.")
-    public Page<LlmCallDto> llmCalls(@RequestParam(required = false) UUID packageId,
+    public PageResponse<LlmCallDto> llmCalls(@RequestParam(required = false) UUID packageId,
                                      @RequestParam(required = false) UUID documentId,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "50") int size) {
-        return extractionService.calls(packageId, documentId, page, size);
+        return PageResponse.of(extractionService.calls(packageId, documentId, page, size));
     }
 
     @GetMapping("/packages/{packageId}/llm-calls")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List the calls that sent pages of this package to the outside AI service, newest first",
             description = "Returns a page of the call ledger, optionally narrowed to one document.")
-    public Page<LlmCallDto> packageLlmCalls(@PathVariable UUID packageId,
+    public PageResponse<LlmCallDto> packageLlmCalls(@PathVariable UUID packageId,
                                             @RequestParam(required = false) UUID documentId,
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "50") int size) {
-        return extractionService.calls(packageId, documentId, page, size);
+        return PageResponse.of(extractionService.calls(packageId, documentId, page, size));
     }
 
     @GetMapping("/packages/{packageId}/llm-spend")

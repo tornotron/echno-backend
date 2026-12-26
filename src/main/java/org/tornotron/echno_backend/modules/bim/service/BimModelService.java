@@ -13,6 +13,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.bim.BimImportJobStatus;
 import org.tornotron.echno_backend.modules.bim.BimStorageLayout;
 import org.tornotron.echno_backend.modules.bim.BimVersionStatus;
@@ -22,7 +23,6 @@ import org.tornotron.echno_backend.modules.bim.domain.BimImportJob;
 import org.tornotron.echno_backend.modules.bim.domain.BimModel;
 import org.tornotron.echno_backend.modules.bim.domain.BimModelVersion;
 import org.tornotron.echno_backend.modules.bim.dto.BimElementDto;
-import org.tornotron.echno_backend.modules.bim.dto.BimElementPageDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimImportJobDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimModelDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimModelVersionDto;
@@ -89,14 +89,12 @@ public class BimModelService {
     }
 
     @Transactional(readOnly = true)
-    public BimElementPageDto listElements(UUID modelId, String storeyGlobalId, boolean includeRetired,
-                                          int page, int size) {
+    public PageResponse<BimElementDto> listElements(UUID modelId, String storeyGlobalId,
+                                                    boolean includeRetired, int page, int size) {
         requireModel(modelId);
         Page<BimElement> found = elements.search(modelId, blankToNull(storeyGlobalId), includeRetired,
                 PageRequest.of(page, Math.min(Math.max(size, 1), 500)));
-        List<BimElementDto> content = found.getContent().stream().map(mapper::toDto).toList();
-        return new BimElementPageDto(content, found.getNumber(), found.getSize(),
-                found.getTotalElements(), found.getTotalPages());
+        return PageResponse.of(found, mapper::toDto);
     }
 
     @Transactional(readOnly = true)

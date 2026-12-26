@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.project.dto.ProjectDto;
 
@@ -152,11 +153,12 @@ class ProjectControllerWebListingTest {
         Page<ProjectDto> page = new PageImpl<>(projects(20), PageRequest.of(1, 20), 137);
         when(service.getProjectsPaginated(eq(1), eq(20), isNull())).thenReturn(page);
 
-        ResponseEntity<Page<ProjectDto>> response = controller.readAllProjectsPaginated(page(1, 20), null);
+        ResponseEntity<PageResponse<ProjectDto>> response = controller.readAllProjectsPaginated(page(1, 20), null);
 
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().getTotalElements()).isEqualTo(137);
-        assertThat(response.getBody().getNumber()).isEqualTo(1);
+        assertThat(response.getBody().totalElements()).isEqualTo(137);
+        assertThat(response.getBody().page()).isEqualTo(1);
+        assertThat(response.getBody().totalPages()).isEqualTo(7);
     }
 
     @Test

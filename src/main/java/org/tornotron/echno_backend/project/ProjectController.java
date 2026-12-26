@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -107,10 +108,10 @@ public class ProjectController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of projects returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
     })
-    public ResponseEntity<Page<ProjectDto>> readAllProjects(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<ProjectDto>> readAllProjects(@Valid @ParameterObject PageQuery pageQuery) {
           Page<ProjectDto> projects = service.getAllProjects(pageQuery.getPageNo(),pageQuery.getPageSize());
           logger.info("All Projects Retrieved Successfully");
-        return new ResponseEntity<>(projects,HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(projects),HttpStatus.OK);
     }
 
     /**
@@ -250,9 +251,9 @@ public class ProjectController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id")
     })
-    public ResponseEntity<Page<EmployeeDto>> getEmployeesByProjectId(
+    public ResponseEntity<PageResponse<EmployeeDto>> getEmployeesByProjectId(
             @PathVariable Long projectId, @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.status(HttpStatus.OK).body(service.getEmployeesByProjectId(
-                projectId, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.status(HttpStatus.OK).body(PageResponse.of(service.getEmployeesByProjectId(
+                projectId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 }

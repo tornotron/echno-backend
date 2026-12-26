@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteCreationDto;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteDto;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteUpdateDto;
@@ -103,11 +104,11 @@ public class GoodsReceivedNoteControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of goods received notes returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
     })
-    public ResponseEntity<Page<GoodsReceivedNoteDto>> getAllGrnsPaginated(
+    public ResponseEntity<PageResponse<GoodsReceivedNoteDto>> getAllGrnsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<GoodsReceivedNoteDto> grns = goodsReceivedNoteService.getAllGrns(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(grns);
+        return ResponseEntity.ok(PageResponse.of(grns));
     }
 
     @GetMapping("/vendor/{vendorId}")

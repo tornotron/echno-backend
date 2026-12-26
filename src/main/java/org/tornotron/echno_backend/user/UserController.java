@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
 import org.tornotron.echno_backend.user.dto.UserDto;
@@ -73,9 +74,9 @@ public class UserController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of users returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read user accounts")
     })
-    public ResponseEntity<Page<UserDto>> readAllUsers(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<UserDto>> readAllUsers(@Valid @ParameterObject PageQuery pageQuery) {
         Page<UserDto> users = userService.getAllUsers(pageQuery.getPageNo(),pageQuery.getPageSize());
-        return new ResponseEntity<>(users, HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(users), HttpStatus.OK);
     }
 
     /**

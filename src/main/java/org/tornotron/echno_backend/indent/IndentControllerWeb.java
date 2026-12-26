@@ -5,12 +5,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.indent.dto.IndentUpdateDto;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemCreationDto;
@@ -100,11 +100,11 @@ public class IndentControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of indent summaries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentSummaryDto>> getAllIndentSummaries(
+    public ResponseEntity<PageResponse<IndentSummaryDto>> getAllIndentSummaries(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         return new ResponseEntity<>(
-                indentService.getAllIndentsSummary(pageQuery.getPageNo(), pageQuery.getPageSize()),
+                PageResponse.of(indentService.getAllIndentsSummary(pageQuery.getPageNo(), pageQuery.getPageSize())),
                 HttpStatus.OK);
     }
 

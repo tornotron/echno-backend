@@ -7,8 +7,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -87,11 +87,11 @@ public class ChecklistTemplateControllerWeb {
             @ApiResponse(responseCode = "200", description = "Page of matching templates"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspection checklists")
     })
-    public Page<ChecklistTemplateDto> list(@RequestParam(required = false) String trade,
+    public PageResponse<ChecklistTemplateDto> list(@RequestParam(required = false) String trade,
                                            @RequestParam(required = false) UUID tradeId,
                                            @RequestParam(required = false) Boolean active,
                                            Pageable pageable) {
-        return service.findAll(trade, tradeId, active, pageable);
+        return PageResponse.of(service.findAll(trade, tradeId, active, pageable));
     }
 
     @PutMapping("/{id}")

@@ -2,7 +2,6 @@ package org.tornotron.echno_backend.modules.inspections.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -11,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionEventDto;
 import org.tornotron.echno_backend.modules.inspections.events.InspectionEventService;
@@ -48,7 +48,7 @@ public class InspectionEventController extends InspectionEventControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadInspection(#id)")
     @Operation(summary = "Read an inspection's timeline",
             description = "Same as GET /api/v1/inspections/web/{id}/events.")
-    public Page<InspectionEventDto> inspectionTimeline(@PathVariable UUID id, Pageable pageable) {
+    public PageResponse<InspectionEventDto> inspectionTimeline(@PathVariable UUID id, Pageable pageable) {
         return super.inspectionTimeline(id, pageable);
     }
 
@@ -57,7 +57,7 @@ public class InspectionEventController extends InspectionEventControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
     @Operation(summary = "Read a non-conformance report's timeline",
             description = "Same as GET /api/v1/ncrs/web/{id}/events.")
-    public Page<InspectionEventDto> ncrTimeline(@PathVariable UUID id, Pageable pageable) {
+    public PageResponse<InspectionEventDto> ncrTimeline(@PathVariable UUID id, Pageable pageable) {
         return super.ncrTimeline(id, pageable);
     }
 
@@ -66,7 +66,7 @@ public class InspectionEventController extends InspectionEventControllerWeb {
     @PreAuthorize("@access.can('inspections', 'read')")
     @Operation(summary = "Search the inspection event log",
             description = "Same as GET /api/v1/inspections/web/events.")
-    public Page<InspectionEventDto> search(
+    public PageResponse<InspectionEventDto> search(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) InspectionEventSubjectType subjectType,
             @RequestParam(required = false) String eventType,

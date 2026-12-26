@@ -20,6 +20,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
+import java.util.List;
 
 /**
  * The AR invoice listing takes its page bounds from {@link PageQuery} and passes its filters
@@ -79,11 +83,15 @@ class InvoiceListingTest {
      */
     @Test
     void theResponseCarriesThePageEnvelope() {
-        Page<?> page = Page.empty();
+        Page<?> page = new PageImpl<>(List.of(), PageRequest.of(2, 20), 45);
         when(service.findAll(any(), any(), anyBoolean(), anyInt(), anyInt()))
                 .thenAnswer(invocation -> page);
 
-        assertThat(new InvoiceControllerWeb(service).list(null, null, false, new PageQuery()))
-                .isSameAs(page);
+        PageResponse<?> response = new InvoiceControllerWeb(service).list(null, null, false, new PageQuery());
+
+        assertThat(response.page()).isEqualTo(2);
+        assertThat(response.size()).isEqualTo(20);
+        assertThat(response.totalElements()).isEqualTo(45);
+        assertThat(response.totalPages()).isEqualTo(3);
     }
 }

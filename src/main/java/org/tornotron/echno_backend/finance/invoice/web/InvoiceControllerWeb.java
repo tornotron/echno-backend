@@ -11,13 +11,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.ledger.JournalLimits;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.dtos.CreateInvoiceRequest;
@@ -71,7 +71,7 @@ public class InvoiceControllerWeb {
             @ApiResponse(responseCode = "400", description = "pageNo or pageSize is outside its permitted range"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public Page<InvoiceDto> list(
+    public PageResponse<InvoiceDto> list(
             @Parameter(description = "Restrict to invoices billed to this customer.")
             @RequestParam(required = false) UUID customerId,
             @Parameter(description = "Restrict to invoices in this lifecycle status.")
@@ -79,8 +79,8 @@ public class InvoiceControllerWeb {
             @Parameter(description = "Restrict to invoices still owed, that is ISSUED or PARTIALLY_PAID.")
             @RequestParam(required = false, defaultValue = "false") boolean openOnly,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return service.findAll(customerId, status, openOnly,
-                pageQuery.getPageNo(), pageQuery.getPageSize());
+        return PageResponse.of(service.findAll(customerId, status, openOnly,
+                pageQuery.getPageNo(), pageQuery.getPageSize()));
     }
 
     @GetMapping("/{id}")

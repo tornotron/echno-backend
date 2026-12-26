@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.material.dto.LowStockMaterialDto;
 import org.tornotron.echno_backend.material.dto.MaterialCreationDto;
@@ -111,11 +112,11 @@ public class MaterialController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of materials returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read materials")
     })
-    public ResponseEntity<Page<MaterialDto>> getAllMaterialsPaginated(
+    public ResponseEntity<PageResponse<MaterialDto>> getAllMaterialsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<MaterialDto> materials = materialService.getAllMaterials(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(materials);
+        return ResponseEntity.ok(PageResponse.of(materials));
     }
 
     @GetMapping("/low-stock")
@@ -140,12 +141,12 @@ public class MaterialController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read materials"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project or storage location with the given id")
     })
-    public ResponseEntity<Page<LowStockMaterialDto>> getLowStockMaterials(
+    public ResponseEntity<PageResponse<LowStockMaterialDto>> getLowStockMaterials(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) Long storageLocationId,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(lowStockService.findLowStock(projectId, storageLocationId,
-                PageRequest.of(pageQuery.getPageNo(), pageQuery.getPageSize())));
+        return ResponseEntity.ok(PageResponse.of(lowStockService.findLowStock(projectId, storageLocationId,
+                PageRequest.of(pageQuery.getPageNo(), pageQuery.getPageSize()))));
     }
 
     @GetMapping("/search")
@@ -159,12 +160,12 @@ public class MaterialController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Matching materials returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read materials")
     })
-    public ResponseEntity<Page<MaterialDto>> searchMaterials(
+    public ResponseEntity<PageResponse<MaterialDto>> searchMaterials(
             @RequestParam String name,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<MaterialDto> materials = materialService.searchMaterialsByName(
                 name, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(materials);
+        return ResponseEntity.ok(PageResponse.of(materials));
     }
 
     @GetMapping("/{id}/stock")

@@ -5,13 +5,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.stockAdjustment.dto.StockAdjustmentCreationDto;
 import org.tornotron.echno_backend.stockAdjustment.dto.StockAdjustmentDto;
@@ -75,9 +75,9 @@ public class StockAdjustmentControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of stock adjustments returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<StockAdjustmentDto>> readAllStockAdjustmentsPaginated(
+    public ResponseEntity<PageResponse<StockAdjustmentDto>> readAllStockAdjustmentsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
-        return new ResponseEntity<>(stockAdjustmentService.getAll(pageQuery.getPageNo(), pageQuery.getPageSize()), HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(stockAdjustmentService.getAll(pageQuery.getPageNo(), pageQuery.getPageSize())), HttpStatus.OK);
     }
 
     @GetMapping("/{id}")

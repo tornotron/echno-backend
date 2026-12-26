@@ -5,13 +5,13 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery30;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import jakarta.servlet.http.HttpServletResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -135,10 +135,10 @@ public class ChatControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read chat, or is not a participant of the room"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No room with the given id in this tenant")
     })
-    public ResponseEntity<Page<ChatMessageDto>> readMessages(
+    public ResponseEntity<PageResponse<ChatMessageDto>> readMessages(
             @PathVariable Long roomId,
             @Valid @ParameterObject PageQuery30 pageQuery) {
-        return new ResponseEntity<>(chatService.getMessages(roomId, pageQuery.getPageNo(), pageQuery.getPageSize()), HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(chatService.getMessages(roomId, pageQuery.getPageNo(), pageQuery.getPageSize())), HttpStatus.OK);
     }
 
     @PostMapping(value = "/rooms/web/{roomId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)

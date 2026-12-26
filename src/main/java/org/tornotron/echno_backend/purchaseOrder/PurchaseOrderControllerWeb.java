@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.history.dto.StatusTransitionDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderCreationDto;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderDto;
@@ -99,11 +100,11 @@ public class PurchaseOrderControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No purchase order with the given id")
     })
-    public ResponseEntity<Page<StatusTransitionDto>> readStatusHistory(
+    public ResponseEntity<PageResponse<StatusTransitionDto>> readStatusHistory(
             @PathVariable Long id,
             @Valid @ParameterObject PageQuery20 pageQuery) {
         return new ResponseEntity<>(
-                purchaseOrderService.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize()),
+                PageResponse.of(purchaseOrderService.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize())),
                 HttpStatus.OK);
     }
 
@@ -133,11 +134,11 @@ public class PurchaseOrderControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of purchase orders returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderDto>> getAllPurchaseOrdersPaginated(
+    public ResponseEntity<PageResponse<PurchaseOrderDto>> getAllPurchaseOrdersPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<PurchaseOrderDto> purchaseOrders = purchaseOrderService.getAllPurchaseOrders(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(purchaseOrders);
+        return ResponseEntity.ok(PageResponse.of(purchaseOrders));
     }
 
     @GetMapping("/vendor/{vendorId}")

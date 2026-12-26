@@ -3,11 +3,11 @@ package org.tornotron.echno_backend.leave;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.leave.dto.NotificationDto;
 
@@ -76,9 +76,9 @@ public class NotificationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of notifications returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant, or has no employee record in it, so there is no inbox to serve")
     })
-    public ResponseEntity<Page<NotificationDto>> getNotifications(@Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(notificationService.getMyNotifications(
-                pageQuery.getPageNo(), pageQuery.getPageSize()));
+    public ResponseEntity<PageResponse<NotificationDto>> getNotifications(@Valid @ParameterObject PageQuery20 pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(notificationService.getMyNotifications(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/unread")
@@ -92,9 +92,9 @@ public class NotificationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Unread notifications returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant, or has no employee record in it, so there is no inbox to serve")
     })
-    public ResponseEntity<Page<NotificationDto>> getUnreadNotifications(@Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(notificationService.getMyUnreadNotifications(
-                pageQuery.getPageNo(), pageQuery.getPageSize()));
+    public ResponseEntity<PageResponse<NotificationDto>> getUnreadNotifications(@Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(notificationService.getMyUnreadNotifications(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/unread-count")

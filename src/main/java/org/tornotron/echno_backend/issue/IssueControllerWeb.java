@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -78,7 +79,7 @@ public class IssueControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of issues returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issues")
     })
-    public ResponseEntity<Page<IssueDto>> readAllIssuesPaginated(
+    public ResponseEntity<PageResponse<IssueDto>> readAllIssuesPaginated(
             @Valid @ParameterObject PageQuery pageQuery,
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) String search,
@@ -87,7 +88,7 @@ public class IssueControllerWeb {
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) Long creatorId) {
         Page<IssueDto> issues = issueService.getAllIssuesPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), projectId, search, status, type, assigneeId, creatorId);
-        return new ResponseEntity<>(issues, HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(issues), HttpStatus.OK);
     }
 
     @GetMapping("/stats")

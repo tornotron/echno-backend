@@ -18,6 +18,7 @@ import org.tornotron.echno_backend.category.dto.CategoryDto;
 import org.tornotron.echno_backend.category.dto.CategorySimpleDto;
 import org.tornotron.echno_backend.category.dto.WorkSubcategoryDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -93,10 +94,10 @@ public class CategoryController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of categories returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
     })
-    public ResponseEntity<Page<CategoryDto>> readAllCategories(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<CategoryDto>> readAllCategories(@Valid @ParameterObject PageQuery pageQuery) {
         Page<CategoryDto> categories = categoryService.getAllCategories(pageQuery.getPageNo(), pageQuery.getPageSize());
         logger.info("All Categories Retrieved Successfully");
-        return new ResponseEntity<>(categories, HttpStatus.OK);
+        return new ResponseEntity<>(PageResponse.of(categories), HttpStatus.OK);
 
     }
 

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.history.dto.StatusTransitionDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.siteTransfer.dto.SiteTransferAssetOptionDto;
 import org.tornotron.echno_backend.siteTransfer.dto.SiteTransferCancellationDto;
@@ -115,11 +116,11 @@ public class SiteTransferControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of site transfers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers")
     })
-    public ResponseEntity<Page<SiteTransferDto>> getAllSiteTransfersPaginated(
+    public ResponseEntity<PageResponse<SiteTransferDto>> getAllSiteTransfersPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<SiteTransferDto> transfers = siteTransferService.getAllSiteTransfers(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transfers);
+        return ResponseEntity.ok(PageResponse.of(transfers));
     }
 
     @GetMapping("/status/{status}")
@@ -296,10 +297,10 @@ public class SiteTransferControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read site transfers"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No site transfer with the given id")
     })
-    public ResponseEntity<Page<StatusTransitionDto>> readStatusHistory(
+    public ResponseEntity<PageResponse<StatusTransitionDto>> readStatusHistory(
             @PathVariable Long id,
             @Valid @ParameterObject PageQuery20 pageQuery) {
         return ResponseEntity.ok(
-                siteTransferService.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize()));
+                PageResponse.of(siteTransferService.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 }

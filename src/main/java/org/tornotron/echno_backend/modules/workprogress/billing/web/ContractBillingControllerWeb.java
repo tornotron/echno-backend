@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,6 +29,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.workprogress.WorkProgressModule;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingModel;
@@ -86,8 +86,8 @@ public class ContractBillingControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List projects with their contracts and bills added up, by name", description = "Search by part of the name.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of projects"))
-    public Page<ProjectBillingSummaryDto> projects(@RequestParam(required = false) String search, @Valid PageQuery page) {
-        return billing.projects(search, page.getPageNo(), page.getPageSize());
+    public PageResponse<ProjectBillingSummaryDto> projects(@RequestParam(required = false) String search, @Valid PageQuery page) {
+        return PageResponse.of(billing.projects(search, page.getPageNo(), page.getPageSize()));
     }
 
     @GetMapping("/projects/{projectId}")
@@ -114,8 +114,8 @@ public class ContractBillingControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List contracts with their billing state, newest first", description = "Filter by project.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of contracts"))
-    public Page<ContractBillingSummaryDto> contracts(@RequestParam(required = false) Long projectId, @Valid PageQuery page) {
-        return billing.contracts(projectId, page.getPageNo(), page.getPageSize());
+    public PageResponse<ContractBillingSummaryDto> contracts(@RequestParam(required = false) Long projectId, @Valid PageQuery page) {
+        return PageResponse.of(billing.contracts(projectId, page.getPageNo(), page.getPageSize()));
     }
 
     @GetMapping("/contracts/{subContractId}")
@@ -296,12 +296,12 @@ public class ContractBillingControllerWeb {
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List bills, newest first", description = "Filter by project, contract, status and billing model; all optional.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of bills"))
-    public Page<BillSummaryDto> listBills(@RequestParam(required = false) Long projectId,
+    public PageResponse<BillSummaryDto> listBills(@RequestParam(required = false) Long projectId,
                                           @RequestParam(required = false) Long subContractId,
                                           @RequestParam(required = false) BillStatus status,
                                           @RequestParam(required = false) BillingModel billingModel,
                                           @Valid PageQuery page) {
-        return bills.list(projectId, subContractId, status, billingModel, page.getPageNo(), page.getPageSize());
+        return PageResponse.of(bills.list(projectId, subContractId, status, billingModel, page.getPageNo(), page.getPageSize()));
     }
 
     @PostMapping("/bills")

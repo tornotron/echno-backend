@@ -7,9 +7,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -131,13 +131,13 @@ public class AttendanceController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read attendance records"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
     })
-    public ResponseEntity<Page<AttendanceResponseDto>> getByEmployee(
+    public ResponseEntity<PageResponse<AttendanceResponseDto>> getByEmployee(
             @PathVariable Long employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(attendanceService.getAttendanceByEmployee(
-                employeeId, startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(attendanceService.getAttendanceByEmployee(
+                employeeId, startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/project/{projectId}")
@@ -157,7 +157,7 @@ public class AttendanceController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read attendance records across the organization"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id")
     })
-    public ResponseEntity<Page<AttendanceResponseDto>> getByProject(
+    public ResponseEntity<PageResponse<AttendanceResponseDto>> getByProject(
             @PathVariable Long projectId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) AttendanceStatus status,
@@ -165,10 +165,10 @@ public class AttendanceController {
             @RequestParam(required = false) Boolean requiresApproval,
             @RequestParam(required = false) String search,
             @Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(attendanceService.getAttendancePageByProject(
+        return ResponseEntity.ok(PageResponse.of(attendanceService.getAttendancePageByProject(
                 projectId, date, status, approvalStatus, requiresApproval, search,
                 PageRequest.of(pageQuery.getPageNo(), pageQuery.getPageSize(),
-                        Sort.by("employeeName").and(Sort.by("id")))));
+                        Sort.by("employeeName").and(Sort.by("id"))))));
     }
 
     // Tenant membership is all the annotation can check, because who may decide this record is a
@@ -218,10 +218,10 @@ public class AttendanceController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Records waiting on the caller returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read attendance records, or has no employee record in this organization, so there is no queue to serve")
     })
-    public ResponseEntity<Page<AttendanceResponseDto>> getPendingApprovals(
+    public ResponseEntity<PageResponse<AttendanceResponseDto>> getPendingApprovals(
             @Valid @ParameterObject PageQuery pageQuery) {
         return ResponseEntity.ok(
-                attendanceService.getPendingApprovals(pageQuery.getPageNo(), pageQuery.getPageSize()));
+                PageResponse.of(attendanceService.getPendingApprovals(pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/pending-approvals/count")
