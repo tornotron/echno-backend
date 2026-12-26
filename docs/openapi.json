@@ -183115,6 +183115,173 @@
         ]
       }
     },
+    "/api/v1/user/web/{userId}/organizations/paginated": {
+      "get": {
+        "description": "Returns one page of the organizations the given user belongs to, ordered by organization id, in the paged list envelope. The rows are the same as those of GET /api/v1/user/web/{userId}/organizations. Callable by the user themselves or by a system admin. The user themselves sees every organization they belong to and, like the unpaged list, needs no X-Organization-Id; only the organization the request is scoped to carries its employees and projects. Anyone else sees only the current organization.\n\nAccess: requires being that user or the `team:manage-user-accounts` permission and a `team:manage-user-accounts` grant that covers every employee.",
+        "operationId": "UserControllerWeb_readOrganizationsPageForUser",
+        "parameters": [
+          {
+            "description": "Id of the user.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOrganizationDto"
+                }
+              }
+            },
+            "description": "One page of organizations returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The page index or page size is out of range"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller is not the user and may not manage user accounts"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List a user's organizations, one page at a time",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/api/v1/user/{id}": {
       "delete": {
         "description": "Deletes the user account with the given id.\n\nAccess: requires the `team:manage-user-accounts` permission and a `team:manage-user-accounts` grant that covers every employee.",
