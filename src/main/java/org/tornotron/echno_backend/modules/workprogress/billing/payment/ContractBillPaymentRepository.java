@@ -34,6 +34,12 @@ public interface ContractBillPaymentRepository extends JpaRepository<ContractBil
     @Query("SELECT COUNT(p) FROM ContractBillPayment p WHERE p.organization.id = :orgId AND p.status IN :statuses")
     long countInStatus(@Param("orgId") Long orgId, @Param("statuses") Collection<BillPaymentStatus> statuses);
 
+    // The same count over the bills of some projects, for a caller whose billing reads reach only those.
+    @Query("SELECT COUNT(p) FROM ContractBillPayment p, ContractBill b WHERE b.id = p.billId "
+            + "AND p.organization.id = :orgId AND p.status IN :statuses AND b.projectId IN :projectIds")
+    long countInStatusIn(@Param("orgId") Long orgId, @Param("statuses") Collection<BillPaymentStatus> statuses,
+                         @Param("projectIds") Collection<Long> projectIds);
+
     // The organization a payment belongs to, for an event that arrives with no session. The id comes
     // from a signed provider event and the caller pins the tenant to the answer.
     @Query("SELECT p.organization.id FROM ContractBillPayment p WHERE p.id = :id")

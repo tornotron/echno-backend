@@ -93,6 +93,7 @@ import org.tornotron.echno_backend.modules.documentingestion.service.IngestSetti
 import org.tornotron.echno_backend.modules.documentingestion.service.RevisionService;
 import org.tornotron.echno_backend.modules.workprogress.api.ContractBoqPort;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBoqPortAdapter;
 import org.tornotron.echno_backend.organization.OrganizationRepository;
@@ -125,7 +126,7 @@ import org.tornotron.echno_backend.user.UserContextService;
         CorrigendumExtractor.class, ChangeLinker.class, ParsedOutputReader.class, IngestSettingsService.class,
         ClassificationService.class, ReviewService.class, ApplyService.class, ApplyGuard.class, ChangeApplier.class,
         RevisionService.class, ConflictService.class, ProvenanceService.class, ContractBoqPortAdapter.class,
-        ContractBillingService.class, BillingSupport.class,
+        ContractBillingService.class, BillingAccess.class, BillingSupport.class,
         TenantScopedJobRunner.class, TransactionalWorkRunner.class, TransactionRetryTemplate.class,
         SimpleMeterRegistry.class, UserContextService.class, TenantEntityHelper.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class, TenantIsolationListenerRegistrar.class,

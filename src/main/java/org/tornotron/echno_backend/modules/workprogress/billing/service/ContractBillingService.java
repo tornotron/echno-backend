@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.AdjustmentEffect;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillPaymentState;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus;
@@ -73,6 +75,7 @@ public class ContractBillingService {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     static final int MAX_ACTIVITY = 50;
+    private static final String READ = "read";
 
     private final ContractBoqItemRepository boqItems;
     private final ContractDeductionRuleRepository rules;
@@ -83,13 +86,14 @@ public class ContractBillingService {
     private final WbsElementRepository elements;
     private final ProjectRepository projects;
     private final BillingSupport support;
+    private final BillingAccess access;
     private final TenantEntityHelper tenantEntityHelper;
 
     public ContractBillingService(ContractBoqItemRepository boqItems, ContractDeductionRuleRepository rules,
                                   ContractMilestoneRequirementRepository requirements, ContractBillRepository bills,
                                   ContractBillEventRepository events, ContractBillPaymentRepository payments,
                                   WbsElementRepository elements,
-                                  ProjectRepository projects, BillingSupport support,
+                                  ProjectRepository projects, BillingSupport support, BillingAccess access,
                                   TenantEntityHelper tenantEntityHelper) {
         this.boqItems = boqItems;
         this.rules = rules;
@@ -100,24 +104,29 @@ public class ContractBillingService {
         this.elements = elements;
         this.projects = projects;
         this.support = support;
+        this.access = access;
         this.tenantEntityHelper = tenantEntityHelper;
     }
 
     // ---------------------------------------------------------------- home page
 
+    /** The home page cards, added up over the projects whose bills the caller reads. */
     @Transactional(readOnly = true)
     public BillingOverviewDto overview() {
         Long orgId = orgId();
+        ProjectReach reach = access.listReach(READ, null);
+        boolean all = reach.everything();
+        Set<Long> ids = reach.projectIds();
         Map<BillStatus, Long> counts = new HashMap<>();
         BigDecimal certified = BillMath.zero();
         BigDecimal approvedNet = BillMath.zero();
         BigDecimal recorded = BillMath.zero();
         BigDecimal paid = BillMath.zero();
-        for (Object[] row : bills.payableTotals(orgId)) {
+        for (Object[] row : all ? bills.payableTotals(orgId) : bills.payableTotalsIn(orgId, ids)) {
             recorded = recorded.add((BigDecimal) row[0]);
             paid = paid.add((BigDecimal) row[1]);
         }
-        for (Object[] row : bills.statusTotals(orgId)) {
+        for (Object[] row : all ? bills.statusTotals(orgId) : bills.statusTotalsIn(orgId, ids)) {
             BillStatus status = (BillStatus) row[0];
             counts.put(status, ((Number) row[1]).longValue());
             if (CERTIFIED.contains(status)) {
@@ -134,13 +143,15 @@ public class ContractBillingService {
                 counts.getOrDefault(BillStatus.SUBMITTED, 0L), counts.getOrDefault(BillStatus.VERIFIED, 0L),
                 counts.getOrDefault(BillStatus.CERTIFIED, 0L), counts.getOrDefault(BillStatus.RETURNED, 0L),
                 counts.getOrDefault(BillStatus.APPROVED, 0L), BillMath.money(certified), BillMath.money(approvedNet),
-                bills.projectsInBilling(orgId), pending, BillMath.money(paid), BillMath.money(recorded.subtract(paid)),
-                payments.countInStatus(orgId, BillPaymentStatus.IN_FLIGHT));
+                all ? bills.projectsInBilling(orgId) : bills.projectsInBillingIn(orgId, ids), pending, BillMath.money(paid),
+                BillMath.money(recorded.subtract(paid)), all ? payments.countInStatus(orgId, BillPaymentStatus.IN_FLIGHT)
+                        : payments.countInStatusIn(orgId, BillPaymentStatus.IN_FLIGHT, ids));
     }
 
     /**
      * One page of the organization's projects by name, each with its contracts and bills added up.
-     * A project with nothing to bill is listed too: it is where someone starting out will look.
+     * A project with nothing to bill is listed too: it is where someone starting out will look. A
+     * caller whose billing reads reach only some projects sees only those.
      *
      * @param search Part of the project name, or null for every project.
      */
@@ -149,9 +160,15 @@ public class ContractBillingService {
         Long orgId = orgId();
         PageRequest request = PageRequest.of(page, size);
         String term = trimToNull(search);
-        Page<Project> rows = term == null
-                ? bills.projects(orgId, request)
-                : bills.projectsNamed(orgId, "%" + term.toLowerCase(Locale.ROOT) + "%", request);
+        String pattern = term == null ? null : "%" + term.toLowerCase(Locale.ROOT) + "%";
+        ProjectReach reach = access.listReach(READ, null);
+        Page<Project> rows;
+        if (reach.everything()) {
+            rows = term == null ? bills.projects(orgId, request) : bills.projectsNamed(orgId, pattern, request);
+        } else {
+            rows = term == null ? bills.projectsIn(orgId, reach.projectIds(), request)
+                    : bills.projectsNamedIn(orgId, reach.projectIds(), pattern, request);
+        }
         Map<Long, ProjectTotals> totals = rows.isEmpty() ? Map.of() : projectTotals(orgId, rows.map(Project::getId).toList());
         return rows.map(project -> projectSummary(project, totals.getOrDefault(project.getId(), new ProjectTotals())));
     }
@@ -191,7 +208,7 @@ public class ContractBillingService {
     }
 
     /**
-     * The latest bill events across the organization, or for one project, newest first.
+     * The latest bill events across the projects the caller reads, or for one project, newest first.
      *
      * @param limit How many, at most {@value #MAX_ACTIVITY}.
      */
@@ -199,9 +216,14 @@ public class ContractBillingService {
     public List<BillActivityDto> activity(Long projectId, int limit) {
         Long orgId = orgId();
         PageRequest top = PageRequest.of(0, Math.clamp(limit, 1, MAX_ACTIVITY));
-        List<ContractBillEvent> rows = projectId == null
-                ? events.findRecent(orgId, top)
-                : events.findRecentForProject(orgId, projectId, top);
+        ProjectReach reach = access.listReach(READ, projectId);
+        List<ContractBillEvent> rows;
+        if (projectId != null) {
+            rows = events.findRecentForProject(orgId, projectId, top);
+        } else {
+            rows = reach.everything() ? events.findRecent(orgId, top)
+                    : events.findRecentForProjects(orgId, reach.projectIds(), top);
+        }
         Map<UUID, ContractBill> byId = new HashMap<>();
         for (ContractBill bill : bills.findAllById(rows.stream().map(ContractBillEvent::getBillId).distinct().toList())) {
             byId.put(bill.getId(), bill);
@@ -282,9 +304,14 @@ public class ContractBillingService {
     public Page<ContractBillingSummaryDto> contracts(Long projectId, int page, int size) {
         Long orgId = orgId();
         PageRequest request = PageRequest.of(page, size);
-        Page<SubContract> contracts = projectId == null
-                ? bills.contracts(orgId, request)
-                : bills.contractsOfProject(orgId, projectId, request);
+        ProjectReach reach = access.listReach(READ, projectId);
+        Page<SubContract> contracts;
+        if (projectId != null) {
+            contracts = bills.contractsOfProject(orgId, projectId, request);
+        } else {
+            contracts = reach.everything() ? bills.contracts(orgId, request)
+                    : bills.contractsIn(orgId, reach.projectIds(), request);
+        }
         if (contracts.isEmpty()) {
             return contracts.map(contract -> summary(contract, List.of(), Map.of()));
         }

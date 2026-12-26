@@ -56,6 +56,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.payment.gateway.
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingRecords;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.payable.PayableAccessStubs;
@@ -78,7 +79,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BillPaymentService.class, BillPaymentStore.class, PaymentAuthorizers.class, ContractBillService.class, ContractBillingService.class,
+@Import({BillPaymentService.class, BillPaymentStore.class, PaymentAuthorizers.class, ContractBillService.class, ContractBillingService.class, BillingAccess.class,
         BillingSupport.class, ContractBillingRecords.class, PayableService.class, PayableMapperImpl.class,
         SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class,
         ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,

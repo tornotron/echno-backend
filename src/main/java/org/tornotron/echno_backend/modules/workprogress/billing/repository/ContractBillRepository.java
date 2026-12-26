@@ -90,14 +90,28 @@ public interface ContractBillRepository extends JpaRepository<ContractBill, UUID
             + "FROM ContractBill b WHERE b.organization.id = :orgId GROUP BY b.status")
     List<Object[]> statusTotals(@Param("orgId") Long orgId);
 
+    // The same counts over some projects, for a caller whose billing reads reach only those.
+    @Query("SELECT b.status, COUNT(b), COALESCE(SUM(b.grossCertified), 0), COALESCE(SUM(b.netPayable), 0) "
+            + "FROM ContractBill b WHERE b.organization.id = :orgId AND b.projectId IN :projectIds GROUP BY b.status")
+    List<Object[]> statusTotalsIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds);
+
     @Query("SELECT COUNT(DISTINCT b.projectId) FROM ContractBill b WHERE b.organization.id = :orgId "
             + "AND b.status <> org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus.CANCELLED")
     long projectsInBilling(@Param("orgId") Long orgId);
+
+    @Query("SELECT COUNT(DISTINCT b.projectId) FROM ContractBill b WHERE b.organization.id = :orgId "
+            + "AND b.projectId IN :projectIds "
+            + "AND b.status <> org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus.CANCELLED")
+    long projectsInBillingIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds);
 
     // What the organization's approved bills were recorded at and paid, from their payables. One row.
     @Query("SELECT COALESCE(SUM(p.amountRecorded), 0), COALESCE(SUM(p.amountPaid), 0) FROM ContractBill b, Payable p "
             + "WHERE b.organization.id = :orgId AND p.id = b.payableId")
     List<Object[]> payableTotals(@Param("orgId") Long orgId);
+
+    @Query("SELECT COALESCE(SUM(p.amountRecorded), 0), COALESCE(SUM(p.amountPaid), 0) FROM ContractBill b, Payable p "
+            + "WHERE b.organization.id = :orgId AND b.projectId IN :projectIds AND p.id = b.payableId")
+    List<Object[]> payableTotalsIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds);
 
     // Recorded and paid per bill, for one page or one contract's bills. Bills with no payable are absent.
     @Query("SELECT b.id, p.amountRecorded, p.amountPaid FROM ContractBill b, Payable p "
@@ -114,6 +128,20 @@ public interface ContractBillRepository extends JpaRepository<ContractBill, UUID
             countQuery = "SELECT COUNT(p) FROM Project p WHERE p.organization.id = :orgId "
                     + "AND LOWER(p.projectName) LIKE :pattern")
     Page<Project> projectsNamed(@Param("orgId") Long orgId, @Param("pattern") String pattern, Pageable pageable);
+
+    // The same two pages over some projects, for a caller whose billing reads reach only those.
+    @Query(value = "SELECT p FROM Project p WHERE p.organization.id = :orgId AND p.id IN :projectIds "
+            + "ORDER BY p.projectName, p.id",
+            countQuery = "SELECT COUNT(p) FROM Project p WHERE p.organization.id = :orgId AND p.id IN :projectIds")
+    Page<Project> projectsIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds,
+                             Pageable pageable);
+
+    @Query(value = "SELECT p FROM Project p WHERE p.organization.id = :orgId AND p.id IN :projectIds "
+            + "AND LOWER(p.projectName) LIKE :pattern ORDER BY p.projectName, p.id",
+            countQuery = "SELECT COUNT(p) FROM Project p WHERE p.organization.id = :orgId AND p.id IN :projectIds "
+                    + "AND LOWER(p.projectName) LIKE :pattern")
+    Page<Project> projectsNamedIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds,
+                                  @Param("pattern") String pattern, Pageable pageable);
 
     // Contracts per project: projectId, count, value. Bounded by the page of projects.
     @Query("SELECT s.projectId, COUNT(s), COALESCE(SUM(s.contractValue), 0) FROM SubContract s "
@@ -142,13 +170,24 @@ public interface ContractBillRepository extends JpaRepository<ContractBill, UUID
     Page<SubContract> contractsOfProject(@Param("orgId") Long orgId, @Param("projectId") Long projectId,
                                          Pageable pageable);
 
+    @Query(value = "SELECT s FROM SubContract s WHERE s.organization.id = :orgId AND s.projectId IN :projectIds "
+            + "ORDER BY s.createdAt DESC",
+            countQuery = "SELECT COUNT(s) FROM SubContract s WHERE s.organization.id = :orgId "
+                    + "AND s.projectId IN :projectIds")
+    Page<SubContract> contractsIn(@Param("orgId") Long orgId, @Param("projectIds") Collection<Long> projectIds,
+                                  Pageable pageable);
+
     // Paged, newest first. A Specification rather than "(:x IS NULL OR ...)" in JPQL, which
-    // CockroachDB cannot type.
-    default Page<ContractBill> findPage(Long orgId, Long projectId, Long contractId, BillStatus status,
-                                        BillingModel model, Pageable pageable) {
+    // CockroachDB cannot type. projectIds, when not null, keeps the bills of those projects only: the
+    // ones a caller whose billing reads reach only some projects may see.
+    default Page<ContractBill> findPage(Long orgId, Collection<Long> projectIds, Long projectId, Long contractId,
+                                        BillStatus status, BillingModel model, Pageable pageable) {
         Specification<ContractBill> spec = (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
             where.add(cb.equal(root.get("organization").get("id"), orgId));
+            if (projectIds != null) {
+                where.add(root.get("projectId").in(projectIds));
+            }
             if (projectId != null) {
                 where.add(cb.equal(root.get("projectId"), projectId));
             }

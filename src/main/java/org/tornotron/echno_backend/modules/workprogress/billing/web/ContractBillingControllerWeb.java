@@ -75,7 +75,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- home page and contracts
 
     @GetMapping("/overview")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "Organization-wide billing figures for the home page")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "Counts by stage and the certified and approved totals"))
     public BillingOverviewDto overview() {
@@ -83,7 +83,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/projects")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List projects with their contracts and bills added up, by name", description = "Search by part of the name.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of projects"))
     public Page<ProjectBillingSummaryDto> projects(@RequestParam(required = false) String search, @Valid PageQuery page) {
@@ -91,7 +91,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/projects/{projectId}")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'progress-bills', 'read')")
     @Operation(summary = "Get one project with its contracts and bills added up")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The project's billing figures"),
@@ -102,7 +102,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/activity")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "The latest bill events, newest first", description = "Across the organization, or for one project. At most 50.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "The events"))
     public List<BillActivityDto> activity(@RequestParam(required = false) Long projectId,
@@ -111,7 +111,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/contracts")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List contracts with their billing state, newest first", description = "Filter by project.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of contracts"))
     public Page<ContractBillingSummaryDto> contracts(@RequestParam(required = false) Long projectId, @Valid PageQuery page) {
@@ -119,7 +119,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/contracts/{subContractId}")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "Get one contract's billing: BOQ, deduction rules, milestones and bills")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The contract's billing"),
@@ -132,7 +132,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- BOQ
 
     @GetMapping("/contracts/{subContractId}/boq-items")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract's BOQ items")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The BOQ in order"),
@@ -143,7 +143,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/contracts/{subContractId}/boq-items")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onContract(#subContractId, 'edit')")
     @Operation(summary = "Add a BOQ item to a contract")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "BOQ item added"),
@@ -156,7 +156,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/boq-items/{itemId}")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onBoqItem(#itemId, 'edit')")
     @Operation(summary = "Change a BOQ item", description = "Bills already opened keep the code, quantity and rate they copied.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "BOQ item changed"),
@@ -169,7 +169,7 @@ public class ContractBillingControllerWeb {
     }
 
     @DeleteMapping("/boq-items/{itemId}")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onBoqItem(#itemId, 'edit')")
     @Operation(summary = "Delete a BOQ item no bill uses")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "BOQ item deleted"),
@@ -185,7 +185,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- deduction rules
 
     @GetMapping("/contracts/{subContractId}/deduction-rules")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract's deduction rules")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The rules in order"),
@@ -196,7 +196,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/contracts/{subContractId}/deduction-rules")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onContract(#subContractId, 'edit')")
     @Operation(summary = "Add a deduction rule to a contract")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Rule added"),
@@ -209,7 +209,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/deduction-rules/{ruleId}")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onRule(#ruleId, 'edit')")
     @Operation(summary = "Change a deduction rule", description = "Certified bills keep the amounts they froze.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Rule changed"),
@@ -222,7 +222,7 @@ public class ContractBillingControllerWeb {
     }
 
     @DeleteMapping("/deduction-rules/{ruleId}")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onRule(#ruleId, 'edit')")
     @Operation(summary = "Delete a deduction rule no certified bill has applied")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Rule deleted"),
@@ -238,7 +238,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- milestone requirements
 
     @GetMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract milestone's requirements")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The requirements in order"),
@@ -250,7 +250,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onContract(#subContractId, 'verify')")
     @Operation(summary = "Add a requirement to a contract milestone")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Requirement added"),
@@ -265,7 +265,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/requirements/{requirementId}")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onRequirement(#requirementId, 'verify')")
     @Operation(summary = "Change a milestone requirement, including its status")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Requirement changed"),
@@ -278,7 +278,7 @@ public class ContractBillingControllerWeb {
     }
 
     @DeleteMapping("/requirements/{requirementId}")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onRequirement(#requirementId, 'verify')")
     @Operation(summary = "Delete a milestone requirement")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Requirement deleted"),
@@ -293,7 +293,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- bills
 
     @GetMapping("/bills")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
     @Operation(summary = "List bills, newest first", description = "Filter by project, contract, status and billing model; all optional.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of bills"))
     public Page<BillSummaryDto> listBills(@RequestParam(required = false) Long projectId,
@@ -305,7 +305,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onContract(#req.subContractId(), 'prepare')")
     @Operation(summary = "Open a running account or milestone bill on a contract",
             description = "The first bill fixes the contract's billing model, and a contract has one open bill at a time. "
                     + "A running account bill lists every BOQ item with its previous certified quantity.")
@@ -320,7 +320,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/bills/{id}")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "Get one bill with its lines, adjustments and running account")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The bill"),
@@ -331,7 +331,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/bills/{id}")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Change the claim of a draft or returned bill")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Claim saved"),
@@ -344,7 +344,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/submit")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Submit a bill for joint measurement")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill submitted"),
@@ -357,7 +357,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/cancel")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Cancel a draft or returned bill")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill cancelled"),
@@ -370,7 +370,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/bills/{id}/measurement")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onBill(#id, 'verify')")
     @Operation(summary = "Record the joint measurement of a submitted bill", description = "May be saved more than once before the bill is verified.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Measurement saved"),
@@ -383,7 +383,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/verify")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onBill(#id, 'verify')")
     @Operation(summary = "Verify a measured bill")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill verified"),
@@ -396,7 +396,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/return")
-    @PreAuthorize("@access.can('progress-bills', 'verify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onBill(#id, 'verify')")
     @Operation(summary = "Return a bill to the preparer for correction", description = "A certified bill comes back with its figures unfrozen.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill returned"),
@@ -409,7 +409,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PutMapping("/bills/{id}/adjustments")
-    @PreAuthorize("@access.can('progress-bills', 'certify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'certify') and @billingAccess.onBill(#id, 'certify')")
     @Operation(summary = "Replace the manual adjustments of a bill not yet certified")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Adjustments saved"),
@@ -422,7 +422,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/certify")
-    @PreAuthorize("@access.can('progress-bills', 'certify')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'certify') and @billingAccess.onBill(#id, 'certify')")
     @Operation(summary = "Certify a verified bill", description = "Applies the contract's deduction rules and freezes every figure.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill certified"),
@@ -435,7 +435,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/approve")
-    @PreAuthorize("@access.can('progress-bills', 'approve')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'approve') and @billingAccess.onBill(#id, 'approve')")
     @Operation(summary = "Give a certified bill final approval", description = "Hands the net payable to finance as a payable. "
             + "The approver must not be the certifier, unless a system admin, which is recorded.")
     @ApiResponses({
@@ -449,7 +449,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/bills/{id}/events")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "A bill's timeline, newest first")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The timeline"),
@@ -460,7 +460,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/notes")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Add a note to a bill's timeline")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Note added"),
@@ -472,7 +472,7 @@ public class ContractBillingControllerWeb {
     }
 
     @GetMapping("/bills/{id}/pdf")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "Download a bill as a PDF")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The PDF"),
@@ -492,7 +492,7 @@ public class ContractBillingControllerWeb {
     // ---------------------------------------------------------------- supporting documents
 
     @GetMapping("/bills/{id}/documents")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "List a bill's supporting documents")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Documents returned"),
@@ -503,7 +503,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/documents/presign")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Presign document uploads for a bill", description = "Step one of the direct-to-storage path.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Presigned upload URLs returned"),
@@ -516,7 +516,7 @@ public class ContractBillingControllerWeb {
     }
 
     @PostMapping("/bills/{id}/documents/register")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Register presigned document uploads for a bill",
             description = "Step two: confirms the keys once each object is in storage, filed under the document type given "
                     + "(photo, test-report, delivery-challan, measurement or other; other when omitted).")
@@ -533,7 +533,7 @@ public class ContractBillingControllerWeb {
     }
 
     @DeleteMapping("/bills/{id}/documents/{attachmentId}")
-    @PreAuthorize("@access.can('progress-bills', 'prepare')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
     @Operation(summary = "Remove a supporting document from an open bill")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Document removed"),

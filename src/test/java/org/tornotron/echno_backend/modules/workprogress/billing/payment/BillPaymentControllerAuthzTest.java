@@ -1,5 +1,9 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -32,6 +36,7 @@ import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationSer
 import org.tornotron.echno_backend.common.configuration.RPTCache;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.web.ContractBillPaymentController;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.web.ContractBillPaymentControllerWeb;
 
 /**
@@ -39,7 +44,9 @@ import org.tornotron.echno_backend.modules.workprogress.billing.payment.web.Cont
  * which every member holds through the baseline; raising a payment needs progress-bills:approve and
  * naming a project's authorizer progress-bills:edit, which the system admin and project manager hold;
  * the steps after raising need only progress-bills:read, because the service holds them for the
- * project's named authorizer. On each prefix so the twins cannot drift. That each role holds exactly
+ * project's named authorizer. On each prefix so the twins cannot drift. A caller who holds the action,
+ * but not on the project of the bill or payment the path names, or not on the project it names, is
+ * refused. That each role holds exactly
  * what it did is {@code WorkProgressAccessEquivalenceIT}'s to show.
  */
 @WebMvcTest({ContractBillPaymentController.class, ContractBillPaymentControllerWeb.class})
@@ -62,12 +69,27 @@ class BillPaymentControllerAuthzTest {
     /** The system admin's and project manager's: the baseline plus every change. */
     private static final String[] PAIR = {"progress-bills:read", "progress-bills:edit", "progress-bills:approve"};
 
-    /** Stubs {@code @access} to allow exactly these area:action keys; every other check answers false. */
+    // The record checks: each answers whether the caller holds the action on the record's project.
+    @MockitoBean(name = "billingAccess")
+    private BillingAccess billingAccess;
+
+    /**
+     * Stubs {@code @access} to allow exactly these area:action keys on every project; every other check
+     * answers false. The record checks answer yes unless a test says otherwise.
+     */
     private void holds(String... permissions) {
         for (String permission : permissions) {
             String[] parts = permission.split(":");
             when(access.can(parts[0], parts[1])).thenReturn(true);
+            when(access.canOnAnyProject(parts[0], parts[1])).thenReturn(true);
+            when(access.canOn(anyLong(), eq(parts[0]), eq(parts[1]))).thenReturn(true);
         }
+        onTheRecordsProject(true);
+    }
+
+    private void onTheRecordsProject(boolean answer) {
+        when(billingAccess.onBill(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onPayment(any(), anyString())).thenReturn(answer);
     }
 
     @MockitoBean
@@ -143,6 +165,35 @@ class BillPaymentControllerAuthzTest {
     void anAuthorizerStepReachesTheServiceForAMemberWithTheBaselineAlone(String prefix, Endpoint endpoint) throws Exception {
         holds(MEMBER);
         mockMvc.perform(endpoint.on(prefix).with(member())).andExpect(status().is2xxSuccessful());
+    }
+
+    @ParameterizedTest
+    @MethodSource("authorizerSteps")
+    void anAuthorizerStepOnAPaymentOfAnotherProjectIsRefused(String prefix, Endpoint endpoint) throws Exception {
+        holds(PAIR);
+        onTheRecordsProject(false);
+        mockMvc.perform(endpoint.on(prefix).with(member())).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @MethodSource("prefixes")
+    void raisingOrReadingThePaymentsOfABillOfAnotherProjectIsRefused(String prefix) throws Exception {
+        holds(PAIR);
+        onTheRecordsProject(false);
+        mockMvc.perform(get(prefix + "/bills/" + ID + "/payments").with(member())).andExpect(status().isForbidden());
+        mockMvc.perform(json(post(prefix + "/bills/" + ID + "/payments"), "{\"amount\":100}").with(member()))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @MethodSource("prefixes")
+    void theAuthorizerHandlersAskAboutTheProjectTheyName(String prefix) throws Exception {
+        when(access.canOn(7L, "progress-bills", "read")).thenReturn(true);
+        when(access.canOn(7L, "progress-bills", "edit")).thenReturn(true);
+        mockMvc.perform(get(prefix + "/projects/7/payment-authorizer").with(member())).andExpect(status().isOk());
+        mockMvc.perform(delete(prefix + "/projects/7/payment-authorizer").with(member())).andExpect(status().isOk());
+        mockMvc.perform(get(prefix + "/projects/8/payment-authorizer").with(member())).andExpect(status().isForbidden());
+        mockMvc.perform(delete(prefix + "/projects/8/payment-authorizer").with(member())).andExpect(status().isForbidden());
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

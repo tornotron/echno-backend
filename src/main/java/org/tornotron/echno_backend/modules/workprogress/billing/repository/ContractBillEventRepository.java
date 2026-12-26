@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
@@ -25,4 +26,9 @@ public interface ContractBillEventRepository extends JpaRepository<ContractBillE
             + "AND b.projectId = :projectId ORDER BY e.createdAt DESC")
     List<ContractBillEvent> findRecentForProject(@Param("orgId") Long orgId, @Param("projectId") Long projectId,
                                                  Pageable pageable);
+
+    @Query("SELECT e FROM ContractBillEvent e, ContractBill b WHERE b.id = e.billId AND e.organization.id = :orgId "
+            + "AND b.projectId IN :projectIds ORDER BY e.createdAt DESC")
+    List<ContractBillEvent> findRecentForProjects(@Param("orgId") Long orgId,
+                                                  @Param("projectIds") Collection<Long> projectIds, Pageable pageable);
 }

@@ -243,7 +243,7 @@ public class PaymentAuthorizers {
                 row.map(r -> support.nameOf(r.getSetBy(), orgId)).orElse(null),
                 row.map(ProjectPaymentAuthorizer::getSetAt).orElse(null),
                 holder.map(h -> h.is(reader)).orElse(false),
-                access.can(SETUP_AREA, SETUP_ACTION), history);
+                access.canOn(project.getId(), SETUP_AREA, SETUP_ACTION), history);
     }
 
     private String employeeName(Long employeeId, Long orgId) {
