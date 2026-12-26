@@ -200,7 +200,7 @@ GET  /api/v1/inspections/web/observations/{id}/events   (note 2)
 GET  /api/v1/inspections/web/events?projectId&subjectType&eventType&actorId&from&to   project-wide, paged
 ```
 
-Reads of events need `inspections.read`. Nothing writes events directly through the API.
+Reads of events need `inspections:read`. Nothing writes events directly through the API.
 OpenAPI snapshot regenerated.
 
 ## 7. Migration

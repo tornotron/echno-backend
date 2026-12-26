@@ -82,8 +82,8 @@ class ModuleControllerWebAuthzTest {
                 .andExpect(jsonPath("$[0].nav[0].section").value("site"))
                 .andExpect(jsonPath("$[0].nav[0].path").value("/inspections"))
                 .andExpect(jsonPath("$[0].nav[0].icon").value("clipboard"))
-                .andExpect(jsonPath("$[0].nav[0].requiredPermissions[0]").value("inspections:view"))
-                .andExpect(jsonPath("$[0].permissions[0]").value("inspections:view"))
+                .andExpect(jsonPath("$[0].nav[0].requiredPermissions[0]").value("inspections:read"))
+                .andExpect(jsonPath("$[0].permissions[0]").value("inspections:read"))
                 .andExpect(jsonPath("$[0].permissions[1]").value("inspections:manage"))
                 .andExpect(jsonPath("$[1].id").value("killed"))
                 .andExpect(jsonPath("$[1].enabled").value(false))
@@ -153,9 +153,9 @@ class ModuleControllerWebAuthzTest {
 
         private static EchnoModule inspections() {
             return () -> new ModuleManifest("inspections", "Site Inspections", "1.0.0", "MODULE_INSPECTIONS",
-                    List.of(), List.of("inspections:view", "inspections:manage"),
+                    List.of(), List.of("inspections:read", "inspections:manage"),
                     List.of(new NavDescriptor("Inspections", "site", "/inspections", "clipboard",
-                            List.of("inspections:view"))),
+                            List.of("inspections:read"))),
                     false);
         }
 

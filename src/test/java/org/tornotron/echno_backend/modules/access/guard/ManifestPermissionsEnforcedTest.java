@@ -32,9 +32,7 @@ class ManifestPermissionsEnforcedTest {
      * Declared permissions known to have no guard yet, each tracked by its own issue. Remove an
      * entry when its guard lands; the test fails on an entry that is no longer needed.
      */
-    private static final Set<String> KNOWN_UNCHECKED = Set.of(
-            // No ingest endpoint yet; the assistant build adds it (#1164).
-            "assistant:ingest");
+    private static final Set<String> KNOWN_UNCHECKED = Set.of();
 
     @Test
     void everyManifestPermissionHasAGuardBehindIt() {

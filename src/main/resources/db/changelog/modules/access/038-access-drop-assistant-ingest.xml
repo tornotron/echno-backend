@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        assistant:ingest (echno-backend #1164). The Assistant manifest declared it and nothing checked
+        it, because there is no ingest endpoint yet. No starting role holds it, but an organization
+        could have granted it on the Roles screen. The key leaves the catalog with this change, so any
+        such stored grant is removed. It opened nothing, so nobody loses access. The assistant:read
+        that was granted beside it stays.
+    -->
+
+    <changeSet id="access-038-drop-assistant-ingest" author="abhijith">
+        <delete tableName="access_role_grant">
+            <where>permission_key = 'assistant:ingest'</where>
+        </delete>
+        <delete tableName="access_employee_grant">
+            <where>permission_key = 'assistant:ingest'</where>
+        </delete>
+        <delete tableName="access_role_template_grant">
+            <where>permission_key = 'assistant:ingest'</where>
+        </delete>
+        <delete tableName="access_role_template_grant_applied">
+            <where>permission_key = 'assistant:ingest'</where>
+        </delete>
+    </changeSet>
+
+</databaseChangeLog>

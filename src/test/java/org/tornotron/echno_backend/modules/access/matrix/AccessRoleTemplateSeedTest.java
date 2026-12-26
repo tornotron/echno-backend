@@ -668,7 +668,7 @@ class AccessRoleTemplateSeedTest {
         assertThat(SCOPE_BY_SLUG.get(BASELINE).get("assistant:read")).isEqualTo("ALL");
         assertThat(SCOPE_BY_SLUG.get(BASELINE).get("assistant:ask")).isEqualTo("ALL");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
-            assertThat(keys).as(slug).doesNotContain("assistant:ingest", "assistant:admin");
+            assertThat(keys).as(slug).doesNotContain("assistant:admin");
             if (!slug.equals(BASELINE)) {
                 assertThat(keys).as(slug).doesNotContain("assistant:read", "assistant:ask");
             }

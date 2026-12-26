@@ -40,7 +40,9 @@ public class InspectionsModule implements EchnoModule {
             "inspections:edit",
             "inspections:approve",
             "inspections:generate-compliance",
-            "inspections:export-datasets");
+            "inspections:export-datasets",
+            "inspections:read-detections",
+            "inspections:intake-observations");
 
     static final List<NavDescriptor> NAV = List.of(
             new NavDescriptor("Inspections", NAV_SECTION, ROUTE_ROOT, "clipboard-check", List.of()),

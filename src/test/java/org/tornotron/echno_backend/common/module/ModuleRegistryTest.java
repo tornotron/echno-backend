@@ -123,25 +123,25 @@ class ModuleRegistryTest {
             @Override
             public ModuleManifest manifest() {
                 return new ModuleManifest("inspections", "Inspections", "1.0.0", "MODULE_INSPECTIONS",
-                        List.of(), List.of("inspections:view"),
+                        List.of(), List.of("inspections:read"),
                         List.of(new NavDescriptor("Inspections", "site", "/inspections", "clipboard",
-                                List.of("inspections:view"))),
+                                List.of("inspections:read"))),
                         false);
             }
 
             @Override
             public void registerNavigation(NavRegistry nav) {
-                nav.add("Defects", "site", "/inspections/defects", null, List.of("inspections:view"));
+                nav.add("Defects", "site", "/inspections/defects", null, List.of("inspections:read"));
             }
 
             @Override
             public void registerPermissions(PermissionRegistry permissions) {
-                permissions.add("inspections:manage").add("inspections:view");
+                permissions.add("inspections:manage").add("inspections:read");
             }
         };
         ModuleRegistry registry = new ModuleRegistry(List.of(module), ENTITLED_TO_EVERYTHING, new MockEnvironment());
 
-        assertThat(registry.permissions("inspections")).containsExactly("inspections:view", "inspections:manage");
+        assertThat(registry.permissions("inspections")).containsExactly("inspections:read", "inspections:manage");
         assertThat(registry.navDescriptors("inspections")).extracting(NavDescriptor::path)
                 .containsExactly("/inspections", "/inspections/defects");
     }
