@@ -5,7 +5,9 @@ import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.AbstractQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Root;
+import org.hibernate.query.criteria.JpaExpression;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
 import org.tornotron.echno_backend.common.time.SiteClock;
@@ -306,11 +308,17 @@ public class InspectionService {
      * an integer by a float.
      */
     private static Expression<Double> complianceScore(Root<Inspection> root, CriteriaBuilder cb) {
-        Expression<Double> passed = root.<Integer>get("passedCheckPoints").as(Double.class);
-        Expression<Double> assessed = cb.sum(passed, root.<Integer>get("failedCheckPoints").as(Double.class));
+        // A real SQL cast: CockroachDB will not mix the integer columns with a float,
+        // and Expression.as only retypes the expression without casting it.
+        Expression<Double> passed = asFloat(root.get("passedCheckPoints"));
+        Expression<Double> assessed = cb.sum(passed, asFloat(root.get("failedCheckPoints")));
         return cb.<Double>selectCase()
                 .when(cb.gt(assessed, 0.0), cb.prod(cb.quot(passed, assessed).as(Double.class), 100.0))
                 .otherwise(0.0);
+    }
+
+    private static Expression<Double> asFloat(Path<Integer> column) {
+        return ((JpaExpression<Integer>) column).cast(Double.class);
     }
 
     private Specification<Inspection> specFor(InspectionListFilter f, ProjectReach reach) {

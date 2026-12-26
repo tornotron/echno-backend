@@ -775,6 +775,8 @@ class NcrServiceIT extends AbstractIntegrationTest {
         setInspection(completed, "COMPLETED", 0, 0);
         setInspection(onAnnex, "IN_PROGRESS", 0, 0);
         entityManager.clear();
+        // The request path switches the organization filter on; here the test does.
+        enableOrgFilter(orgAId);
 
         InspectionStatsDto all = inspectionService.stats(filter(null, null, null), ProjectReach.all());
         assertThat(all.total()).as("org B's inspection is not counted").isEqualTo(6);
@@ -854,6 +856,8 @@ class NcrServiceIT extends AbstractIntegrationTest {
         entityManager.createNativeQuery("UPDATE ncrs SET target_date = '2099-01-01' WHERE id = :id")
                 .setParameter("id", trail.raisedByEngineer()).executeUpdate();
         entityManager.clear();
+        // The request path switches the organization filter on; here the test does.
+        enableOrgFilter(orgAId);
 
         NcrStatsDto all = service.stats(NcrStatsFilter.none(), ProjectReach.all());
         assertThat(all.total()).as("org B's report is not counted").isEqualTo(4);
