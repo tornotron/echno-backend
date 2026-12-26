@@ -2886,7 +2886,7 @@
             "type": "boolean"
           },
           "approvedAt": {
-            "description": "Time of approval, site time (Asia/Kolkata) without offset, not UTC; null if not approved.",
+            "description": "Time of approval, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not approved.",
             "format": "date-time",
             "type": [
               "string",
@@ -2913,7 +2913,7 @@
             "type": "string"
           },
           "certifiedAt": {
-            "description": "Time of certification, site time (Asia/Kolkata) without offset, not UTC; null if not certified.",
+            "description": "Time of certification, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not certified.",
             "format": "date-time",
             "type": [
               "string",
@@ -3177,7 +3177,7 @@
             "type": "integer"
           },
           "submittedAt": {
-            "description": "Time of submission, site time (Asia/Kolkata) without offset, not UTC; null if not submitted.",
+            "description": "Time of submission, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not submitted.",
             "format": "date-time",
             "type": [
               "string",
@@ -3197,7 +3197,7 @@
             "type": "string"
           },
           "verifiedAt": {
-            "description": "Time of verification, site time (Asia/Kolkata) without offset, not UTC; null if not verified.",
+            "description": "Time of verification, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not verified.",
             "format": "date-time",
             "type": [
               "string",
@@ -3444,7 +3444,7 @@
             ]
           },
           "authorizedAt": {
-            "description": "Time of authorization, site time (Asia/Kolkata) without offset, not UTC; null if not authorized.",
+            "description": "Time of authorization, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not authorized.",
             "format": "date-time",
             "type": [
               "string",
@@ -3539,7 +3539,7 @@
             "type": "boolean"
           },
           "requestedAt": {
-            "description": "Time the payment was raised, site time (Asia/Kolkata) without offset, not UTC.",
+            "description": "Time the payment was raised, site time (configured zone, Asia/Kolkata by default) without offset, not UTC.",
             "format": "date-time",
             "type": "string"
           },
@@ -3555,7 +3555,7 @@
             "type": "boolean"
           },
           "settledAt": {
-            "description": "Time it settled, site time (Asia/Kolkata) without offset, not UTC; null if not settled.",
+            "description": "Time it settled, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not settled.",
             "format": "date-time",
             "type": [
               "string",
@@ -3709,7 +3709,7 @@
             ]
           },
           "approvedAt": {
-            "description": "Time of approval, site time (Asia/Kolkata) without offset, not UTC; null if not approved.",
+            "description": "Time of approval, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not approved.",
             "format": "date-time",
             "type": [
               "string",
@@ -3839,7 +3839,7 @@
             "type": "integer"
           },
           "submittedAt": {
-            "description": "Time of submission, site time (Asia/Kolkata) without offset, not UTC; null if not submitted.",
+            "description": "Time of submission, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not submitted.",
             "format": "date-time",
             "type": [
               "string",
@@ -8074,7 +8074,7 @@
             "type": "string"
           },
           "lastApprovedAt": {
-            "description": "Time a bill was last approved, site time (Asia/Kolkata) without offset, not UTC; null if none has been.",
+            "description": "Time a bill was last approved, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if none has been.",
             "format": "date-time",
             "type": [
               "string",
@@ -24983,7 +24983,7 @@
         "description": "One change to a project's payment authorizer. A null employee on either side means none.",
         "properties": {
           "changedAt": {
-            "description": "Time of the change, site time (Asia/Kolkata) without offset, not UTC.",
+            "description": "Time of the change, site time (configured zone, Asia/Kolkata by default) without offset, not UTC.",
             "format": "date-time",
             "type": "string"
           },
@@ -26386,7 +26386,7 @@
             "type": "boolean"
           },
           "setAt": {
-            "description": "Time the current authorizer was set, site time (Asia/Kolkata) without offset, not UTC; null if never set.",
+            "description": "Time the current authorizer was set, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if never set.",
             "format": "date-time",
             "type": [
               "string",

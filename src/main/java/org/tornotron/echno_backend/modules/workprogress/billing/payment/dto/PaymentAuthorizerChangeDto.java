@@ -18,6 +18,6 @@ public record PaymentAuthorizerChangeDto(
         String employeeName,
         @Schema(description = "Who made the change.", nullable = true)
         String changedByName,
-        @Schema(description = "Time of the change, site time (Asia/Kolkata) without offset, not UTC.")
+        @Schema(description = "Time of the change, site time (configured zone, Asia/Kolkata by default) without offset, not UTC.")
         LocalDateTime changedAt
 ) {}
