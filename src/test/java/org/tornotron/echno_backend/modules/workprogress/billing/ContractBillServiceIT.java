@@ -400,6 +400,37 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
     }
 
     @Test
+    void aContractWithBillingRecordsStaysOnItsProject() {
+        // Bills keep the project they were raised on and their checks ask about it, so the contract
+        // cannot move away from them; one with no billing records can.
+        SubContract contract = contractA();
+        Long milestone = addMilestone(contract, "Plinth", new BigDecimal("100000"), null);
+        SubContractCreationDto edit = new SubContractCreationDto();
+        edit.setContractName(contract.getContractName());
+        edit.setContractorName(contract.getContractorName());
+        edit.setContractValue(contract.getContractValue());
+        ContractMilestoneDto plinth = milestoneDto(milestone, "Plinth");
+        plinth.setAmount(new BigDecimal("100000"));
+        edit.setMilestones(List.of(plinth));
+
+        edit.setProjectId(projectA2Id);
+        subContracts.update(subContractAId, edit);
+        entityManager.flush();
+        edit.setProjectId(projectAId);
+        subContracts.update(subContractAId, edit);
+        entityManager.flush();
+
+        bills.create(new CreateBillRequest(subContractAId, BillingModel.MILESTONE, null, null, milestone,
+                new BigDecimal("50"), null, null, null, null));
+        edit.setProjectId(projectA2Id);
+        assertThatThrownBy(() -> subContracts.update(subContractAId, edit)).isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("bills").hasMessageContaining("another project");
+        edit.setProjectId(projectAId);
+        edit.setContractName("Renamed on the same project");
+        subContracts.update(subContractAId, edit);
+    }
+
+    @Test
     void anotherTenantsContractsAndBillsReadAsAbsent() {
         UUID foreignBill = asTenant(orgBId, () -> {
             billing.addBoqItem(subContractBId, boq("X-1", "10", "10"));

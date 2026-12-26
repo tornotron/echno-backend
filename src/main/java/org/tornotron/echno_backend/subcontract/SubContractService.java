@@ -38,7 +38,9 @@ import java.util.Set;
  * <p>An update keeps a milestone that the request names by id, so its id survives an edit of the
  * contract: bills and requirements recorded against it stay attached. A milestone left out of the
  * request is removed, unless a module still holds records against it ({@link SubContractRecords});
- * the same check guards deleting the whole contract.
+ * the same check guards deleting the whole contract, and moving it to another project: a module's
+ * records keep the project they were made on, and its access checks ask about that project, so a
+ * contract with records stays where they are.
  */
 @Service
 public class SubContractService {
@@ -96,6 +98,9 @@ public class SubContractService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Subcontract with ID " + id + " was not found in this organization"));
         Organization organization = subContract.getOrganization();
+        if (!Objects.equals(subContract.getProjectId(), creationDto.getProjectId())) {
+            refuseIfRecordsHeld(id, "moved to another project");
+        }
 
         applyHeaderFields(subContract, creationDto);
 
@@ -116,14 +121,18 @@ public class SubContractService {
                 .findByIdAndOrganization_Id(id, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Subcontract with ID " + id + " was not found in this organization"));
+        refuseIfRecordsHeld(id, "deleted");
+        subContractRepository.delete(subContract);
+    }
+
+    private void refuseIfRecordsHeld(Long id, String change) {
         for (SubContractRecords records : contractRecords.orderedStream().toList()) {
             String held = records.recordsHeldAgainstContract(id);
             if (held != null) {
                 throw new InvalidRequestException("Subcontract " + id + " has " + held
-                        + " recorded against it, so it cannot be deleted");
+                        + " recorded against it, so it cannot be " + change);
             }
         }
-        subContractRepository.delete(subContract);
     }
 
     /**
