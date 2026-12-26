@@ -273,9 +273,9 @@ class PaymentAuthorizerRaceIT extends ScheduleIntegrationSupport {
     }
 
     /**
-     * Waits, up to a few seconds, for a transaction to be queued on the authorizer row's lock, so the
-     * signature is caught mid-flight. The outcome does not depend on it: the signature's stamp was read
-     * before the change, so it is refused whether it reached the lock first or not.
+     * Waits for a transaction to be queued on the authorizer row's lock, so the change is released only
+     * once the signature is caught mid-flight, and fails if none is seen. CockroachDB lists a waiter in
+     * {@code crdb_internal.cluster_locks} as not granted.
      */
     private void awaitAWaiterOnTheAuthorizerRow() throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -288,6 +288,7 @@ class PaymentAuthorizerRaceIT extends ScheduleIntegrationSupport {
             }
             Thread.sleep(50);
         }
+        throw new AssertionError("the signature never queued on the authorizer row's lock");
     }
 
     /** An approved bill with its payable and one payment raised on it, all committed. */
