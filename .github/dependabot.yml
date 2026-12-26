@@ -21,6 +21,9 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "org.keycloak:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Newer Spring Cloud trains are built on Spring Boot 4; held until that upgrade.
+      - dependency-name: "org.springframework.cloud:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # Held on purpose (see build.gradle): later drivers emit SQL CockroachDB rejects, and later
       # springdoc releases change the committed OpenAPI document. Each moves by hand.
       - dependency-name: "org.postgresql:postgresql"
