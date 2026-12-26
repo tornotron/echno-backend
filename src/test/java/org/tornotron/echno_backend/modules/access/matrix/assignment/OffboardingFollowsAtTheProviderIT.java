@@ -74,7 +74,7 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
         administrator();
         Employee target = employee("offboarding-role");
 
-        employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
 
         assertThat(tasksAbout(target)).isEmpty();
         verifyNoInteractions(roleGroups);
@@ -85,7 +85,7 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
         administrator();
         Employee target = employee("offboarding-norole");
 
-        employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
 
         assertThat(tasksAbout(target)).isEmpty();
     }

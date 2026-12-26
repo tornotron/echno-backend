@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
@@ -21,6 +22,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments;
+import org.tornotron.echno_backend.modules.access.api.SystemAdminGranted;
 import org.tornotron.echno_backend.modules.access.matrix.domain.AccessChangeLog;
 import org.tornotron.echno_backend.modules.access.matrix.repository.AccessChangeLogRepository;
 import org.tornotron.echno_backend.organization.OrganizationRepository;
@@ -32,7 +34,8 @@ import org.tornotron.echno_backend.organization.OrganizationRepository;
  * <p>Each change first reconciles the organization, so it never depends on the startup task having
  * run, and takes a row lock on the organization's administrator role, so two changes that could each
  * leave it with no administrator cannot both pass the count. A change to a role with an old counterpart
- * writes the old table too, through {@link LegacyRoleMirror}.
+ * writes the old table too, through {@link LegacyRoleMirror}. Giving System Admin publishes
+ * {@link SystemAdminGranted} in the same transaction.
  */
 @Service
 public class MatrixRoleAssignments implements AccessRoleAssignments {
@@ -58,10 +61,12 @@ public class MatrixRoleAssignments implements AccessRoleAssignments {
     private final OrganizationRepository organizations;
     private final CurrentEmployeeService currentEmployee;
     private final CachedAccessFactsSource facts;
+    private final ApplicationEventPublisher events;
 
     public MatrixRoleAssignments(JdbcTemplate jdbc, AccessRoleReconciler reconciler, LegacyRoleMirror mirror,
                                  AccessChangeLogRepository changeLog, OrganizationRepository organizations,
-                                 CurrentEmployeeService currentEmployee, CachedAccessFactsSource facts) {
+                                 CurrentEmployeeService currentEmployee, CachedAccessFactsSource facts,
+                                 ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.reconciler = reconciler;
         this.mirror = mirror;
@@ -69,13 +74,7 @@ public class MatrixRoleAssignments implements AccessRoleAssignments {
         this.organizations = organizations;
         this.currentEmployee = currentEmployee;
         this.facts = facts;
-    }
-
-    @Override
-    @Transactional
-    public void assignOrgRole(Long employeeId, OrgRole role) {
-        Long organization = prepare();
-        assign(organization, employeeId, roleCounterpartOf(organization, role), null, caller());
+        this.events = events;
     }
 
     @Override
@@ -83,13 +82,6 @@ public class MatrixRoleAssignments implements AccessRoleAssignments {
     public void assignOrgRoleAsSystem(Long employeeId, OrgRole role) {
         Long organization = prepare();
         assign(organization, employeeId, roleCounterpartOf(organization, role), null, system());
-    }
-
-    @Override
-    @Transactional
-    public void removeOrgRole(Long employeeId, OrgRole role) {
-        Long organization = prepare();
-        remove(organization, employeeId, roleCounterpartOf(organization, role), null, caller());
     }
 
     @Override
@@ -163,6 +155,9 @@ public class MatrixRoleAssignments implements AccessRoleAssignments {
         if (added > 0) {
             record(organization, actor, CHANGE_ASSIGNED, employeeId, null, state(role, projectId));
             facts.evictAfterCommit(organization, employeeId);
+            if (role.slug().equals(ADMINISTRATOR) && projectId == null) {
+                events.publishEvent(new SystemAdminGranted(organization, employeeId));
+            }
         }
     }
 

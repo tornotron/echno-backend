@@ -564,14 +564,6 @@ public class EmployeeService {
         return employeeHierarchyService.readAllTheManagersByOrganizationId(organizationId);
     }
 
-    /** Gives the employee the role, under the rules for a caller. See {@link AccessRoleAssignments}. */
-    @Transactional
-    public EmployeeDto assignOrgRole(Long employeeId, OrgRole role) {
-        Employee employee = employeeInThisOrganization(employeeId);
-        roleAssignments.assignOrgRole(employeeId, role);
-        return employeeMapper.toDto(employee);
-    }
-
     /**
      * Gives the employee the role with nobody having asked: the first administrator of a new
      * organization, who is its creator and has nobody to be given the role by.

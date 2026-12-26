@@ -19,20 +19,20 @@ import org.tornotron.echno_backend.modules.access.web.dto.AccessUserRoleRequest;
 class SelfChangeRefusedIT extends RoleAssignmentITSupport {
 
     @Test
-    void nobodyGivesThemselvesARoleThroughTheOldPath() {
+    void nobodyGivesThemselvesTheRoleStandingInForAnOldOne() {
         Employee person = employee("self-assign");
         employeeService.assignOrgRoleAsSystem(person.getId(), OrgRole.SYSTEM_ADMIN);
         flush();
         signInAs(person, "system-admin");
 
-        assertThatThrownBy(() -> employeeService.assignOrgRole(person.getId(), OrgRole.HR_ADMIN))
+        assertThatThrownBy(() -> give(person.getId(), OrgRole.HR_ADMIN))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessageContaining("their own roles");
         assertThat(legacyRowsOf(person)).containsExactly("SYSTEM_ADMIN");
     }
 
     @Test
-    void nobodyTakesARoleFromThemselvesThroughTheOldPath() {
+    void nobodyTakesTheRoleStandingInForAnOldOneFromThemselves() {
         Employee person = employee("self-remove");
         employeeService.assignOrgRoleAsSystem(person.getId(), OrgRole.SYSTEM_ADMIN);
         Employee other = employee("other-admin");
@@ -40,7 +40,7 @@ class SelfChangeRefusedIT extends RoleAssignmentITSupport {
         flush();
         signInAs(person, "system-admin");
 
-        assertThatThrownBy(() -> assignments.removeOrgRole(person.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> takeAway(person.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(legacyRowsOf(person)).containsExactly("SYSTEM_ADMIN");
     }

@@ -34,13 +34,13 @@ class LegacyMirrorIT extends RoleAssignmentITSupport {
         administrator();
         Employee target = employee("mirror-target");
 
-        employeeService.assignOrgRole(target.getId(), role);
+        give(target.getId(), role);
 
         assertThat(legacyRowsOf(target)).containsExactly(role.name());
         assertThat(assignmentsOf(target)).hasSize(1);
         assertThat(logActionsAbout(target)).containsExactly("role.assigned");
 
-        assignments.removeOrgRole(target.getId(), role);
+        takeAway(target.getId(), role);
 
         assertThat(legacyRowsOf(target)).isEmpty();
         assertThat(assignmentsOf(target)).isEmpty();
@@ -48,13 +48,13 @@ class LegacyMirrorIT extends RoleAssignmentITSupport {
     }
 
     @Test
-    void giveAndTakeBothReachTheEmployeeTheServiceReturns() {
+    void giveAndTakeBothReachTheEmployeeRead() {
         administrator();
         Employee target = employee("mirror-dto");
 
-        assertThat(employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER).getOrgRoles())
-                .contains(OrgRole.STORE_KEEPER);
-        assignments.removeOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
+        assertThat(employeeService.getOrgRoles(target.getId())).contains(OrgRole.STORE_KEEPER);
+        takeAway(target.getId(), OrgRole.STORE_KEEPER);
         assertThat(employeeService.getOrgRoles(target.getId())).doesNotContain(OrgRole.STORE_KEEPER);
     }
 
@@ -63,8 +63,8 @@ class LegacyMirrorIT extends RoleAssignmentITSupport {
         administrator();
         Employee target = employee("mirror-repeat");
 
-        employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
-        employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
 
         assertThat(assignmentsOf(target)).hasSize(1);
         assertThat(logActionsAbout(target)).hasSize(1);

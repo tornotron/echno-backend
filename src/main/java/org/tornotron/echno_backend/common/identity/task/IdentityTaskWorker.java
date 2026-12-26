@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.tornotron.echno_backend.common.enums.OrgRole;
+import org.tornotron.echno_backend.common.identity.AdminSecondFactor;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -154,11 +154,30 @@ public class IdentityTaskWorker {
                     provider.endSessions(account);
                 }
             }
-            case ASSIGN_ROLE -> provider.capabilities().orgRoleGroups().ifPresent(groups -> groups.assign(
-                    account, new EchnoOrgId(task.organizationId()), OrgRole.valueOf(task.role())));
-            case REMOVE_ROLE -> provider.capabilities().orgRoleGroups().ifPresent(groups -> groups.remove(
-                    account, new EchnoOrgId(task.organizationId()), OrgRole.valueOf(task.role())));
+            case REQUIRE_SECOND_FACTOR -> requireSecondFactor(task, account);
+            case ASSIGN_ROLE, REMOVE_ROLE -> log.info("Identity task {} {} for {} in organization {} was queued by an "
+                    + "earlier release; the provider keeps no copy of roles now, so it is finished without a call",
+                    task.kind(), task.id(), task.role(), task.organizationId());
             default -> throw new IllegalStateException("Not an account task: " + task.kind());
+        }
+    }
+
+    /**
+     * A failure is logged as an error on every attempt, since until it works a new System Admin can sign
+     * in without a second factor. The row is tried again, and the startup enrolment covers every System
+     * Admin in any case.
+     */
+    private void requireSecondFactor(Task task, ExternalUserId account) {
+        Optional<AdminSecondFactor> secondFactor = provider.capabilities().adminSecondFactor();
+        if (secondFactor.isEmpty()) {
+            return;
+        }
+        try {
+            secondFactor.get().requireEnrolment(account);
+        } catch (RuntimeException e) {
+            log.error("Could not require a second factor of account {} (attempt {}); tried again later, and the "
+                    + "next startup enrolment covers it: {}", account.value(), task.attempts(), e.getMessage());
+            throw e;
         }
     }
 

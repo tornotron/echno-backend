@@ -39,6 +39,15 @@ public class UserIdentityLookup {
         return userId(mapper.issuer(), subject);
     }
 
+    /** The account at the running provider of the user behind an employee, if they have one. */
+    public Optional<ExternalUserId> accountOfEmployee(Long employeeId) {
+        List<String> linked = jdbc.queryForList("""
+                SELECT i.subject FROM employee e JOIN user_identity i ON i.user_id = e.user_id
+                WHERE e.id = ? AND i.issuer = ?
+                """, String.class, employeeId, mapper.issuer());
+        return linked.stream().findFirst().map(ExternalUserId::new);
+    }
+
     /** The user's account at the running provider, if they have one. */
     public Optional<ExternalUserId> accountOf(User user) {
         List<String> linked = jdbc.queryForList(

@@ -29,8 +29,8 @@ import java.util.stream.Stream;
 
 /**
  * Keycloak behind the port. An organization is the group {@code org-{id}}, and a member is someone in
- * that group, as {@link KeycloakGroupService} describes. Self-registration and role subgroups are the
- * extras only this adapter has.
+ * that group, as {@link KeycloakGroupService} describes. Self-registration, role subgroups and the
+ * System Admins' second factor are the extras only this adapter has.
  */
 @Service
 @ConditionalOnKeycloak
@@ -56,7 +56,9 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         this.invitations = invitations;
         this.capabilities = new IdentityCapabilities(
                 Optional.of(new Registration(provisioning)),
-                Optional.of(new RoleSubgroups(groups)));
+                Optional.of(new RoleSubgroups(groups)),
+                Optional.empty(),
+                Optional.of(new KeycloakAdminSecondFactor(groups)));
     }
 
     @Override

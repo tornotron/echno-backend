@@ -3,7 +3,6 @@ package org.tornotron.echno_backend.common.identity.task;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
-import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
 
@@ -16,7 +15,7 @@ import java.util.UUID;
  * happen asks for nothing.
  *
  * <p>Asking again replaces a request still waiting for the same thing, with no effect on any other. For
- * a role that is what keeps the order right: only the latest of a give and a take is ever sent.
+ * an invitation that is what keeps the order right: only the latest of a send and a revoke is ever made.
  *
  * <p>A replacement changes the kind and generation. The deduplication key fixes the other fields.
  * An attempt that began on the
@@ -28,9 +27,14 @@ import java.util.UUID;
 public class IdentityTaskQueue {
 
     enum Kind {
-        REMOVE_MEMBER, END_SESSIONS, ASSIGN_ROLE, REMOVE_ROLE,
+        REMOVE_MEMBER, END_SESSIONS, REQUIRE_SECOND_FACTOR,
         SEND_INVITATION, RESEND_INVITATION, RENEW_INVITATION, REVOKE_INVITATION,
-        CREATE_ORGANIZATION, CHANGE_EMAIL
+        CREATE_ORGANIZATION, CHANGE_EMAIL,
+        /**
+         * No longer asked for: the role assignments are the truth and the provider keeps no copy. Kept so
+         * a row an earlier release queued is still read, and finished without a call.
+         */
+        ASSIGN_ROLE, REMOVE_ROLE
     }
 
     private final JdbcTemplate jdbc;
@@ -50,11 +54,12 @@ public class IdentityTaskQueue {
         enqueue(Kind.END_SESSIONS, "sessions:" + account.value(), account, userId, null, null);
     }
 
-    /** Brings the provider's copy of one person's role, if it keeps one, in line with Echno. */
-    public void recordRole(ExternalUserId account, EchnoOrgId organization, OrgRole role, boolean holdsIt) {
-        enqueue(holdsIt ? Kind.ASSIGN_ROLE : Kind.REMOVE_ROLE,
-                "role:" + account.value() + ":" + organization.value() + ":" + role.name(),
-                account, null, organization.value(), role.name());
+    /**
+     * Has the person set up a second sign-in factor at their next sign-in, where the provider asks for one
+     * (see {@link org.tornotron.echno_backend.common.identity.AdminSecondFactor}).
+     */
+    public void requireSecondFactor(ExternalUserId account) {
+        enqueue(Kind.REQUIRE_SECOND_FACTOR, "second-factor:" + account.value(), account, null, null, null);
     }
 
     /**

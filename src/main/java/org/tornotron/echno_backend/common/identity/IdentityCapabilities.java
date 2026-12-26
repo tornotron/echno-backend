@@ -8,13 +8,19 @@ import java.util.Optional;
  */
 public record IdentityCapabilities(Optional<SelfRegistration> selfRegistration,
                                    Optional<OrgRoleGroups> orgRoleGroups,
-                                   Optional<SignInEmails> signInEmails) {
+                                   Optional<SignInEmails> signInEmails,
+                                   Optional<AdminSecondFactor> adminSecondFactor) {
 
     public IdentityCapabilities(Optional<SelfRegistration> selfRegistration, Optional<OrgRoleGroups> orgRoleGroups) {
-        this(selfRegistration, orgRoleGroups, Optional.empty());
+        this(selfRegistration, orgRoleGroups, Optional.empty(), Optional.empty());
+    }
+
+    public IdentityCapabilities(Optional<SelfRegistration> selfRegistration, Optional<OrgRoleGroups> orgRoleGroups,
+                                Optional<SignInEmails> signInEmails) {
+        this(selfRegistration, orgRoleGroups, signInEmails, Optional.empty());
     }
 
     public static IdentityCapabilities none() {
-        return new IdentityCapabilities(Optional.empty(), Optional.empty(), Optional.empty());
+        return new IdentityCapabilities(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 }

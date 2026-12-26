@@ -160,4 +160,10 @@ class WorkOsIdentityProviderTest {
 
         assertThat(new WorkOsHealthIndicator(nowhere).health().getStatus()).isEqualTo(Status.DOWN);
     }
+
+    @Test
+    void echnoNeverAsksForASecondFactorThroughWorkOs() {
+        // WorkOS enforces its own sign-in policy, so a new System Admin is not asked for one by Echno.
+        assertThat(provider.capabilities().adminSecondFactor()).isEmpty();
+    }
 }

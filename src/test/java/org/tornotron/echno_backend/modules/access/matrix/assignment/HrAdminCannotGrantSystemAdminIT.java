@@ -24,7 +24,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         hrAdmin();
         Employee target = employee("target");
 
-        assertThatThrownBy(() -> employeeService.assignOrgRole(target.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> give(target.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
 
         assertThat(legacyRowsOf(target)).isEmpty();
@@ -40,7 +40,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         flush();
         hrAdmin();
 
-        assertThatThrownBy(() -> assignments.removeOrgRole(second.getId(), OrgRole.SYSTEM_ADMIN))
+        assertThatThrownBy(() -> takeAway(second.getId(), OrgRole.SYSTEM_ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -49,7 +49,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         hrAdmin();
         Employee target = employee("target-store");
 
-        employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER);
+        give(target.getId(), OrgRole.STORE_KEEPER);
 
         assertThat(legacyRowsOf(target)).containsExactly("STORE_KEEPER");
     }
@@ -62,7 +62,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         signInAs(manager, "project-manager");
         Employee target = employee("target-pm");
 
-        assertThatThrownBy(() -> employeeService.assignOrgRole(target.getId(), OrgRole.STORE_KEEPER))
+        assertThatThrownBy(() -> give(target.getId(), OrgRole.STORE_KEEPER))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -71,7 +71,7 @@ class HrAdminCannotGrantSystemAdminIT extends RoleAssignmentITSupport {
         signInAsSomeoneWithNoEmployeeHolding("system-admin");
         Employee target = employee("target-bootstrap");
 
-        employeeService.assignOrgRole(target.getId(), OrgRole.SYSTEM_ADMIN);
+        give(target.getId(), OrgRole.SYSTEM_ADMIN);
 
         assertThat(legacyRowsOf(target)).containsExactly("SYSTEM_ADMIN");
     }
