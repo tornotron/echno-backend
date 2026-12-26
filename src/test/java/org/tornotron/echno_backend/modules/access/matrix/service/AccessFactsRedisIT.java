@@ -84,5 +84,10 @@ class AccessFactsRedisIT {
         source.evictAfterCommit(7L, 1L);
         source.load(ALICE);
         verify(DATABASE, times(2)).loadHoldings(ALICE);
+
+        source.evictAllAfterCommit();
+        source.load(ALICE);
+        source.load(ALICE);
+        verify(DATABASE, times(3)).loadHoldings(ALICE);
     }
 }

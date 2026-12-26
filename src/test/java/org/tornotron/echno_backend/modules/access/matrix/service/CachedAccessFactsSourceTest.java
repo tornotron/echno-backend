@@ -46,6 +46,9 @@ class CachedAccessFactsSourceTest {
             Map.of(100L, Map.of("assets:read", EnumSet.of(AccessScope.ALL))),
             Set.of(100L), Set.of(CUSTOMER), Set.of(900L));
 
+    private static final AccessFacts CHANGED = new AccessFacts(true,
+            Map.of("finance:read", EnumSet.of(AccessScope.OWN)), Map.of(), Set.of(), Set.of(), Set.of());
+
     private final DatabaseAccessFactsSource database = mock(DatabaseAccessFactsSource.class);
     private final CachedAccessFactsSource source =
             new CachedAccessFactsSource(database, new ConcurrentMapCacheManager());
@@ -180,6 +183,60 @@ class CachedAccessFactsSourceTest {
         verify(database, times(2)).loadHoldings(ALICE);
     }
 
+    /**
+     * The read loads the old rows, then the writer commits and evicts, then the read writes what it
+     * loaded. Without the tokens that put the old holdings back for the cache's whole life.
+     */
+    @Test
+    void aReadThatStraddlesAPersonsCommitDoesNotKeepTheOldHoldings() {
+        when(database.isActiveMember(ALICE)).thenReturn(true);
+        when(database.loadHoldings(ALICE)).thenAnswer(read -> {
+            transactions.executeWithoutResult(status -> source.evictAfterCommit(7L, 1L));
+            return HOLDINGS;
+        }).thenReturn(CHANGED);
+
+        assertThat(source.load(ALICE)).isEqualTo(HOLDINGS);
+
+        assertThat(source.load(ALICE)).isEqualTo(CHANGED);
+        assertThat(source.load(ALICE)).isEqualTo(CHANGED);
+        verify(database, times(2)).loadHoldings(ALICE);
+    }
+
+    @Test
+    void aReadThatStraddlesARoleEditDoesNotKeepTheOldHoldings() {
+        when(database.isActiveMember(ALICE)).thenReturn(true);
+        when(database.loadHoldings(ALICE)).thenAnswer(read -> {
+            transactions.executeWithoutResult(status -> source.evictAllAfterCommit());
+            return HOLDINGS;
+        }).thenReturn(CHANGED);
+
+        assertThat(source.load(ALICE)).isEqualTo(HOLDINGS);
+
+        assertThat(source.load(ALICE)).isEqualTo(CHANGED);
+        verify(database, times(2)).loadHoldings(ALICE);
+    }
+
+    @Test
+    void anEvictionForSomeoneElseLeavesTheEntryInUse() {
+        aMember();
+        source.load(ALICE);
+
+        transactions.executeWithoutResult(status -> source.evictAfterCommit(7L, 2L));
+        source.load(ALICE);
+
+        verify(database, times(1)).loadHoldings(ALICE);
+    }
+
+    @Test
+    void anEntryInTheFormsEarlierReleasesWroteIsAMiss() {
+        aMember();
+        ConcurrentMapCacheManager manager = new ConcurrentMapCacheManager();
+        manager.getCache(CachedAccessFactsSource.CACHE)
+                .put(CachedAccessFactsSource.key(7L, 1L), CachedHoldings.of(CHANGED));
+
+        assertThat(new CachedAccessFactsSource(database, manager).load(ALICE)).isEqualTo(HOLDINGS);
+    }
+
     @Test
     void aCommittedEvictionAlsoDropsTheCurrentRequestsMemo() {
         aMember();
@@ -216,5 +273,13 @@ class CachedAccessFactsSourceTest {
 
         assertThat(read).isInstanceOf(CachedHoldings.class);
         assertThat(((CachedHoldings) read).toFacts()).isEqualTo(HOLDINGS);
+
+        Object tagged = serializer.deserialize(serializer.serialize(
+                new TaggedHoldings("person", "everyone", CachedHoldings.of(HOLDINGS))));
+
+        assertThat(tagged).isInstanceOf(TaggedHoldings.class);
+        assertThat(((TaggedHoldings) tagged).person()).isEqualTo("person");
+        assertThat(((TaggedHoldings) tagged).everyone()).isEqualTo("everyone");
+        assertThat(((TaggedHoldings) tagged).holdings().toFacts()).isEqualTo(HOLDINGS);
     }
 }
