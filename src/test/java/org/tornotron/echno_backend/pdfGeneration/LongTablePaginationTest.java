@@ -5,6 +5,8 @@ import static org.mockito.Mockito.when;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -51,7 +53,8 @@ class LongTablePaginationTest {
     @Test
     void billRowsStayWholeAndHeadingsRepeat() throws Exception {
         ContractBillPdfService service =
-                new ContractBillPdfService(new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer());
+                new ContractBillPdfService(new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer(),
+                        Clock.system(ZoneId.of("Asia/Kolkata")));
         SoftAssertions softly = new SoftAssertions();
         for (int count = 8; count <= 50; count++) {
             List<String> pages = pages(service.render(bill(count)));
@@ -67,7 +70,8 @@ class LongTablePaginationTest {
     @Test
     void aBillWithNoLinesAndAMilestoneBillStillPrintTheSummary() throws Exception {
         ContractBillPdfService service =
-                new ContractBillPdfService(new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer());
+                new ContractBillPdfService(new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer(),
+                        Clock.system(ZoneId.of("Asia/Kolkata")));
         for (BillingModel model : BillingModel.values()) {
             List<String> pages = pages(service.render(bill(0, model)));
             assertThat(String.join(" ", pages)).contains("Gross amount claimed", "Cumulative certified");

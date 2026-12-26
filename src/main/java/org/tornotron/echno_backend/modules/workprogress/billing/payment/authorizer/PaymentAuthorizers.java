@@ -24,6 +24,7 @@ import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.PaymentAuthorizerChangeDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.ProjectPaymentAuthorizerDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
+import org.tornotron.echno_backend.modules.workprogress.time.AuditTime;
 import org.tornotron.echno_backend.modules.workprogress.time.WorkProgressClock;
 import org.tornotron.echno_backend.project.Project;
 import org.tornotron.echno_backend.project.ProjectRepository;
@@ -314,7 +315,8 @@ public class PaymentAuthorizers {
                 !GONE.contains(employee.getStatus()));
     }
 
+    /** An audit timestamp: UTC, though the clock carries the sites' zone. */
     private LocalDateTime now() {
-        return LocalDateTime.now(clock);
+        return AuditTime.utcNow(clock);
     }
 }

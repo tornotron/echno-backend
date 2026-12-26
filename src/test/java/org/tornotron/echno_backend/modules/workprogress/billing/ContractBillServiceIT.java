@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -197,6 +199,11 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         BillDto approved = bills.approve(ra1.id());
         assertThat(approved.status()).isEqualTo(BillStatus.APPROVED);
         assertThat(approved.selfApproved()).isFalse();
+        // The clock reads 20:00 UTC, already 01:30 the next day at the sites: the stamps are UTC.
+        LocalDateTime utc = LocalDateTime.ofInstant(NOW, ZoneOffset.UTC);
+        assertThat(List.of(approved.submittedAt(), approved.verifiedAt(), approved.certifiedAt(), approved.approvedAt()))
+                .containsOnly(utc);
+        assertThat(billing.contract(subContractAId).summary().lastApprovedAt()).isEqualTo(utc);
         Payable payable = entityManager.find(Payable.class, approved.payableId());
         assertThat(payable.getAmountRecorded()).isEqualByComparingTo("2199933.74");
         assertThat(payable.getPayableNumber()).isEqualTo("SC-" + subContractAId + "/RA-01");

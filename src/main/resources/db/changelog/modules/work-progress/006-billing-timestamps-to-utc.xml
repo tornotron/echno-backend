@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Billing audit timestamps to UTC.
+
+        Until this release the bill's submitted, verified, certified and approved times, a payment's
+        requested, authorized and settled times, and a payment authorizer's set and change times were
+        written from the module's clock, which carries the sites' zone, so they held site wall time
+        while created_at and updated_at beside them held UTC. The code now writes UTC
+        (modules/workprogress/time/AuditTime), and this changeset moves every value already stored.
+
+        The columns are TIMESTAMP (without time zone). "v AT TIME ZONE zone" reads the stored wall time
+        as a time in that zone and gives the instant; "AT TIME ZONE 'UTC'" turns the instant back into
+        UTC wall time. This is independent of the session's time zone and follows any daylight saving
+        rule of the zone (Asia/Kolkata has none: it is a flat 05:30 shift).
+
+        The zone is the one the old code wrote in: the echno.modules.work-progress.zone property,
+        passed in as the workProgressZone changelog parameter (spring.liquibase.parameters in
+        application.yml). The property below is only the fallback when no parameter is given;
+        a parameter set by the caller takes precedence.
+
+        Every row present when this runs was written by the old code: the setters have used the site
+        clock since the tables were created (work-progress-003/004/005). Liquibase runs the changeset
+        once per database, which is what keeps the shift from being applied twice; nulls stay null.
+
+        Rollback converts back to site wall time. Roll back only together with the code, since rows
+        written after this release are UTC and would otherwise be read as site time.
+    -->
+
+    <property name="workProgressZone" value="Asia/Kolkata"/>
+
+    <changeSet id="work-progress-006-billing-timestamps-to-utc" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="contract_bill"/>
+            <tableExists tableName="contract_bill_payment"/>
+            <tableExists tableName="project_payment_authorizer"/>
+            <tableExists tableName="project_payment_authorizer_change"/>
+        </preConditions>
+        <sql>
+            UPDATE contract_bill SET
+                submitted_at = (submitted_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC',
+                verified_at = (verified_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC',
+                certified_at = (certified_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC',
+                approved_at = (approved_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC'
+            WHERE submitted_at IS NOT NULL OR verified_at IS NOT NULL
+               OR certified_at IS NOT NULL OR approved_at IS NOT NULL;
+
+            UPDATE contract_bill_payment SET
+                requested_at = (requested_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC',
+                authorized_at = (authorized_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC',
+                settled_at = (settled_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC'
+            WHERE requested_at IS NOT NULL;
+
+            UPDATE project_payment_authorizer
+            SET set_at = (set_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC'
+            WHERE set_at IS NOT NULL;
+
+            UPDATE project_payment_authorizer_change
+            SET changed_at = (changed_at AT TIME ZONE '${workProgressZone}') AT TIME ZONE 'UTC'
+            WHERE changed_at IS NOT NULL;
+        </sql>
+        <rollback>
+            <sql>
+                UPDATE contract_bill SET
+                    submitted_at = (submitted_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}',
+                    verified_at = (verified_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}',
+                    certified_at = (certified_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}',
+                    approved_at = (approved_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}'
+                WHERE submitted_at IS NOT NULL OR verified_at IS NOT NULL
+                   OR certified_at IS NOT NULL OR approved_at IS NOT NULL;
+
+                UPDATE contract_bill_payment SET
+                    requested_at = (requested_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}',
+                    authorized_at = (authorized_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}',
+                    settled_at = (settled_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}'
+                WHERE requested_at IS NOT NULL;
+
+                UPDATE project_payment_authorizer
+                SET set_at = (set_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}'
+                WHERE set_at IS NOT NULL;
+
+                UPDATE project_payment_authorizer_change
+                SET changed_at = (changed_at AT TIME ZONE 'UTC') AT TIME ZONE '${workProgressZone}'
+                WHERE changed_at IS NOT NULL;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -10,6 +10,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -183,6 +185,24 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         assertThat(payables.getPayableById(bill.payableId()).getAmountPaid()).isEqualByComparingTo("400.00");
         assertThat(bills.events(bill.id())).extracting(e -> e.type())
                 .startsWith(BillEventType.PAYMENT_SETTLED, BillEventType.PAYMENT_AUTHORIZED, BillEventType.PAYMENT_REQUESTED);
+    }
+
+    @Test
+    void paymentAndAuthorizerTimesAreUtcThoughTheClockIsInTheSitesZone() {
+        // The fixed clock reads 20:00 UTC, 01:30 the next day at the sites; the site value is the old bug.
+        LocalDateTime utc = LocalDateTime.ofInstant(NOW, ZoneOffset.UTC);
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("400.00"))).id();
+        as(financeUserId);
+        payments.authorize(id);
+        BillPaymentDto settled = only(payments.record(id, paid("UTR-UTC")));
+        assertThat(settled.requestedAt()).isEqualTo(utc);
+        assertThat(settled.authorizedAt()).isEqualTo(utc);
+        assertThat(settled.settledAt()).isEqualTo(utc);
+
+        ProjectPaymentAuthorizerDto view = authorizers.view(projectAId, userAId);
+        assertThat(view.setAt()).isEqualTo(utc);
+        assertThat(view.changes()).isNotEmpty().allSatisfy(c -> assertThat(c.changedAt()).isEqualTo(utc));
     }
 
     @Test

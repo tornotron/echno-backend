@@ -30,6 +30,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.payment.gateway.
 import org.tornotron.echno_backend.modules.workprogress.billing.repository.ContractBillEventRepository;
 import org.tornotron.echno_backend.modules.workprogress.billing.repository.ContractBillRepository;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
+import org.tornotron.echno_backend.modules.workprogress.time.AuditTime;
 import org.tornotron.echno_backend.modules.workprogress.time.WorkProgressClock;
 import org.tornotron.echno_backend.payable.Payable;
 import org.tornotron.echno_backend.payable.PayableRepository;
@@ -500,8 +501,9 @@ public class BillPaymentStore {
         return "Rs. " + amount.toPlainString();
     }
 
+    /** An audit timestamp: UTC, though the clock carries the sites' zone. */
     private LocalDateTime now() {
-        return LocalDateTime.now(clock);
+        return AuditTime.utcNow(clock);
     }
 
     private void record(ContractBill bill, BillEventType type, String note, Long actor) {

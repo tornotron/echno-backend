@@ -66,6 +66,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.repository.Contr
 import org.tornotron.echno_backend.modules.workprogress.billing.repository.ContractBoqItemRepository;
 import org.tornotron.echno_backend.modules.workprogress.billing.repository.ContractDeductionRuleRepository;
 import org.tornotron.echno_backend.modules.workprogress.billing.repository.ContractMilestoneRequirementRepository;
+import org.tornotron.echno_backend.modules.workprogress.time.AuditTime;
 import org.tornotron.echno_backend.modules.workprogress.time.WorkProgressClock;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.payable.PayableService;
@@ -842,8 +843,9 @@ public class ContractBillService {
         return events.save(event);
     }
 
+    /** An audit timestamp: UTC, though the clock carries the sites' zone. */
     private LocalDateTime now() {
-        return LocalDateTime.now(clock);
+        return AuditTime.utcNow(clock);
     }
 
     private Long orgId() {

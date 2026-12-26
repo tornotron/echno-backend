@@ -652,6 +652,10 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
     contexts: v4
+    parameters:
+      # The zone billing timestamps were written in before they moved to UTC; the
+      # work-progress-006 changeset reads it to convert the stored values.
+      workProgressZone: ${echno.modules.work-progress.zone:Asia/Kolkata}
 
 springdoc:
   swagger-ui:

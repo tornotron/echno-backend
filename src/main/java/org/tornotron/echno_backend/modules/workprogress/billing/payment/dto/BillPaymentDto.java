@@ -44,17 +44,17 @@ public record BillPaymentDto(
         String lastError,
         @Schema(description = "Who raised it.", nullable = true)
         String requestedByName,
-        @Schema(description = "Time the payment was raised, site time (configured zone, Asia/Kolkata by default) without offset, not UTC.")
+        @Schema(description = "UTC time the payment was raised.")
         LocalDateTime requestedAt,
         @Schema(description = "Who authorized it, or null.", nullable = true)
         String authorizedByName,
-        @Schema(description = "Time of authorization, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not authorized.", nullable = true)
+        @Schema(description = "UTC time of authorization, or null.", nullable = true)
         LocalDateTime authorizedAt,
         @Schema(description = "True on a payment from before the rule that someone other than the requester authorizes, when a system admin raised and authorized it.")
         boolean selfAuthorized,
         @Schema(description = "The capacity it was authorized in. Null until authorized, and on a payment authorized before this was kept.", nullable = true)
         BillPaymentAuthority authorizedAs,
-        @Schema(description = "Time it settled, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if not settled.", nullable = true)
+        @Schema(description = "UTC time it settled, or null.", nullable = true)
         LocalDateTime settledAt,
         @Schema(description = "Whether the reader may authorize this payment now.")
         boolean readerMayAuthorize,

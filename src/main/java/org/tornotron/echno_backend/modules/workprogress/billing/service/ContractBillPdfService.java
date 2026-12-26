@@ -3,6 +3,10 @@ package org.tornotron.echno_backend.modules.workprogress.billing.service;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -11,6 +15,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.AdjustmentEffect;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingModel;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillDto;
+import org.tornotron.echno_backend.modules.workprogress.time.WorkProgressClock;
 import org.tornotron.echno_backend.pdfGeneration.PdfRenderer;
 import org.tornotron.echno_backend.pdfGeneration.ReportText;
 
@@ -19,17 +24,22 @@ import org.tornotron.echno_backend.pdfGeneration.ReportText;
  * claimed line (or the milestone's claimed and certified percent), the adjustments and the net
  * payable, with who signed each step. The figures are formatted here, in Indian digit grouping,
  * so the template carries no arithmetic.
+ *
+ * <p>The signing times are stored in UTC and printed in the sites' zone, the zone of the module's
+ * clock, as is the time the PDF was generated.
  */
 @Service
 public class ContractBillPdfService {
 
     private final SpringTemplateEngine pdfTemplateEngine;
     private final PdfRenderer pdfRenderer;
+    private final Clock clock;
 
     public ContractBillPdfService(@Qualifier("pdfTemplateEngine") SpringTemplateEngine pdfTemplateEngine,
-                                  PdfRenderer pdfRenderer) {
+                                  PdfRenderer pdfRenderer, @WorkProgressClock Clock clock) {
         this.pdfTemplateEngine = pdfTemplateEngine;
         this.pdfRenderer = pdfRenderer;
+        this.clock = clock;
     }
 
     public byte[] render(BillDto bill) throws IOException {
@@ -73,14 +83,21 @@ public class ContractBillPdfService {
         ctx.setVariable("netPayable", inr(bill.netPayable()));
         ctx.setVariable("previousCertified", inr(bill.previousCertified()));
         ctx.setVariable("cumulativeCertified", inr(bill.cumulativeCertified()));
+        ZoneId zone = clock.getZone();
         ctx.setVariable("signatures", List.of(
-                new PdfSignature("Prepared", ReportText.orDash(bill.preparedByName()), ReportText.stamp(bill.createdAt())),
-                new PdfSignature("Submitted", ReportText.orDash(bill.submittedByName()), ReportText.stamp(bill.submittedAt())),
-                new PdfSignature("Verified", ReportText.orDash(bill.verifiedByName()), ReportText.stamp(bill.verifiedAt())),
-                new PdfSignature("Certified", ReportText.orDash(bill.certifiedByName()), ReportText.stamp(bill.certifiedAt())),
-                new PdfSignature("Approved", ReportText.orDash(bill.approvedByName()), ReportText.stamp(bill.approvedAt()))));
-        ctx.setVariable("generatedAt", ReportText.generatedNow());
+                new PdfSignature("Prepared", ReportText.orDash(bill.preparedByName()), siteStamp(bill.createdAt(), zone)),
+                new PdfSignature("Submitted", ReportText.orDash(bill.submittedByName()), siteStamp(bill.submittedAt(), zone)),
+                new PdfSignature("Verified", ReportText.orDash(bill.verifiedByName()), siteStamp(bill.verifiedAt(), zone)),
+                new PdfSignature("Certified", ReportText.orDash(bill.certifiedByName()), siteStamp(bill.certifiedAt(), zone)),
+                new PdfSignature("Approved", ReportText.orDash(bill.approvedByName()), siteStamp(bill.approvedAt(), zone))));
+        ctx.setVariable("generatedAt", ReportText.stamp(LocalDateTime.now(clock)));
         return pdfRenderer.render(pdfTemplateEngine.process("contract-bill/bill", ctx));
+    }
+
+    /** A UTC timestamp printed as the sites' wall time, or the placeholder when there is none. */
+    static String siteStamp(LocalDateTime utc, ZoneId zone) {
+        return utc == null ? ReportText.DASH
+                : ReportText.stamp(utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime());
     }
 
     /** Rupees with Indian digit grouping (12,34,567.89), prefixed "Rs." as the PDF font has no rupee sign. */
