@@ -132,7 +132,7 @@ unchanged and keeps meaning "who created the inspection record".
 
 Add to `InspectionsModule.PERMISSIONS`: `inspections.observations.review` (decide on pending
 observations) and `inspections.observations.intake` (machine producers). Creating a human
-observation uses the existing `inspections.manage`. The manifest is the source of truth for the
+observation uses the existing `inspections:manage`. The manifest is the source of truth for the
 permission list, so the change is one line there plus the `@PreAuthorize` on the endpoints.
 
 ## 3. Data model

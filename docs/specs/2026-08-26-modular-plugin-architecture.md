@@ -244,7 +244,7 @@ A module declares its permissions and nav entries through the SPI hooks rather t
 enums or the web nav tree from the backend:
 
 - `registerPermissions(PermissionRegistry)` contributes permission keys (for example
-  `inspections:view`, `inspections:manage`) that the module's own `@PreAuthorize` /
+  `inspections:read`, `inspections:manage`) that the module's own `@PreAuthorize` /
   `@orgSecurity.hasAnyOrgRoleForCurrentTenant(...)` checks reference. These keys are surfaced in the
   module descriptor the API returns (Section 6), so the web app and the entitlement UI can see them
   without hard-coding.
@@ -397,7 +397,7 @@ export const inspectionsModule: ModuleConfig = {
   entitlementFeatureKey: 'MODULE_INSPECTIONS',
   // nav + routes this module contributes, referencing the module's own pages
   nav: [{ label: 'Inspections', section: 'inspections', path: '/users/dashboard/inspections',
-          access: { permissions: ['inspections:view'] }, icon: 'ClipboardCheck' }],
+          access: { permissions: ['inspections:read'] }, icon: 'ClipboardCheck' }],
 };
 ```
 

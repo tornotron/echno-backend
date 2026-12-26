@@ -344,11 +344,12 @@ unavailable, named), `UNAVAILABLE` (the model itself was unreachable; BR-18).
 - Every controller method carries `@PreAuthorize`; the class carries
   `@RequireSubscription(feature = AssistantModule.FEATURE_KEY)`. `EndpointAuthorizationTest`
   and the entitlement test from the review checklist cover both.
-- Permissions: `assistant:ask` (guard `@access.can('assistant', 'ask')`), `assistant:ingest`
-  (guard `@access.can('assistant', 'ingest')`), `assistant:admin` (guard
+- Permissions: `assistant:ask` (guard `@access.can('assistant', 'ask')`), `assistant:admin` (guard
   `@access.can('assistant', 'admin')`). Grants come from `access-033`: the employee baseline gets
-  `assistant:read` and `assistant:ask`, while `assistant:ingest` and `assistant:admin` are granted
-  to no role yet and an organization can grant them on its Roles & Permissions screen. What a member
+  `assistant:read` and `assistant:ask`, while `assistant:admin` is granted to no role yet and an
+  organization can grant it on its Roles & Permissions screen. `assistant:ingest` is not declared
+  until the ingest endpoint exists (#1164, `access-038`); declare it in the manifest in the same
+  change that adds the guard. What a member
   can see through `ask` is still whatever the mirrored guards on each provider allow, so the
   permission adds nothing above the existing model; it only names the surface.
 - The document provider's ingest endpoint takes an `attachmentId` and loads it through

@@ -29,7 +29,6 @@ public class AssistantModule implements EchnoModule {
     public static final String FEATURE_KEY = "MODULE_ASSISTANT";
 
     public static final String PERMISSION_ASK = ID + ":ask";
-    public static final String PERMISSION_INGEST = ID + ":ingest";
     public static final String PERMISSION_ADMIN = ID + ":admin";
 
     // The guards the controllers carry, one string each so the two twins cannot drift. Asking checks
@@ -38,7 +37,7 @@ public class AssistantModule implements EchnoModule {
     public static final String ASK_GUARD = "@access.can('assistant', 'ask')";
     public static final String ADMIN_GUARD = "@access.can('assistant', 'admin')";
 
-    static final List<String> PERMISSIONS = List.of(PERMISSION_ASK, PERMISSION_INGEST, PERMISSION_ADMIN);
+    static final List<String> PERMISSIONS = List.of(PERMISSION_ASK, PERMISSION_ADMIN);
 
     // No nav entry: the web panel is a later package, and a menu item for a route that does not
     // exist would be worse than none.

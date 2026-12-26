@@ -45,9 +45,9 @@ class AssistantModuleTest {
     }
 
     @Test
-    void declaresTheThreePermissionsInTheColonVocabulary() {
+    void declaresItsPermissionsInTheColonVocabulary() {
         assertThat(module.manifest().permissions())
-                .containsExactly("assistant:ask", "assistant:ingest", "assistant:admin")
+                .containsExactly("assistant:ask", "assistant:admin")
                 .allMatch(ModuleManifest.PERMISSION_KEY.asMatchPredicate());
     }
 
