@@ -21,6 +21,7 @@ import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 
 /**
@@ -138,9 +139,10 @@ public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
     }
 
     private URI chatCompletionsUri() {
-        String baseUrl = props.getBaseUrl();
-        String trimmed = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        return URI.create(trimmed + "/chat/completions");
+        return UriComponentsBuilder.fromUriString(props.getBaseUrl())
+                .path("/chat/completions")
+                .build()
+                .toUri();
     }
 
     private LlmResponse read(String body) {

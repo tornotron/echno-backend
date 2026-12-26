@@ -36,38 +36,39 @@ public class AssistantAskLimiter {
     private final AttemptBuckets buckets;
     private final AssistantProperties props;
     private final String cacheProvider;
-    private final Duration redisRetentionWindow;
 
     @Autowired
     public AssistantAskLimiter(AttemptBuckets buckets,
                                AssistantProperties props,
-                               @Value("${echno.cache.provider:caffeine}") String cacheProvider,
-                               @Value("${echno.attempts.window:1h}") Duration redisRetentionWindow) {
+                               @Value("${echno.cache.provider:caffeine}") String cacheProvider) {
         this.buckets = buckets;
         this.props = props;
         this.cacheProvider = cacheProvider;
-        this.redisRetentionWindow = redisRetentionWindow;
     }
 
     AssistantAskLimiter(AttemptBuckets buckets, AssistantProperties props) {
-        this(buckets, props, "caffeine", Duration.ofHours(1));
+        this(buckets, props, "caffeine");
     }
 
-    /** Fails loudly at startup if {@code userWindow} exceeds the active bucket store's retention. */
+    /**
+     * Fails loudly at startup if {@code userWindow} exceeds the in-process Caffeine idle retention
+     * (6h). On Redis, {@code RedisAttemptBuckets} uses Bucket4j's
+     * {@code basedOnTimeForRefillingBucketUpToMax}, which keeps each bucket for its remaining full
+     * refill time plus the configured margin, so Redis imposes no fixed window ceiling here.
+     */
     @PostConstruct
     void validateWindow() {
-        if (props.getLimits().getAsksPerUser() <= 0) {
+        if ("redis".equals(cacheProvider) || props.getLimits().getAsksPerUser() <= 0) {
             return;
         }
         Duration userWindow = props.getLimits().getUserWindow();
         if (userWindow == null || userWindow.isZero() || userWindow.isNegative()) {
             return;
         }
-        Duration maxAllowed = "redis".equals(cacheProvider) ? redisRetentionWindow : IN_PROCESS_MAX_WINDOW;
-        if (userWindow.compareTo(maxAllowed) > 0) {
+        if (userWindow.compareTo(IN_PROCESS_MAX_WINDOW) > 0) {
             throw new IllegalStateException(
-                    "echno.assistant.limits.user-window (" + userWindow + ") exceeds bucket retention ("
-                            + maxAllowed + ") for cache provider '" + cacheProvider + "'.");
+                    "echno.assistant.limits.user-window (" + userWindow + ") exceeds in-process bucket retention ("
+                            + IN_PROCESS_MAX_WINDOW + ") for cache provider '" + cacheProvider + "'.");
         }
     }
 

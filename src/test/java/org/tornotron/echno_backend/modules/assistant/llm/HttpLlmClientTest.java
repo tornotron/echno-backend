@@ -104,6 +104,34 @@ class HttpLlmClientTest {
         }
     }
 
+    @Test
+    void preservesQueryParametersWhenAppendingChatCompletionsPath() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> seenUri = new java.util.concurrent.atomic.AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            seenUri.set(exchange.getRequestURI().toString());
+            byte[] payload = """
+                    {"choices":[{"message":{"content":"{\\"ok\\":true}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        AssistantLlmProperties props = new AssistantLlmProperties();
+        props.setApiKey("sk-test");
+        props.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1?api-version=2026-01");
+        try (HttpLlmClient client = new HttpLlmClient(props)) {
+            LlmResponse response = client.chat("sys", "usr", Duration.ofSeconds(5));
+            assertThat(response.content()).isEqualTo("{\"ok\":true}");
+            assertThat(seenUri.get()).isEqualTo("/v1/chat/completions?api-version=2026-01");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static HttpLlmClient clientFor(HttpServer server) {
         AssistantLlmProperties props = new AssistantLlmProperties();
         props.setApiKey("sk-test");
