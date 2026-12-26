@@ -79,6 +79,27 @@ class InvitationAcceptanceIT extends InvitationITSupport {
                 .isEqualTo(invited);
     }
 
+    private Long defaultOrganizationOf(Long userId) {
+        em.flush();
+        return jdbc.queryForObject("SELECT default_organization_id FROM users_table WHERE id = ?", Long.class, userId);
+    }
+
+    /**
+     * A first sign-in leaves the person with the invited organization as their default, so the profile
+     * the web app reads straight after sign-in already names it. Without it the app picked one itself
+     * during the first page load, and that page's gates showed a new administrator "Access Denied".
+     */
+    @Test
+    void aFirstSignInMakesTheInvitedOrganizationTheDefault() {
+        UUID id = sentInvitation(invited);
+        ExternalUserId account = provider.acceptInvitation(atProvider(id), invited);
+
+        Long user = links.reconcile(signingIn(account, invited)).orElseThrow();
+
+        assertThat(defaultOrganizationOf(user)).isEqualTo(organization.getId());
+        assertThat(employeesOf(user)).containsExactly(organization.getId());
+    }
+
     @Test
     void signingInAgainLinksNothingMore() {
         UUID id = sentInvitation(invited);
@@ -117,6 +138,7 @@ class InvitationAcceptanceIT extends InvitationITSupport {
 
     @Test
     void anExistingUserJoinsASecondOrganization() {
+        Long firstOrganization = organization.getId();
         UUID first = sentInvitation(invited);
         ExternalUserId account = provider.acceptInvitation(atProvider(first), invited);
         Long user = links.reconcile(signingIn(account, invited)).orElseThrow();
@@ -129,6 +151,7 @@ class InvitationAcceptanceIT extends InvitationITSupport {
         assertThat(links.reconcile(signingIn(account, invited))).contains(user);
 
         assertThat(employeesOf(user)).hasSize(2).contains(second.getId());
+        assertThat(defaultOrganizationOf(user)).isEqualTo(firstOrganization);
     }
 
     @Test

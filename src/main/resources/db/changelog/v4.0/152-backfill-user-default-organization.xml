@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="152-backfill-user-default-organization" author="abhijith">
+        <comment>
+            A person who joined by accepting an invitation was left with no default organization,
+            and the web app scopes its session, the X-Organization-Id it sends and the employee
+            record its gates read by that default. The link now sets it; this gives the people
+            linked before that the organization of their earliest employee record that still holds
+            access. Only an unset default is written, so a choice anyone made is kept, and a person
+            with no such employee record is left as they are.
+        </comment>
+        <sql>
+            UPDATE users_table AS u
+            SET default_organization_id = (
+                SELECT e.organization_id FROM employee AS e
+                WHERE e.user_id = u.id AND e.status IN ('active', 'onLeave', 'probation')
+                ORDER BY e.id
+                LIMIT 1
+            )
+            WHERE u.default_organization_id IS NULL
+              AND EXISTS (
+                SELECT 1 FROM employee AS e
+                WHERE e.user_id = u.id AND e.status IN ('active', 'onLeave', 'probation')
+              )
+        </sql>
+    </changeSet>
+</databaseChangeLog>

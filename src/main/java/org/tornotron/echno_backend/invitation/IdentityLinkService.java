@@ -43,11 +43,11 @@ import java.util.UUID;
  * address alone. A provider may let a colleague on the same domain accept; that links nothing here, and
  * {@link InvitationSyncJob} shows it to the administrator.
  *
- * <p>Each link is its own transaction: the user and identity rows if new, the employee with the
- * invitation's details, its roles, the invitation marked accepted, and the history. The invitation row
- * is locked first, so two first requests at once make one employee. {@code /user/web} declares no
- * tenant, so the lookup is by address across organizations, and each link works in its invitation's
- * organization.
+ * <p>Each link is its own transaction: the user and identity rows if new, the invitation's
+ * organization as their default if they have none, the employee with the invitation's details, its
+ * roles, the invitation marked accepted, and the history. The invitation row is locked first, so two
+ * first requests at once make one employee. {@code /user/web} declares no tenant, so the lookup is by
+ * address across organizations, and each link works in its invitation's organization.
  */
 @Slf4j
 @Service
@@ -154,6 +154,7 @@ public class IdentityLinkService {
         TenantContext.setCurrentOrgId(candidate.organization());
         try {
             Long userId = userFor(principal, account, email, profile);
+            defaultToIfUnset(userId, candidate.organization());
             EmployeeJoinOrgDto details = invitations.read(still.get(0));
             EmployeeDto employee = employees.joinOrganization(userId, candidate.organization(), details);
             jdbc.queryForList("SELECT role_id, project_id FROM invitation_role WHERE invitation_id = ? AND organization_id = ?",
@@ -173,6 +174,20 @@ public class IdentityLinkService {
         } finally {
             TenantContext.setCurrentOrgId(previousOrganization);
         }
+    }
+
+    /**
+     * Makes the invitation's organization the user's default when they have none, so the first
+     * {@code /user/web} after sign-in already names the organization the person was invited to. The
+     * web app scopes its session, the {@code X-Organization-Id} it sends and the employee record its
+     * gates read by this default. Left unset, the app had to choose one itself during the first page
+     * load, and the gates on that load decided before the choice had landed, showing an administrator
+     * "Access Denied". An existing default is kept: joining a second organization does not move it.
+     */
+    private void defaultToIfUnset(Long userId, Long organization) {
+        users.findById(userId)
+                .filter(user -> user.getDefaultOrganizationId() == null)
+                .ifPresent(user -> user.setDefaultOrganizationId(organization));
     }
 
     /** The account's Echno user, created with its identity row on a first acceptance. */
