@@ -47,9 +47,13 @@ public class IdentityTaskWorker {
     private static final int ERROR_LENGTH = 500;
     private static final int FINISHED_ROWS_KEPT_DAYS = 30;
 
-    /** A claimed request: {@code attempts} counts this one, {@code claim} names it. */
+    /**
+     * A claimed request: {@code attempts} counts this one, {@code claim} names it. {@code kind} is null
+     * for a kind a later release added, named by {@code kindName}.
+     */
     private record Task(UUID id, UUID claim, long generation, Kind kind, String account, Long userId,
-                        Long organizationId, String role, int attempts, UUID invitation, UUID emailChange) {
+                        Long organizationId, String role, int attempts, UUID invitation, UUID emailChange,
+                        String kindName) {
     }
 
     private final JdbcTemplate jdbc;
@@ -94,7 +98,13 @@ public class IdentityTaskWorker {
                 LIMIT ?
                 """, UUID.class, BATCH);
         for (UUID id : due) {
-            claim(id).ifPresent(this::run);
+            claim(id).ifPresent(task -> {
+                if (task.kind() == null) {
+                    leaveForALaterRelease(task);
+                } else {
+                    run(task);
+                }
+            });
         }
         jdbc.update("DELETE FROM identity_task WHERE status <> 'PENDING' AND finished_at < now() - (? * INTERVAL '1 day')",
                 FINISHED_ROWS_KEPT_DAYS);
@@ -110,10 +120,33 @@ public class IdentityTaskWorker {
                 RETURNING id, claim_id, generation, kind, account, user_id, organization_id, org_role, attempts,
                           invitation_id, email_change_id
                 """, (row, index) -> new Task(row.getObject(1, UUID.class), row.getObject(2, UUID.class),
-                row.getLong(3), Kind.valueOf(row.getString(4)), row.getString(5), row.getObject(6, Long.class),
+                row.getLong(3), kindOf(row.getString(4)), row.getString(5), row.getObject(6, Long.class),
                 row.getObject(7, Long.class), row.getString(8), row.getInt(9), row.getObject(10, UUID.class),
-                row.getObject(11, UUID.class)),
+                row.getObject(11, UUID.class), row.getString(4)),
                 CLAIM.toSeconds(), id).stream().findFirst();
+    }
+
+    private static Kind kindOf(String name) {
+        try {
+            return Kind.valueOf(name);
+        } catch (IllegalArgumentException later) {
+            return null;
+        }
+    }
+
+    /**
+     * A kind this release does not know was queued by a later one, as can happen while replicas of two
+     * releases share the queue during a rollout or after a rollback. Handing the row back untouched, due
+     * once the claim would have run out, keeps it for a worker that knows it and lets this pass go on to
+     * the rest.
+     */
+    private void leaveForALaterRelease(Task task) {
+        log.warn("Identity task {} has kind {}, which this release does not know; left for one that does",
+                task.id(), task.kindName());
+        jdbc.update("""
+                UPDATE identity_task SET claim_id = NULL, attempts = attempts - 1
+                WHERE id = ? AND claim_id = ?
+                """, task.id(), task.claim());
     }
 
     private void run(Task task) {
