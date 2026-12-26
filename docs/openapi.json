@@ -61145,7 +61145,7 @@
     },
     "/api/v1/contract-billing/activity": {
       "get": {
-        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_activity",
         "parameters": [
           {
@@ -61273,7 +61273,7 @@
     },
     "/api/v1/contract-billing/bill-payments/{paymentId}/authorize": {
       "post": {
-        "description": "The second signature, which only the project's payment authorizer gives, and never on a payment they raised. Sends it when a provider is configured. A send with no answer stays authorized and shows the error; sync tries again safely.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The second signature, which only the project's payment authorizer gives, and never on a payment they raised. Sends it when a provider is configured. A send with no answer stays authorized and shows the error; sync tries again safely.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_authorize",
         "parameters": [
           {
@@ -61387,7 +61387,7 @@
     },
     "/api/v1/contract-billing/bill-payments/{paymentId}/record": {
       "post": {
-        "description": "With the bank reference and date. This settles it and records it on the payable.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "With the bank reference and date. This settles it and records it on the payable.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_record",
         "parameters": [
           {
@@ -61511,7 +61511,7 @@
     },
     "/api/v1/contract-billing/bill-payments/{paymentId}/reject": {
       "post": {
-        "description": "With a reason, before a provider has acknowledged it.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "With a reason, before a provider has acknowledged it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_reject",
         "parameters": [
           {
@@ -61635,7 +61635,7 @@
     },
     "/api/v1/contract-billing/bill-payments/{paymentId}/sync": {
       "post": {
-        "description": "Sends again a payment whose send got no answer, with the same idempotency key, or asks where one stands.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Sends again a payment whose send got no answer, with the same idempotency key, or asks where one stands.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_sync",
         "parameters": [
           {
@@ -61749,7 +61749,7 @@
     },
     "/api/v1/contract-billing/bills": {
       "get": {
-        "description": "Filter by project, contract, status and billing model; all optional.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Filter by project, contract, status and billing model; all optional.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listBills",
         "parameters": [
           {
@@ -61955,7 +61955,7 @@
         ]
       },
       "post": {
-        "description": "The first bill fixes the contract's billing model, and a contract has one open bill at a time. A running account bill lists every BOQ item with its previous certified quantity.\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The first bill fixes the contract's billing model, and a contract has one open bill at a time. A running account bill lists every BOQ item with its previous certified quantity.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_createBill",
         "requestBody": {
           "content": {
@@ -62067,7 +62067,7 @@
     },
     "/api/v1/contract-billing/bills/{id}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_getBill",
         "parameters": [
           {
@@ -62179,7 +62179,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateBill",
         "parameters": [
           {
@@ -62303,7 +62303,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/adjustments": {
       "put": {
-        "description": "Access: requires the `progress-bills:certify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_replaceAdjustments",
         "parameters": [
           {
@@ -62427,7 +62427,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/approve": {
       "post": {
-        "description": "Hands the net payable to finance as a payable. The approver must not be the certifier, unless a system admin, which is recorded.\n\nAccess: requires the `progress-bills:approve` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Hands the net payable to finance as a payable. The approver must not be the certifier, unless a system admin, which is recorded.\n\nAccess: requires the `progress-bills:approve` permission on at least one project and the `progress-bills:approve` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_approveBill",
         "parameters": [
           {
@@ -62541,7 +62541,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/cancel": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_cancelBill",
         "parameters": [
           {
@@ -62655,7 +62655,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/certify": {
       "post": {
-        "description": "Applies the contract's deduction rules and freezes every figure.\n\nAccess: requires the `progress-bills:certify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Applies the contract's deduction rules and freezes every figure.\n\nAccess: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_certifyBill",
         "parameters": [
           {
@@ -62769,7 +62769,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listDocuments",
         "parameters": [
           {
@@ -62886,7 +62886,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents/presign": {
       "post": {
-        "description": "Step one of the direct-to-storage path.\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Step one of the direct-to-storage path.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_presignDocuments",
         "parameters": [
           {
@@ -63016,7 +63016,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents/register": {
       "post": {
-        "description": "Step two: confirms the keys once each object is in storage, filed under the document type given (photo, test-report, delivery-challan, measurement or other; other when omitted).\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Step two: confirms the keys once each object is in storage, filed under the document type given (photo, test-report, delivery-challan, measurement or other; other when omitted).\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_registerDocuments",
         "parameters": [
           {
@@ -63155,7 +63155,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents/{attachmentId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteDocument",
         "parameters": [
           {
@@ -63272,7 +63272,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/events": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_billEvents",
         "parameters": [
           {
@@ -63389,7 +63389,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/measurement": {
       "put": {
-        "description": "May be saved more than once before the bill is verified.\n\nAccess: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "May be saved more than once before the bill is verified.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_saveMeasurement",
         "parameters": [
           {
@@ -63513,7 +63513,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/notes": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addNote",
         "parameters": [
           {
@@ -63637,7 +63637,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/payments": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_list",
         "parameters": [
           {
@@ -63749,7 +63749,7 @@
         ]
       },
       "post": {
-        "description": "An amount up to what is due; less is a part payment. It then waits for the second signature. A bill has one payment in flight at a time.\n\nAccess: requires the `progress-bills:approve` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "An amount up to what is due; less is a part payment. It then waits for the second signature. A bill has one payment in flight at a time.\n\nAccess: requires the `progress-bills:approve` permission on at least one project and the `progress-bills:approve` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_raise",
         "parameters": [
           {
@@ -63873,7 +63873,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/pdf": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_billPdf",
         "parameters": [
           {
@@ -63988,7 +63988,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/return": {
       "post": {
-        "description": "A certified bill comes back with its figures unfrozen.\n\nAccess: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "A certified bill comes back with its figures unfrozen.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_returnBill",
         "parameters": [
           {
@@ -64112,7 +64112,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/submit": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_submitBill",
         "parameters": [
           {
@@ -64226,7 +64226,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/verify": {
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_verifyBill",
         "parameters": [
           {
@@ -64340,7 +64340,7 @@
     },
     "/api/v1/contract-billing/boq-items/{itemId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteBoqItem",
         "parameters": [
           {
@@ -64445,7 +64445,7 @@
         ]
       },
       "put": {
-        "description": "Bills already opened keep the code, quantity and rate they copied.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Bills already opened keep the code, quantity and rate they copied.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateBoqItem",
         "parameters": [
           {
@@ -64569,7 +64569,7 @@
     },
     "/api/v1/contract-billing/contracts": {
       "get": {
-        "description": "Filter by project.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Filter by project.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_contracts",
         "parameters": [
           {
@@ -64736,7 +64736,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_contract",
         "parameters": [
           {
@@ -64850,7 +64850,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listBoq",
         "parameters": [
           {
@@ -64965,7 +64965,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addBoqItem",
         "parameters": [
           {
@@ -65089,7 +65089,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRules",
         "parameters": [
           {
@@ -65204,7 +65204,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addRule",
         "parameters": [
           {
@@ -65328,7 +65328,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRequirements",
         "parameters": [
           {
@@ -65453,7 +65453,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_addRequirement",
         "parameters": [
           {
@@ -65587,7 +65587,7 @@
     },
     "/api/v1/contract-billing/deduction-rules/{ruleId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteRule",
         "parameters": [
           {
@@ -65692,7 +65692,7 @@
         ]
       },
       "put": {
-        "description": "Certified bills keep the amounts they froze.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Certified bills keep the amounts they froze.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateRule",
         "parameters": [
           {
@@ -65816,7 +65816,7 @@
     },
     "/api/v1/contract-billing/overview": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_overview",
         "responses": {
           "200": {
@@ -65918,7 +65918,7 @@
     },
     "/api/v1/contract-billing/projects": {
       "get": {
-        "description": "Search by part of the name.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Search by part of the name.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_projects",
         "parameters": [
           {
@@ -66084,7 +66084,7 @@
     },
     "/api/v1/contract-billing/projects/{projectId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_project",
         "parameters": [
           {
@@ -66198,7 +66198,7 @@
     },
     "/api/v1/contract-billing/projects/{projectId}/payment-authorizer": {
       "delete": {
-        "description": "Its payments wait until one is named. The change is kept.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Its payments wait until one is named. The change is kept.\n\nAccess: requires the `progress-bills:edit` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_clearAuthorizer",
         "parameters": [
           {
@@ -66310,7 +66310,7 @@
         ]
       },
       "get": {
-        "description": "The employee the project names, whether the reader is that person or may change it, and the latest changes.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The employee the project names, whether the reader is that person or may change it, and the latest changes.\n\nAccess: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_authorizer",
         "parameters": [
           {
@@ -66422,7 +66422,7 @@
         ]
       },
       "put": {
-        "description": "Replaces the one before; the change is kept with who made it. Holding the role to do this does not let the caller authorize payments.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces the one before; the change is kept with who made it. Holding the role to do this does not let the caller authorize payments.\n\nAccess: requires the `progress-bills:edit` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentController_setAuthorizer",
         "parameters": [
           {
@@ -66546,7 +66546,7 @@
     },
     "/api/v1/contract-billing/requirements/{requirementId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_deleteRequirement",
         "parameters": [
           {
@@ -66651,7 +66651,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_updateRequirement",
         "parameters": [
           {
@@ -66775,7 +66775,7 @@
     },
     "/api/v1/contract-billing/web/activity": {
       "get": {
-        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_activity",
         "parameters": [
           {
@@ -66903,7 +66903,7 @@
     },
     "/api/v1/contract-billing/web/bill-payments/{paymentId}/authorize": {
       "post": {
-        "description": "The second signature, which only the project's payment authorizer gives, and never on a payment they raised. Sends it when a provider is configured. A send with no answer stays authorized and shows the error; sync tries again safely.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The second signature, which only the project's payment authorizer gives, and never on a payment they raised. Sends it when a provider is configured. A send with no answer stays authorized and shows the error; sync tries again safely.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_authorize",
         "parameters": [
           {
@@ -67017,7 +67017,7 @@
     },
     "/api/v1/contract-billing/web/bill-payments/{paymentId}/record": {
       "post": {
-        "description": "With the bank reference and date. This settles it and records it on the payable.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "With the bank reference and date. This settles it and records it on the payable.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_record",
         "parameters": [
           {
@@ -67141,7 +67141,7 @@
     },
     "/api/v1/contract-billing/web/bill-payments/{paymentId}/reject": {
       "post": {
-        "description": "With a reason, before a provider has acknowledged it.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "With a reason, before a provider has acknowledged it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_reject",
         "parameters": [
           {
@@ -67265,7 +67265,7 @@
     },
     "/api/v1/contract-billing/web/bill-payments/{paymentId}/sync": {
       "post": {
-        "description": "Sends again a payment whose send got no answer, with the same idempotency key, or asks where one stands.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Sends again a payment whose send got no answer, with the same idempotency key, or asks where one stands.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on the project of this payment's bill.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_sync",
         "parameters": [
           {
@@ -67379,7 +67379,7 @@
     },
     "/api/v1/contract-billing/web/bills": {
       "get": {
-        "description": "Filter by project, contract, status and billing model; all optional.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Filter by project, contract, status and billing model; all optional.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listBills",
         "parameters": [
           {
@@ -67585,7 +67585,7 @@
         ]
       },
       "post": {
-        "description": "The first bill fixes the contract's billing model, and a contract has one open bill at a time. A running account bill lists every BOQ item with its previous certified quantity.\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The first bill fixes the contract's billing model, and a contract has one open bill at a time. A running account bill lists every BOQ item with its previous certified quantity.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_createBill",
         "requestBody": {
           "content": {
@@ -67697,7 +67697,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_getBill",
         "parameters": [
           {
@@ -67809,7 +67809,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateBill",
         "parameters": [
           {
@@ -67933,7 +67933,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/adjustments": {
       "put": {
-        "description": "Access: requires the `progress-bills:certify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_replaceAdjustments",
         "parameters": [
           {
@@ -68057,7 +68057,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/approve": {
       "post": {
-        "description": "Hands the net payable to finance as a payable. The approver must not be the certifier, unless a system admin, which is recorded.\n\nAccess: requires the `progress-bills:approve` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Hands the net payable to finance as a payable. The approver must not be the certifier, unless a system admin, which is recorded.\n\nAccess: requires the `progress-bills:approve` permission on at least one project and the `progress-bills:approve` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_approveBill",
         "parameters": [
           {
@@ -68171,7 +68171,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/cancel": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_cancelBill",
         "parameters": [
           {
@@ -68285,7 +68285,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/certify": {
       "post": {
-        "description": "Applies the contract's deduction rules and freezes every figure.\n\nAccess: requires the `progress-bills:certify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Applies the contract's deduction rules and freezes every figure.\n\nAccess: requires the `progress-bills:certify` permission on at least one project and the `progress-bills:certify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_certifyBill",
         "parameters": [
           {
@@ -68399,7 +68399,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listDocuments",
         "parameters": [
           {
@@ -68516,7 +68516,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents/presign": {
       "post": {
-        "description": "Step one of the direct-to-storage path.\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Step one of the direct-to-storage path.\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_presignDocuments",
         "parameters": [
           {
@@ -68646,7 +68646,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents/register": {
       "post": {
-        "description": "Step two: confirms the keys once each object is in storage, filed under the document type given (photo, test-report, delivery-challan, measurement or other; other when omitted).\n\nAccess: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Step two: confirms the keys once each object is in storage, filed under the document type given (photo, test-report, delivery-challan, measurement or other; other when omitted).\n\nAccess: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_registerDocuments",
         "parameters": [
           {
@@ -68785,7 +68785,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents/{attachmentId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteDocument",
         "parameters": [
           {
@@ -68902,7 +68902,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/events": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_billEvents",
         "parameters": [
           {
@@ -69019,7 +69019,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/measurement": {
       "put": {
-        "description": "May be saved more than once before the bill is verified.\n\nAccess: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "May be saved more than once before the bill is verified.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_saveMeasurement",
         "parameters": [
           {
@@ -69143,7 +69143,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/notes": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addNote",
         "parameters": [
           {
@@ -69267,7 +69267,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/payments": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_list",
         "parameters": [
           {
@@ -69379,7 +69379,7 @@
         ]
       },
       "post": {
-        "description": "An amount up to what is due; less is a part payment. It then waits for the second signature. A bill has one payment in flight at a time.\n\nAccess: requires the `progress-bills:approve` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "An amount up to what is due; less is a part payment. It then waits for the second signature. A bill has one payment in flight at a time.\n\nAccess: requires the `progress-bills:approve` permission on at least one project and the `progress-bills:approve` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_raise",
         "parameters": [
           {
@@ -69503,7 +69503,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/pdf": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_billPdf",
         "parameters": [
           {
@@ -69618,7 +69618,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/return": {
       "post": {
-        "description": "A certified bill comes back with its figures unfrozen.\n\nAccess: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "A certified bill comes back with its figures unfrozen.\n\nAccess: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_returnBill",
         "parameters": [
           {
@@ -69742,7 +69742,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/submit": {
       "post": {
-        "description": "Access: requires the `progress-bills:prepare` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:prepare` permission on at least one project and the `progress-bills:prepare` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_submitBill",
         "parameters": [
           {
@@ -69856,7 +69856,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/verify": {
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_verifyBill",
         "parameters": [
           {
@@ -69970,7 +69970,7 @@
     },
     "/api/v1/contract-billing/web/boq-items/{itemId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteBoqItem",
         "parameters": [
           {
@@ -70075,7 +70075,7 @@
         ]
       },
       "put": {
-        "description": "Bills already opened keep the code, quantity and rate they copied.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Bills already opened keep the code, quantity and rate they copied.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this BOQ item's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateBoqItem",
         "parameters": [
           {
@@ -70199,7 +70199,7 @@
     },
     "/api/v1/contract-billing/web/contracts": {
       "get": {
-        "description": "Filter by project.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Filter by project.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_contracts",
         "parameters": [
           {
@@ -70366,7 +70366,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_contract",
         "parameters": [
           {
@@ -70480,7 +70480,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listBoq",
         "parameters": [
           {
@@ -70595,7 +70595,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addBoqItem",
         "parameters": [
           {
@@ -70719,7 +70719,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRules",
         "parameters": [
           {
@@ -70834,7 +70834,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addRule",
         "parameters": [
           {
@@ -70958,7 +70958,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRequirements",
         "parameters": [
           {
@@ -71083,7 +71083,7 @@
         ]
       },
       "post": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_addRequirement",
         "parameters": [
           {
@@ -71217,7 +71217,7 @@
     },
     "/api/v1/contract-billing/web/deduction-rules/{ruleId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteRule",
         "parameters": [
           {
@@ -71322,7 +71322,7 @@
         ]
       },
       "put": {
-        "description": "Certified bills keep the amounts they froze.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Certified bills keep the amounts they froze.\n\nAccess: requires the `progress-bills:edit` permission on at least one project and the `progress-bills:edit` permission on the project of this deduction rule's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateRule",
         "parameters": [
           {
@@ -71446,7 +71446,7 @@
     },
     "/api/v1/contract-billing/web/overview": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_overview",
         "responses": {
           "200": {
@@ -71548,7 +71548,7 @@
     },
     "/api/v1/contract-billing/web/projects": {
       "get": {
-        "description": "Search by part of the name.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Search by part of the name.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_projects",
         "parameters": [
           {
@@ -71714,7 +71714,7 @@
     },
     "/api/v1/contract-billing/web/projects/{projectId}": {
       "get": {
-        "description": "Access: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_project",
         "parameters": [
           {
@@ -71828,7 +71828,7 @@
     },
     "/api/v1/contract-billing/web/projects/{projectId}/payment-authorizer": {
       "delete": {
-        "description": "Its payments wait until one is named. The change is kept.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Its payments wait until one is named. The change is kept.\n\nAccess: requires the `progress-bills:edit` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_clearAuthorizer",
         "parameters": [
           {
@@ -71940,7 +71940,7 @@
         ]
       },
       "get": {
-        "description": "The employee the project names, whether the reader is that person or may change it, and the latest changes.\n\nAccess: requires the `progress-bills:read` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "The employee the project names, whether the reader is that person or may change it, and the latest changes.\n\nAccess: requires the `progress-bills:read` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_authorizer",
         "parameters": [
           {
@@ -72052,7 +72052,7 @@
         ]
       },
       "put": {
-        "description": "Replaces the one before; the change is kept with who made it. Holding the role to do this does not let the caller authorize payments.\n\nAccess: requires the `progress-bills:edit` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Replaces the one before; the change is kept with who made it. Holding the role to do this does not let the caller authorize payments.\n\nAccess: requires the `progress-bills:edit` permission on this project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillPaymentControllerWeb_setAuthorizer",
         "parameters": [
           {
@@ -72176,7 +72176,7 @@
     },
     "/api/v1/contract-billing/web/requirements/{requirementId}": {
       "delete": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_deleteRequirement",
         "parameters": [
           {
@@ -72281,7 +72281,7 @@
         ]
       },
       "put": {
-        "description": "Access: requires the `progress-bills:verify` permission.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Access: requires the `progress-bills:verify` permission on at least one project and the `progress-bills:verify` permission on the project of this milestone requirement's contract.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_updateRequirement",
         "parameters": [
           {
