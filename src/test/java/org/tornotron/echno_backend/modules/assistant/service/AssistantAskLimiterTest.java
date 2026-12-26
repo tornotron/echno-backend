@@ -79,4 +79,37 @@ class AssistantAskLimiterTest {
 
         assertThatCode(() -> limiter.chargeAsk(11L)).doesNotThrowAnyException();
     }
+
+    @Test
+    void rejectsUserWindowLongerThanInProcessBucketRetention() {
+        props.getLimits().setUserWindow(Duration.ofHours(24));
+        AssistantAskLimiter limiter = new AssistantAskLimiter(buckets, props, "caffeine", Duration.ofHours(1));
+
+        assertThatThrownBy(limiter::validateWindow)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exceeds bucket retention")
+                .hasMessageContaining("caffeine");
+    }
+
+    @Test
+    void rejectsUserWindowLongerThanRedisRetentionWindow() {
+        props.getLimits().setUserWindow(Duration.ofHours(2));
+        AssistantAskLimiter limiter = new AssistantAskLimiter(buckets, props, "redis", Duration.ofHours(1));
+
+        assertThatThrownBy(limiter::validateWindow)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exceeds bucket retention")
+                .hasMessageContaining("redis");
+    }
+
+    @Test
+    void acceptsUserWindowWithinActiveBucketRetention() {
+        props.getLimits().setUserWindow(Duration.ofHours(6));
+        AssistantAskLimiter inProcess = new AssistantAskLimiter(buckets, props, "caffeine", Duration.ofHours(1));
+        assertThatCode(inProcess::validateWindow).doesNotThrowAnyException();
+
+        props.getLimits().setUserWindow(Duration.ofHours(1));
+        AssistantAskLimiter redis = new AssistantAskLimiter(buckets, props, "redis", Duration.ofHours(1));
+        assertThatCode(redis::validateWindow).doesNotThrowAnyException();
+    }
 }
