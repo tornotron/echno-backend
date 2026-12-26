@@ -58,6 +58,9 @@ public final class AccessPhrases {
                     m -> "being that employee or holding one of the roles " + roles(m.group(1))),
             atom("@organizationCreation\\.allows\\(authentication\\)",
                     m -> "organization creation being open to the caller"),
+            atom("@billingAccess\\.on(Contract|Bill|BoqItem|Rule|Requirement|Payment)\\(#[\\w.]+(?:\\(\\))?, " + QUOTED + "\\)",
+                    m -> "the " + permission("progress-bills", m.group(2)) + " permission on "
+                            + billingRecord(m.group(1))),
             atom("@inspectionReads\\.mayReadInspection\\(#[\\w.]+\\)",
                     m -> "read access to this inspection's project"),
             atom("@inspectionReads\\.mayReadNcr\\(#[\\w.]+\\)",
@@ -152,6 +155,18 @@ public final class AccessPhrases {
 
     private static String permission(String area, String action) {
         return "`" + area + ":" + action + "`";
+    }
+
+    /** The project a billing guard asks about, named by the record its path carries. */
+    private static String billingRecord(String record) {
+        return switch (record) {
+            case "Contract" -> "this contract's project";
+            case "Bill" -> "this bill's project";
+            case "BoqItem" -> "the project of this BOQ item's contract";
+            case "Rule" -> "the project of this deduction rule's contract";
+            case "Requirement" -> "the project of this milestone requirement's contract";
+            default -> "the project of this payment's bill";
+        };
     }
 
     private static String roles(String quotedList) {
