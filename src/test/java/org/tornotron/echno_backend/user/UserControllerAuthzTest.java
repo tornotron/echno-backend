@@ -161,7 +161,9 @@ class UserControllerAuthzTest {
                 .thenReturn(Page.empty(PageRequest.of(0, 10)));
 
         mockMvc.perform(get("/api/v1/user/6/organizations/paginated").with(jwt()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+        verify(userService).getOrganizationsForCurrentUser(6L, PageRequest.of(0, 10));
         verify(userService, never()).getOwnOrganizations(any(), any());
     }
 
