@@ -25,6 +25,8 @@ class TaskGuardsTest {
             Map.entry("TaskController#createTask", "create"),
             Map.entry("TaskController#readAllTasks", "read"),
             Map.entry("TaskController#readATask", "read"),
+            Map.entry("TaskController#readTaskStats", "read"),
+            Map.entry("TaskControllerWeb#readTaskStats", "read"),
             Map.entry("TaskController#batchUpdateTasks", "edit"),
             Map.entry("TaskController#deleteATask", "delete"),
             Map.entry("TaskControllerWeb#createTask", "create"),

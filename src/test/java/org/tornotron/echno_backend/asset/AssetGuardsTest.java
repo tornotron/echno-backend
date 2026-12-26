@@ -26,6 +26,7 @@ class AssetGuardsTest {
             Map.entry("readMovements", "read"),
             Map.entry("readPlacementHistory", "read"),
             Map.entry("readDocuments", "read"),
+            Map.entry("readAssetStats", "read"),
             Map.entry("readExpiringDocuments", "read"),
             Map.entry("createAsset", "create"),
             Map.entry("recordMovement", "create"),

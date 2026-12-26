@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.project;
 
+import org.tornotron.echno_backend.project.dto.ProjectActivityDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -132,6 +133,25 @@ public class ProjectController {
             @Parameter(description = "Case-insensitive match on the project name.")
             @RequestParam(required = false) String search) {
         return ResponseEntity.ok(service.getProjectStats(search));
+    }
+
+    @GetMapping("/stats/activity")
+    @PreAuthorize("@access.can('projects', 'read')")
+    @Operation(
+            summary = "Get projects started and completed over time",
+            description = "Counts over the same access filter and search as the listing: the twelve months of "
+                    + "year, or with month the weeks of that month. year defaults to the current one."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "year or month out of range"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
+    })
+    public ResponseEntity<ProjectActivityDto> readProjectActivity(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month) {
+        return ResponseEntity.ok(service.getProjectActivity(search, year, month));
     }
 
     /**

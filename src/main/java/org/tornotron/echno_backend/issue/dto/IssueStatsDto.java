@@ -15,6 +15,7 @@ import java.util.Map;
  *                 zero when none match
  * @param open     issues neither resolved nor closed
  * @param blocked  issues in the blocked status
+ * @param openByPriority open issues per priority, every priority present; issues with none are left out
  */
 @Schema(description = "Counts of issues.")
 public record IssueStatsDto(
@@ -22,5 +23,7 @@ public record IssueStatsDto(
         @Schema(description = "Issue count per status, keyed by the status name. Every status is present, zero when "
                 + "none match.") Map<String, Long> byStatus,
         @Schema(description = "Issues neither resolved nor closed.") long open,
-        @Schema(description = "Issues in the blocked status.") long blocked) {
+        @Schema(description = "Issues in the blocked status.") long blocked,
+        @Schema(description = "Open issues per priority, keyed by the priority name. Every priority is present, zero "
+                + "when none match; issues with no priority are not counted.") Map<String, Long> openByPriority) {
 }

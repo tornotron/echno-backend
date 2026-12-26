@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.asset;
 
+import org.tornotron.echno_backend.asset.dto.AssetStatsDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -74,6 +75,26 @@ public class AssetControllerWeb {
     public ResponseEntity<PageResponse<AssetDto>> readAllAssetsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
         return new ResponseEntity<>(PageResponse.of(assetService.getAllAssets(pageQuery.getPageNo(), pageQuery.getPageSize())), HttpStatus.OK);
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('assets', 'read')")
+    @Operation(
+            summary = "Get asset figures",
+            description = "Headline figures for the assets the caller can see, counted on the server over the same "
+                    + "access rules as the register: total, counts by status, and the documents on those assets "
+                    + "expiring within withinDays or already expired. mine=true counts only the assets the caller "
+                    + "is custodian of."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "withinDays was negative"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read assets")
+    })
+    public ResponseEntity<AssetStatsDto> readAssetStats(
+            @RequestParam(defaultValue = "30") int withinDays,
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(assetService.getAssetStats(withinDays, mine));
     }
 
     @GetMapping("/{id}")

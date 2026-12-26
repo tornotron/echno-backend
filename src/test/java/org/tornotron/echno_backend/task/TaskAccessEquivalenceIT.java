@@ -47,6 +47,8 @@ class TaskAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("TaskController#createTask", MANAGERS),
             entry("TaskController#readAllTasks", MEMBERS),
             entry("TaskController#readATask", MEMBERS),
+            entry("TaskController#readTaskStats", MEMBERS),
+            entry("TaskControllerWeb#readTaskStats", MEMBERS),
             entry("TaskController#batchUpdateTasks", MANAGERS),
             entry("TaskController#deleteATask", MANAGERS),
             entry("TaskControllerWeb#createTask", MANAGERS),

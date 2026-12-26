@@ -1501,6 +1501,40 @@
         },
         "type": "object"
       },
+      "AssetStatsDto": {
+        "description": "Headline figures for the assets the caller can see.",
+        "properties": {
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status as recorded on the asset. Only statuses in use are present; assets with none are counted under an empty key.",
+            "type": "object"
+          },
+          "documentsExpired": {
+            "description": "Documents on those assets that expired before today.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "documentsExpiring": {
+            "description": "Documents on those assets expiring from today to withinDays ahead, both inclusive.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every asset the caller can see.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "withinDays": {
+            "description": "Days ahead the expiring documents figure looks.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AssignNcrRequest": {
         "description": "Payload to assign a non-conformance report to a site engineer.",
         "properties": {
@@ -12947,6 +12981,43 @@
         ],
         "type": "object"
       },
+      "GrnStatsDto": {
+        "description": "Goods receipt figures.",
+        "properties": {
+          "invoiceAmount": {
+            "description": "Sum of the invoice amounts recorded on the receipts, reversed ones excluded.",
+            "format": "double",
+            "type": "number"
+          },
+          "overReceipts": {
+            "description": "Receipts, reversed ones excluded, that were acknowledged as taking a purchase order past its quantity.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "previousPeriod": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrnStatsDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same figures for the period of equal length just before. Present only when both from and to are given."
+          },
+          "reversed": {
+            "description": "Receipts among them that have been reversed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Receipts in the period that the caller can see, reversed ones included.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "HolidayCreationDto": {
         "description": "Payload to declare a holiday, or to replace one in full.",
         "properties": {
@@ -15999,6 +16070,14 @@
             "description": "Issues neither resolved nor closed.",
             "format": "int64",
             "type": "integer"
+          },
+          "openByPriority": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Open issues per priority, keyed by the priority name. Every priority is present, zero when none match; issues with no priority are not counted.",
+            "type": "object"
           },
           "total": {
             "description": "Total number of issues.",
@@ -26202,6 +26281,61 @@
         },
         "type": "object"
       },
+      "ProjectActivityBucket": {
+        "description": "One month, or one week of a month.",
+        "properties": {
+          "completed": {
+            "description": "Completed projects whose end date falls in it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "number": {
+            "description": "Month number, or week number within the month, from 1.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "started": {
+            "description": "Projects starting in it, by start date, or creation date when there is none.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectActivityDto": {
+        "description": "Projects started and completed over a year or a month.",
+        "properties": {
+          "buckets": {
+            "description": "The twelve months of the year, or the weeks of the month (days 1 to 7, 8 to 14 and so on).",
+            "items": {
+              "$ref": "#/components/schemas/ProjectActivityBucket"
+            },
+            "type": "array"
+          },
+          "month": {
+            "description": "The month counted, 1 to 12; null when the whole year is.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "year": {
+            "description": "The year counted.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "years": {
+            "description": "The current year and every year a visible project started in, newest first.",
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ProjectBillingSummaryDto": {
         "description": "One project on the billing home page: its contracts and bills added up.",
         "properties": {
@@ -26908,8 +27042,31 @@
             "format": "int64",
             "type": "integer"
           },
+          "endingLater": {
+            "description": "Projects whose end date is still ahead.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "taskCompletion": {
+            "description": "Mean over the projects with tasks of the share of each project's tasks that are completed, as a percentage to one decimal place; null when no project has tasks.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "teams": {
+            "description": "Projects that have a team, that is at least one employee assigned.",
+            "format": "int64",
+            "type": "integer"
+          },
           "total": {
             "description": "Every project the caller can see that matches the search.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "withEndDate": {
+            "description": "Projects with an end date.",
             "format": "int64",
             "type": "integer"
           },
@@ -33836,6 +33993,35 @@
         },
         "type": "object"
       },
+      "TaskStatsDto": {
+        "description": "Counts of tasks.",
+        "properties": {
+          "active": {
+            "description": "Upcoming or ongoing.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "overdue": {
+            "description": "Not completed, with an end date before today in the sites' zone.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every task the caller can see that matches the filters.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TaskUpdateFieldsDto": {
         "description": "Fields a partial task update may change. Every field is optional and an absent field is left untouched. A field this schema declares nullable is cleared by sending an explicit null; a field it does not declare nullable refuses a null with a 400 rather than clearing. Keys not listed here are ignored.",
         "properties": {
@@ -39294,6 +39480,130 @@
         ]
       }
     },
+    "/api/v1/assets/stats": {
+      "get": {
+        "description": "Headline figures for the assets the caller can see, counted on the server over the same access rules as the register: total, counts by status, and the documents on those assets expiring within withinDays or already expired. mine=true counts only the assets the caller is custodian of.\n\nAccess: requires the `assets:read` permission.",
+        "operationId": "AssetController_readAssetStats",
+        "parameters": [
+          {
+            "description": "How many days ahead to look.",
+            "in": "query",
+            "name": "withinDays",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "withinDays was negative"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read assets"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get asset figures",
+        "tags": [
+          "Assets (Mobile)"
+        ]
+      }
+    },
     "/api/v1/assets/web": {
       "get": {
         "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `assets:read` permission.",
@@ -39779,6 +40089,130 @@
           }
         },
         "summary": "List assets, paginated",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/web/stats": {
+      "get": {
+        "description": "Headline figures for the assets the caller can see, counted on the server over the same access rules as the register: total, counts by status, and the documents on those assets expiring within withinDays or already expired. mine=true counts only the assets the caller is custodian of.\n\nAccess: requires the `assets:read` permission.",
+        "operationId": "AssetControllerWeb_readAssetStats",
+        "parameters": [
+          {
+            "description": "How many days ahead to look.",
+            "in": "query",
+            "name": "withinDays",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "withinDays was negative"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read assets"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get asset figures",
         "tags": [
           "Assets"
         ]
@@ -96839,6 +97273,159 @@
         ]
       }
     },
+    "/api/v1/grns/stats": {
+      "get": {
+        "description": "Figures for the receipts the caller can see, counted on the server over the same access rules as the listing: total, reversed, over-receipts and invoice amount. from and to narrow on the received date; with both, the figures for the period of equal length just before come back as previousPeriod. mine=true counts only the receipts the caller received.\n\nAccess: requires the `goods-receipts:read` permission.",
+        "operationId": "GoodsReceivedNoteController_readGrnStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this vendor (its id).",
+            "in": "query",
+            "name": "vendorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Start of the time range.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the time range.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrnStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read goods receipts"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get goods receipt figures",
+        "tags": [
+          "Goods Received Notes"
+        ]
+      }
+    },
     "/api/v1/grns/vendor/{vendorId}": {
       "get": {
         "description": "Returns, one page at a time, every GRN recorded against the given vendor.\n\nAccess: requires the `goods-receipts:read` permission.",
@@ -97610,6 +98197,159 @@
           }
         },
         "summary": "List goods received notes by date range",
+        "tags": [
+          "Goods Received Notes (Web)"
+        ]
+      }
+    },
+    "/api/v1/grns/web/stats": {
+      "get": {
+        "description": "Figures for the receipts the caller can see, counted on the server over the same access rules as the listing: total, reversed, over-receipts and invoice amount. from and to narrow on the received date; with both, the figures for the period of equal length just before come back as previousPeriod. mine=true counts only the receipts the caller received.\n\nAccess: requires the `goods-receipts:read` permission.",
+        "operationId": "GoodsReceivedNoteControllerWeb_readGrnStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this vendor (its id).",
+            "in": "query",
+            "name": "vendorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Start of the time range.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the time range.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrnStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read goods receipts"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get goods receipt figures",
         "tags": [
           "Goods Received Notes (Web)"
         ]
@@ -106564,6 +107304,16 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only the inspections the caller is the inspector of, in place of inspectorId.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -110756,6 +111506,16 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only the inspections the caller is the inspector of, in place of inspectorId.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -142192,6 +142952,16 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Only the reports assigned to the caller as site engineer, in place of siteEngineerId.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -142892,6 +143662,16 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only the reports assigned to the caller as site engineer, in place of siteEngineerId.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -152658,6 +153438,139 @@
         ]
       }
     },
+    "/api/v1/project/stats/activity": {
+      "get": {
+        "description": "Counts over the same access filter and search as the listing: the twelve months of year, or with month the weeks of that month. year defaults to the current one.\n\nAccess: requires the `projects:read` permission.",
+        "operationId": "ProjectController_readProjectActivity",
+        "parameters": [
+          {
+            "description": "Free-text filter on the records listed.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar year.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Month, 1 to 12.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectActivityDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "year or month out of range"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read projects"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get projects started and completed over time",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
     "/api/v1/project/web": {
       "get": {
         "description": "Returns the current tenant's projects as a bare array, capped at 500 rows. The response always carries the true total in X-Total-Count, and carries X-Result-Capped when rows were left out, so a caller can tell a complete result from a capped one. Use /paginated to page beyond the cap.\n\nAccess: requires the `projects:read` permission.",
@@ -153283,6 +154196,139 @@
         ]
       }
     },
+    "/api/v1/project/web/stats/activity": {
+      "get": {
+        "description": "Counts over the same access filter and search as the listing: the twelve months of year, or with month the weeks of that month. year defaults to the current one.\n\nAccess: requires the `projects:read` permission.",
+        "operationId": "ProjectControllerWeb_readProjectActivity",
+        "parameters": [
+          {
+            "description": "Free-text filter on the records listed.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar year.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Month, 1 to 12.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectActivityDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "year or month out of range"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read projects"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get projects started and completed over time",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
     "/api/v1/project/web/summary": {
       "get": {
         "description": "Returns a single page of projects carrying every scalar field of the full project view and none of its collections: no team, no tasks, no attachments. Progress is the same figure the full view reports. Use this for lists and tables; use the full listing when the response is read for its contents. pageSize is clamped to 500.\n\nAccess: requires the `projects:read` permission.",
@@ -153347,6 +154393,25 @@
             "name": "search",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only projects in this status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "closed",
+                "upcoming",
+                "completed",
+                "dropped",
+                "onHold",
+                "cancelled",
+                "approved"
+              ],
               "type": "string"
             }
           }
@@ -177711,6 +178776,138 @@
         ]
       }
     },
+    "/api/v1/tasks/stats": {
+      "get": {
+        "description": "Counts of the tasks the caller can see, over the same project and search filters and access rules as the paginated listing: total, by status, active and overdue. mine=true counts only the tasks assigned to the caller.\n\nAccess: requires the `tasks:read` permission.",
+        "operationId": "TaskController_readTaskStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Free-text filter on the records listed.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskStatsDto"
+                }
+              }
+            },
+            "description": "Counts returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read tasks"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get task counts",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/web": {
       "get": {
         "description": "Returns the current tenant's tasks as a bare array, capped at 500 rows. The response always carries the true total in X-Total-Count, and carries X-Result-Capped when rows were left out, so a caller can tell a complete result from a capped one. Use /paginated to page beyond the cap.\n\nAccess: requires the `tasks:read` permission.",
@@ -178461,6 +179658,138 @@
           }
         },
         "summary": "List tasks for a project",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/web/stats": {
+      "get": {
+        "description": "Counts of the tasks the caller can see, over the same project and search filters and access rules as the paginated listing: total, by status, active and overdue. mine=true counts only the tasks assigned to the caller.\n\nAccess: requires the `tasks:read` permission.",
+        "operationId": "TaskControllerWeb_readTaskStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Free-text filter on the records listed.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskStatsDto"
+                }
+              }
+            },
+            "description": "Counts returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read tasks"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get task counts",
         "tags": [
           "Tasks"
         ]

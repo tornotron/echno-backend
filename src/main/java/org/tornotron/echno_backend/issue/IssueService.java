@@ -201,17 +201,22 @@ public class IssueService {
         if (mine) {
             Optional<Employee> caller = currentEmployeeService.currentEmployee();
             if (caller.isEmpty()) {
-                return statsOf(counts);
+                return statsOf(counts, Map.of());
             }
             assigneeId = caller.get().getId();
         }
         for (Object[] row : issueRepository.countByStatus(projectId, searchPattern(search), parseType(type), assigneeId)) {
             counts.merge((IssueStatus) row[0], (Long) row[1], Long::sum);
         }
-        return statsOf(counts);
+        Map<IssuePriority, Long> priorities = new EnumMap<>(IssuePriority.class);
+        for (Object[] row : issueRepository.countOpenByPriority(projectId, searchPattern(search), parseType(type),
+                assigneeId)) {
+            priorities.merge((IssuePriority) row[0], (Long) row[1], Long::sum);
+        }
+        return statsOf(counts, priorities);
     }
 
-    private static IssueStatsDto statsOf(Map<IssueStatus, Long> counts) {
+    private static IssueStatsDto statsOf(Map<IssueStatus, Long> counts, Map<IssuePriority, Long> priorities) {
         Map<String, Long> byStatus = new LinkedHashMap<>();
         long total = 0;
         long open = 0;
@@ -223,7 +228,12 @@ public class IssueService {
                 open += count;
             }
         }
-        return new IssueStatsDto(total, byStatus, open, counts.getOrDefault(IssueStatus.blocked, 0L));
+        Map<String, Long> openByPriority = new LinkedHashMap<>();
+        for (IssuePriority priority : IssuePriority.values()) {
+            openByPriority.put(priority.name(), priorities.getOrDefault(priority, 0L));
+        }
+        return new IssueStatsDto(total, byStatus, open, counts.getOrDefault(IssueStatus.blocked, 0L),
+                openByPriority);
     }
 
     /**

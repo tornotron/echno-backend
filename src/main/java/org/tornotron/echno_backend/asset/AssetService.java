@@ -1,5 +1,16 @@
 package org.tornotron.echno_backend.asset;
 
+import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.util.TreeMap;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.Tuple;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
+import org.tornotron.echno_backend.asset.dto.AssetStatsDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -96,6 +107,16 @@ public class AssetService {
     @Autowired(required = false)
     void setSiteClock(@SiteClock Clock siteClock) {
         this.siteClock = siteClock;
+    }
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private CurrentEmployeeService currentEmployeeService;
+
+    @Autowired
+    void setCurrentEmployeeService(CurrentEmployeeService currentEmployeeService) {
+        this.currentEmployeeService = currentEmployeeService;
     }
 
     public AssetService(AssetRepository assetRepository,
@@ -374,6 +395,67 @@ public class AssetService {
             return attachmentService.getExpiringDocuments(AssetDocuments.ENTITY_TYPE, cutoff);
         }
         return attachmentService.getExpiringDocuments(AssetDocuments.ENTITY_TYPE, cutoff, onVisibleAssets(visible));
+    }
+
+    /**
+     * Headline figures over the register's own access filter, so a caller who sees only some assets
+     * gets figures for those, and zeros when they see none (#1130). The two document figures together
+     * are what the expiring listing returns, without its cap.
+     *
+     * @param withinDays days ahead the expiring figure looks
+     * @param mine       only the assets the caller is custodian of
+     */
+    @Transactional(readOnly = true)
+    public AssetStatsDto getAssetStats(int withinDays, boolean mine) {
+        if (withinDays < 0) {
+            throw new InvalidRequestException("withinDays must not be negative");
+        }
+        AccessFilter visible = assetAccess.filter(AccessPermission.READ);
+        Long custodian = mine ? currentEmployeeService.currentEmployee().map(Employee::getId).orElse(null) : null;
+        if (visible.isEmpty() || (mine && custodian == null)) {
+            return new AssetStatsDto(0, Map.of(), withinDays, 0, 0);
+        }
+        Specification<Asset> spec = AssetAccess.admittedBy(visible);
+        if (mine) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("assignedToId"), custodian));
+        }
+        Map<String, Long> byStatus = new TreeMap<>();
+        long total = 0;
+        for (Tuple row : SpecificationAggregates.groupBy(entityManager, Asset.class, spec,
+                new SpecificationAggregates.Shape<>() {
+                    @Override
+                    public List<Expression<?>> groups(Root<Asset> root, CriteriaBuilder cb) {
+                        return List.of(root.get("status"));
+                    }
+
+                    @Override
+                    public List<Expression<?>> measures(Root<Asset> root, AbstractQuery<?> query, CriteriaBuilder cb) {
+                        return List.of(cb.count(root));
+                    }
+                })) {
+            long count = SpecificationAggregates.asLong(row.get(1));
+            byStatus.merge(row.get(0) == null ? "" : (String) row.get(0), count, Long::sum);
+            total += count;
+        }
+
+        Specification<Attachment> among = null;
+        if (mine) {
+            among = (root, query, cb) -> {
+                Subquery<Long> assets = query.subquery(Long.class);
+                Root<Asset> asset = assets.from(Asset.class);
+                assets.select(asset.get("id")).where(
+                        AssetAccess.admits(asset, cb, visible), cb.equal(asset.get("assignedToId"), custodian));
+                return root.get("entityId").in(assets);
+            };
+        } else if (!visible.everything()) {
+            among = onVisibleAssets(visible);
+        }
+        LocalDate today = LocalDate.now(siteClock);
+        return new AssetStatsDto(total, byStatus, withinDays,
+                attachmentService.countExpiringDocuments(AssetDocuments.ENTITY_TYPE, today,
+                        today.plusDays(withinDays), among),
+                attachmentService.countExpiringDocuments(AssetDocuments.ENTITY_TYPE, null,
+                        today.minusDays(1), among));
     }
 
     /** Documents filed against an asset the filter admits, decided in the query so the cap stays right. */

@@ -1,5 +1,17 @@
 package org.tornotron.echno_backend.asset;
 
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import java.util.Optional;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.asset.dto.AssetStatsDto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
@@ -117,6 +129,71 @@ class AssetAccessFilterIT extends AbstractIntegrationTest {
                         "Supplied, on second");
     }
 
+    /**
+     * #1130: the asset figures count the assets the filter admits and the documents on them, so a
+     * caller limited to one project gets that project's, one who may see none gets zeros, and
+     * another organization's assets and documents never count.
+     */
+    @Test
+    void statsCountOnlyTheAssetsTheFilterAdmits() {
+        AssetAccess access = mock(AssetAccess.class);
+        CurrentEmployeeService caller = mock(CurrentEmployeeService.class);
+        Employee me = new Employee();
+        me.setId(custodian.getId());
+        when(caller.currentEmployee()).thenReturn(Optional.of(me));
+        AttachmentService documents = mock(AttachmentService.class);
+        ReflectionTestUtils.setField(documents, "attachmentRepository", attachments);
+        when(documents.countExpiringDocuments(anyString(), any(), any(), any())).thenCallRealMethod();
+        AssetService service = new AssetService(assets, null, null, null, null, null, null, null, null,
+                documents, null, access);
+        ReflectionTestUtils.setField(service, "entityManager", em);
+        service.setCurrentEmployeeService(caller);
+        TenantContext.setCurrentOrgId(mine.getId());
+        try {
+            lapsedDocument(all.get(0));
+            em.flush();
+            Long org = mine.getId();
+
+            when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(org));
+            AssetStatsDto everything = service.getAssetStats(30, false);
+            assertThat(everything.total()).isEqualTo(6);
+            assertThat(everything.byStatus()).containsExactly(Map.entry("available", 6L));
+            assertThat(everything.documentsExpiring()).isEqualTo(6);
+            assertThat(everything.documentsExpired()).isEqualTo(1);
+
+            AssetStatsDto assigned = service.getAssetStats(30, true);
+            assertThat(assigned.total()).isEqualTo(1);
+            assertThat(assigned.documentsExpiring()).isEqualTo(1);
+            assertThat(assigned.documentsExpired()).isZero();
+
+            when(access.filter(AccessPermission.READ))
+                    .thenReturn(new AccessFilter(org, false, Set.of(first.getId()), null, null));
+            AssetStatsDto one = service.getAssetStats(30, false);
+            assertThat(one.total()).isEqualTo(1);
+            assertThat(one.documentsExpiring()).isEqualTo(1);
+            assertThat(one.documentsExpired()).isEqualTo(1);
+
+            when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.none(org));
+            AssetStatsDto none = service.getAssetStats(30, false);
+            assertThat(none.total()).isZero();
+            assertThat(none.documentsExpiring()).isZero();
+            assertThat(none.documentsExpired()).isZero();
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void lapsedDocument(Asset asset) {
+        Attachment attachment = new Attachment();
+        attachment.setEntityType(AssetDocuments.ENTITY_TYPE);
+        attachment.setEntityId(asset.getId());
+        attachment.setStorageKey("assets/lapsed/" + asset.getId());
+        attachment.setOriginalFilename("lapsed " + asset.getName());
+        attachment.setExpiresOn(LocalDate.now(SiteClockConfiguration.defaultClock()).minusDays(10));
+        attachment.setOrganization(em.getReference(Organization.class, mine.getId()));
+        em.persist(attachment);
+    }
+
     private Links related() {
         return new Links(null, Set.of(custodian.getId()), null, null);
     }
@@ -144,7 +221,7 @@ class AssetAccessFilterIT extends AbstractIntegrationTest {
         attachment.setEntityId(asset.getId());
         attachment.setStorageKey("assets/" + asset.getId());
         attachment.setOriginalFilename(asset.getName());
-        attachment.setExpiresOn(LocalDate.now());
+        attachment.setExpiresOn(LocalDate.now(SiteClockConfiguration.defaultClock()));
         attachment.setOrganization(asset.getOrganization());
         em.persist(attachment);
     }

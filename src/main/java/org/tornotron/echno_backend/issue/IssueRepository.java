@@ -96,4 +96,33 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
             @Param("type") IssueType type,
             @Param("assigneeId") Long assigneeId);
 
+    /**
+     * The open issues among those {@link #countByStatus} counts, per priority. Open is every status
+     * but resolved and closed; issues with no priority are left out. Each row is
+     * {@code [IssuePriority, Long]}.
+     */
+    @Query("""
+            SELECT i.priority, COUNT(i) FROM Issue i
+              LEFT JOIN i.project p
+              LEFT JOIN i.task t
+              LEFT JOIN t.project tp
+            WHERE
+              i.priority IS NOT NULL AND
+              i.status NOT IN (org.tornotron.echno_backend.issue.enums.IssueStatus.resolved,
+                               org.tornotron.echno_backend.issue.enums.IssueStatus.closed) AND
+              (:projectId IS NULL OR p.id = :projectId OR tp.id = :projectId) AND
+              (:search IS NULL
+                 OR LOWER(i.title) LIKE :search
+                 OR LOWER(i.description) LIKE :search
+                 OR LOWER(i.createdBy.employeeName) LIKE :search) AND
+              (:type IS NULL OR i.type = :type) AND
+              (:assigneeId IS NULL OR i.assignedTo.id = :assigneeId)
+            GROUP BY i.priority
+            """)
+    List<Object[]> countOpenByPriority(
+            @Param("projectId") Long projectId,
+            @Param("search") String search,
+            @Param("type") IssueType type,
+            @Param("assigneeId") Long assigneeId);
+
 }

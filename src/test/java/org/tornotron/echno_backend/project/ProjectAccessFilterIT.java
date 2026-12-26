@@ -1,5 +1,13 @@
 package org.tornotron.echno_backend.project;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.tornotron.echno_backend.project.mapper.ProjectMapper;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import java.time.LocalDateTime;
+import org.tornotron.echno_backend.project.dto.ProjectActivityDto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
@@ -158,6 +166,11 @@ class ProjectAccessFilterIT extends AbstractIntegrationTest {
         assertThat(everything.cities()).as("one Chennai however it is spelt, and Coimbatore").isEqualTo(2);
         assertThat(everything.workforce()).as("the member and the colleague, once each").isEqualTo(2);
         assertThat(everything.averageProgress()).as("75 on the first project, 0 on the other five").isEqualTo(12.5);
+        assertThat(everything.teams()).as("only projects with somebody on them").isEqualTo(4);
+        assertThat(everything.withEndDate()).isZero();
+        assertThat(everything.endingLater()).isZero();
+        assertThat(everything.taskCompletion()).as("none of the first project's three tasks is completed")
+                .isEqualTo(0.0);
 
         ProjectStatsDto one = ProjectStats.of(em,
                 ProjectAccess.admittedBy(new AccessFilter(org, false, Set.of(first.getId()), null, null)));
@@ -171,6 +184,68 @@ class ProjectAccessFilterIT extends AbstractIntegrationTest {
         assertThat(none.total()).isZero();
         assertThat(none.workforce()).isZero();
         assertThat(none.averageProgress()).isNull();
+        assertThat(none.teams()).isZero();
+        assertThat(none.taskCompletion()).isNull();
+    }
+
+    /**
+     * #1130: projects started and completed are counted by month, or by week of a month, over the
+     * same condition, so another organization's projects never count.
+     */
+    @Test
+    void activityCountsOnlyTheProjectsTheFilterAdmits() {
+        Project one = em.find(Project.class, first.getId());
+        one.setStartDate(LocalDateTime.of(2025, 3, 9, 9, 0));
+        one.setEndDate(LocalDateTime.of(2025, 4, 30, 9, 0));
+        one.setStatus(ProjectCreationStatus.completed);
+        Project two = em.find(Project.class, second.getId());
+        two.setStartDate(LocalDateTime.of(2025, 3, 29, 9, 0));
+        em.flush();
+        em.clear();
+        Long org = mine.getId();
+
+        ProjectActivityDto year = ProjectStats.activity(em,
+                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, null, 2026);
+        assertThat(year.buckets()).hasSize(12);
+        assertThat(year.buckets().get(2).started()).isEqualTo(2);
+        assertThat(year.buckets().get(3).completed()).isEqualTo(1);
+        assertThat(year.years()).startsWith(2026).contains(2025);
+
+        ProjectActivityDto march = ProjectStats.activity(em,
+                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, 3, 2026);
+        assertThat(march.buckets()).extracting(ProjectActivityDto.Bucket::started)
+                .containsExactly(0L, 1L, 0L, 0L, 1L);
+
+        ProjectActivityDto none = ProjectStats.activity(em,
+                ProjectAccess.admittedBy(AccessFilter.none(org)), 2025, null, 2026);
+        assertThat(none.buckets()).allSatisfy(bucket -> assertThat(bucket.started()).isZero());
+        assertThat(none.years()).containsExactly(2026);
+    }
+
+    /** #1130: the summary listing narrows to one status within what the caller may read. */
+    @Test
+    void theSummaryListingNarrowsToAStatusWithinTheAccessFilter() {
+        em.find(Project.class, first.getId()).setStatus(ProjectCreationStatus.onHold);
+        em.find(Project.class, second.getId()).setStatus(ProjectCreationStatus.onHold);
+        em.flush();
+        em.clear();
+        ProjectAccess access = mock(ProjectAccess.class);
+        ProjectService service = mock(ProjectService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(service, "projectAccess", access);
+        ReflectionTestUtils.setField(service, "repository", projects);
+        ReflectionTestUtils.setField(service, "projectMapper", mock(ProjectMapper.class));
+        Long org = mine.getId();
+
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(org));
+        assertThat(service.getProjectsSummaryPaginated(0, 20, null, ProjectCreationStatus.onHold)
+                .getTotalElements()).isEqualTo(2);
+        assertThat(service.getProjectsSummaryPaginated(0, 20, null, ProjectCreationStatus.cancelled)
+                .getTotalElements()).isZero();
+
+        when(access.filter(AccessPermission.READ))
+                .thenReturn(new AccessFilter(org, false, Set.of(first.getId()), null, null));
+        assertThat(service.getProjectsSummaryPaginated(0, 20, null, ProjectCreationStatus.onHold)
+                .getTotalElements()).isEqualTo(1);
     }
 
     private void task(Project project, Double progress) {

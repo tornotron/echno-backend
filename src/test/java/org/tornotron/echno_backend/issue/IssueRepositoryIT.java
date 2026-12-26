@@ -145,6 +145,29 @@ class IssueRepositoryIT extends AbstractIntegrationTest {
                 .as("another organization's employee matches nothing here").isEmpty();
     }
 
+    /** #1130: open issues per priority leave out resolved, closed, unranked and other organizations' rows. */
+    @Test
+    void countOpenByPriority_countsOpenRankedIssuesOfTheOrganization() {
+        Organization org = persistOrganization("Org Priority");
+        Organization other = persistOrganization("Org Priority Other");
+        Employee grace = persistEmployee(org, "Grace");
+        Employee ivan = persistEmployee(other, "Ivan");
+        persistIssue(org, "Critical open", grace, grace);
+        persistIssue(org, "Critical closed", grace, grace, IssueStatus.closed);
+        persistIssue(org, "Unranked", grace, grace);
+        persistIssue(other, "Their critical", ivan, ivan);
+        em.flush();
+        em.getEntityManager().createQuery("update Issue i set i.priority = :priority where i.title <> 'Unranked'")
+                .setParameter("priority", IssuePriority.critical).executeUpdate();
+        em.clear();
+        em.getEntityManager().unwrap(Session.class).enableFilter("orgFilter")
+                .setParameter("organizationId", org.getId());
+
+        assertThat(issueRepository.countOpenByPriority(null, null, null, null))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsExactly(IssuePriority.critical, 1L));
+    }
+
     private static Map<IssueStatus, Long> counts(List<Object[]> rows) {
         Map<IssueStatus, Long> out = new EnumMap<>(IssueStatus.class);
         rows.forEach(row -> out.put((IssueStatus) row[0], (Long) row[1]));

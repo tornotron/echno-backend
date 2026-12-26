@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.goodsReceivedNote;
 
+import java.time.LocalDate;
+import org.tornotron.echno_backend.goodsReceivedNote.dto.GrnStatsDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -62,6 +64,29 @@ public class GoodsReceivedNoteControllerWeb {
     public ResponseEntity<GoodsReceivedNoteDto> createGrn(@Valid @RequestBody GoodsReceivedNoteCreationDto creationDto) {
         GoodsReceivedNoteDto created = goodsReceivedNoteService.createGoodsReceivedNote(creationDto);
         return new ResponseEntity<>(created, HttpStatus.CREATED);
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('goods-receipts', 'read')")
+    @Operation(
+            summary = "Get goods receipt figures",
+            description = "Figures for the receipts the caller can see, counted on the server over the same access "
+                    + "rules as the listing: total, reversed, over-receipts and invoice amount. from and to narrow "
+                    + "on the received date; with both, the figures for the period of equal length just before come "
+                    + "back as previousPeriod. mine=true counts only the receipts the caller received."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "from is after to"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read goods receipts")
+    })
+    public ResponseEntity<GrnStatsDto> readGrnStats(
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Long vendorId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(goodsReceivedNoteService.getGrnStats(projectId, vendorId, from, to, mine));
     }
 
     @GetMapping("/{id}")

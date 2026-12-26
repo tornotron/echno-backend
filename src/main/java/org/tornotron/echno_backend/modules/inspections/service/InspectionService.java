@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.AbstractQuery;
@@ -143,6 +145,14 @@ public class InspectionService {
         this.siteClock = siteClock;
     }
 
+    private CurrentEmployeeService currentEmployeeService;
+
+    // Optional for the same reason; only a mine=true figures read needs it.
+    @Autowired(required = false)
+    void setCurrentEmployeeService(CurrentEmployeeService currentEmployeeService) {
+        this.currentEmployeeService = currentEmployeeService;
+    }
+
     @Transactional(readOnly = true)
     public InspectionDto findById(UUID id) {
         return present(inspectionRepo.findByIdScoped(id)
@@ -221,6 +231,21 @@ public class InspectionService {
         Page<Inspection> page = inspectionRepo.findAll(specFor(filter, reach), pageable);
         Names names = namesFor(page.getContent());
         return page.map(i -> names.apply(mapper.toSummaryDto(i)));
+    }
+
+    /**
+     * The figures of {@link #stats(InspectionListFilter, ProjectReach)}, narrowed with {@code mine} to the
+     * inspections the caller is the inspector of, in place of any inspector the filter names. A caller with no
+     * employee record in this organization has none, so every count is zero.
+     */
+    @Transactional(readOnly = true)
+    public InspectionStatsDto stats(InspectionListFilter filter, ProjectReach reach, boolean mine) {
+        if (!mine) {
+            return stats(filter, reach);
+        }
+        // No employee has a negative id, so a caller with no record matches nothing.
+        return stats(filter.withInspector(
+                currentEmployeeService.currentEmployee().map(Employee::getId).orElse(-1L)), reach);
     }
 
     /**

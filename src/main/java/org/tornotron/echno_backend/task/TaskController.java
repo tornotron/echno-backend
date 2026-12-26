@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.task;
 
+import org.tornotron.echno_backend.task.dto.TaskStatsDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -111,6 +112,25 @@ public class TaskController {
         Page<TaskDto> tasks = service.getAllTasks(pageQuery.getPageNo(), pageQuery.getPageSize());
         logger.info("All Tasks Retrieved Successfully");
         return new ResponseEntity<>(PageResponse.of(tasks), HttpStatus.OK);
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('tasks', 'read')")
+    @Operation(
+            summary = "Get task counts",
+            description = "Counts of the tasks the caller can see, over the same project and search filters and "
+                    + "access rules as the paginated listing: total, by status, active and overdue. mine=true "
+                    + "counts only the tasks assigned to the caller."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Counts returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read tasks")
+    })
+    public ResponseEntity<TaskStatsDto> readTaskStats(
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(service.getTaskStats(projectId, search, mine));
     }
 
     /**

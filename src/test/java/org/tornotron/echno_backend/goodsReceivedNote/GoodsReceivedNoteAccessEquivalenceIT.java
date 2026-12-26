@@ -45,6 +45,8 @@ class GoodsReceivedNoteAccessEquivalenceIT extends RoleAssignmentITSupport {
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("GoodsReceivedNoteController#createGrn", WRITERS),
             entry("GoodsReceivedNoteController#getGrnById", READERS),
+            entry("GoodsReceivedNoteController#readGrnStats", READERS),
+            entry("GoodsReceivedNoteControllerWeb#readGrnStats", READERS),
             entry("GoodsReceivedNoteController#getAllGrns", READERS),
             entry("GoodsReceivedNoteController#getAllGrnsPaginated", READERS),
             entry("GoodsReceivedNoteController#getGrnsByVendor", READERS),

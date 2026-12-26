@@ -24,6 +24,8 @@ class GoodsReceivedNoteGuardsTest {
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             Map.entry("GoodsReceivedNoteController#createGrn", "create"),
             Map.entry("GoodsReceivedNoteController#getGrnById", "read"),
+            Map.entry("GoodsReceivedNoteController#readGrnStats", "read"),
+            Map.entry("GoodsReceivedNoteControllerWeb#readGrnStats", "read"),
             Map.entry("GoodsReceivedNoteController#getAllGrns", "read"),
             Map.entry("GoodsReceivedNoteController#getAllGrnsPaginated", "read"),
             Map.entry("GoodsReceivedNoteController#getGrnsByVendor", "read"),

@@ -46,6 +46,12 @@ public record InspectionListFilter(Long projectId,
                 search, from, to, inspectorId);
     }
 
+    /** This filter narrowed to another inspector, in place of the one it names. */
+    public InspectionListFilter withInspector(Long employeeId) {
+        return new InspectionListFilter(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
+                search, from, to, employeeId);
+    }
+
     /** This filter over another scheduled-date period. */
     public InspectionListFilter withPeriod(LocalDate periodFrom, LocalDate periodTo) {
         return new InspectionListFilter(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
