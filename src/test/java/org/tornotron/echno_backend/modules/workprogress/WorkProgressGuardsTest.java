@@ -7,6 +7,9 @@ import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -26,8 +29,11 @@ import org.tornotron.echno_backend.modules.workprogress.web.ProgressInspectionCo
  * are progress-bills: the contract's billing set-up (BOQ, deduction rules) and naming a project's
  * payment authorizer need edit, and each step of a bill needs its own named action, with raising a
  * payment under approve. The steps after raising a payment need only read, because the project's
- * named payment authorizer, checked in {@code PaymentAuthorizers}, is what decides them. A new
- * handler fails here until it is given its row.
+ * named payment authorizer, checked in {@code PaymentAuthorizers}, is what decides them. Every
+ * billing guard asks about the project it touches: a list on any project it reaches, a handler whose
+ * path names the project on that project, and every other handler through {@code @billingAccess} on
+ * the project of the contract, bill or payment it names. A new handler fails here until it is given
+ * its row.
  */
 class WorkProgressGuardsTest {
 
@@ -139,6 +145,19 @@ class WorkProgressGuardsTest {
             Map.entry("ContractBillPaymentControllerWeb#sync", "progress-bills:read"));
 
 
+    /** The billing lists, which narrow in the service to the projects the caller reaches. */
+    static final Set<String> BILLING_LISTS = Set.of("overview", "projects", "activity", "contracts", "listBills");
+
+    /** The billing handlers whose path names the project. */
+    static final Set<String> BILLING_BY_PROJECT = Set.of("project", "authorizer", "setAuthorizer", "clearAuthorizer");
+
+    /**
+     * Every other billing handler names a contract, a bill or a record on one, and asks
+     * {@code @billingAccess} about it with the same action.
+     */
+    private static final Pattern RECORD_CHECK = Pattern.compile(
+            " and @billingAccess\\.on(Contract|Bill|BoqItem|Rule|Requirement|Payment)\\(#[\\w.()]+, '([\\w-]+)'\\)");
+
     @Test
     void everyHandlerNeedsTheActionItPerforms() {
         Map<String, String> guards = handlers().stream().collect(Collectors.toMap(WorkProgressGuardsTest::key,
@@ -147,11 +166,28 @@ class WorkProgressGuardsTest {
         assertThat(guards.keySet()).containsExactlyInAnyOrderElementsOf(PERMISSION_BY_HANDLER.keySet());
         PERMISSION_BY_HANDLER.forEach((handler, permission) -> {
             String[] parts = permission.split(":");
-            assertThat(guards.get(handler)).as(handler)
-                    .isEqualTo(permission.equals("progress:read")
-                            // Narrowed in the service to the projects the reader reaches (ProgressAccess).
-                            ? "@access.canOnAnyProject('progress', 'read')"
-                            : "@access.can('" + parts[0] + "', '" + parts[1] + "')");
+            String guard = guards.get(handler);
+            if (parts[0].equals("progress")) {
+                assertThat(guard).as(handler)
+                        .isEqualTo(permission.equals("progress:read")
+                                // Narrowed in the service to the projects the reader reaches (ProgressAccess).
+                                ? "@access.canOnAnyProject('progress', 'read')"
+                                : "@access.can('" + parts[0] + "', '" + parts[1] + "')");
+                return;
+            }
+            // Contractor bills are told apart by project (BillingArea): no handler keeps a plain guard.
+            String name = handler.substring(handler.indexOf('#') + 1);
+            String onAny = "@access.canOnAnyProject('progress-bills', '" + parts[1] + "')";
+            if (BILLING_LISTS.contains(name)) {
+                assertThat(guard).as(handler).isEqualTo(onAny);
+            } else if (BILLING_BY_PROJECT.contains(name)) {
+                assertThat(guard).as(handler).isEqualTo("@access.canOn(#projectId, 'progress-bills', '" + parts[1] + "')");
+            } else {
+                assertThat(guard).as(handler).startsWith(onAny);
+                Matcher check = RECORD_CHECK.matcher(guard.substring(onAny.length()));
+                assertThat(check.matches()).as("%s asks @billingAccess about its record: %s", handler, guard).isTrue();
+                assertThat(check.group(2)).as(handler).isEqualTo(parts[1]);
+            }
         });
     }
 

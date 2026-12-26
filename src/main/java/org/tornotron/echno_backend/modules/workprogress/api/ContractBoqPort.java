@@ -11,14 +11,19 @@ import org.tornotron.echno_backend.modules.workprogress.WorkProgressModule;
  * as quantity times rate. Document ingestion writes accepted tender BOQ rows through this.
  *
  * <p>Guards in this codebase sit on controllers, so a caller must first ask {@link #WRITE_GUARD} for
- * the signed-in person, exactly as the endpoint would.
+ * the signed-in person.
  */
 public interface ContractBoqPort {
 
     /** The module that owns contract BOQs, for a registry check before writing. */
     String MODULE_ID = WorkProgressModule.ID;
 
-    /** The guard on {@code POST /api/v1/contract-billing/contracts/{id}/boq-items}. */
+    /**
+     * The permission {@code POST /api/v1/contract-billing/contracts/{id}/boq-items} asks, held across the
+     * organization. The endpoint asks it on the contract's project, since contractor bills are told apart
+     * by project; this plain guard counts only a grant across the organization, so a write through the
+     * port never reaches further than the endpoint would.
+     */
     String WRITE_GUARD = "@access.can('progress-bills', 'edit')";
 
     /**

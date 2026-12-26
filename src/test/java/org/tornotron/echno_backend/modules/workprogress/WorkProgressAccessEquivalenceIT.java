@@ -35,7 +35,9 @@ import org.tornotron.echno_backend.modules.access.matrix.assignment.RoleAssignme
  *
  * <p>Roles are given the way the old screens give them, through the assignment writer, so its legacy
  * mirror writes the {@code employee_org_roles} row the old checks read in the same transaction.
- * Neither area is scope aware, so the check is on the area alone.
+ * Both areas are now told apart by project, but every role here holds its grants across the
+ * organization, so the check is on the area alone; a role given on one project is
+ * {@code BillingProjectScopeIT}'s to show.
  */
 class WorkProgressAccessEquivalenceIT extends RoleAssignmentITSupport {
 

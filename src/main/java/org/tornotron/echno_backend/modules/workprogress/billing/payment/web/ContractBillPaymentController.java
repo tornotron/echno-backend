@@ -39,7 +39,7 @@ public class ContractBillPaymentController {
     private final BillPaymentService payments;
 
     @GetMapping("/bills/{id}/payments")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "A bill's payments and what is left to pay")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The payments, newest first, with the payable's figures"),
@@ -50,7 +50,7 @@ public class ContractBillPaymentController {
     }
 
     @GetMapping("/projects/{projectId}/payment-authorizer")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOn(#projectId, 'progress-bills', 'read')")
     @Operation(summary = "Who authorizes payments on a project's bills", description = "The employee the project names, whether the reader is that person or may change it, and the latest changes.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The project's payment authorizer, or none"),
@@ -61,7 +61,7 @@ public class ContractBillPaymentController {
     }
 
     @PutMapping("/projects/{projectId}/payment-authorizer")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOn(#projectId, 'progress-bills', 'edit')")
     @Operation(summary = "Name a project's payment authorizer", description = "Replaces the one before; the change is kept with who made it. Holding the role to do this does not let the caller authorize payments.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Named"),
@@ -75,7 +75,7 @@ public class ContractBillPaymentController {
     }
 
     @DeleteMapping("/projects/{projectId}/payment-authorizer")
-    @PreAuthorize("@access.can('progress-bills', 'edit')")
+    @PreAuthorize("@access.canOn(#projectId, 'progress-bills', 'edit')")
     @Operation(summary = "Leave a project with no payment authorizer", description = "Its payments wait until one is named. The change is kept.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Cleared"),
@@ -87,7 +87,7 @@ public class ContractBillPaymentController {
     }
 
     @PostMapping("/bills/{id}/payments")
-    @PreAuthorize("@access.can('progress-bills', 'approve')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'approve') and @billingAccess.onBill(#id, 'approve')")
     @Operation(summary = "Raise a payment on an approved bill", description = "An amount up to what is due; less is a part payment. It then waits for the second signature. A bill has one payment in flight at a time.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Raised"),
@@ -100,7 +100,7 @@ public class ContractBillPaymentController {
     }
 
     @PostMapping("/bill-payments/{paymentId}/authorize")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onPayment(#paymentId, 'read')")
     @Operation(summary = "Authorize a payment", description = "The second signature, which only the project's payment authorizer gives, and never on a payment they raised. Sends it when a provider is configured. A send with no answer stays authorized and shows the error; sync tries again safely.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Authorized, and sent if a provider carries it"),
@@ -113,7 +113,7 @@ public class ContractBillPaymentController {
     }
 
     @PostMapping("/bill-payments/{paymentId}/reject")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onPayment(#paymentId, 'read')")
     @Operation(summary = "Reject a payment", description = "With a reason, before a provider has acknowledged it.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Rejected"),
@@ -126,7 +126,7 @@ public class ContractBillPaymentController {
     }
 
     @PostMapping("/bill-payments/{paymentId}/record")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onPayment(#paymentId, 'read')")
     @Operation(summary = "Record that a manual payment was made", description = "With the bank reference and date. This settles it and records it on the payable.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Settled"),
@@ -139,7 +139,7 @@ public class ContractBillPaymentController {
     }
 
     @PostMapping("/bill-payments/{paymentId}/sync")
-    @PreAuthorize("@access.can('progress-bills', 'read')")
+    @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onPayment(#paymentId, 'read')")
     @Operation(summary = "Send again or ask the provider", description = "Sends again a payment whose send got no answer, with the same idempotency key, or asks where one stands.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "What is now known"),

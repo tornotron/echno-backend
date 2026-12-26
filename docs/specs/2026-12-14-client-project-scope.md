@@ -49,6 +49,7 @@ projects. Links never match a record that names only a project, so they are left
 | `inspections` | `InspectionAreas` | one inspection, its annotations, PDF, evidence and timeline, one reinspection (`canOnAnyProject` and `@inspectionReads`); the list narrows in the query | `inspections:read` (access-035) |
 | `ncrs` | `InspectionAreas` | one report, its PDF, timeline and reinspections; the register narrows in the query | `ncrs:read` (access-035) |
 | `documents` | later PR | see below | later changeset |
+| `progress-bills` | `BillingArea` | every handler, reads and writes (see below) | none |
 
 Writes keep their plain guards in this change, so they stay organization-wide. So do the
 observation reads, the NCR punch-list PDF and the inspection event search: a client is refused there.
@@ -62,6 +63,31 @@ so the service answers 404, the convention `InspectionSecurityService` already f
 
 A read of one WBS element now checks that the element is on the project in the path. Before, the
 path's project was ignored and any element of the organization was returned.
+
+## Contractor bills
+
+`progress-bills` registered later, for staff rather than the client: a role given a billing
+permission on one project (a project manager or finance manager on a single site) did nothing before,
+because the engine drops a project-limited grant on an area that is not scope aware. It counts now,
+on that project only. That includes `progress-bills:authorize-payment`, which `PaymentAuthorizers`
+already asked through `canOn`, as the billing spec says it should.
+
+Unlike the areas above, every handler is converted, writes included, so no plain guard is left on
+the billing surface:
+
+- the lists (overview, projects, activity, contracts, bills) ask `canOnAnyProject` and narrow in
+  the query to `ProjectReach`; a list filtered to a project outside the reach is refused (403);
+- the handlers whose path names the project (one project, its payment authorizer) ask `canOn`;
+- every other handler asks `canOnAnyProject` and `@billingAccess` about the record its path names:
+  a contract or a bill answers for its own project, a BOQ item, deduction rule or milestone
+  requirement for its contract's, and a payment for its bill's. A record outside the reach is
+  refused (403); one this organization does not hold passes, so the service answers 404.
+
+The payment authorizer view's `readerMayChange` asks `canOn` for the project. The one plain guard
+left on the area is the document ingestion's BOQ write (`ContractBoqPort.WRITE_GUARD`), which stays
+organization-wide. Staff read billing through the baseline's organization-wide `progress-bills:read`,
+so nothing changes for a role given across the organization (`BillingProjectScopeIT`,
+`ContractBillServiceIT`).
 
 ## Documents and reports
 

@@ -25,7 +25,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.web.ContractBill
 import org.tornotron.echno_backend.subcontract.SubContractRepository;
 
 /**
- * The BOQ port asks what the BOQ endpoint asks: the same guard, and the same field limits before the
+ * The BOQ port asks what the BOQ endpoint asks: the same permission, and the same field limits before the
  * same service call.
  */
 class ContractBoqPortTest {
@@ -34,9 +34,13 @@ class ContractBoqPortTest {
     void theWriteGuardIsTheGuardOnBothBoqEndpoints() throws Exception {
         for (Class<?> controller : new Class<?>[] {ContractBillingController.class, ContractBillingControllerWeb.class}) {
             Method add = controller.getMethod("addBoqItem", Long.class, BoqItemRequest.class);
+            // The endpoint asks the same permission on the contract's project; the port, which has no
+            // project in hand, asks it across the organization, which never reaches further.
             assertThat(add.getAnnotation(PreAuthorize.class).value()).as(controller.getSimpleName())
-                    .isEqualTo(ContractBoqPort.WRITE_GUARD);
+                    .isEqualTo("@access.canOnAnyProject('progress-bills', 'edit')"
+                            + " and @billingAccess.onContract(#subContractId, 'edit')");
         }
+        assertThat(ContractBoqPort.WRITE_GUARD).isEqualTo("@access.can('progress-bills', 'edit')");
         assertThat(ContractBoqPort.MODULE_ID).isEqualTo(WorkProgressModule.ID);
     }
 

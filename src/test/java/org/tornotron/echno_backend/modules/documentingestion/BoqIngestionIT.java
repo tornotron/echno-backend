@@ -84,6 +84,7 @@ import org.tornotron.echno_backend.wbs.WbsElementService;
 import org.tornotron.echno_backend.wbs.WbsScheduleClock;
 import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBoqPortAdapter;
 import org.tornotron.echno_backend.organization.Organization;
@@ -108,7 +109,7 @@ import org.tornotron.echno_backend.user.UserContextService;
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
 @Import({BoqSheetService.class, IngestPackageService.class, ParsedOutputReader.class, CandidateWriter.class,
         ReviewService.class, ApplyService.class, ApplyGuard.class, BoqItemApplier.class, ProvenanceService.class,
-        ContractBoqPortAdapter.class, ContractBillingService.class, BillingSupport.class,
+        ContractBoqPortAdapter.class, ContractBillingService.class, BillingAccess.class, BillingSupport.class,
         BoqWbsBuilder.class, WbsElementService.class, WbsElementMapperImpl.class, BoqIngestionIT.Clocks.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         UserContextService.class, TenantEntityHelper.class,

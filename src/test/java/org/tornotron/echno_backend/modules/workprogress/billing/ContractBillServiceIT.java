@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -22,6 +23,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.tornotron.echno_backend.modules.access.matrix.service.MatrixRoleHolders;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
+import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapperImpl;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
@@ -43,7 +46,11 @@ import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillAdjustme
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillCommentRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillLineDto;
+import org.tornotron.echno_backend.organization.Organization;
+import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillSummaryDto;
+import org.tornotron.echno_backend.modules.workprogress.billing.dto.BillingOverviewDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BoqItemDto;
+import org.tornotron.echno_backend.modules.workprogress.billing.dto.ContractBillingSummaryDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.BoqItemRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.ClaimLineRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.CreateBillRequest;
@@ -56,6 +63,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.dto.MilestoneReq
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.MilestoneRequirementRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.ProjectBillingSummaryDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.UpdateBillRequest;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingRecords;
@@ -85,7 +93,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ContractBillService.class, ContractBillingService.class, BillingSupport.class, ContractBillingRecords.class,
+@Import({ContractBillService.class, ContractBillingService.class, BillingAccess.class, BillingSupport.class, ContractBillingRecords.class,
         PayableService.class, PayableMapperImpl.class, SubContractService.class, SubContractMapperImpl.class,
         WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class, ShiftTimingMapperImpl.class,
         TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,
@@ -103,6 +111,9 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
 
     @Autowired
     private ContractBillingService billing;
+
+    @Autowired
+    private BillingAccess billingAccess;
 
     @Autowired
     private SubContractService subContracts;
@@ -126,6 +137,8 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         userAId = (Long) entityManager.createQuery("SELECT e.user.id FROM Employee e WHERE e.id = :id")
                 .setParameter("id", employeeAId).getSingleResult();
         as(userAId);
+        // Every test reads as a member whose billing reads reach the whole organization, unless it says otherwise.
+        when(callerAccess.projectsReached(anyString(), anyString())).thenReturn(ProjectReach.all());
     }
 
     @Test
@@ -541,6 +554,71 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         assertThat(billing.activity(projectAId, 50)).isNotEmpty();
         assertThat(billing.activity(projectA2Id, 50)).isEmpty();
         assertThat(billing.activity(projectBId, 50)).as("another tenant's project").isEmpty();
+    }
+
+    @Test
+    void aCallerWhoseBillingReachesOneProjectListsAndActsOnThatProjectOnly() {
+        SubContract onA2 = new SubContract();
+        onA2.setOrganization(entityManager.find(Organization.class, orgAId));
+        onA2.setProjectId(projectA2Id);
+        onA2.setContractName("Tower A2 finishes");
+        onA2.setContractorName("Second Contractor");
+        onA2.setContractValue(BigDecimal.valueOf(500000));
+        entityManager.persist(onA2);
+        entityManager.flush();
+
+        BillDto onA = certifiedBill();
+        BoqItemDto itemOnA = billing.listBoq(subContractAId).getFirst();
+        billing.addBoqItem(onA2.getId(), boq("FN-01", "10", "5"));
+        BillDto onOther = bills.create(new CreateBillRequest(onA2.getId(), BillingModel.RUNNING_ACCOUNT, AUG_1, AUG_31,
+                null, null, null, null, null, null));
+        assertThat(bills.list(null, null, null, null, 0, 20).getContent()).as("a reader across the organization")
+                .extracting(BillSummaryDto::id).containsExactlyInAnyOrder(onA.id(), onOther.id());
+
+        // A role given progress-bills on project A2 alone.
+        when(callerAccess.projectsReached("progress-bills", "read")).thenReturn(new ProjectReach(false, Set.of(projectA2Id)));
+        when(callerAccess.canOn(projectA2Id, "progress-bills", "approve")).thenReturn(true);
+
+        assertThat(bills.list(null, null, null, null, 0, 20).getContent()).extracting(BillSummaryDto::id)
+                .containsExactly(onOther.id());
+        assertThat(bills.list(null, subContractAId, null, null, 0, 20).getContent()).as("A's contract, asked by id")
+                .isEmpty();
+        assertThatThrownBy(() -> bills.list(projectAId, null, null, null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThat(billing.contracts(null, 0, 20).getContent()).extracting(ContractBillingSummaryDto::subContractId)
+                .containsExactly(onA2.getId());
+        assertThatThrownBy(() -> billing.contracts(projectAId, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThat(billing.projects(null, 0, 20).getContent()).extracting(ProjectBillingSummaryDto::projectId)
+                .containsExactly(projectA2Id);
+        assertThat(billing.projects("riverside", 0, 20).getContent()).extracting(ProjectBillingSummaryDto::projectId)
+                .containsExactly(projectA2Id);
+        BillingOverviewDto overview = billing.overview();
+        assertThat(overview.openBills()).as("A's certified bill is not counted").isEqualTo(1);
+        assertThat(overview.drafts()).isEqualTo(1);
+        assertThat(overview.awaitingApproval()).isZero();
+        assertThat(overview.projectsInBilling()).isEqualTo(1);
+        assertThat(billing.activity(null, 50)).isNotEmpty().allSatisfy(event ->
+                assertThat(event.projectId()).isEqualTo(projectA2Id));
+        assertThatThrownBy(() -> billing.activity(projectAId, 50)).isInstanceOf(AccessDeniedException.class);
+
+        // The record checks the guards make, by the project each record sits on.
+        assertThat(billingAccess.onBill(onOther.id(), "approve")).isTrue();
+        assertThat(billingAccess.onContract(onA2.getId(), "approve")).isTrue();
+        assertThat(billingAccess.onBill(onA.id(), "approve")).isFalse();
+        assertThat(billingAccess.onContract(subContractAId, "approve")).isFalse();
+        assertThat(billingAccess.onBoqItem(itemOnA.id(), "approve")).isFalse();
+        assertThat(billingAccess.onBill(UUID.randomUUID(), "approve")).as("absent: the service answers 404").isTrue();
+        assertThat(billingAccess.onContract(subContractBId, "approve")).as("another tenant's: 404 too").isTrue();
+    }
+
+    @Test
+    void aCallerWhoseBillingReachesNoProjectIsRefusedEveryList() {
+        when(callerAccess.projectsReached("progress-bills", "read")).thenReturn(ProjectReach.none());
+
+        assertThatThrownBy(() -> bills.list(null, null, null, null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> billing.overview()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> billing.projects(null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> billing.contracts(null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> billing.activity(null, 10)).isInstanceOf(AccessDeniedException.class);
     }
 
     // ---------------------------------------------------------------- helpers

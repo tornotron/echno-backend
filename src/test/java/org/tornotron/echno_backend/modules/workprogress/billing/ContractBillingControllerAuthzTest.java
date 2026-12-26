@@ -1,5 +1,9 @@
 package org.tornotron.echno_backend.modules.workprogress.billing;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -8,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +35,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.modules.workprogress.billing.service.BillingAccess;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillPdfService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillService;
 import org.tornotron.echno_backend.modules.workprogress.billing.service.ContractBillingService;
@@ -39,7 +45,8 @@ import org.tornotron.echno_backend.modules.workprogress.billing.web.ContractBill
 /**
  * The guard on every handler of both billing twins, at the slice: reads need progress-bills:read,
  * which every member holds through the baseline, every write needs the progress-bills action it
- * makes, and each request is tried on both prefixes so the twins cannot drift apart. Which action
+ * makes, and each request is tried on both prefixes so the twins cannot drift apart. A caller who
+ * holds the action, but not on the project of the record the path names, is refused. Which action
  * each handler asks is pinned in {@code WorkProgressGuardsTest}, and that each role holds exactly
  * what it did is {@code WorkProgressAccessEquivalenceIT}'s to show.
  */
@@ -68,12 +75,32 @@ class ContractBillingControllerAuthzTest {
     /** The system admin's and project manager's: the baseline plus every change. */
     private static final String[] PAIR = {"progress-bills:read", "progress-bills:edit", "progress-bills:prepare", "progress-bills:verify", "progress-bills:certify", "progress-bills:approve"};
 
-    /** Stubs {@code @access} to allow exactly these area:action keys; every other check answers false. */
+    // The record checks: each answers whether the caller holds the action on the record's project.
+    @MockitoBean(name = "billingAccess")
+    private BillingAccess billingAccess;
+
+    /**
+     * Stubs {@code @access} to allow exactly these area:action keys on every project; every other check
+     * answers false. The record checks answer yes unless a test says otherwise.
+     */
     private void holds(String... permissions) {
         for (String permission : permissions) {
             String[] parts = permission.split(":");
             when(access.can(parts[0], parts[1])).thenReturn(true);
+            when(access.canOnAnyProject(parts[0], parts[1])).thenReturn(true);
+            when(access.canOn(anyLong(), eq(parts[0]), eq(parts[1]))).thenReturn(true);
         }
+        onTheRecordsProject(true);
+    }
+
+    /** Whether the caller holds what they hold on the project of every record a path names. */
+    private void onTheRecordsProject(boolean answer) {
+        when(billingAccess.onContract(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onBill(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onBoqItem(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onRule(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onRequirement(any(), anyString())).thenReturn(answer);
+        when(billingAccess.onPayment(any(), anyString())).thenReturn(answer);
     }
 
     @MockitoBean
@@ -161,6 +188,35 @@ class ContractBillingControllerAuthzTest {
     void aWriteIsAllowedForTheRole(String name, String prefix, Endpoint endpoint) throws Exception {
         holds(PAIR);
         mockMvc.perform(endpoint.on(prefix).with(memberOfOrgSeven())).andExpect(status().is2xxSuccessful());
+    }
+
+    /** Every handler that names a contract, a bill or a record on one, read or write. */
+    static Stream<Arguments> recordHandlers() {
+        return Stream.concat(reads(), writes()).filter(args -> !LISTS.contains((String) args.get()[0]));
+    }
+
+    private static final Set<String> LISTS = Set.of("overview", "projects", "activity",
+            "contracts", "bills", "project");
+
+    @ParameterizedTest(name = "{0} on {1}")
+    @MethodSource("recordHandlers")
+    void aHolderWhoseGrantDoesNotReachTheRecordsProjectIsRefused(String name, String prefix, Endpoint endpoint)
+            throws Exception {
+        holds(PAIR);
+        onTheRecordsProject(false);
+        mockMvc.perform(endpoint.on(prefix).with(memberOfOrgSeven())).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest(name = "{0} on {1}")
+    @MethodSource("twinPrefixes")
+    void theProjectReadAsksAboutThatProject(String prefix) throws Exception {
+        when(access.canOn(1L, "progress-bills", "read")).thenReturn(true);
+        mockMvc.perform(get(prefix + "/projects/1").with(memberOfOrgSeven())).andExpect(status().is2xxSuccessful());
+        mockMvc.perform(get(prefix + "/projects/2").with(memberOfOrgSeven())).andExpect(status().isForbidden());
+    }
+
+    static Stream<String> twinPrefixes() {
+        return Stream.of(MOBILE, WEB);
     }
 
     private static Stream<Arguments> twins(Stream<Arguments> endpoints) {

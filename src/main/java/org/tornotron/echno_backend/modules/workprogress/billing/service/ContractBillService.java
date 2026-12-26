@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.modules.workprogress.billing.service;
 
 import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import static org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport.CERTIFIED;
 import static org.tornotron.echno_backend.modules.workprogress.billing.service.BillingSupport.trimToNull;
 
@@ -111,6 +112,7 @@ public class ContractBillService {
     private final PayableService payables;
     private final AttachmentService attachmentService;
     private final CallerAccess access;
+    private final BillingAccess billingAccess;
     private final TenantEntityHelper tenantEntityHelper;
     private final UserContextService userContextService;
     private final Clock clock;
@@ -122,7 +124,7 @@ public class ContractBillService {
                                BillingSupport support, WbsElementRepository elements, ProjectRepository projects,
                                EmployeeRepository employees, PayableService payables,
                                AttachmentService attachmentService, CallerAccess access,
-                               TenantEntityHelper tenantEntityHelper, UserContextService userContextService,
+                               BillingAccess billingAccess, TenantEntityHelper tenantEntityHelper, UserContextService userContextService,
                                @WorkProgressClock Clock clock) {
         this.bills = bills;
         this.boqItems = boqItems;
@@ -137,6 +139,7 @@ public class ContractBillService {
         this.payables = payables;
         this.attachmentService = attachmentService;
         this.access = access;
+        this.billingAccess = billingAccess;
         this.tenantEntityHelper = tenantEntityHelper;
         this.userContextService = userContextService;
         this.clock = clock;
@@ -144,11 +147,19 @@ public class ContractBillService {
 
     // ---------------------------------------------------------------- reads
 
+    /**
+     * One page of bills, newest first, over the projects whose bills the caller reads.
+     *
+     * @throws org.springframework.security.access.AccessDeniedException if the caller does not read the
+     *         bills of {@code projectId}
+     */
     @Transactional(readOnly = true)
     public Page<BillSummaryDto> list(Long projectId, Long subContractId, BillStatus status, BillingModel model,
                                      int page, int size) {
         Long orgId = orgId();
-        Page<ContractBill> rows = bills.findPage(orgId, projectId, subContractId, status, model, PageRequest.of(page, size));
+        ProjectReach reach = billingAccess.listReach("read", projectId);
+        Page<ContractBill> rows = bills.findPage(orgId, reach.everything() ? null : reach.projectIds(), projectId,
+                subContractId, status, model, PageRequest.of(page, size));
         Map<Long, SubContract> contracts = new HashMap<>();
         Map<UUID, ContractBillingService.PayableFigures> payables = setup.payableFigures(orgId, rows.getContent());
         return rows.map(bill -> ContractBillingService.summaryOf(bill,
