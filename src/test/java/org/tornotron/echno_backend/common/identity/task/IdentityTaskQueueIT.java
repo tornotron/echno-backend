@@ -265,6 +265,25 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aKindALaterReleaseAddedIsLeftForItAndThePassGoesOn() {
+        jdbc.update("""
+                INSERT INTO identity_task (id, kind, dedupe_key, account, status, attempts, next_attempt_at, created_at)
+                VALUES (gen_random_uuid(), 'A_LATER_KIND', ?, ?, 'PENDING', 0, now(), now() - INTERVAL '1 minute')
+                """, "later:" + account.value(), account.value());
+        queue.removeMember(account, ORGANIZATION);
+
+        worker.runDue();
+
+        verify(provider, times(1)).removeMember(account, ORGANIZATION);
+        assertThat(jdbc.queryForObject("SELECT status FROM identity_task WHERE kind = 'A_LATER_KIND'", String.class))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM identity_task WHERE kind = 'A_LATER_KIND'", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT claim_id IS NULL FROM identity_task WHERE kind = 'A_LATER_KIND'",
+                Boolean.class)).isTrue();
+    }
+
+    @Test
     void aSecondFactorIsRequiredOfTheAccount() {
         queue.requireSecondFactor(account);
 

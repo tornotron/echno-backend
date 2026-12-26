@@ -351,7 +351,13 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
 
         UserRepresentation asked = master.realm(REALM).users().get(admin.value()).toRepresentation();
         assertThat(asked.getRequiredActions()).containsOnlyOnce(KeycloakAdminSecondFactor.CONFIGURE_TOTP);
+        // The update sends only the required actions; everything else on the account stays as it was.
         assertThat(asked.isEnabled()).isTrue();
+        assertThat(asked.getEmail()).startsWith("admin-");
+        assertThat(asked.getUsername()).isEqualTo(asked.getEmail());
+        assertThat(asked.isEmailVerified()).isTrue();
+        assertThat(asked.getFirstName()).isEqualTo("An");
+        assertThat(asked.getLastName()).isEqualTo("Admin");
 
         if (master.realm(REALM).roles().list().stream()
                 .noneMatch(role -> KeycloakAdminSecondFactor.MFA_EXEMPT_ROLE.equals(role.getName()))) {

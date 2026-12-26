@@ -69,11 +69,11 @@ class KeycloakAdminSecondFactor implements AdminSecondFactor {
             return Outcome.ALREADY_REQUIRED;
         }
         actions.add(CONFIGURE_TOTP);
-        user.setRequiredActions(actions);
-        // Left out of the update, as in changeEmail: a temporarily locked-out account reads as disabled on
-        // some Keycloak versions, and writing that back would keep it disabled after the lockout ends.
-        user.setEnabled(null);
-        account.update(user);
+        // Only the required actions are sent. Keycloak leaves a field the update omits as it is, so an
+        // email change or lockout landing between the read and this write is not undone by it.
+        UserRepresentation update = new UserRepresentation();
+        update.setRequiredActions(actions);
+        account.update(update);
         return Outcome.REQUIRED;
     }
 }

@@ -55,6 +55,8 @@ class KeycloakAdminSecondFactorTest {
         UserRepresentation user = new UserRepresentation();
         user.setRequiredActions(List.of("VERIFY_EMAIL"));
         user.setEnabled(true);
+        user.setEmail("admin@example.test");
+        user.setUsername("admin@example.test");
         when(account.toRepresentation()).thenReturn(user);
 
         assertThat(KeycloakAdminSecondFactor.requireEnrolment(account)).isEqualTo(Outcome.REQUIRED);
@@ -63,6 +65,8 @@ class KeycloakAdminSecondFactorTest {
         verify(account).update(updated.capture());
         assertThat(updated.getValue().getRequiredActions()).containsExactly("VERIFY_EMAIL", "CONFIGURE_TOTP");
         assertThat(updated.getValue().isEnabled()).isNull();
+        assertThat(updated.getValue().getEmail()).isNull();
+        assertThat(updated.getValue().getUsername()).isNull();
     }
 
     @Test
