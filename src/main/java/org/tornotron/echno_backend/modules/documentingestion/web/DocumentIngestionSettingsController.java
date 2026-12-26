@@ -32,7 +32,8 @@ public class DocumentIngestionSettingsController {
 
     @GetMapping("/settings")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Read the organization's settings, with the last changes and who made them")
+    @Operation(summary = "Read the organization's settings, with the last changes and who made them",
+            description = "Returns the current settings; defaults apply where nothing has been saved.")
     public IngestSettingsDto get() {
         return settingsService.get();
     }

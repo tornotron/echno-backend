@@ -49,7 +49,8 @@ public class DocumentIngestionReviewController {
 
     @GetMapping("/packages/{packageId}/candidates")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List a package's candidate values with their sources, filtered by kind, status and segment")
+    @Operation(summary = "List a package's candidate values with their sources, filtered by kind, status and segment",
+            description = "Returns a page of values read from the documents, awaiting or past review.")
     public Page<CandidateDto> listCandidates(@PathVariable UUID packageId,
                                              @RequestParam(required = false) CandidateKind kind,
                                              @RequestParam(required = false) CandidateStatus status,
@@ -91,14 +92,16 @@ public class DocumentIngestionReviewController {
 
     @GetMapping("/provenance")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Say where each field of a live record came from")
+    @Operation(summary = "Say where each field of a live record came from",
+            description = "Returns, for one record, the candidate and source behind each applied field.")
     public List<ProvenanceDto> provenance(@RequestParam String targetType, @RequestParam String targetId) {
         return provenanceService.forTarget(targetType, targetId);
     }
 
     @PostMapping("/packages/{packageId}/archive")
     @PreAuthorize("@access.can('document-ingestion', 'upload')")
-    @Operation(summary = "Archive a package. Packages are never deleted, so provenance keeps its sources")
+    @Operation(summary = "Archive a package. Packages are never deleted, so provenance keeps its sources",
+            description = "The package keeps its records and takes no more files.")
     public PackageDto archive(@PathVariable UUID packageId) {
         return packageService.archive(packageId);
     }

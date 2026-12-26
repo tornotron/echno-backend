@@ -60,7 +60,8 @@ public class BimModelController {
 
     @GetMapping("/projects/{projectId}/models")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "List the BIM models of a project, each with its versions newest first")
+    @Operation(summary = "List the BIM models of a project, each with its versions newest first",
+            description = "Returns every model of the project, oldest model first.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The models"),
             @ApiResponse(responseCode = "404", description = "No such project in the current tenant")
@@ -71,7 +72,8 @@ public class BimModelController {
 
     @PostMapping("/projects/{projectId}/models")
     @PreAuthorize("@access.can('bim', 'create')")
-    @Operation(summary = "Register a BIM model on a project")
+    @Operation(summary = "Register a BIM model on a project",
+            description = "Creates the model record on the project, with no file yet. The name must be unused on the project.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Model created"),
             @ApiResponse(responseCode = "403", description = "Caller may not make this change to 3D models"),
@@ -85,7 +87,8 @@ public class BimModelController {
 
     @GetMapping("/models/{modelId}")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "Get a BIM model with its versions")
+    @Operation(summary = "Get a BIM model with its versions",
+            description = "Returns the model and its versions.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The model"),
             @ApiResponse(responseCode = "404", description = "No such model in the current tenant")
@@ -96,7 +99,8 @@ public class BimModelController {
 
     @GetMapping("/models/{modelId}/versions/{versionId}")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "Get one version of a model")
+    @Operation(summary = "Get one version of a model",
+            description = "Returns one version of the model, including its import status.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The version"),
             @ApiResponse(responseCode = "404", description = "No such model or version in the current tenant")
@@ -124,7 +128,8 @@ public class BimModelController {
 
     @PostMapping("/models/{modelId}/versions/{versionId}/register")
     @PreAuthorize("@access.can('bim', 'create')")
-    @Operation(summary = "Finish an IFC upload: verify the object is in storage, file it as an attachment, queue the import")
+    @Operation(summary = "Finish an IFC upload: verify the object is in storage, file it as an attachment, queue the import",
+            description = "Call after uploading the file to the issued link. The version must still be in the uploaded state.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The version, now QUEUED for the worker"),
             @ApiResponse(responseCode = "400", description = "The object is not in storage, or the version was already registered"),
@@ -168,7 +173,8 @@ public class BimModelController {
 
     @GetMapping("/elements/{elementId}")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "Get one element by its Echno id")
+    @Operation(summary = "Get one element by its Echno id",
+            description = "Returns the element imported from the IFC file.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The element"),
             @ApiResponse(responseCode = "404", description = "No such element in the current tenant")
@@ -224,7 +230,8 @@ public class BimModelController {
 
     @PostMapping("/models/{modelId}/versions/{versionId}/hierarchy/proposal")
     @PreAuthorize("@access.can('bim', 'create')")
-    @Operation(summary = "Rebuild the proposal from the stored structure, picking up nodes created since")
+    @Operation(summary = "Rebuild the proposal from the stored structure, picking up nodes created since",
+            description = "Recomputes the proposed site structure for the version without importing the file again.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The rebuilt proposal"),
             @ApiResponse(responseCode = "400", description = "The version is not READY"),
@@ -253,7 +260,8 @@ public class BimModelController {
 
     @GetMapping("/models/{modelId}/versions/{versionId}/jobs")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "List the import jobs of a version, newest first")
+    @Operation(summary = "List the import jobs of a version, newest first",
+            description = "Returns every import job run for the version.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The jobs"),
             @ApiResponse(responseCode = "404", description = "No such model or version in the current tenant")
@@ -264,7 +272,8 @@ public class BimModelController {
 
     @PostMapping("/models/{modelId}/versions/{versionId}/jobs")
     @PreAuthorize("@access.can('bim', 'create')")
-    @Operation(summary = "Queue (or re-queue after a failure) the worker import of a version")
+    @Operation(summary = "Queue (or re-queue after a failure) the worker import of a version",
+            description = "Queues the import job for a version whose IFC file is in place. A version that failed can be queued again.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Job queued"),
             @ApiResponse(responseCode = "400", description = "The version is not in a state that can be queued, or a job is already open"),
@@ -277,7 +286,8 @@ public class BimModelController {
 
     @GetMapping("/jobs/{jobId}")
     @PreAuthorize("@access.can('bim', 'read')")
-    @Operation(summary = "Get an import job")
+    @Operation(summary = "Get an import job",
+            description = "Returns the job's state, for following an import.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The job"),
             @ApiResponse(responseCode = "404", description = "No such job in the current tenant")

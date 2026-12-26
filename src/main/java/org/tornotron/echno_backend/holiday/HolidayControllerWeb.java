@@ -76,7 +76,8 @@ public class HolidayControllerWeb {
 
     @GetMapping("/holiday")
     @PreAuthorize("@access.can('working-time', 'read')")
-    @Operation(summary = "Get a holiday")
+    @Operation(summary = "Get a holiday",
+            description = "Returns the holiday named by holidayId.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The holiday"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read working time"),

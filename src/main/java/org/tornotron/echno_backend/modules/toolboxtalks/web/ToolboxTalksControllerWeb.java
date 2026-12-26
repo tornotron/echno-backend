@@ -72,7 +72,8 @@ public class ToolboxTalksControllerWeb {
 
     @GetMapping("/{id}")
     @PreAuthorize("@access.can('toolbox-talks', 'read')")
-    @Operation(summary = "Get one toolbox talk")
+    @Operation(summary = "Get one toolbox talk",
+            description = "Returns the talk with its attendance.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The talk"),
             @ApiResponse(responseCode = "404", description = "No such talk in the current tenant")
@@ -83,7 +84,8 @@ public class ToolboxTalksControllerWeb {
 
     @PostMapping
     @PreAuthorize("@access.can('toolbox-talks', 'create')")
-    @Operation(summary = "Draft a toolbox talk")
+    @Operation(summary = "Draft a toolbox talk",
+            description = "Creates a draft on a project. The person conducting it and the attendees must be active employees.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Talk drafted"),
             @ApiResponse(responseCode = "400", description = "The date is too far ahead, or a person is not an active employee"),
@@ -96,7 +98,8 @@ public class ToolboxTalksControllerWeb {
 
     @PutMapping("/{id}")
     @PreAuthorize("@access.can('toolbox-talks', 'edit')")
-    @Operation(summary = "Change a drafted toolbox talk")
+    @Operation(summary = "Change a drafted toolbox talk",
+            description = "Replaces the details of a talk that is still a draft.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Talk updated"),
             @ApiResponse(responseCode = "400", description = "The talk is already recorded, or a value fails a rule"),
@@ -109,7 +112,8 @@ public class ToolboxTalksControllerWeb {
 
     @PostMapping("/{id}/attendees")
     @PreAuthorize("@access.can('toolbox-talks', 'edit')")
-    @Operation(summary = "Add attendees to a drafted toolbox talk")
+    @Operation(summary = "Add attendees to a drafted toolbox talk",
+            description = "The talk must still be a draft, and each person an active employee of the organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Attendance updated"),
             @ApiResponse(responseCode = "400", description = "The talk is already recorded, or a person is not an active employee"),
@@ -122,7 +126,8 @@ public class ToolboxTalksControllerWeb {
 
     @DeleteMapping("/{id}/attendees/{employeeId}")
     @PreAuthorize("@access.can('toolbox-talks', 'edit')")
-    @Operation(summary = "Remove an attendee from a drafted toolbox talk")
+    @Operation(summary = "Remove an attendee from a drafted toolbox talk",
+            description = "The talk must still be a draft. Fails if the employee is not on the attendance.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Attendance updated"),
             @ApiResponse(responseCode = "400", description = "The talk is already recorded"),
@@ -149,7 +154,8 @@ public class ToolboxTalksControllerWeb {
 
     @GetMapping("/{id}/photos")
     @PreAuthorize("@access.can('toolbox-talks', 'read')")
-    @Operation(summary = "List a toolbox talk's photo evidence")
+    @Operation(summary = "List a toolbox talk's photo evidence",
+            description = "Returns the photos registered on the talk.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Photos returned"),
             @ApiResponse(responseCode = "404", description = "No such talk in the current tenant")
@@ -189,7 +195,8 @@ public class ToolboxTalksControllerWeb {
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("@access.can('toolbox-talks', 'read')")
-    @Operation(summary = "Export a toolbox talk as a one-page PDF record")
+    @Operation(summary = "Export a toolbox talk as a one-page PDF record",
+            description = "Returns the talk and its attendance as a PDF attachment.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The PDF"),
             @ApiResponse(responseCode = "404", description = "No such talk in the current tenant")

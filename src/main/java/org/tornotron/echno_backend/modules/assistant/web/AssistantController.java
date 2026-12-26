@@ -60,7 +60,8 @@ public class AssistantController {
 
     @GetMapping("/queries")
     @PreAuthorize(AssistantModule.ASK_GUARD)
-    @Operation(summary = "List your own questions, newest first")
+    @Operation(summary = "List your own questions, newest first",
+            description = "Returns a page of the questions the caller has asked. Other people's questions are never listed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A page of the caller's own audited questions"),
             @ApiResponse(responseCode = "402",

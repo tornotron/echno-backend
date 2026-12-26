@@ -69,7 +69,8 @@ public class InvitationControllerWeb {
 
     @GetMapping("/{id}")
     @PreAuthorize(GUARD)
-    @Operation(summary = "Read one invitation")
+    @Operation(summary = "Read one invitation",
+            description = "Returns the invitation of the caller's organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Invitation returned"),
             @ApiResponse(responseCode = "404", description = "No such invitation in this organization")

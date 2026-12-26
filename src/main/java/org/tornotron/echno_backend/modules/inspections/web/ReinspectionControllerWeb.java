@@ -93,7 +93,8 @@ public class ReinspectionControllerWeb {
 
     @GetMapping("/api/v1/inspections/web/reinspections/{id}")
     @PreAuthorize("@access.canOnAnyProject('inspections', 'read') and @inspectionReads.mayReadReinspection(#id)")
-    @Operation(summary = "Get a reinspection by id")
+    @Operation(summary = "Get a reinspection by id",
+            description = "Returns the reinspection of the caller's organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reinspection found"),
             @ApiResponse(responseCode = "403", description = "Caller may not read reinspections"),

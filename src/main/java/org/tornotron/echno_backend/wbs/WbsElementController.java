@@ -328,7 +328,8 @@ public class WbsElementController {
 
     @DeleteMapping("/dependencies/{dependencyId}")
     @PreAuthorize("@access.can('wbs', 'edit')")
-    @Operation(summary = "Remove a link between two activities")
+    @Operation(summary = "Remove a link between two activities",
+            description = "Removes the dependency only; both activities stay on the schedule.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Link removed"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the WBS and schedule"),
