@@ -4,38 +4,61 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.annotation.PreDestroy;
 import java.net.InetSocketAddress;
-import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 
 /**
- * The chat call to an OpenAI-compatible endpoint, in the shape of the compliance module's
- * client: a {@link RestClient} with connect and read timeouts and an optional forward proxy.
+ * The chat call to an OpenAI-compatible endpoint, using the JDK {@link HttpClient} with a
+ * whole-exchange timeout and an optional forward proxy.
  *
- * <p>It is wired, not yet exercised: the fake is what the tests and the local walk run, and this
- * is switched on for real once the endpoint and key are agreed. Nothing here is retried. A failed
- * call is reported as {@link LlmUnavailableException} and the caller says so, because a retry
- * inside a request that a person is waiting on only makes the wait longer.
+ * <p>Using {@link HttpRequest.Builder#timeout(Duration)} bounds the entire exchange — connect,
+ * request send, response headers, and complete response-body read — so a slow or dripping upstream
+ * cannot hold a request thread past the ask deadline. Nothing here is retried. A failed call is
+ * reported as {@link LlmUnavailableException} and the caller says so, because a retry inside a
+ * request that a person is waiting on only makes the wait longer.
  */
 @Slf4j
 @Component
 @AssistantModuleEnabled
 @ConditionalOnProperty(prefix = "echno.assistant.llm", name = "client", havingValue = "http", matchIfMissing = true)
-public class HttpLlmClient implements AssistantLlmClient {
+public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
 
     private final AssistantLlmProperties props;
+    private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public HttpLlmClient(AssistantLlmProperties props) {
         this.props = props;
+        HttpClient.Builder builder = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(Math.max(1, props.getConnectTimeoutSeconds())));
+        String proxyHost = props.getProxyHost();
+        if (proxyHost != null && !proxyHost.isBlank()) {
+            builder.proxy(ProxySelector.of(new InetSocketAddress(proxyHost, props.getProxyPort())));
+        }
+        this.httpClient = builder.build();
+    }
+
+    @PreDestroy
+    @Override
+    public void close() {
+        httpClient.close();
     }
 
     @Override
@@ -53,30 +76,71 @@ public class HttpLlmClient implements AssistantLlmClient {
         if (!isConfigured()) {
             throw new LlmUnavailableException("The assistant's language model is not configured.");
         }
-        if (timeout != null && (timeout.isZero() || timeout.isNegative())) {
-            throw new LlmUnavailableException("This question took too long to answer. Try again in a moment.");
-        }
-        String body;
+        Duration exchangeTimeout = exchangeTimeout(timeout);
+        HttpRequest request;
         try {
-            body = RestClient.builder()
-                    .requestFactory(requestFactory(timeout))
-                    .baseUrl(props.getBaseUrl())
-                    .build()
-                    .post()
-                    .uri("/chat/completions")
+            request = HttpRequest.newBuilder()
+                    .uri(chatCompletionsUri())
+                    .timeout(exchangeTimeout)
                     .header("Authorization", "Bearer " + props.getApiKey())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .accept(MediaType.APPLICATION_JSON)
-                    .body(requestBody(system, user))
-                    .retrieve()
-                    .body(String.class);
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody(system, user), StandardCharsets.UTF_8))
+                    .build();
         } catch (Exception e) {
-            // The RestClient message can carry the upstream's own response text, which is more of
-            // the endpoint than the person asking needs. It goes to the log, not the response.
-            log.error("Assistant model call failed: {}", e.getMessage(), e);
+            log.error("Assistant model request could not be built: {}", e.getMessage(), e);
             throw new LlmUnavailableException("The assistant's language model could not be reached. Try again in a moment.", e);
         }
-        return read(body);
+
+        // Bound the complete exchange (headers AND response-body reads) on wall-clock time;
+        // HttpRequest.timeout alone can wait past the budget while a slow upstream drips bytes.
+        CompletableFuture<HttpResponse<String>> future =
+                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response;
+        try {
+            response = future.get(exchangeTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            log.warn("Assistant model call timed out after {} ms", exchangeTimeout.toMillis(), e);
+            throw new LlmUnavailableException("This question took too long to answer. Try again in a moment.", e);
+        } catch (InterruptedException e) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new LlmUnavailableException("The assistant's language model call was interrupted.", e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof HttpTimeoutException) {
+                log.warn("Assistant model call timed out after {} ms", exchangeTimeout.toMillis(), cause);
+                throw new LlmUnavailableException("This question took too long to answer. Try again in a moment.", cause);
+            }
+            // Upstream exceptions can carry response details that belong in the log, not the reply.
+            log.error("Assistant model call failed: {}", cause == null ? e.getMessage() : cause.getMessage(), cause);
+            throw new LlmUnavailableException("The assistant's language model could not be reached. Try again in a moment.",
+                    cause == null ? e : cause);
+        }
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.error("Assistant model call failed with HTTP {}: {}", response.statusCode(), response.body());
+            throw new LlmUnavailableException("The assistant's language model could not be reached. Try again in a moment.");
+        }
+        return read(response.body());
+    }
+
+    private Duration exchangeTimeout(Duration budget) {
+        long readMs = TimeUnit.SECONDS.toMillis(Math.max(1, props.getReadTimeoutSeconds()));
+        if (budget == null) {
+            return Duration.ofMillis(readMs);
+        }
+        if (budget.isZero() || budget.isNegative()) {
+            throw new LlmUnavailableException("This question took too long to answer. Try again in a moment.");
+        }
+        long budgetMs = Math.max(1L, budget.toMillis());
+        return Duration.ofMillis(Math.min(readMs, budgetMs));
+    }
+
+    private URI chatCompletionsUri() {
+        String baseUrl = props.getBaseUrl();
+        String trimmed = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return URI.create(trimmed + "/chat/completions");
     }
 
     private LlmResponse read(String body) {
@@ -106,23 +170,5 @@ public class HttpLlmClient implements AssistantLlmClient {
         messages.addObject().put("role", "system").put("content", system);
         messages.addObject().put("role", "user").put("content", user);
         return objectMapper.writeValueAsString(root);
-    }
-
-    private SimpleClientHttpRequestFactory requestFactory(Duration budget) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        long connectMs = TimeUnit.SECONDS.toMillis(Math.max(1, props.getConnectTimeoutSeconds()));
-        long readMs = TimeUnit.SECONDS.toMillis(Math.max(1, props.getReadTimeoutSeconds()));
-        if (budget != null && !budget.isZero() && !budget.isNegative()) {
-            long budgetMs = Math.max(1L, budget.toMillis());
-            connectMs = Math.min(connectMs, budgetMs);
-            readMs = Math.min(readMs, budgetMs);
-        }
-        factory.setConnectTimeout(Duration.ofMillis(connectMs));
-        factory.setReadTimeout(Duration.ofMillis(readMs));
-        String proxyHost = props.getProxyHost();
-        if (proxyHost != null && !proxyHost.isBlank()) {
-            factory.setProxy(new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyHost, props.getProxyPort())));
-        }
-        return factory;
     }
 }
