@@ -89,6 +89,11 @@ organization-wide. Staff read billing through the baseline's organization-wide `
 so nothing changes for a role given across the organization (`BillingProjectScopeIT`,
 `ContractBillServiceIT`).
 
+A bill keeps the project it was raised on, and the checks on a contract ask about the contract's
+project. The two must agree, so a contract with bills, a BOQ, deduction rules or milestone
+requirements can no longer move to another project (`SubContractService`, through
+`SubContractRecords`, the same check that guards deleting it).
+
 ## Documents and reports
 
 Attachments carry no "shared with the client" marker today, and the PDF report covers the whole
