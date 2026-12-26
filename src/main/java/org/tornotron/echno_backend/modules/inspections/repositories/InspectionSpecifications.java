@@ -82,6 +82,16 @@ public final class InspectionSpecifications {
     }
 
     /**
+     * Open work (scheduled or in progress) whose scheduled date is before {@code today}: the
+     * inspections that should have been carried out by now (#1130).
+     */
+    public static Specification<Inspection> overdueOn(LocalDate today) {
+        return (root, query, cb) -> cb.and(
+                root.get("status").in(InspectionStatus.SCHEDULED, InspectionStatus.IN_PROGRESS),
+                cb.lessThan(root.get("scheduledDate"), today));
+    }
+
+    /**
      * The LIKE pattern for a free-text search: trimmed, lower-cased, with the wildcard
      * characters escaped (escape character backslash) so a user typing "50%" finds "50%".
      *

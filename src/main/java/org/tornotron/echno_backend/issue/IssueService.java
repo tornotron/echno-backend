@@ -39,6 +39,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.EnumMap;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -184,15 +186,44 @@ public class IssueService {
 
     @Transactional(readOnly = true)
     public IssueStatsDto getIssueStats(Long projectId, String search, String type) {
+        return getIssueStats(projectId, search, type, false);
+    }
+
+    /**
+     * Issue counts over the listing's filters (#1130). With {@code mine}, only the issues assigned
+     * to the caller; a caller with no employee record in this organization has none, so every
+     * count is zero.
+     */
+    @Transactional(readOnly = true)
+    public IssueStatsDto getIssueStats(Long projectId, String search, String type, boolean mine) {
+        Map<IssueStatus, Long> counts = new EnumMap<>(IssueStatus.class);
+        Long assigneeId = null;
+        if (mine) {
+            Optional<Employee> caller = currentEmployeeService.currentEmployee();
+            if (caller.isEmpty()) {
+                return statsOf(counts);
+            }
+            assigneeId = caller.get().getId();
+        }
+        for (Object[] row : issueRepository.countByStatus(projectId, searchPattern(search), parseType(type), assigneeId)) {
+            counts.merge((IssueStatus) row[0], (Long) row[1], Long::sum);
+        }
+        return statsOf(counts);
+    }
+
+    private static IssueStatsDto statsOf(Map<IssueStatus, Long> counts) {
         Map<String, Long> byStatus = new LinkedHashMap<>();
         long total = 0;
-        for (Object[] row : issueRepository.countByStatus(projectId, searchPattern(search), parseType(type))) {
-            IssueStatus status = (IssueStatus) row[0];
-            long count = (Long) row[1];
+        long open = 0;
+        for (IssueStatus status : IssueStatus.values()) {
+            long count = counts.getOrDefault(status, 0L);
             byStatus.put(status.name(), count);
             total += count;
+            if (status != IssueStatus.resolved && status != IssueStatus.closed) {
+                open += count;
+            }
         }
-        return new IssueStatsDto(total, byStatus);
+        return new IssueStatsDto(total, byStatus, open, counts.getOrDefault(IssueStatus.blocked, 0L));
     }
 
     /**

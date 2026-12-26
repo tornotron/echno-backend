@@ -37,7 +37,10 @@ import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDefectRequ
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionStatsDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsFilter;
 import org.tornotron.echno_backend.modules.inspections.mapper.ChecklistTemplateMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.mapper.TradeMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.mapper.ElementTypeMapperImpl;
@@ -740,6 +743,158 @@ class NcrServiceIT extends AbstractIntegrationTest {
     }
 
     /** The ids of the three NCRs {@link #seedTrail()} leaves behind. */
+    /**
+     * #1130: the inspection figures are counted in the database over the listing's own
+     * specification, so they cover every row however many there are, follow the caller's project
+     * reach exactly, never count another organization's inspections, and apply the pass-rate rules
+     * the DTO documents.
+     */
+    @Test
+    void inspectionStats_countEverythingTheCallerReachesAndNothingElse() {
+        Project annex = new Project();
+        annex.setProjectName("Annex E");
+        annex.setOrganization(entityManager.find(Organization.class, orgAId));
+        entityManager.persist(annex);
+        entityManager.flush();
+
+        UUID passed = qualityInspection().id();
+        UUID remarks = scheduled("Remarks", "Block A", LocalDate.of(2026, 8, 5), null).id();
+        UUID failed = scheduled("Failed", "Block A", LocalDate.of(2026, 8, 6), null).id();
+        UUID completed = scheduled("Completed", "Block A", LocalDate.of(2026, 7, 15), null).id();
+        scheduled("Overdue", "Block A", LocalDate.of(2020, 1, 1), null);
+        UUID onAnnex = inspectionService.create(new CreateInspectionRequest(
+                "Annex check", InspectionType.QUALITY, null, null, null, annex.getId(),
+                "Annex", null, null, LocalDate.of(2099, 1, 1), null,
+                null, null, null, 100L, null, null, null, null, null,
+                null, null, null)).id();
+        seedForeignTrail();
+        entityManager.flush();
+        setInspection(passed, "PASSED", 8, 2);
+        setInspection(remarks, "PASSED_WITH_REMARKS", 5, 0);
+        setInspection(failed, "FAILED", 1, 3);
+        setInspection(completed, "COMPLETED", 0, 0);
+        setInspection(onAnnex, "IN_PROGRESS", 0, 0);
+        entityManager.clear();
+
+        InspectionStatsDto all = inspectionService.stats(filter(null, null, null), ProjectReach.all());
+        assertThat(all.total()).as("org B's inspection is not counted").isEqualTo(6);
+        assertThat(all.byStatus()).containsEntry("passed", 1L).containsEntry("passed-with-remarks", 1L)
+                .containsEntry("failed", 1L).containsEntry("completed", 1L).containsEntry("scheduled", 1L)
+                .containsEntry("in-progress", 1L).containsEntry("cancelled", 0L).containsEntry("suggested", 0L);
+        assertThat(all.byCategory()).containsEntry("qa-qc", 6L).containsEntry("safety", 0L);
+        assertThat(all.open()).isEqualTo(2);
+        assertThat(all.overdue()).as("only the open one scheduled in the past").isEqualTo(1);
+        assertThat(all.concluded()).isEqualTo(4);
+        assertThat(all.awaitingVerdict()).isEqualTo(1);
+        assertThat(all.passed()).as("passed with remarks is a pass").isEqualTo(2);
+        assertThat(all.failed()).isEqualTo(1);
+        assertThat(all.passRate()).as("the unreviewed one takes no part").isEqualTo(66.7);
+        assertThat(all.defectsFound()).isEqualTo(1);
+        assertThat(all.averageCompliance()).as("(80 + 100 + 25 + 0) / 4").isEqualTo(51.3);
+        assertThat(all.previousPeriod()).isNull();
+
+        // A reader limited to the annex gets the annex only; a reader who reaches nothing, zeros.
+        InspectionStatsDto annexOnly = inspectionService.stats(filter(null, null, null),
+                new ProjectReach(false, Set.of(annex.getId())));
+        assertThat(annexOnly.total()).isEqualTo(1);
+        assertThat(annexOnly.byStatus()).containsEntry("in-progress", 1L).containsEntry("passed", 0L);
+        assertThat(annexOnly.passRate()).isNull();
+        assertThat(annexOnly.averageCompliance()).isNull();
+        InspectionStatsDto none = inspectionService.stats(filter(null, null, null), ProjectReach.none());
+        assertThat(none.total()).isZero();
+        assertThat(none.byStatus()).hasSize(InspectionStatus.values().length).containsValue(0L)
+                .doesNotContainValue(1L);
+        assertThat(none.overdue()).isZero();
+
+        // A period, and the one of equal length before it for the change.
+        InspectionStatsDto august = inspectionService.stats(
+                filter(null, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)), ProjectReach.all());
+        assertThat(august.total()).isEqualTo(3);
+        assertThat(august.previousPeriod().from()).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(august.previousPeriod().to()).isEqualTo(LocalDate.of(2026, 7, 31));
+        assertThat(august.previousPeriod().total()).isEqualTo(1);
+        assertThat(august.previousPeriod().awaitingVerdict()).isEqualTo(1);
+        assertThat(august.previousPeriod().previousPeriod()).isNull();
+        assertThatThrownBy(() -> inspectionService.stats(
+                filter(null, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 8, 1)), ProjectReach.all()))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    /**
+     * #1130: the NCR figures follow the register's specification and the caller's reach, keep the
+     * two definitions of outstanding apart, and time the closures in the database.
+     */
+    @Test
+    void ncrStats_countEverythingTheCallerReachesAndNothingElse() {
+        Trail trail = seedTrail();
+        seedForeignTrail();
+        Project annex = new Project();
+        annex.setProjectName("Annex F");
+        annex.setOrganization(entityManager.find(Organization.class, orgAId));
+        entityManager.persist(annex);
+        entityManager.flush();
+        InspectionDto annexInspection = inspectionService.create(new CreateInspectionRequest(
+                "Annex check", InspectionType.QUALITY, null, null, null, annex.getId(),
+                "Annex", null, null, LocalDate.of(2026, 8, 21), null,
+                null, null, null, 100L, null, null, null, null, null,
+                null, null, null));
+        UUID late = service.create(new CreateNcrRequest(annexInspection.id(), null,
+                "Exposed rebar", "Cover missing", DefectSeverity.CRITICAL, null, null)).id();
+        entityManager.flush();
+        for (UUID id : List.of(trail.raisedByQa(), trail.alsoRaisedByQa(), trail.raisedByEngineer())) {
+            entityManager.createNativeQuery("UPDATE ncrs SET created_at = '2026-08-01 00:00:00' WHERE id = :id")
+                    .setParameter("id", id).executeUpdate();
+        }
+        entityManager.createNativeQuery("UPDATE ncrs SET closed_at = '2026-08-04 12:00:00' WHERE id = :id")
+                .setParameter("id", trail.raisedByQa()).executeUpdate();
+        entityManager.createNativeQuery("UPDATE ncrs SET closed_at = '2026-08-02 00:00:00' WHERE id = :id")
+                .setParameter("id", trail.alsoRaisedByQa()).executeUpdate();
+        entityManager.createNativeQuery("UPDATE ncrs SET target_date = '2020-01-01' WHERE id = :id")
+                .setParameter("id", late).executeUpdate();
+        entityManager.createNativeQuery("UPDATE ncrs SET target_date = '2099-01-01' WHERE id = :id")
+                .setParameter("id", trail.raisedByEngineer()).executeUpdate();
+        entityManager.clear();
+
+        NcrStatsDto all = service.stats(NcrStatsFilter.none(), ProjectReach.all());
+        assertThat(all.total()).as("org B's report is not counted").isEqualTo(4);
+        assertThat(all.open()).isEqualTo(2);
+        assertThat(all.awaitingAction()).isEqualTo(2);
+        assertThat(all.overdue()).isEqualTo(1);
+        assertThat(all.byStatus()).containsEntry("closed", 2L).containsEntry("assigned", 1L)
+                .containsEntry("open", 1L).containsEntry("verified", 0L);
+        assertThat(all.bySeverity()).containsEntry("major", 3L).containsEntry("critical", 1L)
+                .containsEntry("minor", 0L);
+        assertThat(all.awaitingActionBySeverity()).containsEntry("major", 1L).containsEntry("critical", 1L);
+        assertThat(all.averageDaysToClose()).as("(3.5 + 1) / 2").isEqualTo(2.3);
+
+        NcrStatsDto towerOnly = service.stats(NcrStatsFilter.none(), new ProjectReach(false, Set.of(projectId)));
+        assertThat(towerOnly.total()).isEqualTo(3);
+        assertThat(towerOnly.overdue()).isZero();
+        assertThat(towerOnly.bySeverity()).containsEntry("critical", 0L);
+        NcrStatsDto none = service.stats(NcrStatsFilter.none(), ProjectReach.none());
+        assertThat(none.total()).isZero();
+        assertThat(none.averageDaysToClose()).isNull();
+        assertThat(none.byStatus()).hasSize(NcrStatus.values().length);
+
+        assertThat(service.stats(new NcrStatsFilter(null, null, null, InspectionCategory.SAFETY, null, null,
+                null, null, null, null, null), ProjectReach.all()).total()).isZero();
+        assertThat(service.stats(new NcrStatsFilter(null, null, null, InspectionCategory.QA_QC, null, null,
+                null, null, null, null, null), ProjectReach.all()).total()).isEqualTo(4);
+
+        NcrStatsDto august = service.stats(new NcrStatsFilter(null, null, null, null, null, null, null, null,
+                null, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)), ProjectReach.all());
+        assertThat(august.total()).isEqualTo(3);
+        assertThat(august.previousPeriod().total()).isZero();
+        assertThat(august.previousPeriod().from()).isEqualTo(LocalDate.of(2026, 7, 1));
+    }
+
+    private void setInspection(UUID id, String status, int passedPoints, int failedPoints) {
+        entityManager.createNativeQuery("UPDATE inspections SET status = :status, passed_check_points = :p, "
+                        + "failed_check_points = :f, total_check_points = :t WHERE id = :id")
+                .setParameter("status", status).setParameter("p", passedPoints).setParameter("f", failedPoints)
+                .setParameter("t", passedPoints + failedPoints).setParameter("id", id).executeUpdate();
+    }
+
     private record Trail(UUID raisedByQa, UUID alsoRaisedByQa, UUID raisedByEngineer) {}
 
     /**

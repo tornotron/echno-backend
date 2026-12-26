@@ -17,11 +17,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.tornotron.echno_backend.modules.inspections.InspectionCategory;
 import org.tornotron.echno_backend.modules.inspections.NcrStatus;
 import org.tornotron.echno_backend.modules.inspections.NcrType;
 import org.tornotron.echno_backend.modules.inspections.dtos.AssignNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.CreateNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsFilter;
 import org.tornotron.echno_backend.modules.inspections.dtos.NcrRemarksRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.VerifyNcrRequest;
 import org.tornotron.echno_backend.modules.inspections.pdf.NcrReportPdfService;
@@ -30,6 +34,7 @@ import org.tornotron.echno_backend.modules.inspections.service.NcrService;
 import org.tornotron.echno_backend.pdfGeneration.RenderedReport;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @RestController
@@ -122,6 +127,43 @@ public class NcrControllerWeb {
                              Pageable pageable) {
         return PageResponse.of(service.findAll(projectId, inspectionId, type, status, siteEngineerId,
                 raisedById, verifiedById, closedById, open, search, reads.ncrsReached(), pageable));
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.canOnAnyProject('ncrs', 'read')")
+    @Operation(
+            summary = "Get NCR figures",
+            description = "Headline figures for every NCR the caller can see, counted on the server over the same "
+                    + "filters and project reach as the register: total, open (not closed), awaiting action "
+                    + "(neither verified nor closed), overdue, counts by status and severity, and the average days "
+                    + "to close. A caller limited to some projects gets figures for those projects only. category "
+                    + "is the category of the inspection each report was raised against. from and to narrow on the "
+                    + "date a report was raised; with both, the figures for the period of equal length just before "
+                    + "come back as previousPeriod. Status and open are not filters here, since the figures break "
+                    + "down by them."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Figures returned"),
+            @ApiResponse(responseCode = "400", description = "from is after to"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read NCRs")
+    })
+    public NcrStatsDto stats(@RequestParam(required = false) Long projectId,
+                             @RequestParam(required = false) UUID inspectionId,
+                             @RequestParam(required = false) NcrType type,
+                             @Parameter(description = "Category of the inspection each report was raised against.")
+                             @RequestParam(required = false) InspectionCategory category,
+                             @RequestParam(required = false) Long siteEngineerId,
+                             @RequestParam(required = false) Long raisedById,
+                             @RequestParam(required = false) Long verifiedById,
+                             @RequestParam(required = false) Long closedById,
+                             @Parameter(description = "Case-insensitive match on the NCR number or title.")
+                             @RequestParam(required = false) String search,
+                             @Parameter(description = "Earliest raised date, inclusive (yyyy-MM-dd), in the sites' zone.")
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                             @Parameter(description = "Latest raised date, inclusive (yyyy-MM-dd), in the sites' zone.")
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.stats(new NcrStatsFilter(projectId, inspectionId, type, category, siteEngineerId, raisedById,
+                verifiedById, closedById, search, from, to), reads.ncrsReached());
     }
 
     @PostMapping("/{id}/assign")

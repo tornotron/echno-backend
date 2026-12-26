@@ -27,6 +27,7 @@ import org.tornotron.echno_backend.project.dto.ProjectCreationDto;
 import org.tornotron.echno_backend.project.dto.ProjectDto;
 import org.tornotron.echno_backend.project.dto.ProjectPatchDto;
 import org.tornotron.echno_backend.project.dto.ProjectSimpleDto;
+import org.tornotron.echno_backend.project.dto.ProjectStatsDto;
 
 import java.util.List;
 import java.util.Map;
@@ -112,6 +113,25 @@ public class ProjectController {
           Page<ProjectDto> projects = service.getAllProjects(pageQuery.getPageNo(),pageQuery.getPageSize());
           logger.info("All Projects Retrieved Successfully");
         return new ResponseEntity<>(PageResponse.of(projects),HttpStatus.OK);
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('projects', 'read')")
+    @Operation(
+            summary = "Get project figures",
+            description = "Headline figures for every project the caller can see that matches the search, counted on "
+                    + "the server over the same access filter as the listing: total, counts by status, active (open "
+                    + "or approved), completed (completed or closed), distinct cities, the workforce on their teams "
+                    + "and the average progress. A caller limited to some projects gets figures for those only."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
+    })
+    public ResponseEntity<ProjectStatsDto> readProjectStats(
+            @Parameter(description = "Case-insensitive match on the project name.")
+            @RequestParam(required = false) String search) {
+        return ResponseEntity.ok(service.getProjectStats(search));
     }
 
     /**

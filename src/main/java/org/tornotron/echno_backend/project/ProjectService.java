@@ -4,6 +4,8 @@ import org.tornotron.echno_backend.common.service.ClientDocuments;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.tornotron.echno_backend.common.payload.PartialUpdateKeys;
 import org.tornotron.echno_backend.common.payload.PayloadValidator;
@@ -65,6 +67,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @ChecksAccess("projects:" + ProjectService.COMPLETE)
 public class ProjectService {
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     /** Marking a project completed by hand, before its tasks are. */
     static final String COMPLETE = "complete";
@@ -309,6 +314,23 @@ public class ProjectService {
         Page<Project> projects = searchVisible(searchPattern(search), pageable);
         ProjectSummaryLookup totals = totalsFor(projects.getContent());
         return projects.map(project -> projectMapper.toSummaryDto(project, totals));
+    }
+
+    /**
+     * Headline figures for the projects the caller may read that match the search, counted in the
+     * database over the summary listing's own condition, so a caller limited to some projects gets
+     * figures for those projects only, and zeros when they may read none (#1130).
+     *
+     * @param search Optional case-insensitive match on the project name; blank means none.
+     * @return The figures.
+     */
+    @Transactional(readOnly = true)
+    public ProjectStatsDto getProjectStats(String search) {
+        AccessFilter visible = projectAccess.filter(AccessPermission.READ);
+        Specification<Project> spec = visible.isEmpty()
+                ? (root, query, cb) -> cb.disjunction()
+                : named(searchPattern(search)).and(ProjectAccess.admittedBy(visible));
+        return ProjectStats.of(entityManager, spec);
     }
 
     /**

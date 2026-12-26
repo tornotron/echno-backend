@@ -5,11 +5,14 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
+import org.tornotron.echno_backend.modules.inspections.InspectionCategory;
 import org.tornotron.echno_backend.modules.inspections.NcrStatus;
 import org.tornotron.echno_backend.modules.inspections.NcrType;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.domain.Ncr;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -53,6 +56,53 @@ public final class NcrSpecifications {
         return (root, query, cb) -> pattern == null ? cb.conjunction() : cb.or(
                 cb.like(cb.lower(root.get("ncrNumber")), pattern, '\\'),
                 cb.like(cb.lower(root.get("title")), pattern, '\\'));
+    }
+
+    /**
+     * The reports raised against an inspection of this category (#1130). An NCR has no category of
+     * its own, so this is answered through its inspection, as the project is. A null category
+     * matches everything.
+     */
+    public static Specification<Ncr> ofInspectionCategory(InspectionCategory category) {
+        return (root, query, cb) -> {
+            if (category == null) {
+                return cb.conjunction();
+            }
+            Subquery<UUID> ofCategory = query.subquery(UUID.class);
+            Root<Inspection> inspection = ofCategory.from(Inspection.class);
+            ofCategory.select(inspection.get("id")).where(cb.equal(inspection.get("category"), category));
+            return root.get("inspectionId").in(ofCategory);
+        };
+    }
+
+    /**
+     * Raised at or after {@code fromInclusive} and before {@code toExclusive}, either bound
+     * optional (#1130). The bounds are instants on the stored clock, which the caller works out
+     * from the site dates asked for.
+     */
+    public static Specification<Ncr> raisedBetween(LocalDateTime fromInclusive, LocalDateTime toExclusive) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (fromInclusive != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), fromInclusive));
+            }
+            if (toExclusive != null) {
+                predicates.add(cb.lessThan(root.get("createdAt"), toExclusive));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+    /**
+     * Neither verified nor closed: the corrective work is still to be done or accepted (#1130).
+     */
+    public static Specification<Ncr> awaitingAction() {
+        return (root, query, cb) -> cb.not(root.get("status").in(NcrStatus.VERIFIED, NcrStatus.CLOSED));
+    }
+
+    /** Awaiting action and with a target date before {@code today} (#1130). */
+    public static Specification<Ncr> overdueOn(LocalDate today) {
+        return awaitingAction().and((root, query, cb) -> cb.lessThan(root.get("targetDate"), today));
     }
 
     public static Specification<Ncr> withFilters(UUID inspectionId,

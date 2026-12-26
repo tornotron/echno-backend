@@ -18,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.issue.dto.IssueCreationDto;
 import org.tornotron.echno_backend.issue.dto.IssueDto;
 import org.tornotron.echno_backend.issue.dto.IssueSimpleDto;
+import org.tornotron.echno_backend.issue.dto.IssueStatsDto;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -46,6 +47,27 @@ public class IssueController {
         this.jsonPartBinder = jsonPartBinder;
     }
 
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('issues', 'read')")
+    @Operation(
+            summary = "Get issue counts",
+            description = "The mobile path of /api/v1/issues/web/stats: the total, every status's count, and the open "
+                    + "(neither resolved nor closed) and blocked counts, computed in the database over the optional "
+                    + "project, search and type filters. mine=true counts only the issues assigned to the caller."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Stats returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issues")
+    })
+    public ResponseEntity<IssueStatsDto> readIssueStats(
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String type,
+            @Parameter(description = "Count only the issues assigned to the caller.")
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(issueService.getIssueStats(projectId, search, type, mine));
+    }
 
     @GetMapping("{id}")
     @PreAuthorize("@access.can('issues', 'read')")

@@ -1,6 +1,20 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Tuple;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionStatsDto;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
+import java.util.Set;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import lombok.RequiredArgsConstructor;
@@ -118,6 +132,15 @@ public class InspectionService {
     // Reads then return no photo URLs; the photo endpoints need it and say so.
     private final ObjectProvider<FileStorageService> fileStorage;
 
+    /** "Today", for what is overdue, is a site date, read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
+
     @Transactional(readOnly = true)
     public InspectionDto findById(UUID id) {
         return present(inspectionRepo.findByIdScoped(id)
@@ -196,6 +219,98 @@ public class InspectionService {
         Page<Inspection> page = inspectionRepo.findAll(specFor(filter, reach), pageable);
         Names names = namesFor(page.getContent());
         return page.map(i -> names.apply(mapper.toSummaryDto(i)));
+    }
+
+    /**
+     * Headline figures for the inspections a filter matches, counted in the database over the
+     * listing's own specification, project reach included, so a caller limited to some projects
+     * gets figures for those projects only (#1130). The filter's status and result are ignored:
+     * the figures break down by them. With both {@code from} and {@code to}, the same figures for
+     * the period of equal length just before are attached.
+     *
+     * @throws InvalidRequestException if from is after to.
+     */
+    @Transactional(readOnly = true)
+    public InspectionStatsDto stats(InspectionListFilter filter, ProjectReach reach) {
+        InspectionListFilter counted = filter.forStats();
+        InspectionStatsDto current = statsFor(counted, reach);
+        if (counted.from() == null || counted.to() == null) {
+            return current;
+        }
+        long days = ChronoUnit.DAYS.between(counted.from(), counted.to()) + 1;
+        return current.withPreviousPeriod(statsFor(
+                counted.withPeriod(counted.from().minusDays(days), counted.from().minusDays(1)), reach));
+    }
+
+    private InspectionStatsDto statsFor(InspectionListFilter filter, ProjectReach reach) {
+        Specification<Inspection> spec = specFor(filter, reach);
+        List<Tuple> rows = SpecificationAggregates.groupBy(entityManager, Inspection.class, spec,
+                new SpecificationAggregates.Shape<>() {
+                    @Override
+                    public List<Expression<?>> groups(Root<Inspection> root, CriteriaBuilder cb) {
+                        return List.of(root.get("status"), root.get("category"), root.get("result"));
+                    }
+
+                    @Override
+                    public List<Expression<?>> measures(Root<Inspection> root, AbstractQuery<?> query, CriteriaBuilder cb) {
+                        return List.of(cb.count(root), cb.sum(root.<Integer>get("defectsFound")),
+                                cb.sum(complianceScore(root, cb)));
+                    }
+                });
+
+        Map<InspectionStatus, Long> byStatus = SpecificationAggregates.tally(InspectionStatus.class);
+        Map<InspectionCategory, Long> byCategory = SpecificationAggregates.tally(InspectionCategory.class);
+        Map<InspectionResult, Long> byResult = SpecificationAggregates.tally(InspectionResult.class);
+        long total = 0;
+        long defects = 0;
+        double complianceSum = 0;
+        for (Tuple row : rows) {
+            InspectionStatus status = (InspectionStatus) row.get(0);
+            long count = SpecificationAggregates.asLong(row.get(3));
+            SpecificationAggregates.add(byStatus, status, count);
+            SpecificationAggregates.add(byCategory, (InspectionCategory) row.get(1), count);
+            SpecificationAggregates.add(byResult, (InspectionResult) row.get(2), count);
+            total += count;
+            defects += SpecificationAggregates.asLong(row.get(4));
+            if (CONCLUDED_FOR_STATS.contains(status)) {
+                complianceSum += SpecificationAggregates.asDouble(row.get(5));
+            }
+        }
+        long passed = byStatus.getOrDefault(InspectionStatus.PASSED, 0L)
+                + byStatus.getOrDefault(InspectionStatus.PASSED_WITH_REMARKS, 0L);
+        long failed = byStatus.getOrDefault(InspectionStatus.FAILED, 0L);
+        long awaitingVerdict = byStatus.getOrDefault(InspectionStatus.COMPLETED, 0L);
+        long concluded = passed + failed + awaitingVerdict;
+        long open = byStatus.getOrDefault(InspectionStatus.SCHEDULED, 0L)
+                + byStatus.getOrDefault(InspectionStatus.IN_PROGRESS, 0L);
+        long overdue = open == 0 ? 0
+                : inspectionRepo.count(spec.and(InspectionSpecifications.overdueOn(LocalDate.now(siteClock))));
+
+        return new InspectionStatsDto(total,
+                SpecificationAggregates.breakdown(InspectionStatus.class, byStatus, InspectionStatus::getValue),
+                SpecificationAggregates.breakdown(InspectionCategory.class, byCategory, InspectionCategory::getValue),
+                SpecificationAggregates.breakdown(InspectionResult.class, byResult, InspectionResult::getValue),
+                open, overdue, concluded, awaitingVerdict, passed, failed,
+                SpecificationAggregates.percent(passed, passed + failed), defects,
+                SpecificationAggregates.mean(complianceSum, concluded), filter.from(), filter.to(), null);
+    }
+
+    /** The statuses whose checklist score is final, and that the average compliance is taken over. */
+    private static final Set<InspectionStatus> CONCLUDED_FOR_STATS = EnumSet.of(InspectionStatus.COMPLETED,
+            InspectionStatus.PASSED, InspectionStatus.PASSED_WITH_REMARKS, InspectionStatus.FAILED);
+
+    /**
+     * One inspection's checklist score in SQL: passed check points over assessed ones, as a
+     * percentage, and 0 when none is assessed. The same rule the web client applied row by row.
+     * Both counts are cast to floating point first, since CockroachDB will not multiply or divide
+     * an integer by a float.
+     */
+    private static Expression<Double> complianceScore(Root<Inspection> root, CriteriaBuilder cb) {
+        Expression<Double> passed = root.<Integer>get("passedCheckPoints").as(Double.class);
+        Expression<Double> assessed = cb.sum(passed, root.<Integer>get("failedCheckPoints").as(Double.class));
+        return cb.<Double>selectCase()
+                .when(cb.gt(assessed, 0.0), cb.prod(cb.quot(passed, assessed).as(Double.class), 100.0))
+                .otherwise(0.0);
     }
 
     private Specification<Inspection> specFor(InspectionListFilter f, ProjectReach reach) {
