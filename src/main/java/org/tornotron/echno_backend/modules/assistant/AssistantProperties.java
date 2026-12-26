@@ -106,9 +106,10 @@ public class AssistantProperties {
         private int asksPerUser = 20;
 
         /**
-         * Refill window for the per-user {@code ask} bucket. Refused at startup by
-         * {@code AssistantAskLimiter} if longer than bucket retention (6h in process,
-         * {@code echno.attempts.window} on Redis).
+         * Refill window for the per-user {@code ask} bucket. On in-process Caffeine buckets,
+         * {@code AssistantAskLimiter} refuses values longer than the 6h idle retention at startup.
+         * On Redis, {@code basedOnTimeForRefillingBucketUpToMax} keeps each bucket for its remaining
+         * full refill time plus the configured margin ({@code echno.attempts.window} + 5m).
          */
         private Duration userWindow = Duration.ofHours(1);
 
