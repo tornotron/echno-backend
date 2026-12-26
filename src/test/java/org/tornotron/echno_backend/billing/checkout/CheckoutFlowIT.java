@@ -90,6 +90,7 @@ import static org.mockito.ArgumentMatchers.any;
 class CheckoutFlowIT extends AbstractIntegrationTest {
 
     static final String PLAN = "checkout-it-pro";
+    static final String TRIAL_PLAN = "checkout-it-trial";
     static final String SUB = "sub_checkout_it_1";
 
     @TestConfiguration
@@ -144,6 +145,11 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
                     .getResultList().isEmpty()) {
                 entityManager.persist(Plan.builder().code(PLAN).name("Checkout IT Pro").monthlyPrice(new BigDecimal("4999.00"))
                         .annualPrice(new BigDecimal("49990.00")).isActive(true).isPublic(true).build());
+            }
+            if (entityManager.createQuery("SELECT p FROM Plan p WHERE p.code = :code").setParameter("code", TRIAL_PLAN)
+                    .getResultList().isEmpty()) {
+                entityManager.persist(Plan.builder().code(TRIAL_PLAN).name("Checkout IT Trial").monthlyPrice(new BigDecimal("999.00"))
+                        .annualPrice(new BigDecimal("9990.00")).trialDays(14).isActive(true).isPublic(true).build());
             }
             entityManager.flush();
         });
@@ -292,6 +298,79 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         Subscription row = projected();
         assertThat(row.getCurrentPeriodEnd()).as("the webhook's period is kept").isEqualTo(periodEnd);
         assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgA))).hasSize(1);
+    }
+
+    @Test
+    void aTrialAuthorizedByVerifyFirstThenTheWebhookEndsTrialingAtTheFirstCharge() {
+        Instant firstCharge = Instant.now().plus(14, ChronoUnit.DAYS).minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
+        checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(TRIAL_PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
+
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        projection.apply(orgA, authenticated("evt_it_auth_after_verify", firstCharge));
+
+        assertTrialUntil(firstCharge);
+    }
+
+    @Test
+    void aTrialAuthorizedByTheWebhookFirstThenVerifyEndsTheSame() {
+        Instant firstCharge = Instant.now().plus(14, ChronoUnit.DAYS).minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
+        checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(TRIAL_PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
+
+        projection.apply(orgA, authenticated("evt_it_auth_before_verify", firstCharge));
+        assertTrialUntil(firstCharge);
+
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertTrialUntil(firstCharge);
+    }
+
+    @Test
+    void aReplayedTrialAuthorizationNeitherChangesTheTrialNorUndoesTheFirstCharge() {
+        Instant firstCharge = Instant.now().plus(14, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(TRIAL_PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
+        projection.apply(orgA, authenticated("evt_it_auth", firstCharge));
+        checkout.verify(orgA, verifyDto());
+
+        projection.apply(orgA, authenticated("evt_it_auth", firstCharge));
+        assertTrialUntil(firstCharge);
+
+        Instant cycleEnd = firstCharge.plus(30, ChronoUnit.DAYS);
+        projection.apply(orgA, new NormalizedBillingEvent(ProviderId.RAZORPAY, "evt_it_first_charge", NormalizedEventType.SUBSCRIPTION_ACTIVATED,
+                Instant.now(), orgA, SUB, "cust_it", null, TRIAL_PLAN,
+                new GatewaySubscription(SUB, null, "cust_it", NormalizedSubscriptionStatus.ACTIVE, firstCharge, cycleEnd, cycleEnd, null, null),
+                null, null, null, null));
+        assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+
+        projection.apply(orgA, authenticated("evt_it_auth", firstCharge));
+        Subscription row = projected();
+        assertThat(row.getStatus()).as("a charged row never goes back to a trial").isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(row.getCurrentPeriodEnd()).isEqualTo(cycleEnd);
+    }
+
+    @Test
+    void anAuthorizationOnAPlanWithoutATrialIsActive() {
+        Instant firstCharge = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
+
+        projection.apply(orgA, authenticated("evt_it_auth_no_trial", firstCharge));
+
+        assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(projected().getCurrentPeriodEnd()).isEqualTo(firstCharge);
+    }
+
+    /** Razorpay's {@code subscription.authenticated}: mandate in place, nothing charged, first debit at {@code charge_at}. */
+    private NormalizedBillingEvent authenticated(String eventId, Instant chargeAt) {
+        return new NormalizedBillingEvent(ProviderId.RAZORPAY, eventId, NormalizedEventType.SUBSCRIPTION_AUTHENTICATED,
+                Instant.now(), orgA, SUB, "cust_it", null, null,
+                new GatewaySubscription(SUB, null, "cust_it", NormalizedSubscriptionStatus.AUTHENTICATED, null, null, chargeAt, null, null),
+                null, null, null, null);
+    }
+
+    private void assertTrialUntil(Instant firstCharge) {
+        Subscription row = projected();
+        assertThat(row.getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertThat(row.getCurrentPeriodEnd()).isEqualTo(firstCharge);
+        assertThat(row.getTrialEnd()).isEqualTo(firstCharge);
+        assertThat(row.getTrialStart()).isNotNull();
     }
 
     @Test

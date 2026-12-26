@@ -87,7 +87,7 @@ path. That edge configuration is still to be done and is tracked on #794.
 
 | Event | `subscription.status` | Period |
 |-------|----------------------|--------|
-| `subscription.authenticated` | `ACTIVE` | Until the first charge (`charge_at`). |
+| `subscription.authenticated` | `TRIALING` if the plan has trial days and `charge_at` is ahead, else `ACTIVE` | Until the first charge (`charge_at`). The checkout verify step projects the same result, so the arrival order does not matter. |
 | `subscription.activated` / `charged` | `ACTIVE` | `current_start` to `current_end`. |
 | `subscription.pending`, `payment.failed` | `PAST_DUE` | Unchanged. The gate treats `PAST_DUE` as not active (see below). |
 | `subscription.halted` | `UNPAID` | Unchanged. |

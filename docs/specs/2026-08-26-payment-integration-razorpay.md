@@ -120,6 +120,10 @@ it directly:
 | PAUSED | `PAUSED` |
 | CANCELLED / COMPLETED | `CANCELED` |
 
+One exception to the table: an `AUTHENTICATED` snapshot whose first charge is still ahead, on a plan
+with trial days, projects `TRIALING` until that charge (section 7), the same status the checkout verify
+step writes, so the outcome does not depend on which of the two arrives first.
+
 `NormalizedEventType`: `SUBSCRIPTION_AUTHENTICATED`, `SUBSCRIPTION_ACTIVATED`, `SUBSCRIPTION_CHARGED`,
 `SUBSCRIPTION_PENDING`, `SUBSCRIPTION_HALTED`, `SUBSCRIPTION_PAUSED`, `SUBSCRIPTION_RESUMED`,
 `SUBSCRIPTION_CANCELLED`, `SUBSCRIPTION_COMPLETED`, `MANDATE_AUTHORIZED`, `MANDATE_REVOKED`,
@@ -278,11 +282,18 @@ The e-mandate framework binds any gateway, so these are product rules, not Razor
   a renewal is notified at least a day ahead, with an opt-out. Do not build flows that assume same-second
   capture on renewal.
 - **One-time mandate registration always needs AFA** (3DS, UPI approval, or netbanking) at setup. The
-  first authorization is a hosted flow; entitlement is granted only on `MANDATE_AUTHORIZED` +
-  `SUBSCRIPTION_ACTIVATED`, never at `createSubscription` time.
-- **Mandate lifecycle to project.** `created` -> hosted auth -> `authorized`/`activated` (grant
-  entitlement) -> `charged` per cycle (extend `currentPeriodEnd`) -> `pending`/`payment_failed`
-  (`PAST_DUE`, keep access during the grace/dunning window) -> `halted` (`UNPAID`, revoke) or
+  first authorization is a hosted flow; entitlement is granted when the subscription is authorized
+  (`SUBSCRIPTION_AUTHENTICATED`, Razorpay's `subscription.authenticated`, or the checkout verify step,
+  whichever is projected first), never at `createSubscription` time. Waiting for
+  `SUBSCRIPTION_ACTIVATED` would leave a trial plan without access for the whole trial: with
+  `start_at` set, Razorpay activates and charges only when the trial ends, so `authenticated` (the
+  mandate is in place) is the earliest point at which the payer has committed. While the first charge
+  is still ahead on a plan with trial days the row is `TRIALING` until that charge; otherwise an
+  authorized subscription is `ACTIVE`. Both paths give the same status and period end in either
+  order. `MANDATE_AUTHORIZED` (`token.confirmed`) only records the mandate.
+- **Mandate lifecycle to project.** `created` -> hosted auth -> `authenticated` (grant entitlement:
+  `TRIALING` until the first charge on a trial plan, `ACTIVE` otherwise) -> `activated` (first charge)
+  -> `charged` per cycle (extend `currentPeriodEnd`) -> `pending`/`payment_failed` (`PAST_DUE`, keep access during the grace/dunning window) -> `halted` (`UNPAID`, revoke) or
   `paused`/`resumed` or `cancelled`/`completed` (`CANCELED`). Revocation of the mandate
   (`MANDATE_REVOKED`) cancels entitlement.
 - **Secrets.** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` are injected as env

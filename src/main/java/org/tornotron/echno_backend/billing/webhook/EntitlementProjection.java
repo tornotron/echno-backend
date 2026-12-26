@@ -13,6 +13,7 @@ import org.tornotron.echno_backend.billing.gateway.BillingGatewayException;
 import org.tornotron.echno_backend.billing.gateway.MandateMethod;
 import org.tornotron.echno_backend.billing.gateway.NormalizedEventType;
 import org.tornotron.echno_backend.billing.gateway.NormalizedMandateStatus;
+import org.tornotron.echno_backend.billing.gateway.NormalizedSubscriptionStatus;
 import org.tornotron.echno_backend.billing.gateway.PaymentMandate;
 import org.tornotron.echno_backend.billing.gateway.ProviderId;
 import org.tornotron.echno_backend.billing.gateway.dto.GatewaySubscription;
@@ -114,7 +115,7 @@ public class EntitlementProjection {
             return "CANCELED kept: provider reports " + target + " after the cancel of "
                     + row.getCancelRequestedAt() + "; reconciliation re-sends the cancel";
         }
-        target = keepTrialing(row, before, target, snapshot);
+        target = trialAware(row, before, target, snapshot);
         row.setStatus(target);
         trackPastDue(row, before, target, event.occurredAt());
         applyPeriod(row, snapshot, event, before);
@@ -172,19 +173,32 @@ public class EntitlementProjection {
     }
 
     /**
-     * A row the verify step projected TRIALING stays TRIALING until its trial ends. The
-     * provider's own snapshot for the same subscription says {@code authenticated} (ACTIVE)
-     * with the first charge still ahead, which is the same fact in the provider's vocabulary;
-     * flipping the status on it would show the organization ACTIVE with a trial still running.
+     * An authorization inside a plan trial projects TRIALING, whichever path reports it first.
+     * The checkout verify step reports it as a trial; the provider reports the same fact as
+     * {@code authenticated} (ACTIVE in the section 3.2 table) with the first charge still
+     * ahead. Both arrive, in either order, so the status must not depend on which one wins.
+     *
+     * <p>The rule: an {@code authenticated} snapshot (mandate in place, nothing charged) whose
+     * first charge is still in the future, on a plan with trial days or on a row already
+     * trialing, is TRIALING. Anything else keeps the mapped status. A row that is already
+     * ACTIVE, PAST_DUE or later never goes back to a trial, so a replayed or late
+     * authorization cannot undo a charge.
      */
-    private static SubscriptionStatus keepTrialing(Subscription row, SubscriptionStatus before, SubscriptionStatus target,
-                                                   GatewaySubscription snapshot) {
-        if (target != SubscriptionStatus.ACTIVE || before != SubscriptionStatus.TRIALING || row.getTrialEnd() == null) {
+    private static SubscriptionStatus trialAware(Subscription row, SubscriptionStatus before, SubscriptionStatus target,
+                                                 GatewaySubscription snapshot) {
+        if (target != SubscriptionStatus.ACTIVE || snapshot.status() != NormalizedSubscriptionStatus.AUTHENTICATED) {
             return target;
         }
-        Instant now = Instant.now();
-        boolean chargeAhead = snapshot.nextChargeAt() == null || snapshot.nextChargeAt().isAfter(now);
-        return row.getTrialEnd().isAfter(now) && chargeAhead ? SubscriptionStatus.TRIALING : target;
+        if (before != SubscriptionStatus.INCOMPLETE && before != SubscriptionStatus.TRIALING) {
+            return target;
+        }
+        boolean trialPlan = row.getPlan() != null && Optional.ofNullable(row.getPlan().getTrialDays()).orElse(0) > 0;
+        if (!trialPlan && before != SubscriptionStatus.TRIALING) {
+            return target;
+        }
+        Instant firstCharge = snapshot.nextChargeAt() != null ? snapshot.nextChargeAt()
+                : before == SubscriptionStatus.TRIALING ? row.getTrialEnd() : null;
+        return firstCharge != null && firstCharge.isAfter(Instant.now()) ? SubscriptionStatus.TRIALING : target;
     }
 
     /**
@@ -226,8 +240,11 @@ public class EntitlementProjection {
         } else if (row.isActive() && chargeAt != null && chargeAt.isAfter(row.getCurrentPeriodEnd())) {
             row.setCurrentPeriodEnd(chargeAt);
         }
-        if (row.getStatus() == SubscriptionStatus.TRIALING && row.getTrialStart() == null) {
-            row.setTrialStart(Optional.ofNullable(event.occurredAt()).orElse(Instant.now()));
+        if (row.getStatus() == SubscriptionStatus.TRIALING) {
+            // While trialing, the period end is the first charge, and the trial ends there too.
+            if (row.getTrialStart() == null) {
+                row.setTrialStart(Optional.ofNullable(event.occurredAt()).orElse(Instant.now()));
+            }
             row.setTrialEnd(row.getCurrentPeriodEnd());
         }
     }
