@@ -141,10 +141,30 @@ public class WorkOsIdentityProvider implements IdentityProvider {
                     api.invite(email, organizationId, inviter == null ? null : inviter.value(), days).id());
         } catch (WorkOsApiException refused) {
             if (refused.is("email_already_invited_to_organization")) {
-                throw new DuplicateResourceException("This address already has a pending invitation to the organization");
+                return pendingInvitation(email, organizationId);
             }
             throw refused;
         }
+    }
+
+    /**
+     * WorkOS allows one pending invitation per address and organization, so a second invite is refused,
+     * as happens when a retried send already got through or an earlier invitation is still open. The
+     * open one is taken over and sent again, so the person gets the link this request asked for and the
+     * identity task finishes. Refused as a duplicate only if WorkOS no longer lists it as pending, which
+     * means it ended in between and a later attempt can invite afresh.
+     */
+    private ExternalInvitationId pendingInvitation(String email, String organizationId) {
+        WorkOsApi.Invitation open = api.invitations(email, organizationId).stream()
+                .filter(invitation -> "pending".equals(invitation.state()))
+                .filter(invitation -> organizationId.equals(invitation.organizationId()))
+                .filter(invitation -> email.equalsIgnoreCase(invitation.email()))
+                .findFirst()
+                .orElseThrow(() -> new DuplicateResourceException(
+                        "This address already has a pending invitation to the organization"));
+        ExternalInvitationId reused = new ExternalInvitationId(open.id());
+        resendInvitation(reused);
+        return reused;
     }
 
     @Override

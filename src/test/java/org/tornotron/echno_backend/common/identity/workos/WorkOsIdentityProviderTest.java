@@ -6,7 +6,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalInvitationId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
@@ -70,12 +69,33 @@ class WorkOsIdentityProviderTest {
     }
 
     @Test
-    void aSecondPendingInvitationToTheSameAddressIsADuplicate() {
+    void invitingAnAddressThatHasAPendingInvitationTakesThatOneOverAndSendsItAgain() {
         provider.createOrganization(ORGANIZATION, "Example Organization");
-        provider.invite("invited@example.test", ORGANIZATION, null, A_WEEK);
+        ExternalInvitationId first = provider.invite("invited@example.test", ORGANIZATION, null, A_WEEK);
 
-        assertThatThrownBy(() -> provider.invite("invited@example.test", ORGANIZATION, null, A_WEEK))
-                .isInstanceOf(DuplicateResourceException.class);
+        ExternalInvitationId second = provider.invite("Invited@Example.test", ORGANIZATION, null, A_WEEK);
+
+        assertThat(second).isEqualTo(first);
+        assertThat(stub.invitationEmailsTo("invited@example.test")).isEqualTo(2);
+        assertThat(stub.membershipsWithStatus("pending")).isEqualTo(1);
+        assertThat(provider.invitationState(second)).contains(InvitationStatus.of(InvitationState.PENDING));
+    }
+
+    @Test
+    void aPendingInvitationToAnAddressWithAPlusIsFoundByTheExactAddress() {
+        provider.createOrganization(ORGANIZATION, "Example Organization");
+        ExternalInvitationId first = provider.invite("invited+site@example.test", ORGANIZATION, null, A_WEEK);
+
+        assertThat(provider.invite("invited+site@example.test", ORGANIZATION, null, A_WEEK)).isEqualTo(first);
+    }
+
+    @Test
+    void anEndedInvitationIsNotTakenOver() {
+        provider.createOrganization(ORGANIZATION, "Example Organization");
+        ExternalInvitationId revoked = provider.invite("invited@example.test", ORGANIZATION, null, A_WEEK);
+        provider.revokeInvitation(revoked);
+
+        assertThat(provider.invite("invited@example.test", ORGANIZATION, null, A_WEEK)).isNotEqualTo(revoked);
     }
 
     @Test

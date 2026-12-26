@@ -324,6 +324,12 @@ final class WorkOsStub implements AutoCloseable {
             sendText(exchange, 200, "");
         } else if (method.equals("POST") && path.equals("/user_management/invitations")) {
             invite(exchange, body);
+        } else if (method.equals("GET") && path.equals("/user_management/invitations")) {
+            String email = query.getOrDefault("email", List.of("")).get(0);
+            String org = query.getOrDefault("organization_id", List.of("")).get(0);
+            list(exchange, invitations.values().stream().map(this::current)
+                    .filter(x -> x.get("email").asText().equalsIgnoreCase(email)
+                            && x.get("organization_id").asText().equals(org)).toList());
         } else if (method.equals("GET") && (m = match("/user_management/invitations/(ID)", path)) != null) {
             ObjectNode invitation = invitations.get(m.group(1));
             if (invitation == null) {

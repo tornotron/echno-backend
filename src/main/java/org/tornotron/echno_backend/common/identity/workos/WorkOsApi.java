@@ -229,6 +229,15 @@ class WorkOsApi {
         return post("/user_management/invitations", body, Invitation.class);
     }
 
+    /** Every invitation of the address to the organization, in any state. */
+    List<Invitation> invitations(String email, String organizationId) {
+        // A template variable, so a '+' in the address is encoded and not read as a space.
+        return all(after -> get(uri -> page(uri.path("/user_management/invitations")
+                                .queryParam("email", "{email}").queryParam("organization_id", "{organization}"), after)
+                        .build(email, organizationId),
+                new ParameterizedTypeReference<Page<Invitation>>() { }));
+    }
+
     Optional<Invitation> invitation(String id) {
         return found(() -> get(uri -> uri.path("/user_management/invitations/{id}").build(id), Invitation.class));
     }
