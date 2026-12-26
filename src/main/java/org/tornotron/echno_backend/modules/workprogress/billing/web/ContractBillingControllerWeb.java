@@ -76,7 +76,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/overview")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
-    @Operation(summary = "Organization-wide billing figures for the home page")
+    @Operation(summary = "Organization-wide billing figures for the home page",
+            description = "Returns totals across the projects whose bills the caller reads.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "Counts by stage and the certified and approved totals"))
     public BillingOverviewDto overview() {
         return billing.overview();
@@ -92,7 +93,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/projects/{projectId}")
     @PreAuthorize("@access.canOn(#projectId, 'progress-bills', 'read')")
-    @Operation(summary = "Get one project with its contracts and bills added up")
+    @Operation(summary = "Get one project with its contracts and bills added up",
+            description = "Returns the billing totals of one project.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The project's billing figures"),
             @ApiResponse(responseCode = "404", description = "No such project in the current tenant")
@@ -120,7 +122,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/contracts/{subContractId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
-    @Operation(summary = "Get one contract's billing: BOQ, deduction rules, milestones and bills")
+    @Operation(summary = "Get one contract's billing: BOQ, deduction rules, milestones and bills",
+            description = "Returns everything billing holds for one subcontract.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The contract's billing"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
@@ -133,7 +136,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/contracts/{subContractId}/boq-items")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
-    @Operation(summary = "List a contract's BOQ items")
+    @Operation(summary = "List a contract's BOQ items",
+            description = "Returns the items of the contract's bill of quantities.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The BOQ in order"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
@@ -144,7 +148,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/contracts/{subContractId}/boq-items")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onContract(#subContractId, 'edit')")
-    @Operation(summary = "Add a BOQ item to a contract")
+    @Operation(summary = "Add a BOQ item to a contract",
+            description = "The item code must not already be on the contract's BOQ.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "BOQ item added"),
             @ApiResponse(responseCode = "400", description = "The code is already on the BOQ, or the activity is not in the contract's project"),
@@ -170,7 +175,8 @@ public class ContractBillingControllerWeb {
 
     @DeleteMapping("/boq-items/{itemId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onBoqItem(#itemId, 'edit')")
-    @Operation(summary = "Delete a BOQ item no bill uses")
+    @Operation(summary = "Delete a BOQ item no bill uses",
+            description = "Removes the item from the contract's BOQ. Refused once a bill uses it.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "BOQ item deleted"),
             @ApiResponse(responseCode = "400", description = "A bill uses the item"),
@@ -186,7 +192,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/contracts/{subContractId}/deduction-rules")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
-    @Operation(summary = "List a contract's deduction rules")
+    @Operation(summary = "List a contract's deduction rules",
+            description = "Returns the rules that add deductions to the contract's bills.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The rules in order"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
@@ -197,7 +204,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/contracts/{subContractId}/deduction-rules")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onContract(#subContractId, 'edit')")
-    @Operation(summary = "Add a deduction rule to a contract")
+    @Operation(summary = "Add a deduction rule to a contract",
+            description = "A percent rule takes a rate and a fixed rule takes an amount.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Rule added"),
             @ApiResponse(responseCode = "400", description = "A percent rule has no rate, or a fixed rule no amount"),
@@ -223,7 +231,8 @@ public class ContractBillingControllerWeb {
 
     @DeleteMapping("/deduction-rules/{ruleId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'edit') and @billingAccess.onRule(#ruleId, 'edit')")
-    @Operation(summary = "Delete a deduction rule no certified bill has applied")
+    @Operation(summary = "Delete a deduction rule no certified bill has applied",
+            description = "Removes the rule from the contract. Refused once a certified bill has applied it.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Rule deleted"),
             @ApiResponse(responseCode = "400", description = "A certified bill has applied it; disable it instead"),
@@ -239,7 +248,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
-    @Operation(summary = "List a contract milestone's requirements")
+    @Operation(summary = "List a contract milestone's requirements",
+            description = "Returns the conditions recorded for one milestone of the contract.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The requirements in order"),
             @ApiResponse(responseCode = "400", description = "The milestone is not part of the contract"),
@@ -251,7 +261,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onContract(#subContractId, 'verify')")
-    @Operation(summary = "Add a requirement to a contract milestone")
+    @Operation(summary = "Add a requirement to a contract milestone",
+            description = "Records a condition the milestone has to meet.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Requirement added"),
             @ApiResponse(responseCode = "400", description = "The milestone is not part of the contract"),
@@ -266,7 +277,8 @@ public class ContractBillingControllerWeb {
 
     @PutMapping("/requirements/{requirementId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onRequirement(#requirementId, 'verify')")
-    @Operation(summary = "Change a milestone requirement, including its status")
+    @Operation(summary = "Change a milestone requirement, including its status",
+            description = "Replaces the requirement's details and status.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Requirement changed"),
             @ApiResponse(responseCode = "403", description = "Caller may not make this change to contractor bills"),
@@ -279,7 +291,8 @@ public class ContractBillingControllerWeb {
 
     @DeleteMapping("/requirements/{requirementId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onRequirement(#requirementId, 'verify')")
-    @Operation(summary = "Delete a milestone requirement")
+    @Operation(summary = "Delete a milestone requirement",
+            description = "Removes the requirement from its contract milestone.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Requirement deleted"),
             @ApiResponse(responseCode = "403", description = "Caller may not make this change to contractor bills"),
@@ -321,7 +334,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/bills/{id}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
-    @Operation(summary = "Get one bill with its lines, adjustments and running account")
+    @Operation(summary = "Get one bill with its lines, adjustments and running account",
+            description = "Returns the bill with the figures of its contract's running account.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The bill"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
@@ -332,7 +346,8 @@ public class ContractBillingControllerWeb {
 
     @PutMapping("/bills/{id}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
-    @Operation(summary = "Change the claim of a draft or returned bill")
+    @Operation(summary = "Change the claim of a draft or returned bill",
+            description = "Changes the claim. A line whose claimed quantity changes loses its earlier measurement.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Claim saved"),
             @ApiResponse(responseCode = "400", description = "The bill is past the claim, a claim passes the contract quantity or the milestone, or the period overlaps"),
@@ -345,7 +360,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/bills/{id}/submit")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
-    @Operation(summary = "Submit a bill for joint measurement")
+    @Operation(summary = "Submit a bill for joint measurement",
+            description = "Needs a claim: a quantity on at least one item, or a percent for a milestone bill.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill submitted"),
             @ApiResponse(responseCode = "400", description = "The bill is not a draft or returned, or claims nothing"),
@@ -358,7 +374,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/bills/{id}/cancel")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
-    @Operation(summary = "Cancel a draft or returned bill")
+    @Operation(summary = "Cancel a draft or returned bill",
+            description = "Only a draft or a returned bill can be cancelled.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill cancelled"),
             @ApiResponse(responseCode = "400", description = "The bill is not a draft or returned"),
@@ -384,7 +401,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/bills/{id}/verify")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'verify') and @billingAccess.onBill(#id, 'verify')")
-    @Operation(summary = "Verify a measured bill")
+    @Operation(summary = "Verify a measured bill",
+            description = "The bill must be submitted and its joint measurement date and accepted values recorded.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Bill verified"),
             @ApiResponse(responseCode = "400", description = "The bill is not submitted, has no measurement date, a claimed line has no accepted quantity, or nothing was accepted"),
@@ -410,7 +428,8 @@ public class ContractBillingControllerWeb {
 
     @PutMapping("/bills/{id}/adjustments")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'certify') and @billingAccess.onBill(#id, 'certify')")
-    @Operation(summary = "Replace the manual adjustments of a bill not yet certified")
+    @Operation(summary = "Replace the manual adjustments of a bill not yet certified",
+            description = "Replaces all manual adjustments with the ones sent; refused once the bill is certified.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Adjustments saved"),
             @ApiResponse(responseCode = "400", description = "The bill is certified, approved or cancelled"),
@@ -450,7 +469,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/bills/{id}/events")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
-    @Operation(summary = "A bill's timeline, newest first")
+    @Operation(summary = "A bill's timeline, newest first",
+            description = "Returns each status change, correction and note with who made it.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The timeline"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
@@ -461,7 +481,8 @@ public class ContractBillingControllerWeb {
 
     @PostMapping("/bills/{id}/notes")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
-    @Operation(summary = "Add a note to a bill's timeline")
+    @Operation(summary = "Add a note to a bill's timeline",
+            description = "Records a note without changing the bill's status.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Note added"),
             @ApiResponse(responseCode = "403", description = "Caller may not make this change to contractor bills"),
@@ -473,7 +494,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/bills/{id}/pdf")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
-    @Operation(summary = "Download a bill as a PDF")
+    @Operation(summary = "Download a bill as a PDF",
+            description = "Returns the bill rendered as a PDF file.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The PDF"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
@@ -493,7 +515,8 @@ public class ContractBillingControllerWeb {
 
     @GetMapping("/bills/{id}/documents")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
-    @Operation(summary = "List a bill's supporting documents")
+    @Operation(summary = "List a bill's supporting documents",
+            description = "Returns the files filed against the bill.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Documents returned"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
@@ -534,7 +557,8 @@ public class ContractBillingControllerWeb {
 
     @DeleteMapping("/bills/{id}/documents/{attachmentId}")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'prepare') and @billingAccess.onBill(#id, 'prepare')")
-    @Operation(summary = "Remove a supporting document from an open bill")
+    @Operation(summary = "Remove a supporting document from an open bill",
+            description = "Removes the file from the bill. The bill's status must still allow changes.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Document removed"),
             @ApiResponse(responseCode = "400", description = "The bill is closed"),
