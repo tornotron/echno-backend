@@ -37,7 +37,7 @@ public record ContractBillingSummaryDto(
         BigDecimal billedPercent,
         @Schema(description = "The bill still in progress, if any.", nullable = true)
         BillSummaryDto openBill,
-        @Schema(description = "Time a bill was last approved, site time (Asia/Kolkata) without offset, not UTC; null if none has been.", nullable = true)
+        @Schema(description = "Time a bill was last approved, site time (configured zone, Asia/Kolkata by default) without offset, not UTC; null if none has been.", nullable = true)
         LocalDateTime lastApprovedAt,
         @Schema(description = "Paid against approved bills' payables, in rupees.")
         BigDecimal paidToDate,
