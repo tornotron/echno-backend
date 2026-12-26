@@ -24,9 +24,9 @@ import org.tornotron.echno_backend.wbs.WbsAccess;
 
 /**
  * A client or owner reads the schedule, progress, inspections, non-conformance reports and shared
- * documents of the projects they are a member of and of no other, through the real engine and the
- * starting role's own grants (access-031, access-034, access-035, access-036), while staff keep
- * reading every project.
+ * documents, and the report, of the projects they are a member of and of no other, through the real
+ * engine and the starting role's own grants (access-031, access-034, access-035, access-036,
+ * access-039), while staff keep reading every project.
  *
  * <p>The guard is the real {@code @access} bean over the real engine; only the caller is stood in,
  * since there is no request here. A plain guard on these areas is the one every write and every
@@ -92,6 +92,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
             assertThat(guard.canOn(theirs.getId(), area, "read")).as(area).isFalse();
             assertThat(guard.canOnAnyProject(area, "read")).as(area).isFalse();
         }
+        assertThat(guard.canOnAnyProject(DocumentsAccess.AREA, "read-reports")).isFalse();
     }
 
     @Test
@@ -109,6 +110,7 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         assertThat(guard.can(WbsAccess.AREA, "edit")).isTrue();
         assertThat(guard.can(ProgressAccess.AREA, "create")).isTrue();
         assertThat(guard.can(DocumentsAccess.AREA, "edit")).isTrue();
+        assertThat(guard.projectsReached(DocumentsAccess.AREA, "read-reports").everything()).isTrue();
     }
 
     private void assertReadsOnlyTheirProject(AccessGuard guard) {
@@ -125,7 +127,13 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
         assertThat(guard.can(ProgressAccess.AREA, "create")).isFalse();
         // Sharing a file, and every other write on documents, stays staff only.
         assertThat(guard.can(DocumentsAccess.AREA, "edit")).isFalse();
+        // The report covers their project only: the organization-wide report stays staff only.
         assertThat(guard.can(DocumentsAccess.AREA, "read-reports")).isFalse();
+        assertThat(guard.canOnAnyProject(DocumentsAccess.AREA, "read-reports")).isTrue();
+        assertThat(guard.canOn(theirs.getId(), DocumentsAccess.AREA, "read-reports")).isTrue();
+        assertThat(guard.canOn(another.getId(), DocumentsAccess.AREA, "read-reports")).isFalse();
+        assertThat(guard.projectsReached(DocumentsAccess.AREA, "read-reports").projectIds())
+                .containsExactly(theirs.getId());
     }
 
     private void member(Project project, Employee person) {

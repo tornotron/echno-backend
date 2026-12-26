@@ -100,7 +100,7 @@ class InspectionsGuardsTest {
             Map.entry("NcrControllerWeb#reject", signOff("#id")),
             Map.entry("NcrControllerWeb#reopen", signOff("#id")),
             Map.entry("NcrControllerWeb#close", signOff("#id")),
-            Map.entry("NcrControllerWeb#downloadPunchList", can("ncrs", "read")),
+            Map.entry("NcrControllerWeb#downloadPunchList", onAnyProject("ncrs")),
             Map.entry("NcrControllerWeb#downloadReport", readNcr("#id")),
             Map.entry("ChecklistTemplateControllerWeb#create", can("inspection-checklists", "create")),
             Map.entry("ChecklistTemplateControllerWeb#get", can("inspection-checklists", "read")),

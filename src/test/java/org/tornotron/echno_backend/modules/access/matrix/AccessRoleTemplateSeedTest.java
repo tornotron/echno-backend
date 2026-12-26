@@ -63,7 +63,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-assistant.csv",
             "db/data/access/role-template-grants-client-schedule-progress.csv",
             "db/data/access/role-template-grants-client-inspections.csv",
-            "db/data/access/role-template-grants-client-documents.csv");
+            "db/data/access/role-template-grants-client-documents.csv",
+            "db/data/access/role-template-grants-client-reports.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -218,7 +219,7 @@ class AccessRoleTemplateSeedTest {
             "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
                     "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
                     "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
-                    "documents:read", "ASSIGNED_PROJECTS"));
+                    "documents:read", "ASSIGNED_PROJECTS", "documents:read-reports", "ASSIGNED_PROJECTS"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();
@@ -236,7 +237,9 @@ class AccessRoleTemplateSeedTest {
 
     @Test
     void theClientOrOwnerApprovesNothingAndReadsOnlyItsOwnProjects() {
-        assertThat(KEYS_BY_SLUG.get("client-owner")).noneMatch(key -> !key.endsWith(":read"));
+        // Reads only: plain reads and the named read of the report (access-039).
+        assertThat(KEYS_BY_SLUG.get("client-owner"))
+                .allMatch(key -> key.endsWith(":read") || key.equals("documents:read-reports"));
         assertThat(SCOPE_BY_SLUG.get("client-owner").values()).containsOnly("ASSIGNED_PROJECTS");
         assertThat(DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE).containsExactly("client-owner");
     }
@@ -310,9 +313,10 @@ class AccessRoleTemplateSeedTest {
     void onlyTheSystemAdminTheHrAdminAndTheProjectManagerReadTheReport() {
         // The organization's PDF report was those three roles' alone before the matrix, while every
         // member reads, files, renames and removes attachments.
-        // access-031 adds the management director, procurement manager and finance manager.
+        // access-031 adds the management director, procurement manager and finance manager, and
+        // access-039 the client or owner, on the projects they are a member of (#1105).
         Set<String> readers = Set.of("system-admin", "hr-admin", "project-manager", "management-director",
-                "procurement-manager", "finance-manager");
+                "procurement-manager", "finance-manager", "client-owner");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             if (readers.contains(slug)) {
                 assertThat(keys).as(slug).contains("documents:read-reports");

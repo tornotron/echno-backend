@@ -50,6 +50,7 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
     private Organization mine;
     private Project first;
     private Project second;
+    private Project theirProject;
     private Employee me;
     private List<Task> all;
 
@@ -60,7 +61,7 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
         Organization theirs = fixtures.organization("Filter other " + System.nanoTime());
         first = fixtures.project(mine, "First");
         second = fixtures.project(mine, "Second");
-        Project theirProject = fixtures.project(theirs, "Theirs");
+        theirProject = fixtures.project(theirs, "Theirs");
         me = fixtures.employee(mine, "me-" + System.nanoTime());
         Employee someoneElse = fixtures.employee(mine, "manager-" + System.nanoTime());
         Employee another = fixtures.employee(mine, "another-" + System.nanoTime());
@@ -163,6 +164,23 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
     private Long idOf(String title) {
         return em.createQuery("select t.id from Task t where t.title = :title and t.organization.id = :org", Long.class)
                 .setParameter("title", title).setParameter("org", mine.getId()).getSingleResult();
+    }
+
+    /**
+     * The report narrowed to some projects lists and counts the tasks on those projects of this
+     * organization only (#1105): another project's tasks stay out, and so does another organization's
+     * project, even when its id is passed.
+     */
+    @Test
+    void theReportOnSomeProjectsListsAndCountsTheirTasksOnly() {
+        var onFirst = TaskService.onProjects(mine.getId(), Set.of(first.getId(), theirProject.getId()));
+
+        assertThat(tasks.findAll(onFirst, PageRequest.of(0, 50)).stream().map(Task::getTitle))
+                .containsExactlyInAnyOrder("On first", "Assigned to me on first");
+        assertThat(new TaskStageCounter(tasks).count(onFirst))
+                .containsEntry("NOT_STARTED", 2L).containsEntry("IN_PROGRESS", 0L).containsEntry("COMPLETED", 0L);
+        assertThat(tasks.count(TaskService.onProjects(mine.getId(), Set.of()))).isZero();
+        assertThat(tasks.count(TaskService.onProjects(mine.getId(), Set.of(theirProject.getId())))).isZero();
     }
 
     private Links owned() {

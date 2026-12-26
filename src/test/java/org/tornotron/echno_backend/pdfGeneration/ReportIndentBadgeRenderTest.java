@@ -70,11 +70,12 @@ class ReportIndentBadgeRenderTest {
     private final ProjectService projectService = mock(ProjectService.class);
     private final OrganizationService organizationService = mock(OrganizationService.class);
     private final IndentService indentService = mock(IndentService.class);
+    private final ReportScope reportScope = mock(ReportScope.class);
 
     private final ReportController controller = new ReportController(
             taskService, pdfReportService, new DateConversion(),
             new ThymeleafConfig().pdfTemplateEngine(), new PdfRenderer(),
-            projectService, organizationService, indentService);
+            projectService, organizationService, indentService, reportScope);
 
     @Test
     void theStatusBadgeIsPrintedInWordsRatherThanAsTheConstantName() throws Exception {
@@ -152,7 +153,7 @@ class ReportIndentBadgeRenderTest {
     }
 
     private byte[] render() throws Exception {
-        ResponseEntity<byte[]> response = controller.pdfReport();
+        ResponseEntity<byte[]> response = controller.pdfReport(null);
         assertThat(response.getBody()).isNotNull();
         return response.getBody();
     }

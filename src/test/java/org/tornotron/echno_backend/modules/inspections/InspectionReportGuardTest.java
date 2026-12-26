@@ -49,8 +49,9 @@ class InspectionReportGuardTest {
     void theNcrReportAndThePunchListAreReads() {
         assertThat(guardOn(NcrControllerWeb.class, "downloadReport"))
                 .isEqualTo(InspectionsGuardsTest.readNcr("#id"));
+        // Narrowed in the query to the projects the reader reaches (#1105).
         assertThat(guardOn(NcrControllerWeb.class, "downloadPunchList"))
-                .isEqualTo("@access.can('ncrs', 'read')");
+                .isEqualTo("@access.canOnAnyProject('ncrs', 'read')");
     }
 
     private static String guardOn(Class<?> controller, String methodName) {
