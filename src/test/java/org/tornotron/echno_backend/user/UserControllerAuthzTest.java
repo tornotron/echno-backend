@@ -1,6 +1,8 @@
 package org.tornotron.echno_backend.user;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -14,6 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.web.servlet.MockMvc;
 import org.tornotron.echno_backend.common.configuration.KeycloakAuthorizationService;
 import org.tornotron.echno_backend.common.configuration.RPTCache;
+import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.TeamAccess;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
@@ -38,12 +41,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Web-slice authorization tests locking in the phase-0 @PreAuthorize guards on
- * UserController (the fixes that closed the open-registration cross-tenant chain).
+ * UserController and its web twin (the fixes that closed the open-registration cross-tenant chain).
  * Method security is enabled by a minimal test security config; @access and
  * @teamAccess are mocked so a caller the matrix refuses is forbidden and one it
  * allows is let through. Regression guard: if a @PreAuthorize is ever dropped, these fail.
  */
-@WebMvcTest(UserController.class)
+@WebMvcTest({UserController.class, UserControllerWeb.class})
 @Import(UserControllerAuthzTest.TestSecurityConfig.class)
 class UserControllerAuthzTest {
 
@@ -58,6 +61,9 @@ class UserControllerAuthzTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @MockitoBean
+    private JsonPartBinder jsonPartBinder;
 
     // Named to match the @orgSecurity bean the @PreAuthorize SpEL references.
     @MockitoBean(name = "orgSecurity")
@@ -123,24 +129,26 @@ class UserControllerAuthzTest {
                 .andExpect(status().isOk());
     }
 
-    @Test
-    void organizationsPage_isForbidden_forAnotherUsersId() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/user", "/api/v1/user/web"})
+    void organizationsPage_isForbidden_forAnotherUsersId(String base) throws Exception {
         when(orgSecurity.isSelfUser(5L)).thenReturn(true);
         when(access.can(anyString(), anyString())).thenReturn(false);
 
-        mockMvc.perform(get("/api/v1/user/6/organizations/paginated").with(jwt()))
+        mockMvc.perform(get(base + "/6/organizations/paginated").with(jwt()))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(userService);
     }
 
-    @Test
-    void organizationsPage_answersTheEnvelope_forTheCallersOwnId() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/user", "/api/v1/user/web"})
+    void organizationsPage_answersTheEnvelope_forTheCallersOwnId(String base) throws Exception {
         when(orgSecurity.isSelfUser(5L)).thenReturn(true);
         when(userContextService.getCurrentUserId()).thenReturn(5L);
         when(userService.getOwnOrganizations(5L, PageRequest.of(1, 2)))
                 .thenReturn(new PageImpl<>(List.of(new OrganizationDto()), PageRequest.of(1, 2), 3));
 
-        mockMvc.perform(get("/api/v1/user/5/organizations/paginated?page=1&size=2").with(jwt()))
+        mockMvc.perform(get(base + "/5/organizations/paginated?page=1&size=2").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.page").value(1))
@@ -152,26 +160,28 @@ class UserControllerAuthzTest {
                 .andExpect(jsonPath("$.last").value(true));
     }
 
-    @Test
-    void organizationsPage_readsTheTenantScopedList_forAnAdminAskingAboutAnotherUser() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/user", "/api/v1/user/web"})
+    void organizationsPage_readsTheTenantScopedList_forAnAdminAskingAboutAnotherUser(String base) throws Exception {
         when(userContextService.getCurrentUserId()).thenReturn(5L);
         when(access.can("team", "manage-user-accounts")).thenReturn(true);
         when(teamAccess.acrossOrganization("manage-user-accounts")).thenReturn(true);
         when(userService.getOrganizationsForCurrentUser(6L, PageRequest.of(0, 10)))
                 .thenReturn(Page.empty(PageRequest.of(0, 10)));
 
-        mockMvc.perform(get("/api/v1/user/6/organizations/paginated").with(jwt()))
+        mockMvc.perform(get(base + "/6/organizations/paginated").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty());
         verify(userService).getOrganizationsForCurrentUser(6L, PageRequest.of(0, 10));
         verify(userService, never()).getOwnOrganizations(any(), any());
     }
 
-    @Test
-    void organizationsPage_isRejected_forAPageSizeBelowOne() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/user", "/api/v1/user/web"})
+    void organizationsPage_isRejected_forAPageSizeBelowOne(String base) throws Exception {
         when(orgSecurity.isSelfUser(5L)).thenReturn(true);
 
-        mockMvc.perform(get("/api/v1/user/5/organizations/paginated?pageSize=0").with(jwt()))
+        mockMvc.perform(get(base + "/5/organizations/paginated?pageSize=0").with(jwt()))
                 .andExpect(status().isBadRequest());
     }
 

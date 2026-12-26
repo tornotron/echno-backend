@@ -5,12 +5,15 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -106,6 +109,40 @@ public class UserControllerWeb {
                 ? userService.getOwnOrganizations(userId)
                 : userService.getOrganizationsForCurrentUser(userId);
         return ResponseEntity.status(HttpStatus.OK).body(organizations);
+    }
+
+    /**
+     * One page of the organizations associated with a specific user. The bare-array route above
+     * stays for the released apps that read it.
+     *
+     * @param userId    The ID of the user.
+     * @param pageQuery Page index and page size, bounded by {@link PageQuery}.
+     * @return A {@link ResponseEntity} containing one page of organization DTOs and HTTP status 200 (OK).
+     */
+    @PreAuthorize("@orgSecurity.isSelfUser(#userId) or (@access.can('team', 'manage-user-accounts') and @teamAccess.acrossOrganization('manage-user-accounts'))")
+    @GetMapping("/{userId}/organizations/paginated")
+    @Operation(
+            summary = "List a user's organizations, one page at a time",
+            description = "Returns one page of the organizations the given user belongs to, ordered by "
+                    + "organization id, in the paged list envelope. The rows are the same as those of "
+                    + "GET /api/v1/user/web/{userId}/organizations. Callable by the user themselves or by a "
+                    + "system admin. The user themselves sees every organization they belong to and, like "
+                    + "the unpaged list, needs no X-Organization-Id; only the organization the request is "
+                    + "scoped to carries its employees and projects. Anyone else sees only the current "
+                    + "organization."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "One page of organizations returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The page index or page size is out of range"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not the user and may not manage user accounts")
+    })
+    public ResponseEntity<PageResponse<OrganizationDto>> readOrganizationsPageForUser(
+            @PathVariable Long userId, @Valid @ParameterObject PageQuery pageQuery) {
+        Pageable pageable = PageRequest.of(pageQuery.getPageNo(), pageQuery.getPageSize());
+        Page<OrganizationDto> organizations = userId.equals(userContextService.getCurrentUserId())
+                ? userService.getOwnOrganizations(userId, pageable)
+                : userService.getOrganizationsForCurrentUser(userId, pageable);
+        return ResponseEntity.ok(PageResponse.of(organizations));
     }
 
     /**
