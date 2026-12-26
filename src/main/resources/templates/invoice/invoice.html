@@ -98,10 +98,22 @@
         .party-line {
             color: #52606d;
         }
+        /* Rows are never cut by a page boundary, and the column headings are printed on every page. */
+        tr {
+            page-break-inside: avoid;
+        }
+        thead {
+            display: table-header-group;
+        }
         .lines {
             margin-top: 6px;
+            -fs-table-paginate: paginate;
         }
-        .lines th {
+        /* The last line and the totals move to the next page together. */
+        .lines > tbody.closing {
+            page-break-inside: avoid;
+        }
+        .lines > thead > tr > th {
             background-color: #f5f7fa;
             color: #52606d;
             text-align: left;
@@ -111,7 +123,7 @@
             padding: 7px 8px;
             border-bottom: 1px solid #cbd2d9;
         }
-        .lines td {
+        .lines > tbody > tr > td {
             padding: 7px 8px;
             border-bottom: 1px solid #e4e7eb;
             vertical-align: top;
@@ -119,6 +131,10 @@
         .num {
             text-align: right;
             white-space: nowrap;
+        }
+        .lines > tbody > tr > td.totals-cell {
+            padding: 0;
+            border-bottom: none;
         }
         .totals {
             margin-top: 14px;
@@ -147,6 +163,10 @@
         .totals .balance td {
             font-weight: bold;
             color: #b42318;
+        }
+        /* Notes, terms and the generated line move together rather than leaving one line behind. */
+        .closing-block {
+            page-break-inside: avoid;
         }
         .notes {
             margin-top: 22px;
@@ -249,8 +269,8 @@
         <th class="num" style="width:16%;">Line Total</th>
     </tr>
     </thead>
-    <tbody>
-    <tr th:each="line, iter : ${lines}">
+    <tbody th:each="line, iter : ${lines}" th:classappend="${iter.last} ? 'closing'">
+    <tr>
         <td th:text="${iter.count}">1</td>
         <td th:text="${line.description}">Item</td>
         <td th:text="${line.unit}">-</td>
@@ -260,45 +280,52 @@
         <td class="num" th:text="${line.discountRate}">0</td>
         <td class="num" th:text="${line.total}">0.00</td>
     </tr>
-    <tr th:if="${#lists.isEmpty(lines)}">
-        <td colspan="8" style="text-align:center; color:#9aa5b1; padding:14px;">No line items.</td>
-    </tr>
-    </tbody>
-</table>
-
-<table class="totals">
-    <tr>
-        <td>
-            <table class="totals-inner">
+    <tr th:if="${iter == null or iter.last}" th:fragment="totals">
+        <td class="totals-cell" colspan="8">
+            <table class="totals">
                 <tr>
-                    <td class="label">Subtotal</td>
-                    <td class="num" th:text="${subtotal}">Rs. 0.00</td>
-                </tr>
-                <tr>
-                    <td class="label">Tax</td>
-                    <td class="num" th:text="${taxAmount}">Rs. 0.00</td>
-                </tr>
-                <tr>
-                    <td class="label">Discount</td>
-                    <td class="num" th:text="${discountAmount}">Rs. 0.00</td>
-                </tr>
-                <tr class="grand">
-                    <td>Total</td>
-                    <td class="num" th:text="${totalAmount}">Rs. 0.00</td>
-                </tr>
-                <tr>
-                    <td class="label">Paid</td>
-                    <td class="num" th:text="${paidAmount}">Rs. 0.00</td>
-                </tr>
-                <tr class="balance">
-                    <td>Balance Due</td>
-                    <td class="num" th:text="${balanceAmount}">Rs. 0.00</td>
+                    <td>
+                        <table class="totals-inner">
+                            <tr>
+                                <td class="label">Subtotal</td>
+                                <td class="num" th:text="${subtotal}">Rs. 0.00</td>
+                            </tr>
+                            <tr>
+                                <td class="label">Tax</td>
+                                <td class="num" th:text="${taxAmount}">Rs. 0.00</td>
+                            </tr>
+                            <tr>
+                                <td class="label">Discount</td>
+                                <td class="num" th:text="${discountAmount}">Rs. 0.00</td>
+                            </tr>
+                            <tr class="grand">
+                                <td>Total</td>
+                                <td class="num" th:text="${totalAmount}">Rs. 0.00</td>
+                            </tr>
+                            <tr>
+                                <td class="label">Paid</td>
+                                <td class="num" th:text="${paidAmount}">Rs. 0.00</td>
+                            </tr>
+                            <tr class="balance">
+                                <td>Balance Due</td>
+                                <td class="num" th:text="${balanceAmount}">Rs. 0.00</td>
+                            </tr>
+                        </table>
+                    </td>
                 </tr>
             </table>
         </td>
     </tr>
+    </tbody>
+    <tbody class="closing" th:if="${#lists.isEmpty(lines)}">
+    <tr>
+        <td colspan="8" style="text-align:center; color:#9aa5b1; padding:14px;">No line items.</td>
+    </tr>
+    <tr th:replace="~{:: totals}"></tr>
+    </tbody>
 </table>
 
+<div class="closing-block">
 <div class="notes">
     <div class="block" th:if="${notes != null and notes != ''}">
         <div class="meta-label">Notes</div>
@@ -312,6 +339,7 @@
 
 <div class="footer">
     Generated by Echno on <span th:text="${generatedOn}">-</span>. This is a system-generated invoice.
+</div>
 </div>
 </body>
 </html>
