@@ -36,6 +36,7 @@ class UserGuardsTest {
             Map.entry("UserController#deleteAnUser", acrossOrganization("manage-user-accounts")),
             Map.entry("UserControllerWeb#readAllUsers", acrossOrganization("read-user-accounts")),
             Map.entry("UserControllerWeb#readAllOrganizationsForCurrentUser", selfOr("userId")),
+            Map.entry("UserControllerWeb#readOrganizationsPageForUser", selfOr("userId")),
             Map.entry("UserControllerWeb#getCurrentUser", OPEN),
             Map.entry("UserControllerWeb#getEmployeesForCurrentUser", OPEN),
             Map.entry("UserControllerWeb#partialUpdateAUser", selfOr("id")),

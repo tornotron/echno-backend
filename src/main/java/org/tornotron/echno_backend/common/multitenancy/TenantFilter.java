@@ -25,7 +25,7 @@ public class TenantFilter extends OncePerRequestFilter {
     private static final String ORG_HEADER = "X-Organization-Id";
     private static final String ORG_MEMBER_PREFIX = "ORG_MEMBER_";
     private static final Pattern ORGANIZATION_LIST = Pattern.compile(
-            "^/user(?:(?:/web)?/\\d+/organizations|/\\d+/organizations/paginated)$");
+            "^/user(?:/web)?/\\d+/organizations(?:/paginated)?$");
 
     @Value("${API.VERSION}")
     private String backendVersion;

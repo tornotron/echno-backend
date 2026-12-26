@@ -57,6 +57,7 @@ class UserAccessEquivalenceIT extends RoleAssignmentITSupport {
             Map.entry("UserController#deleteAnUser", ADMIN),
             Map.entry("UserControllerWeb#readAllUsers", LIST),
             Map.entry("UserControllerWeb#readAllOrganizationsForCurrentUser", SELF_OR_ADMIN),
+            Map.entry("UserControllerWeb#readOrganizationsPageForUser", SELF_OR_ADMIN),
             Map.entry("UserControllerWeb#getCurrentUser", OPEN),
             Map.entry("UserControllerWeb#getEmployeesForCurrentUser", OPEN),
             Map.entry("UserControllerWeb#partialUpdateAUser", SELF_OR_ADMIN),
