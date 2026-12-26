@@ -26,18 +26,22 @@ public record BimHierarchyProposalDto(
 ) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "A building found in a BIM model, proposed for the site structure.")
     public record ProposedBuilding(String globalId, String name, String code, UUID matchedNodeId,
                                    List<ProposedFloor> floors) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "A floor found in a BIM model, proposed for the site structure.")
     public record ProposedFloor(String globalId, String name, String code, Integer levelIndex, Double elevation,
                                 UUID matchedNodeId, List<ProposedZone> zones) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "A zone found in a BIM model, proposed for the site structure.")
     public record ProposedZone(String globalId, String name, String code, boolean defaultZone, UUID matchedNodeId,
                                List<ProposedElement> elements) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "An element found in a BIM model, proposed for the site structure.")
     public record ProposedElement(String globalId, String ifcType, String name, String code, String elementType,
                                   UUID matchedNodeId) {}
 }

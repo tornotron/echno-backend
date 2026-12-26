@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
@@ -11,5 +12,6 @@ import java.util.List;
  *
  * @param grants the grants; empty takes every grant away
  */
+@Schema(description = "The full set of permissions a role is to have.")
 public record AccessGrantsRequest(@NotNull List<@Valid @NotNull AccessGrantRequest> grants) {
 }

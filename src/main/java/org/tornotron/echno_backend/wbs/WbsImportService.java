@@ -69,6 +69,11 @@ public class WbsImportService {
         return plan(projectId, file).preview(false);
     }
 
+    /**
+     * Creates and updates activities from the sheet in one transaction, parents before children.
+     *
+     * @throws InvalidRequestException if any row has a problem, in which case nothing is imported
+     */
     @Transactional
     public WbsImportPreviewDto importSheet(Long projectId, MultipartFile file) {
         Plan plan = plan(projectId, file);

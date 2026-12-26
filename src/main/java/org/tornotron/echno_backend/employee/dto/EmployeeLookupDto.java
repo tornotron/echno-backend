@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.employee.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 
 /**
@@ -9,6 +10,7 @@ import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
  * it can stay readable by any tenant member while the full {@link EmployeeDto}
  * (contact details, salary, personal data) is restricted to management roles.
  */
+@Schema(description = "The short form of an employee, for pickers.")
 public record EmployeeLookupDto(
         Long id,
         String employeeId,

@@ -1,10 +1,12 @@
 package org.tornotron.echno_backend.IssueComment.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
 @Data
+@Schema(description = "The short form of an issue comment.")
 public class IssueCommentSimpleDto {
     private Long id;
     private String comment;

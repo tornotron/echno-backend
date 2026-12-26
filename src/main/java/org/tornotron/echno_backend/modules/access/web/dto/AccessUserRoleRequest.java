@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
@@ -10,5 +11,6 @@ import java.util.UUID;
  * @param projectId the project it holds on, or null for across the organization; a role that
  *                  stands in for an old role takes no project yet
  */
+@Schema(description = "A role to give a user.")
 public record AccessUserRoleRequest(@NotNull UUID roleId, Long projectId) {
 }

@@ -8,6 +8,7 @@ import lombok.Data;
  * the schema behind it makes {@code NOT NULL}; see {@code ReviewedResponseSchemas}.
  */
 @Data
+@Schema(description = "A contact person of a vendor.")
 public class VendorContactDto {
 
     private Long id;

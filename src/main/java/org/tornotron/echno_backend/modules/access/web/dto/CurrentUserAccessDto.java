@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +18,7 @@ import java.util.Map;
  * @param projectGrants  for each project id, the permissions held only on that project, mapped
  *                       the same way; {@code ALL} there means every record of that project
  */
+@Schema(description = "The caller's permissions, across the organization and per project.")
 public record CurrentUserAccessDto(
         Long organizationId,
         Long employeeId,

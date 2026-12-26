@@ -11,6 +11,7 @@ import java.math.BigDecimal;
  * {@code ReviewedResponseSchemas}.
  */
 @Data
+@Schema(description = "Payment terms agreed with a vendor.")
 public class VendorPaymentTermsDto {
 
     private Long id;

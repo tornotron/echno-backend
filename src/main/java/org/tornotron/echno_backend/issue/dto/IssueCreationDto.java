@@ -11,6 +11,7 @@ import org.tornotron.echno_backend.issue.enums.IssuePriority;
 import org.tornotron.echno_backend.issue.enums.IssueStatus;
 
 @Data
+@Schema(description = "Details of a new issue.")
 public class IssueCreationDto {
 
     /** The column is VARCHAR(255); the cap matches it rather than the shorter figure that never ran. */

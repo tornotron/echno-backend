@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 
 /**
@@ -8,5 +9,6 @@ import java.util.UUID;
  * @param id   the new role's id
  * @param slug its stable machine name, made from its name
  */
+@Schema(description = "The role that was just created.")
 public record AccessRoleCreatedDto(UUID id, String slug) {
 }

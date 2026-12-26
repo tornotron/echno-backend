@@ -13,5 +13,6 @@ public record BimTileManifestDto(
         @Schema(description = "Products with no storey, or null.") String unassignedUrl,
         List<StoreyTile> storeys
 ) {
+    @Schema(description = "The 3D tile of one storey and the link to load it.")
     public record StoreyTile(String globalId, String name, Double elevation, Integer elementCount, String url) {}
 }

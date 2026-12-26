@@ -37,6 +37,9 @@ public class LeaveCalendarService {
         this.currentEmployeeService = currentEmployeeService;
     }
 
+    /**
+     * Writes one calendar entry per day of the request, replacing any it already has.
+     */
     @Transactional
     public void createCalendarEntries(LeaveRequest request) {
         calendarRepository.deleteByLeaveRequestId(request.getId());

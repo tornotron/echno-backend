@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.organization.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
+@Schema(description = "An organization.")
 public class OrganizationDto {
     private Long id;
     private String organizationName;

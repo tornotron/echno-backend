@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.common.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * A client's declaration of a file it intends to upload directly to storage.
  *
@@ -11,6 +13,7 @@ package org.tornotron.echno_backend.common.dto;
  *                    client must send exactly this on the PUT
  * @param fileSize    declared size in bytes, used for duplicate detection
  */
+@Schema(description = "A file the caller wants to upload.")
 public record UploadRequest(
         String filename,
         String contentType,

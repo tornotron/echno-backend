@@ -1,11 +1,13 @@
 package org.tornotron.echno_backend.modules.documentingestion.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.tornotron.echno_backend.modules.documentingestion.domain.ParseJob;
 import org.tornotron.echno_backend.modules.documentingestion.domain.ParseJobStatus;
 import org.tornotron.echno_backend.modules.documentingestion.domain.ParseJobType;
 
+@Schema(description = "One attempt at reading a file.")
 public record ParseJobDto(UUID id, ParseJobType jobType, ParseJobStatus status, int attempt, int maxAttempts,
                           String error, LocalDateTime queuedAt, LocalDateTime startedAt, LocalDateTime finishedAt) {
 

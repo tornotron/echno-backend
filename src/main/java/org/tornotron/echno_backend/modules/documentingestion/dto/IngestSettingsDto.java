@@ -25,6 +25,7 @@ public record IngestSettingsDto(
         Long monthlyBudgetTokens,
         @Schema(description = "The most recent changes, newest first") List<Change> recentChanges) {
 
+    @Schema(description = "One past change of a setting.")
     public record Change(String setting, String oldValue, String newValue, Long changedBy, LocalDateTime changedAt) {
     }
 }

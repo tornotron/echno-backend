@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
@@ -10,5 +11,6 @@ import java.util.List;
  *
  * @param roles the roles, each on a project or across the organization; empty takes every role away
  */
+@Schema(description = "The full set of roles a user is to have.")
 public record AccessUserRolesRequest(@NotNull List<@Valid @NotNull AccessUserRoleRequest> roles) {
 }

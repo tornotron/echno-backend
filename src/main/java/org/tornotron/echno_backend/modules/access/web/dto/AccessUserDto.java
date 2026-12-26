@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
@@ -15,6 +16,7 @@ import java.util.List;
  * @param roles       the roles assigned to them, each on a project or across the organization
  * @param grants      what is granted to them directly, on top of their roles
  */
+@Schema(description = "A user with the roles and permissions they hold.")
 public record AccessUserDto(
         Long employeeId,
         String name,

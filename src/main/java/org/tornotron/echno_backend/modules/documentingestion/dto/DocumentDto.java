@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.documentingestion.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.tornotron.echno_backend.modules.documentingestion.domain.DocumentFileType;
@@ -7,6 +8,7 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.DocumentStat
 import org.tornotron.echno_backend.modules.documentingestion.domain.IngestDocument;
 
 /** A file in a package, with its latest parse job if it has one. */
+@Schema(description = "A file of an ingestion package and the state of its reading.")
 public record DocumentDto(UUID id, UUID packageId, UUID parentDocumentId, String fileName, DocumentFileType fileType,
                           long sizeBytes, DocumentStatus status, String error, String sha256, Integer pageCount,
                           Integer sheetCount, Integer rowCount, Integer pagesOcr, Integer pagesFailed, String docClass,

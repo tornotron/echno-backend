@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.user.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.user.enums.UserRole;
@@ -8,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
+@Schema(description = "A user account.")
 public class UserDto {
     private Long id;
     private String name;

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ import java.util.UUID;
  *                             organization; empty for the baseline, which everyone holds
  * @param grantableRoleIds     the roles its holders may assign to others
  */
+@Schema(description = "An organization's access role and its permissions.")
 public record AccessRoleDto(
         UUID id,
         String slug,

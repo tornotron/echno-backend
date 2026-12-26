@@ -16,6 +16,7 @@ import java.util.List;
  * {@code ReviewedResponseSchemas} for the field-by-field record and what holds it.
  */
 @Data
+@Schema(description = "A vendor.")
 public class VendorDto {
 
     private Long id;

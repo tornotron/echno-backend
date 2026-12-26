@@ -123,6 +123,9 @@ public class NotificationService {
         return recipients.stream().map(recipient -> deliver(recipient, draft)).flatMap(Optional::stream).toList();
     }
 
+    /**
+     * Tells the approver that a leave request is waiting for them.
+     */
     @Transactional
     public void sendApprovalRequiredNotification(LeaveRequest request, Employee approver) {
         Notification notification = new Notification();
@@ -145,6 +148,9 @@ public class NotificationService {
         save(notification);
     }
 
+    /**
+     * Tells the employee the outcome: any action other than approval is worded as a rejection.
+     */
     @Transactional
     public void sendLeaveDecisionNotification(LeaveRequest request, ApprovalAction action) {
         NotificationType type = action == ApprovalAction.APPROVED
@@ -173,6 +179,9 @@ public class NotificationService {
         save(notification);
     }
 
+    /**
+     * Tells the delegate that an approval has been passed to them.
+     */
     @Transactional
     public void sendDelegationNotification(LeaveRequest request, Employee delegatedTo, Long delegatedFromId) {
         String delegatedFromName = employeeRepository.findByIdAndOrganizationId(delegatedFromId,TenantContext.getCurrentOrgId())
@@ -197,6 +206,9 @@ public class NotificationService {
         save(notification);
     }
 
+    /**
+     * Confirms to the employee that their request was submitted.
+     */
     @Transactional
     public void sendLeaveSubmittedNotification(LeaveRequest request) {
         Notification notification = new Notification();
@@ -218,6 +230,9 @@ public class NotificationService {
         save(notification);
     }
 
+    /**
+     * Tells the employee that their request was cancelled.
+     */
     @Transactional
     public void sendLeaveCancelledNotification(LeaveRequest request) {
         Notification notification = new Notification();

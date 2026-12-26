@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
  * always present; see {@code ReviewedResponseSchemas} for which is which.
  */
 @Data
+@Schema(description = "An amount the organization owes.")
 public class PayableDto {
 
     private Long id;

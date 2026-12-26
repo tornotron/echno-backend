@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.common.openapi.AccessPhrases;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every operation in the API document says what it does, and every parameter says what it is.
+ * Every operation in the API document says what it does, and every parameter and schema says what it is.
  *
  * <p>Reads {@code docs/openapi.json}, which {@code OpenApiSnapshotTest} holds equal to what the code
  * produces. The paragraphs {@link AccessNoteCustomizer} writes from the guards do not count as a
@@ -41,9 +42,11 @@ class OpenApiDocumentationTest {
 
     private static final Map<String, JsonNode> OPERATIONS = new LinkedHashMap<>();
 
+    private static JsonNode document;
+
     @BeforeAll
     static void readDocument() throws IOException {
-        JsonNode document = new ObjectMapper().readTree(Path.of("docs", "openapi.json").toFile());
+        document = new ObjectMapper().readTree(Path.of("docs", "openapi.json").toFile());
         document.get("paths").fields().forEachRemaining(path -> path.getValue().fields().forEachRemaining(method -> {
             if (METHODS.contains(method.getKey())) {
                 OPERATIONS.put(method.getKey().toUpperCase() + " " + path.getKey(), method.getValue());
@@ -93,6 +96,20 @@ class OpenApiDocumentationTest {
         assertThat(undescribed)
                 .as("Add @Parameter(description = ...), or a shared wording in ParameterDescriptions "
                         + "if the name means the same everywhere")
+                .isEmpty();
+    }
+
+    @Test
+    void everySchemaHasADescription() {
+        List<String> undescribed = new ArrayList<>();
+        document.path("components").path("schemas").fields().forEachRemaining(schema -> {
+            if (schema.getValue().path("description").asText("").isBlank()) {
+                undescribed.add(schema.getKey());
+            }
+        });
+
+        assertThat(undescribed)
+                .as("Add @Schema(description = ...) to the class, then regenerate the document")
                 .isEmpty();
     }
 

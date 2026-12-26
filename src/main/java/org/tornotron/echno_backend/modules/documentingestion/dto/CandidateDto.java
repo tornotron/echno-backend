@@ -12,6 +12,7 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.CandidateSta
 import org.tornotron.echno_backend.modules.documentingestion.domain.ExtractionMethod;
 
 /** A candidate as the review screen shows it, with every source beside it. */
+@Schema(description = "A value read from a document, awaiting or past review.")
 public record CandidateDto(UUID id, UUID packageId, UUID documentId, UUID segmentId, CandidateKind kind,
                            String naturalKey, Map<String, Object> payload, Map<String, Object> acceptedPayload,
                            List<CandidateFlag> flags, List<String> acknowledgedFlags, ExtractionMethod method,

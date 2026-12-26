@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.vendor.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.tornotron.echno_backend.vendor.enums.TaxIdentifierType;
 
@@ -8,6 +9,7 @@ import org.tornotron.echno_backend.vendor.enums.TaxIdentifierType;
  * {@code NOT NULL}, so no field here admits null; see {@code ReviewedResponseSchemas}.
  */
 @Data
+@Schema(description = "A vendor's tax registration.")
 public class VendorTaxIdentifierDto {
     private Long id;
     private TaxIdentifierType type;

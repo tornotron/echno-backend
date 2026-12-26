@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Size;
  * @param subtitle    a short qualifier under the name, or null
  * @param description what the role is for, or null
  */
+@Schema(description = "Name and details of an access role.")
 public record AccessRoleRequest(
         @NotBlank @Size(max = 120) String name,
         @Size(max = 120) String subtitle,
