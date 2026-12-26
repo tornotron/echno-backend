@@ -6,6 +6,11 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="151-seed-single-document-numbering" author="abhijith">
+        <!-- The first version cast the sequence straight from text to INT8, which CockroachDB
+             reads as octal when it has a leading zero, so it failed on 000008 and misread 000010.
+             It ran on databases whose numbers happened to parse; 151-reseed-document-number-counters
+             below reseeds those. -->
+        <validCheckSum>9:327bdd82a22c08b616227ed68fc0da5e</validCheckSum>
         <comment>
             The finance and inspection families (expense, receipt, invoice, payment, journal entry,
             construction invoice and payment, inspection, NCR) stop drawing numbers from
@@ -20,7 +25,8 @@
             sequence are read out of the number itself, which is what has to stay unique; a number
             in any other shape can never be produced by the allocator and so cannot be collided
             with. The sequence is capped at 18 digits so a malformed row cannot overflow the cast
-            and stop the upgrade.
+            and stop the upgrade, and it is read through DECIMAL: CockroachDB parses a text value
+            with a leading zero as octal when cast straight to an integer (see changeset 124).
 
             Re-runnable: ON CONFLICT keeps whichever value is higher, so a rerun, or a counter the
             running application has already advanced, is left as it is. Safe on an empty database
@@ -38,7 +44,7 @@
             SELECT organization_id,
                    'EXPENSE',
                    CAST(split_part(expense_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(expense_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(expense_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM expenses
             WHERE organization_id IS NOT NULL
@@ -55,7 +61,7 @@
             SELECT organization_id,
                    'RECEIPT',
                    CAST(split_part(receipt_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(receipt_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(receipt_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM receipts
             WHERE organization_id IS NOT NULL
@@ -72,7 +78,7 @@
             SELECT organization_id,
                    'INVOICE',
                    CAST(split_part(invoice_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(invoice_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM invoices
             WHERE organization_id IS NOT NULL
@@ -89,7 +95,7 @@
             SELECT organization_id,
                    'PAYMENT',
                    CAST(split_part(payment_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(payment_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM payments
             WHERE organization_id IS NOT NULL
@@ -106,7 +112,7 @@
             SELECT organization_id,
                    'JOURNAL_ENTRY',
                    CAST(split_part(entry_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(entry_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(entry_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM journal_entries
             WHERE organization_id IS NOT NULL
@@ -123,7 +129,7 @@
             SELECT organization_id,
                    'CONSTRUCTION_INVOICE',
                    CAST(split_part(invoice_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(invoice_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM construction_invoices
             WHERE organization_id IS NOT NULL
@@ -140,7 +146,7 @@
             SELECT organization_id,
                    'CONSTRUCTION_PAYMENT',
                    CAST(split_part(payment_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(payment_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM construction_payments
             WHERE organization_id IS NOT NULL
@@ -157,7 +163,7 @@
             SELECT organization_id,
                    'INSPECTION',
                    CAST(split_part(inspection_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(inspection_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(inspection_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM inspections
             WHERE organization_id IS NOT NULL
@@ -174,7 +180,7 @@
             SELECT organization_id,
                    'NCR',
                    CAST(split_part(ncr_number, '-', 2) AS INT),
-                   MAX(CAST(split_part(ncr_number, '-', 3) AS INT8)),
+                   MAX(CAST(CAST(split_part(ncr_number, '-', 3) AS DECIMAL) AS INT8)),
                    current_timestamp, current_timestamp
             FROM ncrs
             WHERE organization_id IS NOT NULL
@@ -239,6 +245,167 @@
                 WHERE document_type IN ('EXPENSE', 'RECEIPT', 'INVOICE', 'PAYMENT', 'JOURNAL_ENTRY', 'CONSTRUCTION_INVOICE', 'CONSTRUCTION_PAYMENT', 'INSPECTION', 'NCR');
             </sql>
         </rollback>
+    </changeSet>
+
+    <changeSet id="151-reseed-document-number-counters" author="abhijith">
+        <comment>
+            Reseeds the counters of the families changeset 151 moved, with the sequence read
+            through DECIMAL. The first version of 151 cast it straight from text to INT8, which
+            CockroachDB parses as octal when it has a leading zero: it failed outright on 000008
+            and 000009, and read 000010 as 8. Where it ran, a counter may therefore sit below the
+            highest number in its table. The statements are 151's own and only ever raise a
+            counter, so on a database that ran the corrected 151 this changes nothing. No document
+            row is touched.
+
+            Forward-only: it can only have raised counters, and lowering one again could reissue
+            a number that is already in use.
+        </comment>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'EXPENSE',
+                   CAST(split_part(expense_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(expense_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM expenses
+            WHERE organization_id IS NOT NULL
+              AND expense_number ~ '^EXP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(expense_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'RECEIPT',
+                   CAST(split_part(receipt_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(receipt_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM receipts
+            WHERE organization_id IS NOT NULL
+              AND receipt_number ~ '^RCP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(receipt_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INVOICE',
+                   CAST(split_part(invoice_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(invoice_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'PAYMENT',
+                   CAST(split_part(payment_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^PAY-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(payment_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'JOURNAL_ENTRY',
+                   CAST(split_part(entry_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(entry_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM journal_entries
+            WHERE organization_id IS NOT NULL
+              AND entry_number ~ '^JE-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(entry_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_INVOICE',
+                   CAST(split_part(invoice_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(invoice_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_PAYMENT',
+                   CAST(split_part(payment_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^CPMT-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(payment_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INSPECTION',
+                   CAST(split_part(inspection_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(inspection_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM inspections
+            WHERE organization_id IS NOT NULL
+              AND inspection_number ~ '^INSP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(inspection_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'NCR',
+                   CAST(split_part(ncr_number, '-', 2) AS INT),
+                   MAX(CAST(CAST(split_part(ncr_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM ncrs
+            WHERE organization_id IS NOT NULL
+              AND ncr_number ~ '^NCR-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(ncr_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <rollback/>
     </changeSet>
 
 </databaseChangeLog>
