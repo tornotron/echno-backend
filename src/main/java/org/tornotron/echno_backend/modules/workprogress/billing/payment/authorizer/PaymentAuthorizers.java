@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
@@ -34,7 +35,8 @@ import org.tornotron.echno_backend.project.ProjectRepository;
  * system admin or a project manager, who hold {@code progress-bills:edit}) names
  * or changes them, so an organization cannot lock itself out; holding either role does not by itself
  * let anyone authorize a payment. The authority is checked here, inside the transaction that changes
- * the payment, so a change of authorizer and a signature cannot cross.
+ * the payment, under a lock on the project's authorizer row that naming another also takes, so a
+ * change of authorizer and a signature cannot cross (#1211).
  *
  * <p>A role granted {@code progress-bills:authorize-payment} on the project holds the authority as
  * well, which is how the Finance Manager role signs. Either route, the named person or the permission,
@@ -135,7 +137,59 @@ public class PaymentAuthorizers {
      */
     @Transactional(readOnly = true)
     public BillPaymentAuthority require(Long orgId, Long projectId, Long userId) {
-        Optional<Holder> named = holderOf(orgId, projectId);
+        return decide(holderOf(orgId, projectId), projectId, userId);
+    }
+
+    /**
+     * Which naming of the project's authorizer is in force: the row and its version, or {@link Stamp#NONE}.
+     * A step that signs reads this when it starts and hands it to {@link #requireForSigning}.
+     */
+    @Transactional(readOnly = true)
+    public Stamp stampOf(Long orgId, Long projectId) {
+        return Stamp.of(authorizers.findForProject(orgId, projectId));
+    }
+
+    /**
+     * {@link #require} for a step that writes a signature. It locks the project's authorizer row for the
+     * rest of the caller's transaction, so naming another authorizer ({@link #set}, {@link #clear}, which
+     * take the same lock) waits for the signature to commit, or the signature waits for the change and
+     * then sees it. Either way the signature is checked against the authorizer it is written for.
+     *
+     * <p>When the naming has moved since {@code startedUnder}, the step began under an authorizer who is
+     * no longer the one named, and it is refused with {@link PaymentAuthorizerChangedException} rather
+     * than judged afresh. A signer whose role holds the payment authority is not affected, since the
+     * naming plays no part in their authority.
+     *
+     * @param startedUnder the naming read when the step began; {@code null} only takes the lock
+     * @throws PaymentAuthorizerChangedException if the naming changed since {@code startedUnder}
+     * @throws AccessDeniedException as {@link #require}
+     */
+    @Transactional
+    public BillPaymentAuthority requireForSigning(Long orgId, Long projectId, Long userId, Stamp startedUnder) {
+        Optional<ProjectPaymentAuthorizer> row = authorizers.lockForProject(orgId, projectId);
+        Optional<Holder> named = row.flatMap(r -> employees.findByIdAndOrganizationIdWithUser(r.getEmployeeId(), orgId))
+                .map(PaymentAuthorizers::holder);
+        if (startedUnder != null && !startedUnder.equals(Stamp.of(row)) && !callerHoldsTheAuthority(projectId)) {
+            throw new PaymentAuthorizerChangedException(named.filter(Holder::active).map(Holder::name).orElse(null));
+        }
+        return decide(named, projectId, userId);
+    }
+
+    /**
+     * One naming of a project's authorizer. Every change of the person moves the row's version, and
+     * clearing then naming again makes a new row, so two stamps are equal only when nothing changed.
+     */
+    public record Stamp(UUID rowId, Integer version) {
+
+        /** The project names no one. */
+        public static final Stamp NONE = new Stamp(null, null);
+
+        static Stamp of(Optional<ProjectPaymentAuthorizer> row) {
+            return row.map(r -> new Stamp(r.getId(), r.getVersion())).orElse(NONE);
+        }
+    }
+
+    private BillPaymentAuthority decide(Optional<Holder> named, Long projectId, Long userId) {
         if (named.isPresent() && named.get().is(userId)) {
             return BillPaymentAuthority.PROJECT_AUTHORIZER;
         }

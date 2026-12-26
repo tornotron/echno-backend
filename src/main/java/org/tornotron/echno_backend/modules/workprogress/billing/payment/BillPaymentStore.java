@@ -17,6 +17,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillPayme
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.ContractBill;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.ContractBillEvent;
+import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizerChangedException;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizers;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentsDto;
@@ -113,6 +114,17 @@ public class BillPaymentStore {
         authorizers.require(orgId, requireBill(payment.getBillId(), orgId).getProjectId(), actor);
     }
 
+    /**
+     * Which naming of the project's payment authorizer is in force for this payment, read when an
+     * authorization starts so that {@link #authorize} can refuse it if the naming moves meanwhile.
+     */
+    @Transactional(readOnly = true)
+    public PaymentAuthorizers.Stamp authorizerStamp(UUID paymentId) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        ContractBillPayment payment = require(paymentId);
+        return authorizers.stampOf(orgId, requireBill(payment.getBillId(), orgId).getProjectId());
+    }
+
     /** What a payment is and where it stands, for deciding what to do next outside a transaction. */
     @Transactional(readOnly = true)
     public PaymentStep step(UUID paymentId) {
@@ -202,13 +214,20 @@ public class BillPaymentStore {
      * whose role holds {@code progress-bills:authorize-payment} on the project, can give, and never on a
      * payment they raised. Such a payment waits for someone else who holds the authority.
      *
+     * <p>The authority is checked under the lock on the project's authorizer row, so naming another
+     * authorizer cannot land between the check and the signature (#1211).
+     *
+     * @param startedUnder the naming of the authorizer read when the authorization began
+     *        ({@link #authorizerStamp}); {@code null} skips that comparison
      * @throws org.springframework.security.access.AccessDeniedException if the user holds the authority by
      *         neither route
+     * @throws PaymentAuthorizerChangedException if the project named another authorizer, or none, since
+     *         {@code startedUnder} and the user does not hold the authority through their role
      * @throws InvalidRequestException if they raised it, it is not waiting for a signature, or it is now
      *         more than is due
      */
     @Transactional
-    public void authorize(UUID paymentId, Long authorizer) {
+    public void authorize(UUID paymentId, Long authorizer, PaymentAuthorizers.Stamp startedUnder) {
         Long orgId = TenantContext.getCurrentOrgId();
         ContractBillPayment payment = lock(paymentId, orgId);
         if (payment.getStatus() != BillPaymentStatus.REQUESTED) {
@@ -220,7 +239,7 @@ public class BillPaymentStore {
                     + "authorization has to say who gave it");
         }
         ContractBill bill = requireBill(payment.getBillId(), orgId);
-        BillPaymentAuthority capacity = authorizers.require(orgId, bill.getProjectId(), authorizer);
+        BillPaymentAuthority capacity = authorizers.requireForSigning(orgId, bill.getProjectId(), authorizer, startedUnder);
         if (authorizer.equals(payment.getRequestedBy())) {
             throw new InvalidRequestException("You raised this payment, so the second signature has to come from "
                     + "someone else. A system admin or a project manager can name another payment authorizer for "
@@ -249,7 +268,7 @@ public class BillPaymentStore {
     public void reject(UUID paymentId, String reason, Long actor) {
         Long orgId = TenantContext.getCurrentOrgId();
         ContractBillPayment payment = lock(paymentId, orgId);
-        authorizers.require(orgId, requireBill(payment.getBillId(), orgId).getProjectId(), actor);
+        authorizers.requireForSigning(orgId, requireBill(payment.getBillId(), orgId).getProjectId(), actor, null);
         boolean waiting = payment.getStatus() == BillPaymentStatus.REQUESTED;
         boolean unsent = payment.getStatus() == BillPaymentStatus.AUTHORIZED && payment.getProviderRef() == null;
         if (!waiting && !unsent) {
@@ -267,7 +286,7 @@ public class BillPaymentStore {
     public void recordManual(UUID paymentId, RecordBillPaymentRequest req, Long actor) {
         Long orgId = TenantContext.getCurrentOrgId();
         ContractBillPayment payment = lock(paymentId, orgId);
-        authorizers.require(orgId, requireBill(payment.getBillId(), orgId).getProjectId(), actor);
+        authorizers.requireForSigning(orgId, requireBill(payment.getBillId(), orgId).getProjectId(), actor, null);
         if (payment.getProvider() != BillPaymentProvider.MANUAL) {
             throw new InvalidRequestException("This payment is carried by " + payment.getProvider()
                     + ", which reports the outcome itself");

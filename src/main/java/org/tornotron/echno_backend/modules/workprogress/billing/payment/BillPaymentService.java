@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizers;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentsDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.ProjectPaymentAuthorizerDto;
@@ -35,6 +36,7 @@ public class BillPaymentService {
     private final BillPaymentGateways gateways;
     private final UserContextService userContextService;
     private final PaymentAuthorizers authorizers;
+    private final TransactionRetryTemplate retry;
 
     /** Who authorizes payments on a project's bills. */
     public ProjectPaymentAuthorizerDto authorizer(Long projectId) {
@@ -58,8 +60,17 @@ public class BillPaymentService {
         return store.view(billId, reader());
     }
 
+    /**
+     * Gives the second signature. The naming of the project's authorizer is read first, and the signature
+     * is refused with 409 if it has moved by the time the signature is checked under its lock (#1211).
+     * The signing transaction is run again on a serialization failure; it is all database work, so a
+     * second attempt repeats nothing outside it.
+     */
     public BillPaymentsDto authorize(UUID paymentId) {
-        store.authorize(paymentId, reader());
+        Long authorizer = reader();
+        PaymentAuthorizers.Stamp startedUnder = store.authorizerStamp(paymentId);
+        retry.executeWithoutResult("BillPaymentStore.authorize",
+                () -> store.authorize(paymentId, authorizer, startedUnder));
         BillPaymentStore.PaymentStep step = store.step(paymentId);
         if (step.provider() != BillPaymentProvider.MANUAL) {
             send(paymentId, step);

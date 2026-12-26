@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -25,6 +29,8 @@ import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapperImpl;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
@@ -40,6 +46,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.dto.CreateBillRe
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.MeasurementLineRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.MeasurementRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.UpdateBillRequest;
+import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizerChangedException;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizers;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentsDto;
@@ -83,8 +90,17 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
         BillingSupport.class, ContractBillingRecords.class, PayableService.class, PayableMapperImpl.class,
         SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class,
         ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,
-        PayableAccessStubs.AllowingEverything.class})
+        PayableAccessStubs.AllowingEverything.class, TransactionRetryTemplate.class, TransactionalWorkRunner.class,
+        BillPaymentServiceIT.Metrics.class})
 class BillPaymentServiceIT extends ScheduleIntegrationSupport {
+
+    @TestConfiguration
+    static class Metrics {
+        @Bean
+        MeterRegistry meterRegistry() {
+            return new SimpleMeterRegistry();
+        }
+    }
 
     private static final long CERTIFIER = 990_001L;
 
@@ -216,6 +232,28 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         as(financeUserId);
         assertThatThrownBy(() -> payments.authorize(id))
                 .isInstanceOf(InvalidRequestException.class).hasMessageContaining("is due");
+    }
+
+    @Test
+    void anAuthorizationBegunBeforeTheAuthorizerWasReplacedIsRefusedAndNothingIsSigned() {
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+        PaymentAuthorizers.Stamp startedUnder = store.authorizerStamp(id);
+        Long other = employee(orgAId, "Arun Finance", EmployeeStatus.active);
+        authorizers.set(projectAId, other, userAId);
+        entityManager.flush();
+
+        assertThatThrownBy(() -> store.authorize(id, financeUserId, startedUnder))
+                .isInstanceOf(PaymentAuthorizerChangedException.class)
+                .hasMessageContaining("now Arun Finance");
+        BillPaymentDto untouched = only(payments.list(bill.id()));
+        assertThat(untouched.status()).isEqualTo(BillPaymentStatus.REQUESTED);
+        assertThat(untouched.authorizedByName()).isNull();
+        assertThat(bills.events(bill.id())).noneMatch(e -> e.type() == BillEventType.PAYMENT_AUTHORIZED);
+
+        as(userOf(other));
+        assertThat(only(payments.authorize(id)).authorizedByName())
+                .as("a fresh authorization by the new authorizer goes through").isEqualTo("Arun Finance");
     }
 
     @Test
