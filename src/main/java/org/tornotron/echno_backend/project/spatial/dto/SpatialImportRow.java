@@ -8,12 +8,12 @@ import jakarta.validation.constraints.Size;
         + "A code doubles as the name on first creation. Nodes that already exist on the code "
         + "path are skipped, so the same rows can be posted again.")
 public record SpatialImportRow(
-        @Schema(example = "B1") @NotBlank @Size(max = 50) String building,
-        @Schema(example = "L03") @Size(max = 50) String floor,
+        @Schema(description = "Building code.", example = "B1") @NotBlank @Size(max = 50) String building,
+        @Schema(description = "Floor code, or null.", example = "L03") @Size(max = 50) String floor,
         @Schema(description = "Applied when the floor is created.", example = "3") Integer levelIndex,
         @Schema(description = "Omitted with an element present: the floor's default zone is used.",
                 example = "Z1") @Size(max = 50) String zone,
-        @Schema(example = "C4") @Size(max = 50) String element,
+        @Schema(description = "Element code, or null.", example = "C4") @Size(max = 50) String element,
         @Schema(description = "Applied when the element is created.", example = "column")
         @Size(max = 50) String elementType
 ) {}

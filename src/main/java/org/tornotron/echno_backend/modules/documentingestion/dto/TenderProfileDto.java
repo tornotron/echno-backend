@@ -13,11 +13,15 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.TenderProfil
  */
 @Schema(description = "The accepted facts of a tender that a project has no field for, each as printed, with a "
         + "typed value where the text reads plainly as an amount, a date or a number of days.")
-public record TenderProfileDto(UUID id, UUID packageId, Long projectId, String client, String estimatedValueText,
-                               BigDecimal estimatedValue, String emdText, BigDecimal emdAmount, String tenderFeeText,
-                               BigDecimal tenderFeeAmount, String bidDueText, LocalDateTime bidDueAt,
-                               String bidValidityText, Integer bidValidityDays, String durationText, String consultant,
-                               String engineer, String scope, LocalDateTime updatedAt) {
+public record TenderProfileDto(@Schema(description = "Profile id.") UUID id, @Schema(description = "Id of the package.") UUID packageId, @Schema(description = "Id of the project.") Long projectId, @Schema(description = "Client named in the tender.") String client, @Schema(description = "Estimated cost as printed.") String estimatedValueText,
+                               @Schema(description = "Estimated cost of work in rupees, or null.")
+                               BigDecimal estimatedValue, @Schema(description = "Earnest money deposit as printed.") String emdText, @Schema(description = "Earnest money deposit in rupees, or null.") BigDecimal emdAmount, @Schema(description = "Tender fee as printed.") String tenderFeeText,
+                               @Schema(description = "Tender fee in rupees, or null.")
+                               BigDecimal tenderFeeAmount, @Schema(description = "Bid deadline as printed.") String bidDueText, @Schema(description = "Bid deadline as a typed date-time, or null if not parsed.") LocalDateTime bidDueAt,
+                               @Schema(description = "Bid validity as printed.")
+                               String bidValidityText, @Schema(description = "Days the bid must stay valid, or null.") Integer bidValidityDays, @Schema(description = "Contract duration as printed.") String durationText, @Schema(description = "Consultant named in the tender.") String consultant,
+                               @Schema(description = "Engineer named in the tender.")
+                               String engineer, @Schema(description = "Scope of work.") String scope, @Schema(description = "UTC time of the last change.") LocalDateTime updatedAt) {
 
     public static TenderProfileDto of(TenderProfile t) {
         return new TenderProfileDto(t.getId(), t.getPackageId(), t.getProjectId(), t.getClient(),

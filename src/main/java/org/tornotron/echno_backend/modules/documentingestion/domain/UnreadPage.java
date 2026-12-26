@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param detail One plain sentence, or null
  */
 @Schema(description = "A page that could not be read, and why.")
-public record UnreadPage(int page, String reason, String detail) {
+public record UnreadPage(@Schema(description = "Page number.") int page, @Schema(description = "Why it could not be read.") String reason, @Schema(description = "One plain sentence, or null.") String detail) {
 
     /** The page's text is not English; this version reads English only, so it was not sent. */
     public static final String NOT_ENGLISH = "NOT_ENGLISH";

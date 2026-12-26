@@ -15,6 +15,8 @@ public class VendorPaymentTermsCreationDto {
             allowableValues = {"IMMEDIATE", "NET15", "NET20", "NET30", "NET60", "NET90"})
     private String paymentTerms;
 
+    @Schema(description = "Credit limit, in rupees.")
     private BigDecimal creditLimit;
+    @Schema(description = "Credit period in days.")
     private Integer creditDays;
 }

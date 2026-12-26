@@ -12,6 +12,6 @@ public class ProjectPatchDto {
     @Schema(description = "Id of the project to update.", example = "42")
     private Long id;
 
-    @Schema(implementation = ProjectUpdateFieldsDto.class)
+    @Schema(description = "Field names to new values.", implementation = ProjectUpdateFieldsDto.class)
     private Map<String, Object> updates;
 }

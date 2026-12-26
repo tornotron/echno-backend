@@ -11,5 +11,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param row The sheet row it is about, or null
  */
 @Schema(description = "Something on a BOQ sheet the reviewer should check.")
-public record BoqWarning(String code, String message, Integer row) {
+public record BoqWarning(@Schema(description = "Machine-readable warning code.") String code, @Schema(description = "What to check.") String message, @Schema(description = "Sheet row it applies to.") Integer row) {
 }

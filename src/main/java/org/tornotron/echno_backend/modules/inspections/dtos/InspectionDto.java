@@ -17,10 +17,15 @@ import java.util.UUID;
 
 @Schema(description = "An inspection as returned by the API, including its checklist items, defects and summary counts.")
 public record InspectionDto(
+        @Schema(description = "Inspection id.")
         UUID id,
+        @Schema(description = "Document number of the inspection.")
         String inspectionNumber,
+        @Schema(description = "Short title.")
         String title,
+        @Schema(description = "Type of inspection.")
         InspectionType type,
+        @Schema(description = "Category of the inspection.")
         InspectionCategory category,
         @Schema(description = "QA/QC stage or trade the inspection covers, as its slug. Null on safety and "
                 + "compliance inspections, which carry no trade, and null on a QA/QC inspection "
@@ -28,8 +33,9 @@ public record InspectionDto(
         String trade,
         @Schema(description = "Id of the organization's trade row.", nullable = true)
         UUID tradeId,
-        @Schema(nullable = true) String tradeName,
+        @Schema(description = "Display name of the trade.", nullable = true) String tradeName,
         @Schema(description = "Group code of the trade.", nullable = true) String tradeGroup,
+        @Schema(description = "Stage of the inspection.")
         InspectionStatus status,
         @Schema(description = "Overall outcome of the inspection. Null until the inspection is "
                 + "concluded and a result is recorded against it.", nullable = true)
@@ -76,6 +82,7 @@ public record InspectionDto(
         @Schema(description = "Name of the client's representative present at the inspection. Null "
                 + "where none was recorded.", nullable = true)
         String clientRepresentative,
+        @Schema(description = "People present at the inspection.")
         List<String> attendees,
         @Schema(description = "Weather at the time of the inspection. Null where none was "
                 + "recorded.", nullable = true)
@@ -83,10 +90,15 @@ public record InspectionDto(
         @Schema(description = "Ambient temperature at the time of the inspection. Null where none "
                 + "was recorded.", nullable = true)
         String temperature,
+        @Schema(description = "Number of check points.")
         int totalCheckPoints,
+        @Schema(description = "Number of check points passed.")
         int passedCheckPoints,
+        @Schema(description = "Number of check points failed.")
         int failedCheckPoints,
+        @Schema(description = "Number of defects.")
         int defectsFound,
+        @Schema(description = "How the inspection came to be created.")
         InspectionOrigin origin,
         @Schema(description = "Project phase the compliance rule applies to. Written only by the "
                 + "compliance generation service, so null on every manually created inspection.",
@@ -110,9 +122,13 @@ public record InspectionDto(
                 + "Written only by the compliance generation service, so null on every manually "
                 + "created inspection.", nullable = true)
         String aiRationale,
+        @Schema(description = "Checklist items.")
         List<InspectionCheckItemDto> checkItems,
+        @Schema(description = "Defects found.")
         List<InspectionDefectDto> defects,
+        @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt,
         @Schema(description = "Site structure node the inspection covers, or null where only the free-text "
                 + "location was recorded.", nullable = true)

@@ -20,8 +20,12 @@ import java.util.Map;
  */
 @Schema(description = "The caller's permissions, across the organization and per project.")
 public record CurrentUserAccessDto(
+        @Schema(description = "Current organisation.")
         Long organizationId,
+        @Schema(description = "Caller's employee id, or null.")
         Long employeeId,
+        @Schema(description = "Organisation-wide permissions, mapped to their scopes.")
         Map<String, List<String>> grants,
+        @Schema(description = "Same, per project id.")
         Map<Long, Map<String, List<String>>> projectGrants) {
 }

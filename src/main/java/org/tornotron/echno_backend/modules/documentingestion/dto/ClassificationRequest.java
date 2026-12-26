@@ -19,8 +19,10 @@ public record ClassificationRequest(
         @Size(max = 200) List<@Valid @NotNull Range> segments) {
 
     @Schema(description = "One page range and its class.")
-    public record Range(@NotNull DocClass docClass,
+    public record Range(@Schema(description = "Class of these pages.") @NotNull DocClass docClass,
+                        @Schema(description = "First page.")
                         @NotNull @Min(1) @Max(2000) Integer pageFrom,
+                        @Schema(description = "Last page, inclusive.")
                         @NotNull @Min(1) @Max(2000) Integer pageTo) {
     }
 }

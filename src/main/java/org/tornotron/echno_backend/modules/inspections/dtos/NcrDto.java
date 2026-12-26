@@ -12,19 +12,26 @@ import java.util.UUID;
 @Schema(description = "A non-conformance report as returned by the API, with its assignment and "
         + "closure trail, and the inspection and project it traces back to.")
 public record NcrDto(
+        @Schema(description = "NCR id.")
         UUID id,
+        @Schema(description = "Document number of the NCR.")
         String ncrNumber,
+        @Schema(description = "Kind of non-conformance.")
         NcrType type,
+        @Schema(description = "Inspection it was raised on.")
         UUID inspectionId,
         @Schema(description = "Inspection defect the report was raised from. Null where the report "
                 + "was raised against the inspection as a whole rather than one defect.",
                 nullable = true)
         UUID defectId,
+        @Schema(description = "Short title.")
         String title,
+        @Schema(description = "Free-text description.")
         String description,
         @Schema(description = "How serious the non-conformance is. Null where none was recorded "
                 + "when the report was raised.", nullable = true)
         DefectSeverity severity,
+        @Schema(description = "State of the NCR.")
         NcrStatus status,
         @Schema(description = "Site engineer the report is assigned to. Null until the report is "
                 + "assigned.", nullable = true)
@@ -59,7 +66,9 @@ public record NcrDto(
         @Schema(description = "When the report was closed. Null until it is closed, and cleared "
                 + "again when a closed report is reopened.", nullable = true)
         LocalDateTime closedAt,
+        @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt,
         @Schema(description = "Observation behind the non-conformance: the defect's when raised from a "
                 + "defect, otherwise its own. Null on reports raised before observations existed.",

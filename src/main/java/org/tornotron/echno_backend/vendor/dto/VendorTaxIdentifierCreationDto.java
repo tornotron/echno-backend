@@ -9,9 +9,11 @@ import lombok.Data;
 @Schema(description = "Details of a new vendor tax registration.")
 public class VendorTaxIdentifierCreationDto {
 
+    @Schema(description = "GST, PAN, VAT, TAX_ID, TAN, TIN, CIN or OTHER.")
     @NotNull(message = "tax identifier type is required")
     private String type;
 
+    @Schema(description = "Registration number.")
     @NotBlank(message = "tax identifier value is required")
     private String value;
 }

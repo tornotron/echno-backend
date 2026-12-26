@@ -10,6 +10,8 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 
 @Schema(description = "Confirms the files of one presign call have reached storage.")
 public record IntakeUploadRegisterRequest(
+        @Schema(description = "Upload id returned by the presign call.")
         @NotNull UUID uploadId,
+        @Schema(description = "The files that reached storage, 1 to 20.")
         @NotEmpty @Size(max = 20) List<RegisterUploadRequest> uploads
 ) {}

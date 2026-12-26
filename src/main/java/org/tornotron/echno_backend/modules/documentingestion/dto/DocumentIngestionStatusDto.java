@@ -9,5 +9,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param version The module version
  */
 @Schema(description = "Id and version of the document ingestion module.")
-public record DocumentIngestionStatusDto(String moduleId, String version) {
+public record DocumentIngestionStatusDto(@Schema(description = "Module id.") String moduleId, @Schema(description = "Module version.") String version) {
 }

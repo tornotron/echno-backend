@@ -12,19 +12,25 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.UnreadPage;
 
 @Schema(description = "A document's proposed or confirmed class and page segments, for the class confirmation screen.")
 public record DocumentClassificationDto(
+        @Schema(description = "Id of the document.")
         UUID documentId,
+        @Schema(description = "File name as uploaded.")
         String fileName,
+        @Schema(description = "Detected file format.")
         DocumentFileType fileType,
+        @Schema(description = "Reading state of the file.")
         DocumentStatus status,
-        @Schema(nullable = true) Integer pageCount,
+        @Schema(description = "Pages in the document.", nullable = true) Integer pageCount,
         @Schema(description = "NIT, ITB, ELIGIBILITY, GCC, SCC, CONTRACT_DATA, SCOPE, BOQ, SPECIFICATION, DRAWING, "
                 + "MILESTONE_SCHEDULE, CORRIGENDUM or OTHER; null while not yet classified", nullable = true)
         String docClass,
-        @Schema(nullable = true) ClassMethod classMethod,
+        @Schema(description = "DETERMINISTIC, LLM or PERSON.", nullable = true) ClassMethod classMethod,
         @Schema(description = "What the class was read from, in one sentence", nullable = true) String classReason,
+        @Schema(description = "Whether a person has confirmed the classes.")
         boolean confirmed,
-        @Schema(nullable = true) Long confirmedBy,
-        @Schema(nullable = true) LocalDateTime confirmedAt,
+        @Schema(description = "Employee id of who confirmed, or null.", nullable = true) Long confirmedBy,
+        @Schema(description = "UTC time of confirmation, or null.", nullable = true) LocalDateTime confirmedAt,
+        @Schema(description = "Parts and their classes.")
         List<SegmentDto> segments,
         @Schema(description = "Pages not read for classification, with why: shown as \"not read\"") List<UnreadPage> unreadPages,
         @Schema(description = "The latest classification job, or null if none ran", nullable = true) ExtractJobDto classification) {

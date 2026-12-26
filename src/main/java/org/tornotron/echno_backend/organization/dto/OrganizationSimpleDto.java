@@ -11,15 +11,25 @@ import java.time.LocalDateTime;
         + "read them.")
 @Data
 public class OrganizationSimpleDto {
+    @Schema(description = "Organisation id.")
     private Long id;
+    @Schema(description = "Organisation name.")
     private String organizationName;
+    @Schema(description = "Postal address.")
     private String organizationAddress;
+    @Schema(description = "Contact email.")
     private String organizationEmail;
+    @Schema(description = "Contact phone.")
     private String organizationPhone;
+    @Schema(description = "Website address.")
     private String organizationWebsite;
+    @Schema(description = "Logo image reference.")
     private String organizationLogo ;
+    @Schema(description = "UTC time the record was created.")
     private LocalDateTime createdAt;
+    @Schema(description = "Whether the organisation is active.")
     private Boolean isActive;
+    @Schema(description = "Id of the user who created it.")
     private Integer creatorId;
 
     @Schema(description = "How many employees the organization has. Read for the whole list in "

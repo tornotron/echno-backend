@@ -17,6 +17,7 @@ public class OrganizationCreationDto {
      * The minimum is two rather than three: the form has never had one, and two-letter company
      * names are ordinary.
      */
+    @Schema(description = "Organisation name.")
     @NotBlank(message = "organization is required")
     @Size(min = 2, max = 50, message = "organization name must be between 2 and 50 characters")
     private String organizationName;
@@ -26,6 +27,7 @@ public class OrganizationCreationDto {
      * rather than the fifty characters that were written here and never ran. A postal address
      * with a street, an area, a city and a PIN code does not fit in fifty.
      */
+    @Schema(description = "Postal address.")
     @NotBlank(message = "organizationAddress is required")
     @Size(min = 3, max = 255, message = "organizationAddress must be between 3 and 255 characters")
     private String organizationAddress;
@@ -35,6 +37,7 @@ public class OrganizationCreationDto {
      * .engineering, .contractors and .consulting, which are exactly the domains this product's
      * customers register.
      */
+    @Schema(description = "Contact email.")
     @NotBlank(message = "organizationEmail is required")
     @Pattern(
             regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,24}$",
@@ -49,15 +52,19 @@ public class OrganizationCreationDto {
      * the plus, refusing a valid fifteen-digit international number, and its message named a
      * field that does not exist on this payload.
      */
+    @Schema(description = "Phone in E.164 form, leading plus.")
     @NotBlank(message = "organizationPhone is required")
     @Size(min = 9, max = 16, message = "organizationPhone must be between 9 and 16 characters")
     private String organizationPhone;
 
+    @Schema(description = "Website address.")
     @Size(max = 255, message = "organizationWebsite must be at most 255 characters")
     private String organizationWebsite;
 
+    @Schema(description = "Logo image reference.")
     private String organizationLogo;
 
+    @Schema(description = "UTC time the record was created.")
     private LocalDateTime createdAt;
 
 }

@@ -15,8 +15,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(description = "A file the caller wants to upload.")
 public record UploadRequest(
+        @Schema(description = "File name as uploaded.")
         String filename,
+        @Schema(description = "MIME type the PUT will send; it is signed.")
         String contentType,
+        @Schema(description = "File size in bytes.")
         Long fileSize
 ) {
 }

@@ -10,7 +10,9 @@ import java.util.UUID;
 
 @Schema(description = "An invitation to join the organization, and where it stands.")
 public record InvitationDto(
+        @Schema(description = "Invitation id.")
         UUID id,
+        @Schema(description = "Address invited.")
         String email,
         @Schema(description = "PENDING until accepted, revoked or expired. ACCEPTED_BY_ANOTHER_ADDRESS means the "
                 + "provider let a different address accept, so nobody was added.")
@@ -20,14 +22,17 @@ public record InvitationDto(
         Instant expiresAt,
         @Schema(description = "When the provider sent the link. Absent while it waits to be sent.", nullable = true)
         Instant sentAt,
-        @Schema(nullable = true)
+        @Schema(description = "UTC instant accepted, or null.", nullable = true)
         Instant acceptedAt,
-        @Schema(nullable = true)
+        @Schema(description = "UTC instant revoked, or null.", nullable = true)
         Instant revokedAt,
+        @Schema(description = "UTC instant invited.")
         Instant createdAt,
         @Schema(description = "The Echno user who sent it. Absent for one the system created.", nullable = true)
         Long invitedByUserId,
+        @Schema(description = "Roles the invitee will get.")
         List<InvitationRoleDto> roles,
+        @Schema(description = "Employee record created for the invitee.")
         EmployeeJoinOrgDto employee,
         @Schema(description = "Where Echno's own email for the current link stands: PENDING, SENT, FAILED or SKIPPED "
                 + "(the link expired or was withdrawn before it went). Absent when the identity provider sends the "

@@ -8,7 +8,10 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Declares the IFC about to be uploaded. Creates the next version and returns where to PUT it.")
 public record PresignBimSourceRequest(
+        @Schema(description = "File name as uploaded.")
         @NotBlank @Size(max = 300) String filename,
+        @Schema(description = "MIME type of the file.")
         @Size(max = 100) String contentType,
+        @Schema(description = "File size in bytes.")
         @NotNull @Positive Long fileSize
 ) {}

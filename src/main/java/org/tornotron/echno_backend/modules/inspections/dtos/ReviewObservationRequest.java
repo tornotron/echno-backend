@@ -16,6 +16,7 @@ import java.util.UUID;
 @Schema(description = "The human decision on a pending observation. One decision per observation; "
         + "a second one is refused with 409.")
 public record ReviewObservationRequest(
+        @Schema(description = "ACCEPT, MODIFY or REJECT.")
         @NotNull ObservationReviewDecision decision,
         @Schema(description = "Reviewer's note. Required on REJECT.", nullable = true)
         @Size(max = 4000) String note,
@@ -32,10 +33,15 @@ public record ReviewObservationRequest(
 
     @Schema(description = "Fields the reviewer changed. Only the ones set are compared to the proposal.")
     public record Changes(
+            @Schema(description = "New title, or null to keep.")
             @Size(max = 200) String title,
+            @Schema(description = "New description, or null to keep.")
             @Size(max = 4000) String description,
+            @Schema(description = "New severity, or null to keep.")
             DefectSeverity severity,
+            @Schema(description = "New site structure node, or null to keep.")
             UUID spatialNodeId,
+            @Schema(description = "New category label, or null to keep.")
             @Size(max = 200) String category,
             @Schema(description = "Edits to the regions, applied in order. Producer rows are never changed in "
                     + "place: replace and remove retire them. A MODIFY that would leave no active region on an "
@@ -49,11 +55,17 @@ public record ReviewObservationRequest(
             + "chosen here: an NCR raised through the NCR endpoint links its observation itself, and a "
             + "review naming it is refused with 400.")
     public record Outcome(
+            @Schema(description = "What the observation becomes: NONE, CHECK_ITEM, DEFECT or INSPECTION.")
             @NotNull ObservationOutcomeKind kind,
+            @Schema(description = "CHECK_ITEM: id of the check item.")
             UUID checkItemId,
+            @Schema(description = "CHECK_ITEM: result to set on the check item.")
             CheckItemStatus status,
+            @Schema(description = "DEFECT: existing defect to attach.")
             UUID defectId,
+            @Schema(description = "DEFECT: the defect to create, when not attaching one.")
             @Valid InspectionDefectRequest defect,
+            @Schema(description = "INSPECTION: id of the inspection to link.")
             UUID inspectionId
     ) {
         public static Outcome none() {

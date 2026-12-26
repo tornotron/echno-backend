@@ -22,19 +22,28 @@ import java.math.BigDecimal;
 @Schema(description = "The short form of a vendor.")
 public class VendorSummaryDto {
 
+    @Schema(description = "Id of the vendor.")
     private Long vendorId;
+    @Schema(description = "Vendor name.")
     private String vendorName;
 
     // Purchase Order summaries
+    @Schema(description = "Number of purchase orders.")
     private long purchaseOrderCount;
+    @Schema(description = "Value of purchase orders, in rupees.")
     private BigDecimal totalPurchaseOrderValue;
 
     // Payable summaries
+    @Schema(description = "Rupees recorded as payable.")
     private BigDecimal totalAmountRecorded;
+    @Schema(description = "Rupees paid.")
     private BigDecimal totalAmountPaid;
+    @Schema(description = "Rupees still owed.")
     private BigDecimal outstandingAmount;
 
     // GRN summaries
+    @Schema(description = "Number of goods received notes.")
     private long grnCount;
+    @Schema(description = "Rupees invoiced.")
     private BigDecimal totalInvoiceAmount;
 }

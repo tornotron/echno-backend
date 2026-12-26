@@ -11,23 +11,34 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.llm.Chun
 
 @Schema(description = "One call that sent pages of a document to the outside AI service. Holds no document text.")
 public record LlmCallDto(
+        @Schema(description = "Call id.")
         UUID id,
+        @Schema(description = "Id of the package.")
         UUID packageId,
+        @Schema(description = "Document whose pages were sent.")
         UUID documentId,
+        @Schema(description = "Extract job it belongs to.")
         UUID jobId,
+        @Schema(description = "Which reader made the call.")
         String extractorKey,
+        @Schema(description = "Which part of the document was sent.")
         String chunkKey,
+        @Schema(description = "Attempt number for this chunk.")
         int callNumber,
         @Schema(description = "The pages that were sent") List<Integer> pages,
-        @Schema(nullable = true) String model,
-        @Schema(nullable = true) String modelVersion,
+        @Schema(description = "Model asked for.", nullable = true) String model,
+        @Schema(description = "Model version the provider reported, or null.", nullable = true) String modelVersion,
+        @Schema(description = "Version of the prompt.")
         String promptVersion,
-        @Schema(nullable = true) Integer promptTokens,
-        @Schema(nullable = true) Integer completionTokens,
+        @Schema(description = "Tokens sent.", nullable = true) Integer promptTokens,
+        @Schema(description = "Tokens in the answer.", nullable = true) Integer completionTokens,
         @Schema(description = "Null when the configured rates are zero", nullable = true) BigDecimal estimatedCostUsd,
-        @Schema(nullable = true) String finishReason,
+        @Schema(description = "Provider's stop reason, or null.", nullable = true) String finishReason,
+        @Schema(description = "Duration in milliseconds.")
         long latencyMs,
+        @Schema(description = "How the call ended.")
         LlmCallOutcome outcome,
+        @Schema(description = "UTC time of the call.")
         LocalDateTime calledAt) {
 
     public static LlmCallDto of(LlmCall c) {

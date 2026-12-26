@@ -5,5 +5,5 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "Confirms an upload. The key must be the one the presign returned for this document.")
-public record RegisterDocumentRequest(@NotBlank @Size(max = 500) String key) {
+public record RegisterDocumentRequest(@Schema(description = "Storage key returned by the presign call.") @NotBlank @Size(max = 500) String key) {
 }

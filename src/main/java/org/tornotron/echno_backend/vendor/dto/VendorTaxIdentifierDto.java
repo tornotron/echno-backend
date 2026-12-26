@@ -11,7 +11,10 @@ import org.tornotron.echno_backend.vendor.enums.TaxIdentifierType;
 @Data
 @Schema(description = "A vendor's tax registration.")
 public class VendorTaxIdentifierDto {
+    @Schema(description = "Tax registration id.")
     private Long id;
+    @Schema(description = "GST, PAN, VAT, TAX_ID, TAN, TIN, CIN or OTHER.")
     private TaxIdentifierType type;
+    @Schema(description = "Registration number.")
     private String value;
 }

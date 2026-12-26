@@ -8,8 +8,9 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.ParseJobStat
 import org.tornotron.echno_backend.modules.documentingestion.domain.ParseJobType;
 
 @Schema(description = "One attempt at reading a file.")
-public record ParseJobDto(UUID id, ParseJobType jobType, ParseJobStatus status, int attempt, int maxAttempts,
-                          String error, LocalDateTime queuedAt, LocalDateTime startedAt, LocalDateTime finishedAt) {
+public record ParseJobDto(@Schema(description = "Job id.") UUID id, @Schema(description = "UNPACK or PARSE.") ParseJobType jobType, @Schema(description = "State of the job.") ParseJobStatus status, @Schema(description = "Attempts started.") int attempt, @Schema(description = "Attempts before giving up.") int maxAttempts,
+                          @Schema(description = "Why it failed, or null.")
+                          String error, @Schema(description = "UTC time queued.") LocalDateTime queuedAt, @Schema(description = "UTC time started, or null.") LocalDateTime startedAt, @Schema(description = "UTC time finished, or null.") LocalDateTime finishedAt) {
 
     public static ParseJobDto of(ParseJob j) {
         return new ParseJobDto(j.getId(), j.getJobType(), j.getStatus(), j.getAttempt(), j.getMaxAttempts(),

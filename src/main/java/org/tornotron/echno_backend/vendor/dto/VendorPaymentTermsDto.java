@@ -14,8 +14,10 @@ import java.math.BigDecimal;
 @Schema(description = "Payment terms agreed with a vendor.")
 public class VendorPaymentTermsDto {
 
+    @Schema(description = "Payment terms id.")
     private Long id;
 
+    @Schema(description = "Credit period code, for example NET30.")
     private String paymentTerms;
 
     @Schema(description = "Ceiling on what may be outstanding with this vendor. Null where no "

@@ -7,5 +7,6 @@ import java.util.UUID;
 @Schema(description = "Carries a retired element's construction-element link onto the element that replaced it "
         + "after an authoring tool regenerated the GlobalId.")
 public record MergeBimElementRequest(
+        @Schema(description = "Id of the replacement element.")
         @NotNull UUID intoElementId
 ) {}

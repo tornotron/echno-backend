@@ -19,7 +19,9 @@ import java.util.UUID;
         + "or a model. Lands in the pending queue for a person to review. externalRef is the producer's "
         + "own id for the finding and makes the call idempotent per organisation.")
 public record IntakeObservationRequest(
+        @Schema(description = "Id of the project.")
         @NotNull Long projectId,
+        @Schema(description = "Producer's own id for the finding; repeats are idempotent per organisation.")
         @NotBlank @Size(max = 200) String externalRef,
         @Schema(description = "AI, DRONE, ROBOT or FIXED_CAMERA. HUMAN is refused: people record "
                 + "through the web endpoint.")
@@ -27,19 +29,28 @@ public record IntakeObservationRequest(
         @Schema(description = "The device or integration that produced it, named by the producer. The "
                 + "calling service account identifies the fleet; this identifies the unit.")
         @NotBlank @Size(max = 100) String sourceDeviceId,
+        @Schema(description = "Producer's id of the mission or flight, or null.")
         @Size(max = 100) String missionRef,
         @Schema(description = "Pointer into the robot data layer's capture record.", nullable = true)
         @Size(max = 200) String captureRef,
         @Schema(description = "Site structure node, when the tree has one for the place. Otherwise "
                 + "locationNote.", nullable = true)
         UUID spatialNodeId,
+        @Schema(description = "Free-text place, when there is no site node.")
         @Size(max = 300) String locationNote,
+        @Schema(description = "When it was seen, UTC without offset.")
         @NotNull LocalDateTime observedAt,
+        @Schema(description = "Short title.")
         @NotBlank @Size(max = 200) String title,
+        @Schema(description = "Free-text description.")
         @Size(max = 4000) String description,
+        @Schema(description = "Producer's category label, free text.")
         @Size(max = 200) String category,
+        @Schema(description = "Severity proposed by the producer; a reviewer decides.")
         DefectSeverity suggestedSeverity,
+        @Schema(description = "Model that made the detection, or null.")
         @Size(max = 100) String modelName,
+        @Schema(description = "Version of that model, or null.")
         @Size(max = 50) String modelVersion,
         @Schema(description = "Model confidence in [0, 1].", nullable = true)
         @DecimalMin("0.0") @DecimalMax("1.0") BigDecimal confidence,

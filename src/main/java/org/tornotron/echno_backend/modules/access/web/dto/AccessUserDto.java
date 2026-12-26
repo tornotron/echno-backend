@@ -18,11 +18,18 @@ import java.util.List;
  */
 @Schema(description = "A user with the roles and permissions they hold.")
 public record AccessUserDto(
+        @Schema(description = "Id of the employee.")
         Long employeeId,
+        @Schema(description = "Display name.")
         String name,
+        @Schema(description = "Email address.")
         String email,
+        @Schema(description = "Job title.")
         String designation,
+        @Schema(description = "Whether the employee is active.")
         boolean active,
+        @Schema(description = "Roles held.")
         List<AccessUserRoleDto> roles,
+        @Schema(description = "Effective permissions.")
         List<AccessUserGrantDto> grants) {
 }

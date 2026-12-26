@@ -17,7 +17,9 @@ import java.util.UUID;
 @Schema(description = "A finding on site as recorded by a person, a model or a device, with its "
         + "review decision and the record it produced.")
 public record ObservationDto(
+        @Schema(description = "Observation id.")
         UUID id,
+        @Schema(description = "Id of the project.")
         Long projectId,
         @Schema(description = "Inspection the observation belongs to. Null for a finding recorded "
                 + "before any inspection existed for it.", nullable = true)
@@ -27,45 +29,52 @@ public record ObservationDto(
         UUID spatialNodeId,
         @Schema(description = "Ordered ancestors down to spatialNodeId. Empty when spatialNodeId is null.")
         List<SpatialPathSegment> spatialPath,
-        @Schema(nullable = true) String locationNote,
+        @Schema(description = "Free-text place, or null.", nullable = true) String locationNote,
+        @Schema(description = "Who or what recorded it.")
         ObservationSource source,
-        @Schema(nullable = true) String sourceDeviceId,
-        @Schema(nullable = true) String missionRef,
-        @Schema(nullable = true) String captureRef,
+        @Schema(description = "Producing device, or null.", nullable = true) String sourceDeviceId,
+        @Schema(description = "Producer's mission id, or null.", nullable = true) String missionRef,
+        @Schema(description = "Pointer to the capture record, or null.", nullable = true) String captureRef,
         @Schema(description = "The producer's own id for the finding; unique per organisation.", nullable = true)
         String externalRef,
-        @Schema(nullable = true) String modelName,
-        @Schema(nullable = true) String modelVersion,
+        @Schema(description = "Model that made the detection, or null.", nullable = true) String modelName,
+        @Schema(description = "Version of that model, or null.", nullable = true) String modelVersion,
         @Schema(description = "Model confidence in [0, 1]. Null for a human observation or a model that gives none.",
                 nullable = true)
         BigDecimal confidence,
+        @Schema(description = "When it was seen, UTC without offset.")
         LocalDateTime observedAt,
         @Schema(description = "Employee who saw it, for a human observation.", nullable = true)
         Long reportedById,
+        @Schema(description = "Short title.")
         String title,
-        @Schema(nullable = true) String description,
-        @Schema(nullable = true) String category,
-        @Schema(nullable = true) DefectSeverity suggestedSeverity,
+        @Schema(description = "Free-text description.", nullable = true) String description,
+        @Schema(description = "Category label, or null.", nullable = true) String category,
+        @Schema(description = "Severity proposed, or null.", nullable = true) DefectSeverity suggestedSeverity,
         @Schema(description = "Pointers to evidence, in the producer's own shape.", nullable = true)
         List<Map<String, Object>> evidenceRefs,
         @Schema(description = "Active regions in draw order; retired ones too when includeRetiredRegions is "
                 + "set on the single read.")
         List<ObservationRegionDto> regions,
+        @Schema(description = "Where it stands in review.")
         ObservationReviewStatus reviewStatus,
-        @Schema(nullable = true) Long reviewedById,
-        @Schema(nullable = true) LocalDateTime reviewedAt,
-        @Schema(nullable = true) String reviewNote,
+        @Schema(description = "Who reviewed it, or null.", nullable = true) Long reviewedById,
+        @Schema(description = "UTC time of review, or null.", nullable = true) LocalDateTime reviewedAt,
+        @Schema(description = "Reviewer's note, or null.", nullable = true) String reviewNote,
         @Schema(description = "One entry per field the reviewer changed: field, before, after. "
                 + "Set only on a MODIFIED observation.", nullable = true)
         List<Map<String, Object>> reviewChanges,
         @Schema(description = "Why it was rejected. Set only on a REJECTED observation, and not always then.",
                 nullable = true)
         ObservationRejectReason rejectReason,
+        @Schema(description = "What it became on review.")
         ObservationOutcomeKind outcomeKind,
         @Schema(description = "Id of the check item, defect, NCR or inspection the observation "
                 + "produced, according to outcomeKind. Null for NONE.", nullable = true)
         UUID outcomeRef,
+        @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt
 ) {
     public ObservationDto withSpatialPath(List<SpatialPathSegment> path) {

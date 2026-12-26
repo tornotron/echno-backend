@@ -7,16 +7,19 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.ProjectBi
 
 @Schema(description = "One project on the billing home page: its contracts and bills added up.")
 public record ProjectBillingSummaryDto(
+        @Schema(description = "Id of the project.")
         Long projectId,
+        @Schema(description = "Name of the project.")
         String projectName,
-        @Schema(nullable = true)
+        @Schema(description = "Project city.", nullable = true)
         String city,
-        @Schema(nullable = true)
+        @Schema(description = "Project's state (region).", nullable = true)
         String state,
         @Schema(description = "The project's own status.", nullable = true)
         String projectStatus,
         @Schema(description = "The project's inspected progress, as a percent.", nullable = true)
         Double progress,
+        @Schema(description = "Number of contracts on the project.")
         int contractCount,
         @Schema(description = "Sum of the contract values, in rupees.")
         BigDecimal contractValue,
@@ -36,6 +39,7 @@ public record ProjectBillingSummaryDto(
         BigDecimal amountDue,
         @Schema(description = "certifiedToDate as a percent of the contract value.", nullable = true)
         BigDecimal billedPercent,
+        @Schema(description = "How billing on the project stands overall.")
         ProjectBillingState billingState,
         @Schema(description = "When a bill on the project last changed.", nullable = true)
         LocalDateTime lastActivityAt

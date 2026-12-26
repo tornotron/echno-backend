@@ -6,15 +6,24 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.llm.LlmB
 
 @Schema(description = "What reading a package with the AI service has used, against the package's and the month's limits.")
 public record LlmSpendDto(
+        @Schema(description = "Calls for this package.")
         long packageCalls,
+        @Schema(description = "Tokens used by this package.")
         long packageTokens,
         @Schema(description = "Estimated from the configured rates; zero when they are not set") BigDecimal packageCostUsd,
+        @Schema(description = "Token limit per package.")
         long packageTokenLimit,
+        @Schema(description = "Cost limit per package, in US dollars.")
         BigDecimal packageUsdLimit,
+        @Schema(description = "Calls this month.")
         long monthCalls,
+        @Schema(description = "Tokens used this month.")
         long monthTokens,
+        @Schema(description = "Estimated cost this month, in US dollars.")
         BigDecimal monthCostUsd,
+        @Schema(description = "Token limit per month.")
         long monthTokenLimit,
+        @Schema(description = "Cost limit per month, in US dollars.")
         BigDecimal monthUsdLimit,
         @Schema(description = "Whether rates are configured, so the dollar limits apply; the token limits always do")
         boolean pricesKnown,

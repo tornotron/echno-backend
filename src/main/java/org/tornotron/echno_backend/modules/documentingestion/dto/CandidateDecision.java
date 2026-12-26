@@ -8,7 +8,9 @@ import java.util.UUID;
 
 @Schema(description = "One decision on one candidate. EDIT accepts the candidate with the given fields changed.")
 public record CandidateDecision(
+        @Schema(description = "Id of the candidate.")
         @NotNull UUID candidateId,
+        @Schema(description = "ACCEPT, EDIT or REJECT.")
         @NotNull Action action,
         @Schema(description = "Fields to change, for EDIT") Map<String, Object> edits,
         @Schema(description = "Codes of the flags the reviewer has read; a flagged candidate needs every one") List<String> acknowledgedFlags

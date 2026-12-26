@@ -11,14 +11,18 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.CompanyProfi
 @Schema(description = "The whole company profile, replacing what was saved. Evidence files are added and removed "
         + "through their own calls and are kept. Leave a field empty when it is not known; it shows as UNKNOWN.")
 public record CompanyProfileRequest(
-        @Schema(nullable = true, example = "11") @Min(0) @Max(500)
+        @Schema(description = "Whole years the company has traded, or null if unknown.", nullable = true, example = "11") @Min(0) @Max(500)
         Integer yearsInBusiness,
+        @Schema(description = "Turnover by financial year.")
         @Valid @Size(max = 50)
         List<CompanyProfile.TurnoverYear> turnover,
+        @Schema(description = "Past projects offered as similar work.")
         @Valid @Size(max = 500)
         List<CompanyProfile.SimilarProject> similarProjects,
+        @Schema(description = "Plant and equipment the company holds.")
         @Valid @Size(max = 500)
         List<CompanyProfile.EquipmentItem> equipment,
+        @Schema(description = "Key people and their qualifications.")
         @Valid @Size(max = 500)
         List<CompanyProfile.PersonnelEntry> personnel) {
 }

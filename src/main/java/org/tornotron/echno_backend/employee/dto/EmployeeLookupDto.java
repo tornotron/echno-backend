@@ -12,11 +12,17 @@ import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
  */
 @Schema(description = "The short form of an employee, for pickers.")
 public record EmployeeLookupDto(
+        @Schema(description = "Numeric employee record id.")
         Long id,
+        @Schema(description = "Employee code shown to users.")
         String employeeId,
+        @Schema(description = "Name of the employee.")
         String employeeName,
+        @Schema(description = "Job title.")
         String designation,
+        @Schema(description = "Employment status.")
         EmployeeStatus status,
+        @Schema(description = "Id of the owning organisation.")
         Long organizationId
 ) {
 }

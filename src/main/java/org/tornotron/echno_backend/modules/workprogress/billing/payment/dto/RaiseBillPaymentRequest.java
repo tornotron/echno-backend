@@ -11,6 +11,6 @@ import java.math.BigDecimal;
 public record RaiseBillPaymentRequest(
         @Schema(description = "Rupees, up to the amount due. Less than that is a part payment.", example = "250000.00")
         @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 16, fraction = 2) BigDecimal amount,
-        @Schema(nullable = true)
+        @Schema(description = "Note for the second signatory, or null.", nullable = true)
         @Size(max = 2000) String note
 ) {}

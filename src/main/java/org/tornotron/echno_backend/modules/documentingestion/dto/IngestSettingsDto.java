@@ -18,7 +18,7 @@ public record IngestSettingsDto(
                 nullable = true)
         String aiProviderPrivacyUrl,
         @Schema(description = "Who last changed it, or null while it is at its default", nullable = true) Long changedBy,
-        @Schema(nullable = true) LocalDateTime changedAt,
+        @Schema(description = "UTC time of the last change, or null.", nullable = true) LocalDateTime changedAt,
         @Schema(description = "The monthly AI reading limit in estimated dollars; null means the configured default", nullable = true)
         BigDecimal monthlyBudgetUsd,
         @Schema(description = "The monthly AI reading limit in tokens; null means the configured default", nullable = true)
@@ -26,6 +26,6 @@ public record IngestSettingsDto(
         @Schema(description = "The most recent changes, newest first") List<Change> recentChanges) {
 
     @Schema(description = "One past change of a setting.")
-    public record Change(String setting, String oldValue, String newValue, Long changedBy, LocalDateTime changedAt) {
+    public record Change(@Schema(description = "Which setting changed.") String setting, @Schema(description = "Value before, or null.") String oldValue, @Schema(description = "Value after.") String newValue, @Schema(description = "Employee id of who made it.") Long changedBy, @Schema(description = "UTC time of the change.") LocalDateTime changedAt) {
     }
 }

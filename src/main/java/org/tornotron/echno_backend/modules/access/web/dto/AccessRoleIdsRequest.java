@@ -11,5 +11,5 @@ import java.util.UUID;
  * @param roleIds the roles; empty clears the set
  */
 @Schema(description = "The roles to assign.")
-public record AccessRoleIdsRequest(@NotNull List<@NotNull UUID> roleIds) {
+public record AccessRoleIdsRequest(@Schema(description = "Roles that holders may assign; empty clears the set.") @NotNull List<@NotNull UUID> roleIds) {
 }

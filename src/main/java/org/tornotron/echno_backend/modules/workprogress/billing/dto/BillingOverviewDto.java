@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 public record BillingOverviewDto(
         @Schema(description = "Bills not yet approved or cancelled.")
         long openBills,
+        @Schema(description = "Number of draft bills.")
         long drafts,
         @Schema(description = "Submitted bills waiting for the joint measurement.")
         long awaitingVerification,
@@ -16,6 +17,7 @@ public record BillingOverviewDto(
         long awaitingApproval,
         @Schema(description = "Bills returned to the preparer for correction.")
         long returned,
+        @Schema(description = "Number of approved bills.")
         long approvedBills,
         @Schema(description = "Gross certified on certified and approved bills, in rupees.")
         BigDecimal certifiedToDate,

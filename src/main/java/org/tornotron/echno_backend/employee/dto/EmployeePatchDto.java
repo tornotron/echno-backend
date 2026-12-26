@@ -12,6 +12,6 @@ public class EmployeePatchDto {
     @Schema(description = "Id of the employee to update.", example = "7")
     private Long id;
 
-    @Schema(implementation = EmployeeUpdateFieldsDto.class)
+    @Schema(description = "Field names to new values.", implementation = EmployeeUpdateFieldsDto.class)
     private Map<String, Object> updates;
 }

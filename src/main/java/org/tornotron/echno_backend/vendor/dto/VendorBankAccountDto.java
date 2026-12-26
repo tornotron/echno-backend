@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.vendor.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import lombok.Getter;
 
 /**
  * A vendor bank account, as it is served. A field without {@code nullable = true} is one the
@@ -11,10 +12,13 @@ import lombok.Data;
 @Schema(description = "A vendor's bank account.")
 public class VendorBankAccountDto {
 
+    @Schema(description = "Bank account id.")
     private Long id;
 
+    @Schema(description = "Bank name.")
     private String bankName;
 
+    @Schema(description = "Bank account number.")
     private String accountNumber;
 
     @Schema(description = "IFSC code, which only an Indian domestic account has. Null on a "
@@ -29,5 +33,6 @@ public class VendorBankAccountDto {
             + "on a domestic account.", nullable = true)
     private String swift;
 
+    @Getter(onMethod_ = @Schema(description = "Whether this is the default account."))
     private boolean isDefault;
 }

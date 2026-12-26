@@ -12,20 +12,25 @@ import java.time.LocalDateTime;
 @Schema(description = "Details for registering a user.")
 public class UserRegistrationDto {
 
+    @Schema(description = "Sign-in user name.")
     @NotBlank(message = "userName is required")
     @Size(min = 3, max = 50, message = "userName must be between 3 and 50 characters")
     @Pattern(regexp = "\\S+",message = "userName cannot contain any space")
     private String userName;
 
+    @Schema(description = "Display name.")
     @NotBlank(message = "name is required")
     private String name;
 
+    @Schema(description = "Phone number.")
     @NotBlank(message = "phone is required")
     private String phone;
 
+    @Schema(description = "Gender.")
     @NotBlank(message = "gender is required")
     private String gender;
 
+    @Schema(description = "Date of birth.")
     @NotNull(message = "dateOfBirth is required")
     @JsonFormat(shape = JsonFormat.Shape.STRING, lenient = OptBoolean.FALSE)
     private LocalDateTime dateOfBirth;
@@ -39,17 +44,21 @@ public class UserRegistrationDto {
     // Checked here as well as in the form, so a direct call cannot register a user who has not
     // accepted the terms. A missing value is refused with its own message rather than passing,
     // which is what @AssertTrue alone would do with a null.
+    @Schema(description = "Must be true: the user accepts the terms.")
     @NotNull(message = "acceptTerms is required")
     @AssertTrue(message = "acceptTerms must be true")
     private Boolean acceptTerms;
 
+    @Schema(description = "Sign-in email.")
     @NotBlank(message = "email is required")
     @Email
     @Size(max = 100, message = "email must be at most 100 characters")
     private String email;
 
+    @Schema(description = "Initial password.")
     @NotBlank(message = "password is required")
     private String password;
 
+    @Schema(description = "Organisation opened at sign-in, or null.")
     private Long defaultOrganizationId;
 }

@@ -8,4 +8,4 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 @Schema(description = "Bulk import of a site structure, one row per leaf.")
-public record SpatialImportRequest(@NotEmpty @Size(max = 5000) List<@Valid SpatialImportRow> rows) {}
+public record SpatialImportRequest(@Schema(description = "The rows to import, up to 5000.") @NotEmpty @Size(max = 5000) List<@Valid SpatialImportRow> rows) {}

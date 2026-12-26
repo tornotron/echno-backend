@@ -26,8 +26,8 @@ public record ContractTermCoverageDto(
     }
 
     @Schema(description = "One part of the documents read for contract terms.")
-    public record ReadPart(UUID documentId, String fileName, UUID segmentId,
-                           @Schema(example = "GCC") String docClass,
+    public record ReadPart(@Schema(description = "Id of the document.") UUID documentId, @Schema(description = "File name as uploaded.") String fileName, @Schema(description = "Segment, or null for the whole file.") UUID segmentId,
+                           @Schema(description = "Class of the part.", example = "GCC") String docClass,
                            @Schema(description = "The latest reading's status.", example = "DONE") String status,
                            @Schema(nullable = true, description = "The pages read, such as \"1 to 8, 11 to 40\".",
                                    example = "1 to 40") String pagesSearched,
@@ -37,8 +37,9 @@ public record ContractTermCoverageDto(
 
     @Schema(description = "One of the 19 terms.")
     public record TermCoverage(
-            @Schema(example = "ld_rate") String term,
-            @Schema(example = "LD rate") String label,
+            @Schema(description = "Term key.", example = "ld_rate") String term,
+            @Schema(description = "Display name of the term.", example = "LD rate") String label,
+            @Schema(description = "Whether and how the term was found.")
             Status status,
             @Schema(nullable = true, description = "For a term not found, \"Not found, pages searched: ...\"; for "
                     + "one not read yet, why.", example = "Not found, pages searched: 1 to 40 of Conditions.pdf")
@@ -46,15 +47,17 @@ public record ContractTermCoverageDto(
             @Schema(nullable = true, description = "The value proposed among those found: the special conditions' or "
                     + "the contract data's over the general conditions'.")
             UUID proposedCandidateId,
+            @Schema(description = "Values read for the term.")
             List<FoundValue> found) {
     }
 
     @Schema(description = "One value read for a term.")
-    public record FoundValue(UUID candidateId,
-                             @Schema(example = "SCC") String docClass,
+    public record FoundValue(@Schema(description = "Candidate holding the value.") UUID candidateId,
+                             @Schema(description = "Class of the document it was read from.", example = "SCC") String docClass,
+                             @Schema(description = "Value as read.")
                              String value,
-                             @Schema(nullable = true, example = "47.1") String clause,
-                             @Schema(example = "PROPOSED") String status,
+                             @Schema(description = "Clause reference, or null.", nullable = true, example = "47.1") String clause,
+                             @Schema(description = "Review status of the candidate.", example = "PROPOSED") String status,
                              @Schema(description = "True on a general conditions' value that the special conditions "
                                      + "or contract data restate.") boolean overridden,
                              @Schema(nullable = true, description = "The value this one replaces, for a special "

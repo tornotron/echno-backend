@@ -34,7 +34,10 @@ public class MandateDto {
     @Schema(description = "Ceiling per debit, in paise.", example = "999900")
     Long maxAmountPaise;
 
+    @Schema(description = "UTC instant the mandate was authorized, or null.")
     Instant authorizedAt;
+    @Schema(description = "UTC instant it was revoked, or null.")
     Instant revokedAt;
+    @Schema(description = "UTC instant it was registered.")
     Instant createdAt;
 }

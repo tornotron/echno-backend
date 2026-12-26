@@ -11,5 +11,5 @@ import jakarta.validation.constraints.NotBlank;
  *                   but {@code ALL} only on an area the catalog marks scope aware
  */
 @Schema(description = "A permission to give a role, with the scope it covers.")
-public record AccessGrantRequest(@NotBlank String permission, @NotBlank String scope) {
+public record AccessGrantRequest(@Schema(description = "<area>:<action> from the permission catalog, for example finance:edit.") @NotBlank String permission, @Schema(description = "ALL, ASSIGNED_PROJECTS, RELATED or OWN.") @NotBlank String scope) {
 }

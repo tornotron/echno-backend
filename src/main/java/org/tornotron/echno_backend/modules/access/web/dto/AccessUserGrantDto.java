@@ -10,5 +10,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param projectId  the project it holds on; null when it holds across the organization
  */
 @Schema(description = "A permission a user holds, its scope and, if limited to one, its project.")
-public record AccessUserGrantDto(String permission, String scope, Long projectId) {
+public record AccessUserGrantDto(@Schema(description = "<area>:<action>.") String permission, @Schema(description = "ALL, ASSIGNED_PROJECTS, RELATED or OWN.") String scope, @Schema(description = "Project it is limited to, or null.") Long projectId) {
 }

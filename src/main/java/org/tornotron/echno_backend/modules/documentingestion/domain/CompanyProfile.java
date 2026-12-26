@@ -96,27 +96,27 @@ public class CompanyProfile implements TenantScopedEntity {
     @Schema(description = "A completed work the company counts as similar. Whether it is similar to the tender's work "
             + "is the admin's judgement.")
     public record SimilarProject(
-            @Schema(example = "Hillcrest school block") @NotBlank @Size(max = 300) String name,
-            @Schema(nullable = true, example = "Northfield Municipal Council") @Size(max = 300) String client,
+            @Schema(description = "Project name.", example = "Hillcrest school block") @NotBlank @Size(max = 300) String name,
+            @Schema(description = "Client of the work.", nullable = true, example = "Northfield Municipal Council") @Size(max = 300) String client,
             @Schema(nullable = true, description = "The work's value in rupees. Blank counts as unknown, never as too "
                     + "small.", example = "420000000") @DecimalMin("0") BigDecimal value,
             @Schema(nullable = true, description = "The year the work was completed. Blank counts as unknown when a "
                     + "tender counts works over a period.", example = "2024") @Min(1900) @Max(2200) Integer completedYear,
-            @Schema(nullable = true) @Size(max = 500) String description) {
+            @Schema(description = "Free-text description.", nullable = true) @Size(max = 500) String description) {
     }
 
     @Schema(description = "A machine or plant item the company owns or has access to.")
     public record EquipmentItem(
-            @Schema(example = "Tower crane") @NotBlank @Size(max = 300) String name,
-            @Schema(nullable = true, example = "2") @Min(0) Integer quantity,
-            @Schema(nullable = true, example = "Owned, 8 t capacity") @Size(max = 500) String details) {
+            @Schema(description = "Equipment name.", example = "Tower crane") @NotBlank @Size(max = 300) String name,
+            @Schema(description = "Number available.", nullable = true, example = "2") @Min(0) Integer quantity,
+            @Schema(description = "Make, capacity or ownership.", nullable = true, example = "Owned, 8 t capacity") @Size(max = 500) String details) {
     }
 
     @Schema(description = "A member of staff the company can deploy.")
     public record PersonnelEntry(
-            @Schema(example = "Project manager") @NotBlank @Size(max = 200) String role,
-            @Schema(nullable = true) @Size(max = 200) String name,
-            @Schema(nullable = true, example = "B.E. Civil") @Size(max = 300) String qualification,
-            @Schema(nullable = true, example = "12") @Min(0) @Max(80) Integer experienceYears) {
+            @Schema(description = "Role they would fill.", example = "Project manager") @NotBlank @Size(max = 200) String role,
+            @Schema(description = "Person's name.", nullable = true) @Size(max = 200) String name,
+            @Schema(description = "Qualification.", nullable = true, example = "B.E. Civil") @Size(max = 300) String qualification,
+            @Schema(description = "Years of experience.", nullable = true, example = "12") @Min(0) @Max(80) Integer experienceYears) {
     }
 }

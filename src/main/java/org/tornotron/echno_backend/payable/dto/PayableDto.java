@@ -17,10 +17,13 @@ import java.time.LocalDateTime;
 @Schema(description = "An amount the organization owes.")
 public class PayableDto {
 
+    @Schema(description = "Payable id.")
     private Long id;
 
+    @Schema(description = "Payable reference number.")
     private String payableNumber;
 
+    @Schema(description = "Name of the party to be paid.")
     private String contractorName;
 
     @Schema(description = "How the work was contracted. Optional on creation, so null where the "
@@ -35,6 +38,7 @@ public class PayableDto {
             + "been recorded, which is not the same as a payment of zero.", nullable = true)
     private BigDecimal amountPaid;
 
+    @Schema(description = "Rupees still owed.")
     private BigDecimal amountDue;
 
     @Schema(description = "Id of the vendor the amount is owed to. Null on a payable raised "

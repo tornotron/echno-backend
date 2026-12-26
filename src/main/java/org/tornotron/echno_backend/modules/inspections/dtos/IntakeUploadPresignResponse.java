@@ -7,6 +7,8 @@ import org.tornotron.echno_backend.common.dto.PresignedUpload;
 
 @Schema(description = "Where to PUT each file, and the uploadId to send back when registering them.")
 public record IntakeUploadPresignResponse(
+        @Schema(description = "Id to send when registering.")
         UUID uploadId,
+        @Schema(description = "One upload target per file.")
         List<PresignedUpload> uploads
 ) {}

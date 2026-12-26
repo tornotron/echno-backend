@@ -16,28 +16,31 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.DrawingEntry
         + "number form a revision chain through supersedesId and supersededById; the newest read revision is current. "
         + "Only the title block is read: nothing else on the drawing.")
 public record DrawingEntryDto(
+        @Schema(description = "Entry id.")
         UUID id,
+        @Schema(description = "Id of the package.")
         UUID packageId,
+        @Schema(description = "Id of the project.")
         Long projectId,
-        @Schema(example = "RCB-AR-101")
+        @Schema(description = "Drawing number.", example = "RCB-AR-101")
         String drawingNumber,
-        @Schema(nullable = true, example = "B")
+        @Schema(description = "Revision mark.", nullable = true, example = "B")
         String revision,
-        @Schema(nullable = true, example = "GROUND FLOOR PLAN")
+        @Schema(description = "Drawing title.", nullable = true, example = "GROUND FLOOR PLAN")
         String title,
-        @Schema(nullable = true, example = "Architectural")
+        @Schema(description = "Discipline as printed, or null.", nullable = true, example = "Architectural")
         String discipline,
         @Schema(nullable = true, description = "The revision's date as printed.", example = "12.03.2026")
         String revisionDateText,
         @Schema(nullable = true, description = "The same date when it reads plainly as one.")
         LocalDate revisionDate,
-        @Schema(nullable = true, example = "1:100")
+        @Schema(description = "Drawing scale as printed.", nullable = true, example = "1:100")
         String scale,
         @Schema(nullable = true, description = "The printed revision table, oldest first: revision, date and description.")
         List<Map<String, Object>> revisionHistory,
         @Schema(description = "READ, or NOT_READ for a DWG, which is named by its file only.")
         DrawingEntry.Status status,
-        @Schema(nullable = true, example = "Not read, add a PDF or DXF copy.")
+        @Schema(description = "Reviewer note, or null.", nullable = true, example = "Not read, add a PDF or DXF copy.")
         String note,
         @Schema(description = "Whether this is the number's current revision.")
         boolean current,
@@ -47,6 +50,7 @@ public record DrawingEntryDto(
         UUID supersededById,
         @Schema(description = "PDF, DXF or DWG.", example = "PDF")
         String sourceFormat,
+        @Schema(description = "Source document.")
         UUID documentId,
         @Schema(nullable = true, description = "The PDF page the sheet is on.")
         Integer sheetPage,
@@ -55,7 +59,9 @@ public record DrawingEntryDto(
         @Schema(description = "Whether a title-block crop exists; fetch it from "
                 + "GET /documents/{documentId}/title-blocks/{sheetPage}/image.")
         boolean cropAvailable,
+        @Schema(description = "Candidate it was accepted from.")
         UUID candidateId,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt) {
 
     public static DrawingEntryDto of(DrawingEntry d) {

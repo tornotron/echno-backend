@@ -12,6 +12,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingMo
 
 @Schema(description = "Opens a bill on a contract. The first bill fixes the contract's billing model. A running account bill needs its period and lists every BOQ item; a milestone bill needs its milestone.")
 public record CreateBillRequest(
+        @Schema(description = "Id of the contract (sub-contract) billed.")
         @NotNull Long subContractId,
         @Schema(description = "RUNNING_ACCOUNT or MILESTONE.", example = "RUNNING_ACCOUNT")
         @NotNull BillingModel billingModel,
@@ -27,7 +28,7 @@ public record CreateBillRequest(
         @Size(max = 100) String contractorReference,
         @Schema(description = "Where the work billed was done.", example = "Tower B, level 2", nullable = true)
         @Size(max = 200) String location,
-        @Schema(nullable = true)
+        @Schema(description = "Free-text remarks.", nullable = true)
         @Size(max = 4000) String remarks,
         @Schema(description = "Running account only: start each line's claimed quantity from the inspected progress of its linked activity, instead of zero.", nullable = true)
         Boolean draftFromInspections

@@ -15,6 +15,7 @@ import java.util.Map;
 public record RegisterCvModelVersionRequest(
         @Schema(description = "Semantic version, unique within the family.")
         @NotBlank @Size(max = 50) @Pattern(regexp = "\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?") String version,
+        @Schema(description = "Classes the model reports, up to 100.")
         @NotEmpty @Size(max = 100) @Valid List<CvModelClassDto> classes,
         @Schema(description = "SPDX id of the licence the weights carry.")
         @NotBlank @Size(max = 50) String licence,
@@ -24,7 +25,9 @@ public record RegisterCvModelVersionRequest(
         @NotBlank @Size(max = 500) @Pattern(regexp = "s3://\\S+") String weightsUri,
         @Schema(description = "Lower-case hex SHA-256 of the weights file.")
         @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String weightsSha256,
+        @Schema(description = "Inference runtime the weights run on.")
         @NotBlank @Size(max = 30) String runtime,
+        @Schema(description = "Model input edge length in pixels.")
         @Positive int inputSize,
         @Schema(description = "Dataset release it was trained on.", nullable = true)
         @Size(max = 50) String trainingRelease,

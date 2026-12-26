@@ -13,6 +13,6 @@ public class OrganizationPatchDto {
     @Schema(description = "Id of the organization to update.", example = "2")
     private Long id;
 
-    @Schema(implementation = OrganizationUpdateFieldsDto.class)
+    @Schema(description = "Field names to new values.", implementation = OrganizationUpdateFieldsDto.class)
     private Map<String, Object> updates;
 }

@@ -11,10 +11,12 @@ import java.util.UUID;
 
 @Schema(description = "A defect identified during an inspection, as returned by the API.")
 public record InspectionDefectDto(
+        @Schema(description = "Defect id.")
         UUID id,
         @Schema(description = "Grouping the defect belongs to. Null where none was recorded.",
                 nullable = true)
         String category,
+        @Schema(description = "Free-text description.")
         String description,
         @Schema(description = "How serious the defect is. Null where none was recorded: the "
                 + "migration that promoted the free-text column to the enum cleared blank values "
@@ -23,7 +25,9 @@ public record InspectionDefectDto(
         @Schema(description = "Where on site the defect was found. Null where none was recorded.",
                 nullable = true)
         String location,
+        @Schema(description = "Stored photo keys; send back unchanged on a full save.")
         List<String> photos,
+        @Schema(description = "What is to be done to put it right.")
         String correctiveAction,
         @Schema(description = "Who is accountable for putting the defect right. Null where none "
                 + "was recorded.", nullable = true)
