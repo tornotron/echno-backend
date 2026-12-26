@@ -8383,6 +8383,7 @@
             "type": "integer"
           },
           "embeddingTokens": {
+            "description": "Tokens used for embeddings.",
             "format": "int32",
             "type": "integer"
           },
@@ -27878,6 +27879,7 @@
             "type": "string"
           },
           "embeddingTokens": {
+            "description": "Tokens used for embeddings.",
             "format": "int32",
             "type": "integer"
           },
