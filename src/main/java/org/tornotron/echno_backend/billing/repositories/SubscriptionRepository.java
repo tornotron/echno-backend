@@ -109,6 +109,28 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
             @Param("organizationId") Long organizationId,
             @Param("status") SubscriptionStatus status);
 
+    /**
+     * Whether the organization has already been given its plan trial: some row of its own
+     * carries a trial start, or a provider subscription of its own went past the checkout
+     * (any status other than INCOMPLETE / INCOMPLETE_EXPIRED). A plan's trial is granted on
+     * the first subscription only, so a checkout after either gets no trial. The row of the
+     * checkout being decided is left out by its provider id; pass an empty string when there
+     * is none yet. An abandoned checkout (a row still INCOMPLETE) never counts.
+     */
+    @Query("SELECT COUNT(s) > 0 FROM Subscription s WHERE s.organizationId = :organizationId "
+           + "AND (s.externalSubscriptionId IS NULL OR s.externalSubscriptionId <> :excludeExternalId) "
+           + "AND (s.trialStart IS NOT NULL OR (s.provider <> :manual AND s.status NOT IN :unstarted))")
+    boolean existsEarlierTrialOrProviderSubscription(@Param("organizationId") Long organizationId,
+                                                     @Param("excludeExternalId") String excludeExternalId,
+                                                     @Param("manual") ProviderId manual,
+                                                     @Param("unstarted") List<SubscriptionStatus> unstarted);
+
+    /** Whether a checkout on a trial plan still earns the trial; see {@link #existsEarlierTrialOrProviderSubscription}. */
+    default boolean trialAlreadyUsed(Long organizationId, String excludeExternalId) {
+        return existsEarlierTrialOrProviderSubscription(organizationId, excludeExternalId == null ? "" : excludeExternalId,
+                ProviderId.MANUAL, List.of(SubscriptionStatus.INCOMPLETE, SubscriptionStatus.INCOMPLETE_EXPIRED));
+    }
+
     default List<Subscription> findPastDueSubscriptions(Long organizationId) {
         return findByOrganizationIdAndStatusOrderByCurrentPeriodEndDesc(organizationId, SubscriptionStatus.PAST_DUE);
     }

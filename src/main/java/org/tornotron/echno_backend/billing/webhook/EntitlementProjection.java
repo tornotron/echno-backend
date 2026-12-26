@@ -183,8 +183,12 @@ public class EntitlementProjection {
      * trialing, is TRIALING. Anything else keeps the mapped status. A row that is already
      * ACTIVE, PAST_DUE or later never goes back to a trial, so a replayed or late
      * authorization cannot undo a charge.
+     *
+     * <p>The plan's trial counts only when the organization has not had one: a trial is
+     * granted on the first subscription, and a repeat checkout is sent to the provider with
+     * no trial, so its authorization is a paid start, never TRIALING.
      */
-    private static SubscriptionStatus trialAware(Subscription row, SubscriptionStatus before, SubscriptionStatus target,
+    private SubscriptionStatus trialAware(Subscription row, SubscriptionStatus before, SubscriptionStatus target,
                                                  GatewaySubscription snapshot) {
         if (target != SubscriptionStatus.ACTIVE || snapshot.status() != NormalizedSubscriptionStatus.AUTHENTICATED) {
             return target;
@@ -192,7 +196,8 @@ public class EntitlementProjection {
         if (before != SubscriptionStatus.INCOMPLETE && before != SubscriptionStatus.TRIALING) {
             return target;
         }
-        boolean trialPlan = row.getPlan() != null && Optional.ofNullable(row.getPlan().getTrialDays()).orElse(0) > 0;
+        boolean trialPlan = row.getPlan() != null && Optional.ofNullable(row.getPlan().getTrialDays()).orElse(0) > 0
+                && !subscriptions.trialAlreadyUsed(row.getOrganizationId(), row.getExternalSubscriptionId());
         if (!trialPlan && before != SubscriptionStatus.TRIALING) {
             return target;
         }
