@@ -64,7 +64,7 @@ public class OrganizationCreationDto {
     @Schema(description = "Logo image reference.")
     private String organizationLogo;
 
-    @Schema(description = "UTC time the record was created.")
+    @Schema(description = "Ignored: the server sets the creation time.")
     private LocalDateTime createdAt;
 
 }

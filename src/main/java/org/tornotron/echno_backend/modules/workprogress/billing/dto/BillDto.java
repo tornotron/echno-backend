@@ -92,19 +92,19 @@ public record BillDto(
         String preparedByName,
         @Schema(description = "Who submitted it, or null.", nullable = true)
         String submittedByName,
-        @Schema(description = "UTC time of submission, or null.", nullable = true)
+        @Schema(description = "Time of submission, site time (Asia/Kolkata) without offset, not UTC; null if not submitted.", nullable = true)
         LocalDateTime submittedAt,
         @Schema(description = "Who verified it, or null.", nullable = true)
         String verifiedByName,
-        @Schema(description = "UTC time of verification, or null.", nullable = true)
+        @Schema(description = "Time of verification, site time (Asia/Kolkata) without offset, not UTC; null if not verified.", nullable = true)
         LocalDateTime verifiedAt,
         @Schema(description = "Who certified it, or null.", nullable = true)
         String certifiedByName,
-        @Schema(description = "UTC time of certification, or null.", nullable = true)
+        @Schema(description = "Time of certification, site time (Asia/Kolkata) without offset, not UTC; null if not certified.", nullable = true)
         LocalDateTime certifiedAt,
         @Schema(description = "Who approved it, or null.", nullable = true)
         String approvedByName,
-        @Schema(description = "UTC time of approval, or null.", nullable = true)
+        @Schema(description = "Time of approval, site time (Asia/Kolkata) without offset, not UTC; null if not approved.", nullable = true)
         LocalDateTime approvedAt,
         @Schema(description = "True when the approver also certified the bill, under the system-admin role.")
         boolean selfApproved,

@@ -43,9 +43,9 @@ public record BillSummaryDto(
         BigDecimal grossCertified,
         @Schema(description = "The net payable, once the bill is certified.", nullable = true)
         BigDecimal netPayable,
-        @Schema(description = "UTC time of submission, or null.", nullable = true)
+        @Schema(description = "Time of submission, site time (Asia/Kolkata) without offset, not UTC; null if not submitted.", nullable = true)
         LocalDateTime submittedAt,
-        @Schema(description = "UTC time of approval, or null.", nullable = true)
+        @Schema(description = "Time of approval, site time (Asia/Kolkata) without offset, not UTC; null if not approved.", nullable = true)
         LocalDateTime approvedAt,
         @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
