@@ -6,6 +6,7 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.tornotron.echno_backend.project.mapper.ProjectMapper;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import java.time.ZoneOffset;
 import java.time.LocalDateTime;
 import org.tornotron.echno_backend.project.dto.ProjectActivityDto;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -169,8 +170,8 @@ class ProjectAccessFilterIT extends AbstractIntegrationTest {
         assertThat(everything.teams()).as("only projects with somebody on them").isEqualTo(4);
         assertThat(everything.withEndDate()).isZero();
         assertThat(everything.endingLater()).isZero();
-        assertThat(everything.taskCompletion()).as("none of the first project's three tasks is completed")
-                .isEqualTo(0.0);
+        assertThat(everything.taskCompletion()).as("one of the first project's three tasks is at 100")
+                .isEqualTo(33.3);
 
         ProjectStatsDto one = ProjectStats.of(em,
                 ProjectAccess.admittedBy(new AccessFilter(org, false, Set.of(first.getId()), null, null)));
@@ -205,19 +206,19 @@ class ProjectAccessFilterIT extends AbstractIntegrationTest {
         Long org = mine.getId();
 
         ProjectActivityDto year = ProjectStats.activity(em,
-                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, null, 2026);
+                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, null, 2026, ZoneOffset.UTC);
         assertThat(year.buckets()).hasSize(12);
         assertThat(year.buckets().get(2).started()).isEqualTo(2);
         assertThat(year.buckets().get(3).completed()).isEqualTo(1);
         assertThat(year.years()).startsWith(2026).contains(2025);
 
         ProjectActivityDto march = ProjectStats.activity(em,
-                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, 3, 2026);
+                ProjectAccess.admittedBy(AccessFilter.all(org)), 2025, 3, 2026, ZoneOffset.UTC);
         assertThat(march.buckets()).extracting(ProjectActivityDto.Bucket::started)
                 .containsExactly(0L, 1L, 0L, 0L, 1L);
 
         ProjectActivityDto none = ProjectStats.activity(em,
-                ProjectAccess.admittedBy(AccessFilter.none(org)), 2025, null, 2026);
+                ProjectAccess.admittedBy(AccessFilter.none(org)), 2025, null, 2026, ZoneOffset.UTC);
         assertThat(none.buckets()).allSatisfy(bucket -> assertThat(bucket.started()).isZero());
         assertThat(none.years()).containsExactly(2026);
     }

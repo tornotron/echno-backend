@@ -447,7 +447,8 @@ public class AssetService {
                         AssetAccess.admits(asset, cb, visible), cb.equal(asset.get("assignedToId"), custodian));
                 return root.get("entityId").in(assets);
             };
-        } else if (!visible.everything()) {
+        } else {
+            // Even for a caller who sees everything: a document can name an asset that does not exist.
             among = onVisibleAssets(visible);
         }
         LocalDate today = LocalDate.now(siteClock);

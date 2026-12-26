@@ -243,9 +243,11 @@ public class InspectionService {
         if (!mine) {
             return stats(filter, reach);
         }
-        // No employee has a negative id, so a caller with no record matches nothing.
-        return stats(filter.withInspector(
-                currentEmployeeService.currentEmployee().map(Employee::getId).orElse(-1L)), reach);
+        Long employeeId = currentEmployeeService.currentEmployee().map(Employee::getId).orElse(null);
+        // With no record there is nothing of the caller's own, so nothing is in reach.
+        return employeeId == null
+                ? stats(filter, ProjectReach.none())
+                : stats(filter.withInspector(employeeId), reach);
     }
 
     /**
