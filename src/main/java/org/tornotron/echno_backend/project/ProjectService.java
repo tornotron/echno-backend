@@ -370,7 +370,7 @@ public class ProjectService {
         if (counted < 1900 || counted > 9999) {
             throw new InvalidRequestException("year must be between 1900 and 9999");
         }
-        return ProjectStats.activity(entityManager, counted(search), counted, month, currentYear);
+        return ProjectStats.activity(entityManager, counted(search), counted, month, currentYear, siteClock.getZone());
     }
 
     /** The projects the figures are counted over: those the caller may read that match the search. */

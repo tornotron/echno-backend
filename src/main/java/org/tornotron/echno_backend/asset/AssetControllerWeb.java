@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.asset;
 
+import io.swagger.v3.oas.annotations.Parameter;
 import org.tornotron.echno_backend.asset.dto.AssetStatsDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -93,6 +94,7 @@ public class AssetControllerWeb {
     })
     public ResponseEntity<AssetStatsDto> readAssetStats(
             @RequestParam(defaultValue = "30") int withinDays,
+            @Parameter(description = "Count only the assets assigned to the caller.")
             @RequestParam(defaultValue = "false") boolean mine) {
         return ResponseEntity.ok(assetService.getAssetStats(withinDays, mine));
     }

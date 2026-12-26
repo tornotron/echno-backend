@@ -39497,6 +39497,7 @@
             }
           },
           {
+            "description": "Count only the assets assigned to the caller.",
             "in": "query",
             "name": "mine",
             "required": false,
@@ -40111,6 +40112,7 @@
             }
           },
           {
+            "description": "Count only the assets assigned to the caller.",
             "in": "query",
             "name": "mine",
             "required": false,
@@ -97319,6 +97321,7 @@
             }
           },
           {
+            "description": "Count only the receipts the caller received.",
             "in": "query",
             "name": "mine",
             "required": false,
@@ -98248,6 +98251,7 @@
             }
           },
           {
+            "description": "Count only the receipts the caller received.",
             "in": "query",
             "name": "mine",
             "required": false,
@@ -178801,6 +178805,7 @@
             }
           },
           {
+            "description": "Count only the tasks assigned to the caller.",
             "in": "query",
             "name": "mine",
             "required": false,
@@ -179688,6 +179693,7 @@
             }
           },
           {
+            "description": "Count only the tasks assigned to the caller.",
             "in": "query",
             "name": "mine",
             "required": false,

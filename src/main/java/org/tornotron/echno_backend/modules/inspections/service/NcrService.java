@@ -224,7 +224,10 @@ public class NcrService {
         }
         Long employeeId = currentEmployeeId();
         // No employee has a negative id, so a caller with no record matches nothing.
-        return stats(filter.withSiteEngineer(employeeId == null ? -1L : employeeId), reach);
+        // With no record there is nothing of the caller's own, so nothing is in reach.
+        return employeeId == null
+                ? stats(filter, ProjectReach.none())
+                : stats(filter.withSiteEngineer(employeeId), reach);
     }
 
     /**

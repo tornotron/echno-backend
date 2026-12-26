@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.goodsReceivedNote;
 
+import io.swagger.v3.oas.annotations.Parameter;
 import java.time.LocalDate;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GrnStatsDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -85,6 +86,7 @@ public class GoodsReceivedNoteControllerWeb {
             @RequestParam(required = false) Long vendorId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Count only the receipts the caller received.")
             @RequestParam(defaultValue = "false") boolean mine) {
         return ResponseEntity.ok(goodsReceivedNoteService.getGrnStats(projectId, vendorId, from, to, mine));
     }

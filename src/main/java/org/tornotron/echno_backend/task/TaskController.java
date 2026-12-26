@@ -129,6 +129,7 @@ public class TaskController {
     public ResponseEntity<TaskStatsDto> readTaskStats(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) String search,
+            @Parameter(description = "Count only the tasks assigned to the caller.")
             @RequestParam(defaultValue = "false") boolean mine) {
         return ResponseEntity.ok(service.getTaskStats(projectId, search, mine));
     }

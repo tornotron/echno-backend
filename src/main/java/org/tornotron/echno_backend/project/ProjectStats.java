@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.project;
 
+import java.time.ZoneOffset;
+import java.time.ZoneId;
 import org.tornotron.echno_backend.project.dto.ProjectActivityDto;
 import org.tornotron.echno_backend.task.enums.TaskStatus;
 import org.tornotron.echno_backend.employee.Employee;
@@ -104,7 +106,9 @@ final class ProjectStats {
                     @Override
                     public List<Expression<?>> measures(Root<Project> root, AbstractQuery<?> query, CriteriaBuilder cb) {
                         return List.of(cb.count(task), cb.sum(cb.<Integer>selectCase()
-                                .when(cb.equal(task.get("status"), TaskStatus.completed), 1)
+                                // ProjectCompletion's rule: the status, or all of the progress.
+                                .when(cb.or(cb.equal(task.get("status"), TaskStatus.completed),
+                                        cb.greaterThanOrEqualTo(task.<Double>get("progress"), 100.0)), 1)
                                 .otherwise(0)));
                     }
                 });
@@ -133,10 +137,11 @@ final class ProjectStats {
      * that have anything to show. A project starts on its start date, or the day it was created when it
      * has none, and is completed when its status is completed and its end date falls in the bucket.
      *
+     * @param zone  the sites' zone; a creation time is stored in UTC and is read there
      * @param month 1 to 12 for weekly buckets of that month; null for the twelve months of the year
      */
     static ProjectActivityDto activity(EntityManager entityManager, Specification<Project> spec,
-                                       int year, Integer month, int currentYear) {
+                                       int year, Integer month, int currentYear, ZoneId zone) {
         int size = month == null ? 12 : (YearMonth.of(year, month).lengthOfMonth() + 6) / 7;
         long[] started = new long[size];
         long[] completed = new long[size];
@@ -155,7 +160,9 @@ final class ProjectStats {
                         return List.of(cb.count(root));
                     }
                 })) {
-            LocalDateTime start = row.get(0) != null ? (LocalDateTime) row.get(0) : (LocalDateTime) row.get(1);
+            // A start date is site wall-clock time already; a creation time is UTC.
+            LocalDateTime start = row.get(0) != null
+                    ? (LocalDateTime) row.get(0) : atSite((LocalDateTime) row.get(1), zone);
             LocalDateTime end = (LocalDateTime) row.get(2);
             long count = SpecificationAggregates.asLong(row.get(4));
             if (start != null) {
@@ -171,6 +178,10 @@ final class ProjectStats {
             buckets.add(new ProjectActivityDto.Bucket(i + 1, started[i], completed[i]));
         }
         return new ProjectActivityDto(year, month, buckets, List.copyOf(years));
+    }
+
+    private static LocalDateTime atSite(LocalDateTime utc, ZoneId zone) {
+        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime();
     }
 
     /** Adds the count to the bucket the date falls in: its month, or its week of the month asked for. */
