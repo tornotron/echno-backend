@@ -38,15 +38,15 @@ public class ShiftTimingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
 
         ShiftTiming shiftTiming = ShiftTiming.builder()
-                .shiftName(dto.getShiftName())
-                .startTime(dto.getStartTime())
-                .endTime(dto.getEndTime())
-                .lunchBreakStart(dto.getLunchBreakStart())
-                .lunchBreakEnd(dto.getLunchBreakEnd())
-                .gracePeriodMinutes(dto.getGracePeriodMinutes())
-                .minimumWorkHours(dto.getMinimumWorkHours())
-                .halfDayWorkHours(dto.getHalfDayWorkHours())
-                .overtimeThreshold(dto.getOvertimeThreshold())
+                .shiftName(dto.shiftName())
+                .startTime(dto.startTime())
+                .endTime(dto.endTime())
+                .lunchBreakStart(dto.lunchBreakStart())
+                .lunchBreakEnd(dto.lunchBreakEnd())
+                .gracePeriodMinutes(dto.gracePeriodMinutes())
+                .minimumWorkHours(dto.minimumWorkHours())
+                .halfDayWorkHours(dto.halfDayWorkHours())
+                .overtimeThreshold(dto.overtimeThreshold())
                 .organization(org)
                 .build();
 
@@ -73,15 +73,15 @@ public class ShiftTimingService {
         ShiftTiming shiftTiming = shiftTimingRepository.findByIdAndOrganization_Id(id,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Shift timing with ID " + id + " was not found in this organization"));
 
-        if (dto.getShiftName() != null) shiftTiming.setShiftName(dto.getShiftName());
-        if (dto.getStartTime() != null) shiftTiming.setStartTime(dto.getStartTime());
-        if (dto.getEndTime() != null) shiftTiming.setEndTime(dto.getEndTime());
-        if (dto.getLunchBreakStart() != null) shiftTiming.setLunchBreakStart(dto.getLunchBreakStart());
-        if (dto.getLunchBreakEnd() != null) shiftTiming.setLunchBreakEnd(dto.getLunchBreakEnd());
-        if (dto.getGracePeriodMinutes() != null) shiftTiming.setGracePeriodMinutes(dto.getGracePeriodMinutes());
-        if (dto.getMinimumWorkHours() != null) shiftTiming.setMinimumWorkHours(dto.getMinimumWorkHours());
-        if (dto.getHalfDayWorkHours() != null) shiftTiming.setHalfDayWorkHours(dto.getHalfDayWorkHours());
-        if (dto.getOvertimeThreshold() != null) shiftTiming.setOvertimeThreshold(dto.getOvertimeThreshold());
+        if (dto.shiftName() != null) shiftTiming.setShiftName(dto.shiftName());
+        if (dto.startTime() != null) shiftTiming.setStartTime(dto.startTime());
+        if (dto.endTime() != null) shiftTiming.setEndTime(dto.endTime());
+        if (dto.lunchBreakStart() != null) shiftTiming.setLunchBreakStart(dto.lunchBreakStart());
+        if (dto.lunchBreakEnd() != null) shiftTiming.setLunchBreakEnd(dto.lunchBreakEnd());
+        if (dto.gracePeriodMinutes() != null) shiftTiming.setGracePeriodMinutes(dto.gracePeriodMinutes());
+        if (dto.minimumWorkHours() != null) shiftTiming.setMinimumWorkHours(dto.minimumWorkHours());
+        if (dto.halfDayWorkHours() != null) shiftTiming.setHalfDayWorkHours(dto.halfDayWorkHours());
+        if (dto.overtimeThreshold() != null) shiftTiming.setOvertimeThreshold(dto.overtimeThreshold());
 
         return shiftTimingMapper.toDto(shiftTimingRepository.save(shiftTiming));
     }

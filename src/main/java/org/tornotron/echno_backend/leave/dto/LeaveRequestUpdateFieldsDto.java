@@ -1,7 +1,6 @@
 package org.tornotron.echno_backend.leave.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Data;
 import org.tornotron.echno_backend.leave.enums.HalfDayType;
 
 import java.time.LocalDate;
@@ -24,36 +23,35 @@ import java.time.LocalDate;
         + "declares nullable is cleared by sending an explicit null; a field it does not declare "
         + "nullable refuses a null with a 400 rather than clearing. Keys not listed here are "
         + "ignored.")
-@Data
-public class LeaveRequestUpdateFieldsDto {
+public record LeaveRequestUpdateFieldsDto(
+        @Schema(description = "First day of leave. Cannot be cleared: the column is NOT NULL and the "
+                + "total-days figure is recomputed from both dates after every update, so a null is "
+                + "refused with a 400 rather than applied.", example = "2026-09-14")
+        LocalDate startDate,
 
-    @Schema(description = "First day of leave. Cannot be cleared: the column is NOT NULL and the "
-            + "total-days figure is recomputed from both dates after every update, so a null is "
-            + "refused with a 400 rather than applied.", example = "2026-09-14")
-    private LocalDate startDate;
+        @Schema(nullable = true, description = "Which half of the first day is taken, when the leave starts at midday.")
+        HalfDayType startHalfDayType,
 
-    @Schema(nullable = true, description = "Which half of the first day is taken, when the leave starts at midday.")
-    private HalfDayType startHalfDayType;
+        @Schema(description = "Last day of leave. Cannot be cleared: the column is NOT NULL and the "
+                + "total-days figure is recomputed from both dates after every update, so a null is "
+                + "refused with a 400 rather than applied.", example = "2026-09-18")
+        LocalDate endDate,
 
-    @Schema(description = "Last day of leave. Cannot be cleared: the column is NOT NULL and the "
-            + "total-days figure is recomputed from both dates after every update, so a null is "
-            + "refused with a 400 rather than applied.", example = "2026-09-18")
-    private LocalDate endDate;
+        @Schema(nullable = true, description = "Which half of the last day is taken, when the leave ends at midday.")
+        HalfDayType endHalfDayType,
 
-    @Schema(nullable = true, description = "Which half of the last day is taken, when the leave ends at midday.")
-    private HalfDayType endHalfDayType;
+        @Schema(nullable = true, description = "Reason given for the leave.", example = "Family function")
+        String reason,
 
-    @Schema(nullable = true, description = "Reason given for the leave.", example = "Family function")
-    private String reason;
+        @Schema(nullable = true, description = "How to reach the employee during the leave.",
+                example = "+91 99400 00000")
+        String contactDuringLeave,
 
-    @Schema(nullable = true, description = "How to reach the employee during the leave.",
-            example = "+91 99400 00000")
-    private String contactDuringLeave;
+        @Schema(nullable = true, description = "Id of the employee taking over the work.", example = "7")
+        Long handoverToId,
 
-    @Schema(nullable = true, description = "Id of the employee taking over the work.", example = "7")
-    private Long handoverToId;
-
-    @Schema(nullable = true, description = "Notes for the person taking over.",
-            example = "Block A pour is scheduled for the 16th; drawings are in the shared folder.")
-    private String handoverNotes;
+        @Schema(nullable = true, description = "Notes for the person taking over.",
+                example = "Block A pour is scheduled for the 16th; drawings are in the shared folder.")
+        String handoverNotes
+) {
 }

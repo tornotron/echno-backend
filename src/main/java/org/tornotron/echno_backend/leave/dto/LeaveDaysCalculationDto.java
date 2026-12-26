@@ -2,7 +2,6 @@ package org.tornotron.echno_backend.leave.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
 import org.tornotron.echno_backend.leave.enums.HalfDayType;
 
 import java.time.LocalDate;
@@ -21,24 +20,23 @@ import java.time.LocalDate;
  */
 @Schema(description = "Date range to work out a leave day count for, with the optional half-day "
         + "type at either end.")
-@Data
-public class LeaveDaysCalculationDto {
+public record LeaveDaysCalculationDto(
+        @Schema(description = "First day of the range.", example = "2026-09-14")
+        @NotNull(message = "startDate is required")
+        LocalDate startDate,
 
-    @Schema(description = "First day of the range.", example = "2026-09-14")
-    @NotNull(message = "startDate is required")
-    private LocalDate startDate;
+        @Schema(description = "Last day of the range.", example = "2026-09-18")
+        @NotNull(message = "endDate is required")
+        LocalDate endDate,
 
-    @Schema(description = "Last day of the range.", example = "2026-09-18")
-    @NotNull(message = "endDate is required")
-    private LocalDate endDate;
+        @Schema(description = "Which half of the first day is taken, when the range starts at midday.")
+        HalfDayType startHalfDayType,
 
-    @Schema(description = "Which half of the first day is taken, when the range starts at midday.")
-    private HalfDayType startHalfDayType;
+        @Schema(description = "Which half of the last day is taken, when the range ends at midday.")
+        HalfDayType endHalfDayType,
 
-    @Schema(description = "Which half of the last day is taken, when the range ends at midday.")
-    private HalfDayType endHalfDayType;
-
-    @Schema(description = "The policy the request would be raised under. When given, its weekend and "
-            + "holiday treatment is applied; when absent every calendar day is charged.", example = "3")
-    private Long leavePolicyId;
+        @Schema(description = "The policy the request would be raised under. When given, its weekend and "
+                + "holiday treatment is applied; when absent every calendar day is charged.", example = "3")
+        Long leavePolicyId
+) {
 }

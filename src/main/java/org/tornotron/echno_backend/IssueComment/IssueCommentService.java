@@ -55,10 +55,10 @@ public class IssueCommentService {
     public IssueCommentSimpleDto addIssueComment(IssueCommentCreationDto issueCommentCreationDto) {
         IssueComment issueComment = new IssueComment();
         issueComment.setAuthorId(currentEmployeeService.requireCurrentEmployee("comment on an issue").getId());
-        issueComment.setComment(issueCommentCreationDto.getComment());
-        if(issueCommentCreationDto.getIssueId() != null) {
-            var issue = issueRepository.findByIdAndOrganization_Id(issueCommentCreationDto.getIssueId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Issue with ID " + issueCommentCreationDto.getIssueId() + " was not found in this organization"));
+        issueComment.setComment(issueCommentCreationDto.comment());
+        if(issueCommentCreationDto.issueId() != null) {
+            var issue = issueRepository.findByIdAndOrganization_Id(issueCommentCreationDto.issueId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Issue with ID " + issueCommentCreationDto.issueId() + " was not found in this organization"));
             issueComment.setIssue(issue);
             issueComment.setOrganization(issue.getOrganization());
         }
