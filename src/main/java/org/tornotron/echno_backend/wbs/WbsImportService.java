@@ -1,11 +1,13 @@
 package org.tornotron.echno_backend.wbs;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.project.ProjectRepository;
 import org.tornotron.echno_backend.wbs.WbsWorkbookReader.SheetRow;
 import org.tornotron.echno_backend.wbs.dto.WbsElementCreationDto;
@@ -57,11 +59,14 @@ public class WbsImportService {
     private final WbsElementRepository elements;
     private final ProjectRepository projects;
     private final WbsElementService wbs;
+    private final CallerAccess access;
 
-    public WbsImportService(WbsElementRepository elements, ProjectRepository projects, WbsElementService wbs) {
+    public WbsImportService(WbsElementRepository elements, ProjectRepository projects, WbsElementService wbs,
+                            CallerAccess access) {
         this.elements = elements;
         this.projects = projects;
         this.wbs = wbs;
+        this.access = access;
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +77,13 @@ public class WbsImportService {
     /**
      * Creates and updates activities from the sheet in one transaction, parents before children.
      *
+     * <p>The endpoint's guard asks for {@code wbs:create}. A sheet that also changes existing
+     * elements needs {@code wbs:edit} as well, the permission the element edit endpoints ask for,
+     * so a role that may only add elements cannot rewrite the ones already there through an
+     * import. A sheet of new elements only still needs nothing more than create.
+     *
      * @throws InvalidRequestException if any row has a problem, in which case nothing is imported
+     * @throws AccessDeniedException   if the sheet updates elements and the caller may not edit the WBS
      */
     @Transactional
     public WbsImportPreviewDto importSheet(Long projectId, MultipartFile file) {
@@ -80,6 +91,10 @@ public class WbsImportService {
         if (plan.errorCount() > 0) {
             throw new InvalidRequestException("The sheet has " + plan.errorCount()
                     + " problem(s), so nothing was imported. Preview it to see them.");
+        }
+        boolean updates = plan.rows.stream().anyMatch(r -> r.action == WbsImportAction.UPDATE);
+        if (updates && !access.can(WbsAccess.AREA, "edit")) {
+            throw new AccessDeniedException("This sheet changes existing WBS elements, and you may not edit the WBS");
         }
         Map<String, Long> idByCode = new HashMap<>();
         plan.existing.forEach((code, element) -> idByCode.put(code, element.getId()));
