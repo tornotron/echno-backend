@@ -37,6 +37,14 @@ import org.tornotron.echno_backend.modules.access.api.AccessSubject;
  * that is already out of date, and the next read loads again. A token that has expired or was never
  * written is replaced with a new one, which also only causes a reload.
  *
+ * <p>The tokens only order the read correctly when the load sees what was committed when they were
+ * taken. A load inside a transaction that was already open does not: on CockroachDB a transaction
+ * reads at the timestamp it started with, so it can take tokens issued after a writer committed and
+ * still load the rows from before that commit. Such a load is answered from the database and the
+ * cache is left alone; only a load that runs in its own transaction, started after the tokens were
+ * taken, writes an entry. Reads from the cache are unaffected, since an entry is never older than
+ * the tokens it carries.
+ *
  * <p>The cache only saves queries, so when it fails the answer comes from the database and the
  * failure is logged. It never turns into an allow or a refusal.
  */
@@ -86,7 +94,14 @@ public class CachedAccessFactsSource implements AccessFactsSource {
         if (cached != null && tokens.match(cached)) {
             return cached.holdings().toFacts();
         }
+        // Checked before the load: an open transaction here is the caller's, and its snapshot may
+        // predate the tokens. The load then runs inside it and must not be cached.
+        boolean callerTransaction = TransactionSynchronizationManager.isActualTransactionActive();
         AccessFacts facts = database.loadHoldings(subject);
+        if (callerTransaction) {
+            log.debug("Access facts for {} loaded inside the caller's transaction; not cached", key);
+            return facts;
+        }
         write(key, new TaggedHoldings(tokens.person(), tokens.everyone(), CachedHoldings.of(facts)));
         return facts;
     }

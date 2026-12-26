@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
@@ -163,6 +166,39 @@ class AccessFactsEvictionIT extends AbstractIntegrationTest {
         });
 
         assertThat(engine.check(subject, edit, onTheProject)).isTrue();
+    }
+
+    /**
+     * A caller's transaction that started before a writer committed reads the rows from before
+     * the commit, yet takes the tokens the writer's eviction issued. What it loads is right for
+     * that transaction, but it must not be cached under the new tokens, or the old holdings come
+     * back for five minutes after the transaction ends.
+     */
+    @Test
+    void aLoadInsideATransactionOpenedBeforeACommitDoesNotCacheTheOldHoldings() throws Exception {
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        try {
+            transaction.executeWithoutResult(outer -> {
+                // The first statement fixes the transaction's read timestamp.
+                em.createNativeQuery("SELECT id FROM organization WHERE id = ?1").setParameter(1, organization).getResultList();
+                try {
+                    // Past CockroachDB's clock-uncertainty window, so the commit is plainly later.
+                    Thread.sleep(600);
+                    writer.submit(() -> transaction.executeWithoutResult(status -> {
+                        assignTheRole();
+                        source.evictAfterCommit(organization, employee);
+                    })).get(30, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+
+                assertThat(engine.check(subject, READ)).as("the outer transaction still sees its own snapshot").isFalse();
+            });
+        } finally {
+            writer.shutdownNow();
+        }
+
+        assertThat(engine.check(subject, READ)).as("the committed role, not the snapshot cached under new tokens").isTrue();
     }
 
     @Test
