@@ -295,14 +295,15 @@ public class TaskService {
     }
 
     /**
-     * Counts the current tenant's tasks by stage, as the site progress report shows them.
+     * Counts the tasks the caller may read by stage, as the site progress report shows them: the
+     * same tasks the report lists, so the figures match the table under them.
      *
      * @return {@code COMPLETED}, {@code IN_PROGRESS} and {@code NOT_STARTED} to task count; the three
      * add up to the number of tasks. See {@link TaskRepository#countByStage()} for the rule.
      */
     @Transactional(readOnly = true)
     public Map<String, Long> countTasksByStage() {
-        return new TaskStageCounter(taskRepository).count();
+        return new TaskStageCounter(taskRepository).count(taskAccess.filter(AccessPermission.READ));
     }
 
     /**

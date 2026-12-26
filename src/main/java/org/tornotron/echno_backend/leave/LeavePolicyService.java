@@ -80,6 +80,11 @@ public class LeavePolicyService {
      */
     @Transactional
     public LeavePolicyDto createPolicy(LeavePolicyCreationDto dto) {
+        // The same half-day rule the partial update applies to these four day counts.
+        LeaveDays.requireHalfDayStep(dto.getAnnualQuota(), "annualQuota");
+        LeaveDays.requireHalfDayStep(dto.getCarryForwardLimit(), "carryForwardLimit");
+        LeaveDays.requireHalfDayStep(dto.getMinDaysPerRequest(), "minDaysPerRequest");
+        LeaveDays.requireHalfDayStep(dto.getMaxDaysPerRequest(), "maxDaysPerRequest");
         Long organizationId = TenantContext.getCurrentOrgId();
         // By the caller's user id: a WorkOS access token carries no email claim, so a lookup by
         // the token's email found nothing there and answered 404 for the caller's own organization.
@@ -329,6 +334,16 @@ public class LeavePolicyService {
         return leavePolicyMapper.toDto(saved);
     }
 
+    /** Refuses to duplicate a source policy whose day count is off the half-day step. */
+    private static void requireSourceHalfDayStep(Double days, String field) {
+        try {
+            LeaveDays.requireHalfDayStep(days, field);
+        } catch (InvalidRequestException e) {
+            throw new InvalidRequestException("The policy cannot be duplicated: its " + field + " is " + days
+                    + ", which is not a whole or half number of days. Correct it on this policy first.");
+        }
+    }
+
     /** Reads a nullable day-count key of a partial update, in half-day steps. */
     private static Double halfDays(Object value, String key) {
         Double days = value != null ? ((Number) value).doubleValue() : null;
@@ -479,6 +494,14 @@ public class LeavePolicyService {
                     "Leave policy with code '" + source.getLeaveTypeCode() +
                     "' already exists in target organization");
         }
+
+        // A policy written before create checked the half-day step can hold, say, 10.3 days.
+        // Copying it would spread a value create and update both refuse, so the duplicate is
+        // refused instead, naming the field to correct on the source first.
+        requireSourceHalfDayStep(source.getAnnualQuota(), "annualQuota");
+        requireSourceHalfDayStep(source.getCarryForwardLimit(), "carryForwardLimit");
+        requireSourceHalfDayStep(source.getMinDaysPerRequest(), "minDaysPerRequest");
+        requireSourceHalfDayStep(source.getMaxDaysPerRequest(), "maxDaysPerRequest");
 
         LeavePolicy duplicate = new LeavePolicy();
         duplicate.setOrganization(targetOrg);

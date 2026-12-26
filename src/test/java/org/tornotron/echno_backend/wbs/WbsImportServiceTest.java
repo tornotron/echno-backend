@@ -8,8 +8,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.project.ProjectRepository;
 import org.tornotron.echno_backend.wbs.dto.WbsElementCreationDto;
 import org.tornotron.echno_backend.wbs.dto.WbsElementDto;
@@ -32,6 +34,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.tornotron.echno_backend.wbs.WbsSheets.HEADER;
 import static org.tornotron.echno_backend.wbs.WbsSheets.xlsx;
 
@@ -48,6 +51,7 @@ class WbsImportServiceTest {
     @Mock private WbsElementRepository elements;
     @Mock private ProjectRepository projects;
     @Mock private WbsElementService wbs;
+    @Mock private CallerAccess access;
 
     private WbsImportService service;
     private final List<WbsElement> inProject = new ArrayList<>();
@@ -56,7 +60,8 @@ class WbsImportServiceTest {
     @BeforeEach
     void setUp() {
         TenantContext.setCurrentOrgId(ORG);
-        service = new WbsImportService(elements, projects, wbs);
+        service = new WbsImportService(elements, projects, wbs, access);
+        lenient().when(access.can("wbs", "edit")).thenReturn(true);
         lenient().when(projects.existsByIdAndOrganization_Id(PROJECT, ORG)).thenReturn(true);
         lenient().when(elements.findByProjectIdAndOrganization_IdOrderByWbsCodeAsc(PROJECT, ORG)).thenReturn(inProject);
         lenient().when(wbs.createWbsElement(eq(PROJECT), any())).thenAnswer(invocation -> {
@@ -144,6 +149,34 @@ class WbsImportServiceTest {
         assertThat(update.getValue().getWorkPackage()).isEqualTo("P1");
         assertThat(update.getValue().getDoneBy()).isNull();
         assertThat(update.getValue().getBudgetedCost()).isNull();
+    }
+
+    @Test
+    void aSheetThatUpdatesElementsNeedsWbsEditAndWritesNothingWithoutIt() {
+        existing(1, "1", "Pre-construction", null);
+        when(access.can("wbs", "edit")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.importSheet(PROJECT, file(xlsx(HEADER,
+                new Object[]{"1", 1, "Pre-construction works"},
+                new Object[]{"1.1", 2, "Appointments"}))))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("may not edit the WBS");
+        verify(wbs, never()).createWbsElement(anyLong(), any());
+        verify(wbs, never()).updateWbsElement(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void aSheetOfNewElementsOnlyNeedsNoEditPermission() {
+        existing(1, "1", "Pre-construction", null);
+        lenient().when(access.can("wbs", "edit")).thenReturn(false);
+
+        WbsImportPreviewDto done = service.importSheet(PROJECT, file(xlsx(HEADER,
+                new Object[]{"1", 1, "Pre-construction"},
+                new Object[]{"1.1", 2, "Appointments"})));
+
+        assertThat(done.applied()).isTrue();
+        verify(wbs, times(1)).createWbsElement(eq(PROJECT), any());
+        verify(wbs, never()).updateWbsElement(anyLong(), anyLong(), any());
     }
 
     @Test
