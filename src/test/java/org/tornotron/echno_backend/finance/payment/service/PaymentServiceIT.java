@@ -17,7 +17,7 @@ import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.bank.domain.CompanyBankAccount;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PaymentService.class, PaymentMapperImpl.class, JournalPostingService.class,
-        JournalEntryMapperImpl.class, EntryNumberGenerator.class, TenantEntityHelper.class,
+        JournalEntryMapperImpl.class, DocumentNumberAllocator.class, TenantEntityHelper.class,
         InvoicePostingProperties.class, JpaAuditingConfig.class,
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
         org.tornotron.echno_backend.finance.construction.ConstructionPostingProperties.class})
@@ -81,7 +81,7 @@ class PaymentServiceIT extends AbstractIntegrationTest {
     private UUID issuedInvoiceId;   // total 295, unpaid, ISSUED, belongs to customer
     private UUID draftInvoiceId;    // total 100, DRAFT (not open for payment)
 
-    // Committed seed: EntryNumberGenerator.next() runs in REQUIRES_NEW and the posting
+    // Committed seed: the document number is drawn in its own transaction and the posting
     // looks up the AR account, so orgs/customers/accounts/invoices must be committed,
     // not held in the rolled-back test transaction.
     @BeforeEach
@@ -128,7 +128,7 @@ class PaymentServiceIT extends AbstractIntegrationTest {
             exec("DELETE FROM journal_entries WHERE organization_id = :org");
             exec("DELETE FROM invoices WHERE organization_id = :org");
             exec("DELETE FROM company_bank_accounts WHERE organization_id = :org");
-            exec("DELETE FROM document_sequence WHERE organization_id = :org");
+            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
             exec("DELETE FROM accounts WHERE organization_id = :org");
             exec("DELETE FROM customers WHERE organization_id = :org");
             exec("DELETE FROM organization WHERE id = :org");

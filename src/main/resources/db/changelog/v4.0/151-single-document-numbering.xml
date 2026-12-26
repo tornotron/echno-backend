@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="151-seed-single-document-numbering" author="abhijith">
+        <comment>
+            The finance and inspection families (expense, receipt, invoice, payment, journal entry,
+            construction invoice and payment, inspection, NCR) stop drawing numbers from
+            document_sequence and draw them from document_number_sequence, the counter the
+            procurement and leave families already use. Design:
+            docs/specs/2026-12-26-single-document-numbering.md.
+
+            No document row is touched. Only counters are written, and only upward: each counter
+            for an organization, family and year starts at the higher of the highest number of
+            that family already in its table and the old counter's last issued value (next_value
+            minus one, so a number handed out and then rolled back is not issued again). Year and
+            sequence are read out of the number itself, which is what has to stay unique; a number
+            in any other shape can never be produced by the allocator and so cannot be collided
+            with. The sequence is capped at 18 digits so a malformed row cannot overflow the cast
+            and stop the upgrade.
+
+            Re-runnable: ON CONFLICT keeps whichever value is higher, so a rerun, or a counter the
+            running application has already advanced, is left as it is. Safe on an empty database
+            (nothing is inserted) and on seeded stagings.
+
+            Rollback hands the counters back to document_sequence, raised to at least what this
+            allocator has issued, then removes the moved families from document_number_sequence,
+            so the previous release resumes above every number issued in between. Run it with
+            liquibase rollback before deploying the previous image, never after.
+        </comment>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'EXPENSE',
+                   CAST(split_part(expense_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(expense_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM expenses
+            WHERE organization_id IS NOT NULL
+              AND expense_number ~ '^EXP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(expense_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'RECEIPT',
+                   CAST(split_part(receipt_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(receipt_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM receipts
+            WHERE organization_id IS NOT NULL
+              AND receipt_number ~ '^RCP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(receipt_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INVOICE',
+                   CAST(split_part(invoice_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(invoice_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(invoice_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'PAYMENT',
+                   CAST(split_part(payment_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(payment_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^PAY-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(payment_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'JOURNAL_ENTRY',
+                   CAST(split_part(entry_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(entry_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM journal_entries
+            WHERE organization_id IS NOT NULL
+              AND entry_number ~ '^JE-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(entry_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_INVOICE',
+                   CAST(split_part(invoice_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(invoice_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(invoice_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_PAYMENT',
+                   CAST(split_part(payment_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(payment_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^CPMT-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(payment_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INSPECTION',
+                   CAST(split_part(inspection_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(inspection_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM inspections
+            WHERE organization_id IS NOT NULL
+              AND inspection_number ~ '^INSP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(inspection_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'NCR',
+                   CAST(split_part(ncr_number, '-', 2) AS INT),
+                   MAX(CAST(split_part(ncr_number, '-', 3) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM ncrs
+            WHERE organization_id IS NOT NULL
+              AND ncr_number ~ '^NCR-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id, CAST(split_part(ncr_number, '-', 2) AS INT)
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_number_sequence
+                (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   CASE doc_type
+                       WHEN 'EXP' THEN 'EXPENSE'
+                       WHEN 'RCP' THEN 'RECEIPT'
+                       WHEN 'INV' THEN 'INVOICE'
+                       WHEN 'PAY' THEN 'PAYMENT'
+                       WHEN 'JE' THEN 'JOURNAL_ENTRY'
+                       WHEN 'CINV' THEN 'CONSTRUCTION_INVOICE'
+                       WHEN 'CPMT' THEN 'CONSTRUCTION_PAYMENT'
+                       WHEN 'INSP' THEN 'INSPECTION'
+                       WHEN 'NCR' THEN 'NCR'
+                   END,
+                   fiscal_year,
+                   next_value - 1,
+                   current_timestamp, current_timestamp
+            FROM document_sequence
+            WHERE organization_id IS NOT NULL
+              AND next_value > 1
+              AND doc_type IN ('EXP', 'RCP', 'INV', 'PAY', 'JE', 'CINV', 'CPMT', 'INSP', 'NCR')
+            ON CONFLICT (organization_id, document_type, sequence_year)
+            DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <rollback>
+            <sql>
+                INSERT INTO document_sequence (organization_id, doc_type, fiscal_year, next_value)
+                SELECT organization_id,
+                       CASE document_type
+                       WHEN 'EXPENSE' THEN 'EXP'
+                       WHEN 'RECEIPT' THEN 'RCP'
+                       WHEN 'INVOICE' THEN 'INV'
+                       WHEN 'PAYMENT' THEN 'PAY'
+                       WHEN 'JOURNAL_ENTRY' THEN 'JE'
+                       WHEN 'CONSTRUCTION_INVOICE' THEN 'CINV'
+                       WHEN 'CONSTRUCTION_PAYMENT' THEN 'CPMT'
+                       WHEN 'INSPECTION' THEN 'INSP'
+                       WHEN 'NCR' THEN 'NCR'
+                       END,
+                       sequence_year,
+                       last_allocated + 1
+                FROM document_number_sequence
+                WHERE document_type IN ('EXPENSE', 'RECEIPT', 'INVOICE', 'PAYMENT', 'JOURNAL_ENTRY', 'CONSTRUCTION_INVOICE', 'CONSTRUCTION_PAYMENT', 'INSPECTION', 'NCR')
+                ON CONFLICT (organization_id, doc_type, fiscal_year)
+                DO UPDATE SET next_value = greatest(document_sequence.next_value, excluded.next_value);
+            </sql>
+            <sql>
+                DELETE FROM document_number_sequence
+                WHERE document_type IN ('EXPENSE', 'RECEIPT', 'INVOICE', 'PAYMENT', 'JOURNAL_ENTRY', 'CONSTRUCTION_INVOICE', 'CONSTRUCTION_PAYMENT', 'INSPECTION', 'NCR');
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

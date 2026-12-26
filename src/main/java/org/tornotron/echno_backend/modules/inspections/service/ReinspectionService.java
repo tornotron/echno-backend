@@ -8,7 +8,8 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.modules.inspections.CheckItemStatus;
@@ -59,15 +60,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReinspectionService {
 
-    private static final String DOC_TYPE = "INSP";
-
     private final ReinspectionRepository reinspectionRepo;
     private final NcrRepository ncrRepo;
     private final InspectionRepository inspectionRepo;
     private final NcrService ncrService;
     private final EmployeeRepository employeeRepository;
     private final UserContextService userContextService;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final TenantEntityHelper tenantEntityHelper;
     private final ReinspectionMapper mapper;
     private final InspectionEventRecorder events;
@@ -220,7 +219,7 @@ public class ReinspectionService {
     /** The original's header with the check points to be re-run, reset to pending. */
     private Inspection cloneForRecheck(Inspection original, String title, ScheduleReinspectionRequest req) {
         Inspection recheck = new Inspection();
-        recheck.setInspectionNumber(numberGen.next(DOC_TYPE));
+        recheck.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
         recheck.setTitle(title.length() > 200 ? title.substring(0, 200) : title);
         recheck.setType(original.getType());
         recheck.setCategory(original.getCategory());

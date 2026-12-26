@@ -25,7 +25,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.expense.ExpenseAccess;
@@ -51,7 +51,7 @@ class ReceiptServiceAccessTest {
     @Mock private ReceiptRepository receiptRepository;
     @Mock private ReceiptMapper receiptMapper;
     @Mock private TenantEntityHelper tenantEntityHelper;
-    @Mock private EntryNumberGenerator numberGenerator;
+    @Mock private DocumentNumberAllocator numberGenerator;
     @Mock private CurrentEmployeeService currentEmployee;
 
     private final OneProjectExpenseAccess access = new OneProjectExpenseAccess(MY_PROJECT);

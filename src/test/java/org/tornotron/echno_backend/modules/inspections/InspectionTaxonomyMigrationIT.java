@@ -9,7 +9,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionDefect;
 import org.tornotron.echno_backend.modules.inspections.mapper.ChecklistTemplateMapperImpl;
 import org.tornotron.echno_backend.modules.inspections.mapper.TradeMapperImpl;
@@ -74,7 +74,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         JpaAuditingConfig.class})
 class InspectionTaxonomyMigrationIT extends AbstractIntegrationTest {

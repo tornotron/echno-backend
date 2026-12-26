@@ -14,7 +14,9 @@ import org.tornotron.echno_backend.common.exception.AccountNotFoundException;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.exception.UnbalancedEntryException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.ledger.JournalLimits;
 import org.tornotron.echno_backend.finance.ledger.JournalStatus;
 import org.tornotron.echno_backend.finance.ledger.domain.Account;
@@ -61,7 +63,7 @@ public class JournalPostingService {
 
     private final JournalEntryRepository journalRepo;
     private final AccountRepository accountRepo;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final JournalEntryMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
 
@@ -137,7 +139,7 @@ public class JournalPostingService {
         validateRequest(req);
 
         JournalEntry entry = new JournalEntry();
-        entry.setEntryNumber(numberGen.next("JE"));
+        entry.setEntryNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId()));
         entry.setEntryDate(req.entryDate());
         entry.setDescription(req.description());
         entry.setReference(req.reference());

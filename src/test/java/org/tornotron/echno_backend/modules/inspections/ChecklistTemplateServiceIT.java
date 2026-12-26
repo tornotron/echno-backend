@@ -23,7 +23,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.domain.InspectionCheckItem;
 import org.tornotron.echno_backend.modules.inspections.dtos.ChecklistTemplateDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.ChecklistTemplateItemRequest;
@@ -81,7 +81,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         InspectionEventRecorder.class, InspectionEventService.class,
         DefectAnnotationService.class, DefectPhotoAnnotationMapperImpl.class,
         UserContextService.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class,
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         JpaAuditingConfig.class})
 class ChecklistTemplateServiceIT extends AbstractIntegrationTest {

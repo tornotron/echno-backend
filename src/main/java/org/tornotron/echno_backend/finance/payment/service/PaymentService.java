@@ -11,7 +11,9 @@ import org.tornotron.echno_backend.common.exception.DuplicateIdempotencyKeyExcep
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
 import org.tornotron.echno_backend.finance.invoice.repositories.InvoiceRepository;
@@ -59,7 +61,7 @@ public class PaymentService {
     private final InvoiceRepository invoiceRepo;
     private final CompanyBankAccountRepository companyBankRepo;
     private final JournalPostingService postingService;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final PaymentMapper mapper;
     private final PostingAccountResolver postingAccountResolver;
     private final TenantEntityHelper tenantEntityHelper;
@@ -165,7 +167,7 @@ public class PaymentService {
 
         // 5. Build the payment
         Payment payment = new Payment();
-        payment.setPaymentNumber(numberGen.next("PAY"));
+        payment.setPaymentNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.PAYMENT, TenantContext.getCurrentOrgId()));
         payment.setCustomer(customer);
         payment.setPaymentDate(req.paymentDate());
         payment.setAmount(amount);

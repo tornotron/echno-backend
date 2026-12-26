@@ -11,7 +11,7 @@ import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.finance.budget.repositories.CostCategoryRepository;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceStatus;
@@ -63,7 +63,7 @@ class ConstructionInvoiceSelfApprovalTest {
 
     @Mock private ConstructionInvoiceRepository invoiceRepo;
     @Mock private UserNameDirectory userNameDirectory;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Mock private ConstructionInvoiceMapper mapper;
     @Mock private TenantEntityHelper tenantEntityHelper;
     @Mock private JournalEntryRepository journalRepo;

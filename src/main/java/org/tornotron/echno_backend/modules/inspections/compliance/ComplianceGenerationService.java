@@ -7,7 +7,9 @@ import org.springframework.stereotype.Service;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.retry.SqlStateDetector;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.modules.inspections.compliance.ai.OpenAiCompatibleComplianceService;
@@ -118,8 +120,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ComplianceGenerationService {
 
-    private static final String DOC_TYPE = "INSP";
-
     /** The actor id the event log shows for inspections this generator creates. */
     static final String GENERATOR_ACTOR = "compliance-generator";
 
@@ -127,7 +127,7 @@ public class ComplianceGenerationService {
     private final ComplianceRuleRepository ruleRepository;
     private final OpenAiCompatibleComplianceService complianceAiService;
     private final InspectionRepository inspectionRepository;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final TenantEntityHelper tenantEntityHelper;
     private final InspectionMapper inspectionMapper;
     private final TransactionRetryTemplate retryTemplate;
@@ -352,7 +352,7 @@ public class ComplianceGenerationService {
             }
 
             Inspection inspection = new Inspection();
-            inspection.setInspectionNumber(numberGen.next(DOC_TYPE));
+            inspection.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
             inspection.setTitle(rule.getName());
             inspection.setType(InspectionType.COMPLIANCE);
             inspection.setCategory(InspectionCategory.COMPLIANCE);

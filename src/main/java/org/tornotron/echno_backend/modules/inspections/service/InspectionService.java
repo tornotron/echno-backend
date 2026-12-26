@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.modules.inspections.CheckItemStatus;
 import org.tornotron.echno_backend.modules.inspections.DefectStatus;
 import org.tornotron.echno_backend.modules.inspections.InspectionCategory;
@@ -93,8 +94,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InspectionService {
 
-    private static final String DOC_TYPE = "INSP";
-
     /** Where check point and defect photos are stored, under organization and inspection. */
     static final String PHOTO_FOLDER = "inspection-photos";
     private static final Duration PHOTO_UPLOAD_EXPIRY = Duration.ofMinutes(15);
@@ -103,7 +102,7 @@ public class InspectionService {
     private static final int MAX_PHOTOS_PER_ENTRY = 50;
 
     private final InspectionRepository inspectionRepo;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final InspectionMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final ChecklistTemplateService checklistTemplateService;
@@ -260,7 +259,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto create(CreateInspectionRequest req) {
         Inspection inspection = new Inspection();
-        inspection.setInspectionNumber(numberGen.next(DOC_TYPE));
+        inspection.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
         inspection.setTitle(req.title());
         inspection.setType(req.type());
         inspection.setCategory(categoryFor(req.category(), req.type()));

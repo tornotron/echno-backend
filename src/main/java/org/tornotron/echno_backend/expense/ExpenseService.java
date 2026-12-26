@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.expense.dto.ExpenseCreationDto;
 import org.tornotron.echno_backend.expense.dto.ExpenseDto;
 import org.tornotron.echno_backend.expense.dto.ExpenseUpdateDto;
@@ -32,18 +33,16 @@ import java.util.Locale;
 @Service
 public class ExpenseService {
 
-    private static final String DOC_TYPE = "EXP";
-
     private final ExpenseRepository expenseRepository;
     private final ExpenseMapper expenseMapper;
     private final TenantEntityHelper tenantEntityHelper;
-    private final EntryNumberGenerator numberGenerator;
+    private final DocumentNumberAllocator numberGenerator;
     private final ExpenseAccess expenseAccess;
 
     public ExpenseService(ExpenseRepository expenseRepository,
                           ExpenseMapper expenseMapper,
                           TenantEntityHelper tenantEntityHelper,
-                          EntryNumberGenerator numberGenerator,
+                          DocumentNumberAllocator numberGenerator,
                           ExpenseAccess expenseAccess) {
         this.expenseRepository = expenseRepository;
         this.expenseMapper = expenseMapper;
@@ -57,7 +56,7 @@ public class ExpenseService {
         Organization organization = tenantEntityHelper.resolveCurrentOrganization();
         Expense expense = new Expense();
         expense.setOrganization(organization);
-        expense.setExpenseNumber(numberGenerator.next(DOC_TYPE));
+        expense.setExpenseNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.EXPENSE, TenantContext.getCurrentOrgId()));
         applyFields(expense, creationDto.getType(), creationDto.getCategory(), creationDto.getStatus(),
                 creationDto.getDescription(), creationDto.getAmount(), creationDto.getCurrency(),
                 creationDto.getExpenseDate(), creationDto.getPaymentMethod(), creationDto.getNotes(),

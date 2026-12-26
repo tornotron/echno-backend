@@ -8,7 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.exception.UnbalancedEntryException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.ledger.dtos.PostJournalRequest;
 import org.tornotron.echno_backend.finance.ledger.mapper.JournalEntryMapper;
 import org.tornotron.echno_backend.finance.ledger.repositories.AccountRepository;
@@ -38,7 +38,7 @@ class JournalPostingSiteDateTest {
 
     @Mock private JournalEntryRepository journalRepo;
     @Mock private AccountRepository accountRepo;
-    @Mock private EntryNumberGenerator numberGen;
+    @Mock private DocumentNumberAllocator numberGen;
     @Mock private JournalEntryMapper mapper;
     @Mock private TenantEntityHelper tenantEntityHelper;
 

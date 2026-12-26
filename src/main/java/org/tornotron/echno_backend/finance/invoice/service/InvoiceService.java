@@ -12,7 +12,9 @@ import org.tornotron.echno_backend.common.exception.AccountNotFoundException;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
 import org.tornotron.echno_backend.finance.invoice.domain.InvoiceLine;
@@ -61,7 +63,7 @@ public class InvoiceService {
     private final AccountRepository accountRepo;
     private final JournalEntryRepository journalRepo;
     private final JournalPostingService postingService;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final InvoiceMapper mapper;
     private final PostingAccountResolver postingAccountResolver;
     private final TenantEntityHelper tenantEntityHelper;
@@ -149,7 +151,7 @@ public class InvoiceService {
         for (Account a : accountRepo.findAllById(accountIds)) accountMap.put(a.getId(), a);
 
         Invoice inv = new Invoice();
-        inv.setInvoiceNumber(numberGen.next("INV"));
+        inv.setInvoiceNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId()));
         inv.setCustomer(customer);
         inv.setInvoiceDate(req.invoiceDate());
         inv.setDueDate(req.dueDate());

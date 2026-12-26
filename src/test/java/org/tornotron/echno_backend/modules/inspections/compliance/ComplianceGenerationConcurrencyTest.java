@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.tornotron.echno_backend.common.exception.TransactionRetriesExhaustedException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.inspections.compliance.ai.ComplianceSuggestion;
@@ -68,7 +68,7 @@ class ComplianceGenerationConcurrencyTest {
     private ComplianceRuleRepository ruleRepository;
     private OpenAiCompatibleComplianceService complianceAiService;
     private InspectionRepository inspectionRepository;
-    private EntryNumberGenerator numberGen;
+    private DocumentNumberAllocator numberGen;
     private TenantEntityHelper tenantEntityHelper;
     private InspectionMapper inspectionMapper;
     private InspectionEventRecorder events;
@@ -80,7 +80,7 @@ class ComplianceGenerationConcurrencyTest {
         ruleRepository = mock(ComplianceRuleRepository.class);
         complianceAiService = mock(OpenAiCompatibleComplianceService.class);
         inspectionRepository = mock(InspectionRepository.class);
-        numberGen = mock(EntryNumberGenerator.class);
+        numberGen = mock(DocumentNumberAllocator.class);
         tenantEntityHelper = mock(TenantEntityHelper.class);
         inspectionMapper = mock(InspectionMapper.class);
         events = mock(InspectionEventRecorder.class);
@@ -105,7 +105,7 @@ class ComplianceGenerationConcurrencyTest {
         when(complianceAiService.suggestCompliances(any(Project.class), anyString(), any(), any()))
                 .thenReturn(List.of(suggestion()));
         when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(new Organization());
-        when(numberGen.next(anyString())).thenReturn("INSP-0001");
+        when(numberGen.allocateInOwnTransaction(any(), any())).thenReturn("INSP-0001");
     }
 
     private static ComplianceRule rule() {

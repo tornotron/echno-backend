@@ -9,7 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.modules.inspections.domain.Inspection;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
 import org.tornotron.echno_backend.modules.inspections.mapper.InspectionMapper;
@@ -50,7 +50,7 @@ class InspectionProjectImmutabilityTest {
     @Mock
     private InspectionRepository inspectionRepo;
     @Mock
-    private EntryNumberGenerator numberGen;
+    private DocumentNumberAllocator numberGen;
     @Mock
     private InspectionMapper mapper;
     @Mock

@@ -538,4 +538,6 @@
     <include file="db/changelog/v4.0/149-wbs-schedule-id-and-milestone-link.xml"/>
     <!-- v4.0 - Sign-in email changes a System Admin approves (ClickUp 14zdkkvx4gf) -->
     <include file="db/changelog/v4.0/150-email-change-request.xml"/>
+    <!-- v4.0 - One document numbering scheme: finance and inspection numbers move to document_number_sequence -->
+    <include file="db/changelog/v4.0/151-single-document-numbering.xml"/>
 </databaseChangeLog>

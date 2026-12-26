@@ -24,7 +24,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionInvoiceDto;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionInvoiceLineRequest;
@@ -75,7 +75,7 @@ import static org.mockito.Mockito.when;
 @Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, JpaAuditingConfig.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
         JournalPostingService.class, JournalEntryMapperImpl.class, ConstructionPostingProperties.class,
         InvoicePostingProperties.class, ChartOfAccountsSeeder.class,
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
@@ -126,7 +126,7 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
     private UUID customerId;
 
     // The org and the chart of accounts must be committed, not held in the rolled-back
-    // test transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW (document_sequence
+    // test transaction: the document number is drawn in its own transaction (document_number_sequence
     // has an FK to organization), and the journal-entry lines reference committed accounts.
     // The invoice and its journal entry stay in the rolled-back test transaction.
     @BeforeEach
@@ -163,7 +163,7 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
             exec("DELETE FROM invoices WHERE organization_id = :org");
             exec("DELETE FROM customers WHERE organization_id = :org");
             exec("DELETE FROM project WHERE organization_id = :org");
-            exec("DELETE FROM document_sequence WHERE organization_id = :org");
+            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
             exec("DELETE FROM accounts WHERE organization_id = :org");
             exec("DELETE FROM organization WHERE id = :org");
         });

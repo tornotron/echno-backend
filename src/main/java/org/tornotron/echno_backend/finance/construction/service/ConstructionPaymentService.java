@@ -12,7 +12,9 @@ import org.tornotron.echno_backend.common.configuration.MoneyUtils;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.construction.ConstructionPayeeType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentVoucherStatus;
@@ -48,11 +50,10 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class ConstructionPaymentService {
 
-    private static final String DOC_TYPE = "CPMT";
     private static final String DEFAULT_CURRENCY = "INR";
 
     private final ConstructionPaymentRepository paymentRepo;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final ConstructionPaymentMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final UserNameDirectory userNameDirectory;
@@ -114,7 +115,7 @@ public class ConstructionPaymentService {
     @Transactional
     public ConstructionPaymentDto create(CreateConstructionPaymentRequest req) {
         ConstructionPayment payment = new ConstructionPayment();
-        payment.setPaymentNumber(numberGen.next(DOC_TYPE));
+        payment.setPaymentNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.CONSTRUCTION_PAYMENT, TenantContext.getCurrentOrgId()));
         payment.setType(req.type());
         payment.setStatus(ConstructionPaymentVoucherStatus.PENDING);
         payment.setMethod(req.method());

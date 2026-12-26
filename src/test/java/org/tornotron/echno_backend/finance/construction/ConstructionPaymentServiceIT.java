@@ -21,7 +21,7 @@ import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.finance.construction.dtos.ConstructionPaymentDto;
 import org.tornotron.echno_backend.finance.construction.dtos.CreateConstructionPaymentRequest;
 import org.tornotron.echno_backend.finance.construction.dtos.UpdateConstructionPaymentRequest;
@@ -59,7 +59,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ConstructionPaymentService.class, ConstructionPaymentMapperImpl.class,
-        TenantEntityHelper.class, EntryNumberGenerator.class, JpaAuditingConfig.class,
+        TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
         SelfApprovalPolicy.class,
         org.tornotron.echno_backend.user.UserNameDirectory.class})
 class ConstructionPaymentServiceIT extends AbstractIntegrationTest {
@@ -108,8 +108,8 @@ class ConstructionPaymentServiceIT extends AbstractIntegrationTest {
     private Long projectId;
 
     // The tenant seed (orgs + project) must be committed, not held in the test's
-    // rolled-back transaction: EntryNumberGenerator.next() runs in REQUIRES_NEW, so
-    // the document_sequence insert commits in a separate transaction that only sees
+    // rolled-back transaction: the document number is drawn in its own transaction, so
+    // the counter insert commits in a separate transaction that only sees
     // committed rows. The payment itself stays in the rolled-back test transaction.
     @BeforeEach
     void seed() {
@@ -140,10 +140,10 @@ class ConstructionPaymentServiceIT extends AbstractIntegrationTest {
             return;
         }
         // Committed seed rows survive the test rollback, so remove them by hand in
-        // FK-safe order (also clears the committed document_sequence rows).
+        // FK-safe order (also clears the committed document_number_sequence rows).
         inCommittedTx(() -> {
             deleteForOrgs("DELETE FROM construction_payments WHERE organization_id IN (:a,:b)");
-            deleteForOrgs("DELETE FROM document_sequence WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM document_number_sequence WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM project WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM organization WHERE id IN (:a,:b)");
         });

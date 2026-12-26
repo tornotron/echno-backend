@@ -1,0 +1,103 @@
+# One document numbering scheme
+
+Document numbers only (the printed `PREFIX-YEAR-NNNNNN` identifiers). Primary keys, and the move of
+the remaining counted ids to UUIDs, are a separate piece of work and are not touched here.
+
+## Problem
+
+Two counters issued document numbers.
+
+| | `DocumentNumberAllocator` | `EntryNumberGenerator` (removed) |
+|---|---|---|
+| Table | `document_number_sequence` | `document_sequence` |
+| Allocation | one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` | JPA `SELECT ... FOR UPDATE`, then save |
+| Transaction | the caller's | `REQUIRES_NEW` |
+| First row for a scope | the upsert itself | find-or-insert, two concurrent first calls collide on the unique key and the loser fails (nothing retried it) |
+| Year | calendar | Indian fiscal, labelled with the year it ends in |
+| Families | TRF, PO, IND, GRN, LR | EXP, RCP, INV, PAY, JE, CINV, CPMT, INSP, NCR |
+
+Both printed `PREFIX-YYYY-NNNNNN`, both were scoped per organization and per year, and each
+document table already has a per-organization unique index on its number. The difference was in how
+safely and where the next value was taken.
+
+Out of scope: ordinals scoped to a parent record are not document numbers and stay as they are
+(`RA-01`/`MB-01` per contract bill series, `R-007` per project risk, reinspection attempt per NCR or
+defect). Payable numbers are entered by the user.
+
+## Decision
+
+`DocumentNumberAllocator` is the only allocator and `document_number_sequence` the only counter.
+`EntryNumberGenerator`, `DocumentSequence` and `DocumentSequenceRepository` are deleted.
+
+1. **Formats do not change.** Each `DocumentNumberType` carries its prefix and a `NumberingYear`
+   (`CALENDAR` or `FISCAL`). The moved families keep `FISCAL`, labelled with the year the fiscal year
+   ends in (`INV-2027-000012` for a December 2026 invoice), exactly as before; the procurement and
+   leave families keep `CALENDAR`. A client sees no difference on any PDF or screen.
+2. **Today is a site date.** The year label is computed from `LocalDate.now(@SiteClock)` (#1180), so
+   the fiscal year turns over at 00:00 IST on 1 April and the calendar year at 00:00 IST on 1 January,
+   whatever the JVM zone. The separate `echno.document-number.zone` property is removed; the site
+   zone is `echno.site.zone` for everything.
+3. **One allocation statement.** Every number comes from the same upsert on the row
+   `(organization_id, document_type, sequence_year)`. The row is the point of conflict: a second
+   writer waits on the first's write intent and increments what the first committed, and if
+   CockroachDB has to push its timestamp past something it read it aborts with 40001 rather than
+   commit a stale value. Two committed transactions cannot hold the same number. The per-org unique
+   index on each number column stays as the backstop.
+4. **Two transaction modes, one scheme.**
+   - `allocate` / `allocateAbove` run in the caller's transaction: no gap on rollback, counter locked
+     until the caller commits, and the caller restarts on 40001 through `TransactionRetryTemplate`
+     (unchanged for TRF, PO, IND, GRN, LR).
+   - `allocateInOwnTransaction` runs the same upsert in a `REQUIRES_NEW` transaction, commits it
+     before returning and restarts it itself on 40001 (up to 8 attempts, jittered pause). The moved
+     families use this. Their create flows were written against the old `REQUIRES_NEW` counter: none
+     is wrapped in a retry, and some hold their transaction for a long time (journal posting inside
+     an invoice approval, the compliance batch), so moving them into the caller's transaction would
+     add new 40001s and long counter locks. A rolled-back create leaves a gap, as it did before.
+
+## Migration (changeset 151)
+
+Existing document numbers are never touched; only counters are written, and only upward.
+
+- For each moved family, one statement seeds `document_number_sequence` from the highest
+  `PREFIX-YYYY-NNNNNN` number per organization and year found in its table (year and sequence read
+  from the number; sequence capped at 18 digits so a malformed row cannot fail the upgrade).
+- One statement folds in the old `document_sequence` counters as `next_value - 1`, so a number drawn
+  and rolled back under the old counter is not issued again.
+- `ON CONFLICT ... DO UPDATE SET last_allocated = greatest(...)`: re-runnable, and a counter the
+  running application already advanced is left alone. On production Schreiner (few or no finance
+  rows) it inserts a handful of rows or none; on the seeded stagings it seeds from the QA data.
+- `document_sequence` is no longer written but is kept for one release so the rollback has somewhere
+  to go. Drop it in a later changeset.
+
+**Rollback.** `liquibase rollback` for 151 copies the moved families' counters back into
+`document_sequence` as `last_allocated + 1`, keeping any higher value already there, then deletes
+those families from `document_number_sequence`. Run it before deploying the previous image, so the
+old code resumes above every number the new code issued.
+
+**Deploy window.** On the k8s staging a rolling update can briefly run an old pod beside a new one.
+An old pod still draws from `document_sequence`, so a number it issues in that window can repeat one
+the new pod issued. The per-org unique index rejects the second insert, so the cost is one failed
+request, never a duplicate document. The compose deployments (`.116` staging and production) stop the
+old container before the new one starts, so they have no window.
+
+## Tests
+
+- `DocumentNumberAllocatorTest`: formats, fiscal rollover at 00:00 IST on 1 April and calendar
+  rollover at 00:00 IST on 1 January with fixed clocks, own-transaction mode uses `REQUIRES_NEW`,
+  restarts on 40001, gives up after its attempts, and does not retry other failures.
+- `DocumentNumberAllocatorConcurrencyIT` (CockroachDB): concurrent allocation in the caller's
+  transaction, and twelve concurrent callers each holding an outer transaction and drawing in their
+  own, all receive exactly 1..N; a number drawn in its own transaction survives the caller's rollback.
+- `SingleDocumentNumberingMigrationIT` (CockroachDB, statements read from the changelog): seeding from
+  the table maximum and the old counter, an advanced counter kept, malformed and unowned rows ignored,
+  no document number altered, rerun idempotent, first number after the upgrade, and the rollback.
+
+## Open questions
+
+- Should finance documents (invoices in particular) be gap-free within a fiscal year? Indian GST
+  invoices need consecutive serial numbers per fiscal year. Today, as before this change, a rolled
+  back invoice create leaves a gap. Moving `INV`/`CINV` to the caller's transaction closes that, at the
+  cost of wrapping those flows in a retry.
+- Should procurement and leave numbers move to the fiscal year too, so every document follows one
+  year? It would change the year printed on new TRF/PO/IND/GRN/LR numbers from January to March.
+- Should the prefix be configurable per organization (for example a client code in front)?

@@ -11,7 +11,8 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
-import org.tornotron.echno_backend.common.numbering.EntryNumberGenerator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.modules.inspections.NcrStatus;
@@ -66,13 +67,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NcrService {
 
-    private static final String DOC_TYPE = "NCR";
-
     private final NcrRepository ncrRepo;
     private final InspectionRepository inspectionRepo;
     private final EmployeeRepository employeeRepository;
     private final UserContextService userContextService;
-    private final EntryNumberGenerator numberGen;
+    private final DocumentNumberAllocator numberGen;
     private final NcrMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
     private final InspectionEventRecorder events;
@@ -195,7 +194,7 @@ public class NcrService {
         requireDefectBelongsToInspection(inspection, req.defectId());
 
         Ncr ncr = new Ncr();
-        ncr.setNcrNumber(numberGen.next(DOC_TYPE));
+        ncr.setNcrNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.NCR, TenantContext.getCurrentOrgId()));
         ncr.setType(NcrType.forCategory(inspection.getCategory()));
         ncr.setInspectionId(inspection.getId());
         ncr.setDefectId(req.defectId());
