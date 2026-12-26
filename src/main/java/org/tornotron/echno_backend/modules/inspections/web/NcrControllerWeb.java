@@ -77,7 +77,8 @@ public class NcrControllerWeb {
 
     @GetMapping("/{id}")
     @PreAuthorize("@access.canOnAnyProject('ncrs', 'read') and @inspectionReads.mayReadNcr(#id)")
-    @Operation(summary = "Get a non-conformance report by id")
+    @Operation(summary = "Get a non-conformance report by id",
+            description = "Returns the report of the caller's organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "NCR found"),
             @ApiResponse(responseCode = "403", description = "Caller may not read NCRs"),

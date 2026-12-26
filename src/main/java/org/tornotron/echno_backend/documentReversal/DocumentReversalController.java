@@ -127,7 +127,8 @@ public class DocumentReversalController {
 
     @GetMapping("/{id}")
     @PreAuthorize("@access.can('document-reversals', 'read')")
-    @Operation(summary = "Get a reversal request by id")
+    @Operation(summary = "Get a reversal request by id",
+            description = "Returns the request of the caller's organization, with the names of the people on it.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Reversal request found"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read document reversals"),

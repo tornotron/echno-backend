@@ -26,7 +26,8 @@ public class DocumentIngestionStatusController {
 
     @GetMapping("/status")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Say whether the module is open to the caller's organization")
+    @Operation(summary = "Say whether the module is open to the caller's organization",
+            description = "Returns the module's id and version. A refusal means the module is not open to the organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The module is open"),
             @ApiResponse(responseCode = "403", description = "MODULE_DISABLED, or the caller may not read document ingestion")

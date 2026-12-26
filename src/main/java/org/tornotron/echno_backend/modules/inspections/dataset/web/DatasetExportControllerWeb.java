@@ -71,14 +71,16 @@ public class DatasetExportControllerWeb {
 
     @GetMapping
     @PreAuthorize("@access.can('inspections', 'export-datasets')")
-    @Operation(summary = "List the organization's export runs, newest first")
+    @Operation(summary = "List the organization's export runs, newest first",
+            description = "Returns every export run of the caller's organization.")
     public ResponseEntity<List<DatasetExportRunDto>> list() {
         return ResponseEntity.ok(exportService.listRuns(currentOrgId()));
     }
 
     @GetMapping("{id}")
     @PreAuthorize("@access.can('inspections', 'export-datasets')")
-    @Operation(summary = "Read one export run")
+    @Operation(summary = "Read one export run",
+            description = "Returns the run of the caller's organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The run"),
             @ApiResponse(responseCode = "404", description = "No such run in this organization")

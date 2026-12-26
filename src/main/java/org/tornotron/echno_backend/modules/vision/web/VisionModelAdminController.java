@@ -41,7 +41,8 @@ public class VisionModelAdminController {
 
     @PostMapping
     @PreAuthorize(VisionModule.MODELS_MANAGE_GUARD)
-    @Operation(summary = "Create a model family")
+    @Operation(summary = "Create a model family",
+            description = "Creates the family under a key that must be unused. Versions are added to it afterwards.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Family created"),
             @ApiResponse(responseCode = "400", description = "Validation failed on the request body"),

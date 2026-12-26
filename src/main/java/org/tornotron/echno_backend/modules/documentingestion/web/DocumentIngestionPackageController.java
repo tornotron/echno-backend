@@ -46,7 +46,8 @@ public class DocumentIngestionPackageController {
 
     @PostMapping("/packages")
     @PreAuthorize("@access.can('document-ingestion', 'upload')")
-    @Operation(summary = "Start a package of tender files, optionally for an existing project")
+    @Operation(summary = "Start a package of tender files, optionally for an existing project",
+            description = "Creates an empty package. A named project must belong to the organization.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Package created"),
             @ApiResponse(responseCode = "403", description = "MODULE_DISABLED, or the caller may not make this change to document ingestion"),
@@ -68,7 +69,8 @@ public class DocumentIngestionPackageController {
 
     @GetMapping("/packages/{packageId}")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Get a package")
+    @Operation(summary = "Get a package",
+            description = "Returns the package with the number of files in it.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The package"),
             @ApiResponse(responseCode = "404", description = "No such package in the current tenant")
@@ -96,7 +98,8 @@ public class DocumentIngestionPackageController {
 
     @GetMapping("/packages/{packageId}/documents")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List the files of a package in upload order, each with its latest reading job")
+    @Operation(summary = "List the files of a package in upload order, each with its latest reading job",
+            description = "Returns a page of the package's files.")
     public Page<DocumentDto> listDocuments(@PathVariable UUID packageId,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "50") int size) {
@@ -118,7 +121,8 @@ public class DocumentIngestionPackageController {
 
     @PostMapping("/packages/{packageId}/documents/{documentId}/register")
     @PreAuthorize("@access.can('document-ingestion', 'upload')")
-    @Operation(summary = "Confirm an upload and queue the file for reading")
+    @Operation(summary = "Confirm an upload and queue the file for reading",
+            description = "Call after uploading the file to the issued link, with the key issued for it. The package must be open.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Registered; queued unless the file is only stored"),
             @ApiResponse(responseCode = "400", description = "Wrong key, already registered, or nothing uploaded"),
@@ -131,14 +135,16 @@ public class DocumentIngestionPackageController {
 
     @GetMapping("/documents/{documentId}")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Get a document with its latest reading job")
+    @Operation(summary = "Get a document with its latest reading job",
+            description = "Returns the document and the state of its latest reading.")
     public DocumentDto getDocument(@PathVariable UUID documentId) {
         return documentService.get(documentId);
     }
 
     @PostMapping("/documents/{documentId}/parse")
     @PreAuthorize("@access.can('document-ingestion', 'upload')")
-    @Operation(summary = "Read a document again after its reading failed")
+    @Operation(summary = "Read a document again after its reading failed",
+            description = "Queues a new reading. The record of the failed one is kept.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Queued again"),
             @ApiResponse(responseCode = "400", description = "The document's reading has not failed")
@@ -149,7 +155,8 @@ public class DocumentIngestionPackageController {
 
     @GetMapping("/documents/{documentId}/download-url")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Get a short-lived link to download the source file")
+    @Operation(summary = "Get a short-lived link to download the source file",
+            description = "Returns a link that expires. Fails while the file has not been uploaded.")
     public DownloadUrlDto downloadUrl(@PathVariable UUID documentId) {
         return documentService.downloadUrl(documentId);
     }

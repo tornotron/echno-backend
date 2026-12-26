@@ -62,7 +62,8 @@ public class DocumentIngestionBoqController {
 
     @GetMapping("/documents/{documentId}/boq/sheets")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List a workbook's sheets with their mapping and what reading each found")
+    @Operation(summary = "List a workbook's sheets with their mapping and what reading each found",
+            description = "Returns the sheets found in the uploaded workbook.")
     public List<BoqSheetDto> listSheets(@PathVariable UUID documentId) {
         return sheetService.list(documentId);
     }

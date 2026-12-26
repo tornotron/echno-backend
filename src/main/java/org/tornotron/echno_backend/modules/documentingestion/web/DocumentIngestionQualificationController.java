@@ -86,7 +86,8 @@ public class DocumentIngestionQualificationController {
 
     @PostMapping("/company-profile/evidence/{evidenceId}/register")
     @PreAuthorize("@access.can('document-ingestion', 'admin')")
-    @Operation(summary = "Confirm an evidence upload")
+    @Operation(summary = "Confirm an evidence upload",
+            description = "Call after uploading the file to the issued link, with the key issued for it.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Registered; shown beside the rows of its section"),
             @ApiResponse(responseCode = "400", description = "Wrong key, already registered, or nothing uploaded"),
@@ -99,7 +100,8 @@ public class DocumentIngestionQualificationController {
 
     @DeleteMapping("/company-profile/evidence/{evidenceId}")
     @PreAuthorize("@access.can('document-ingestion', 'admin')")
-    @Operation(summary = "Remove an evidence file")
+    @Operation(summary = "Remove an evidence file",
+            description = "Deletes the evidence record and its stored file.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Removed, with its stored file"),
             @ApiResponse(responseCode = "404", description = "No such evidence file in the current tenant")
@@ -111,7 +113,8 @@ public class DocumentIngestionQualificationController {
 
     @GetMapping("/company-profile/evidence/{evidenceId}/download")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Get a short-lived link to an evidence file")
+    @Operation(summary = "Get a short-lived link to an evidence file",
+            description = "Returns a link that expires. Fails while the file has not been uploaded.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The link, valid for a few minutes"),
             @ApiResponse(responseCode = "400", description = "Not uploaded yet"),

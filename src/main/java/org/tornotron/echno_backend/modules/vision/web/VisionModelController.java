@@ -43,7 +43,8 @@ public class VisionModelController {
 
     @GetMapping("/{key}/versions/{version}")
     @PreAuthorize("@access.can('vision', 'read')")
-    @Operation(summary = "Read a model version")
+    @Operation(summary = "Read a model version",
+            description = "Returns one version of the model family named by its key.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Version returned"),
             @ApiResponse(responseCode = "402", description = "The organization is not entitled to the module, in enforce mode"),

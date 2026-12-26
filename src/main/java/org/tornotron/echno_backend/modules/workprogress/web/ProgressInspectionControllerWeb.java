@@ -56,7 +56,8 @@ public class ProgressInspectionControllerWeb {
 
     @GetMapping("/{id}")
     @PreAuthorize("@access.canOnAnyProject('progress', 'read')")
-    @Operation(summary = "Get one progress inspection")
+    @Operation(summary = "Get one progress inspection",
+            description = "An inspection on a project the caller cannot read is reported as not found.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The progress inspection"),
             @ApiResponse(responseCode = "404", description = "No such progress inspection in the current tenant")
@@ -83,7 +84,8 @@ public class ProgressInspectionControllerWeb {
 
     @GetMapping("/{id}/evidence")
     @PreAuthorize("@access.canOnAnyProject('progress', 'read')")
-    @Operation(summary = "List a progress inspection's evidence")
+    @Operation(summary = "List a progress inspection's evidence",
+            description = "Returns the attachments filed as evidence on the inspection.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Evidence returned"),
             @ApiResponse(responseCode = "404", description = "No such progress inspection in the current tenant")

@@ -50,7 +50,8 @@ public class DocumentIngestionExtractionController {
 
     @GetMapping("/packages/{packageId}/classification")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List a package's documents with their proposed or confirmed classes and page segments")
+    @Operation(summary = "List a package's documents with their proposed or confirmed classes and page segments",
+            description = "Returns a page of the package's documents with their page segments.")
     public Page<DocumentClassificationDto> classification(@PathVariable UUID packageId,
                                                           @RequestParam(defaultValue = "0") int page,
                                                           @RequestParam(defaultValue = "50") int size) {
@@ -81,7 +82,8 @@ public class DocumentIngestionExtractionController {
 
     @GetMapping("/packages/{packageId}/extract-jobs")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List a package's extract jobs, with the pages each could not read")
+    @Operation(summary = "List a package's extract jobs, with the pages each could not read",
+            description = "Returns a page of the jobs that extract values from the package's documents.")
     public Page<ExtractJobDto> extractJobs(@PathVariable UUID packageId,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "50") int size) {
@@ -114,7 +116,8 @@ public class DocumentIngestionExtractionController {
 
     @GetMapping("/packages/{packageId}/llm-calls")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "List the calls that sent pages of this package to the outside AI service, newest first")
+    @Operation(summary = "List the calls that sent pages of this package to the outside AI service, newest first",
+            description = "Returns a page of the call ledger, optionally narrowed to one document.")
     public Page<LlmCallDto> packageLlmCalls(@PathVariable UUID packageId,
                                             @RequestParam(required = false) UUID documentId,
                                             @RequestParam(defaultValue = "0") int page,
@@ -124,7 +127,8 @@ public class DocumentIngestionExtractionController {
 
     @GetMapping("/packages/{packageId}/llm-spend")
     @PreAuthorize("@access.can('document-ingestion', 'read')")
-    @Operation(summary = "Read what reading this package has used, against the package's and the month's limits")
+    @Operation(summary = "Read what reading this package has used, against the package's and the month's limits",
+            description = "Returns the usage so far and the limits that apply to it.")
     public LlmSpendDto spend(@PathVariable UUID packageId) {
         return extractionService.spend(packageId);
     }
