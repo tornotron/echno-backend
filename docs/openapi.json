@@ -51310,6 +51310,7 @@
             "description": "Bad Gateway"
           }
         },
+        "security": [ ],
         "summary": "Register a new user",
         "tags": [
           "Auth"
