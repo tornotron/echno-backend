@@ -16,8 +16,9 @@ import java.util.List;
  * @param warnings Sheet-level findings
  */
 @Schema(description = "A workbook sheet with its mapping and what reading it found.")
-public record BoqSheetSummary(int rowsRead, int items, int sections, int totals, int flaggedItems,
-                              List<Integer> ignoredRows, List<BoqWarning> warnings) {
+public record BoqSheetSummary(@Schema(description = "Rows read.") int rowsRead, @Schema(description = "BOQ items read.") int items, @Schema(description = "Section headings read.") int sections, @Schema(description = "Total rows recognised.") int totals, @Schema(description = "Items with warnings.") int flaggedItems,
+                              @Schema(description = "Row numbers left out.")
+                              List<Integer> ignoredRows, @Schema(description = "Things to check.") List<BoqWarning> warnings) {
 
     public BoqSheetSummary {
         ignoredRows = ignoredRows == null ? List.of() : List.copyOf(ignoredRows);

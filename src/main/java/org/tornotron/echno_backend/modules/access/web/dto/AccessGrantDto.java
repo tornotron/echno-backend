@@ -9,5 +9,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param scope      {@code ALL}, {@code ASSIGNED_PROJECTS}, {@code RELATED} or {@code OWN}
  */
 @Schema(description = "One permission of a role and the records it covers.")
-public record AccessGrantDto(String permission, String scope) {
+public record AccessGrantDto(@Schema(description = "<area>:<action>.") String permission, @Schema(description = "ALL, ASSIGNED_PROJECTS, RELATED or OWN.") String scope) {
 }

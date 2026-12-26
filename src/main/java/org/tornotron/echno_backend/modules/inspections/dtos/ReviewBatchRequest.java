@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.modules.inspections.ObservationReviewDecision
 public record ReviewBatchRequest(
         @Schema(description = "ACCEPT or REJECT.")
         @NotNull ObservationReviewDecision decision,
+        @Schema(description = "Observations the decision applies to, 1 to 100.")
         @NotEmpty @Size(max = 100) List<UUID> observationIds,
         @Schema(description = "Reviewer's note. Required on REJECT.", nullable = true)
         @Size(max = 4000) String note,

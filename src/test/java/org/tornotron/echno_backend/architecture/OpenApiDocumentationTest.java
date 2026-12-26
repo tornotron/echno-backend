@@ -27,14 +27,16 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every operation in the API document says what it does, and every parameter and schema says what it is.
+ * Every operation in the API document says what it does, and every parameter, schema and schema property
+ * says what it is.
  *
  * <p>Reads {@code docs/openapi.json}, which {@code OpenApiSnapshotTest} holds equal to what the code
  * produces. The paragraphs {@link AccessNoteCustomizer} writes from the guards do not count as a
  * description: they say who may call an operation, not what it does.
  *
  * <p>{@code openapi-undocumented-operations.txt} lists the operations still without a description of
- * their own, one {@code METHOD path} per line. It may only shrink.
+ * their own, one {@code METHOD path} per line. {@code openapi-undocumented-properties.txt} does the same
+ * for schema properties, one {@code Schema.property} per line. Both lists may only shrink.
  */
 class OpenApiDocumentationTest {
 
@@ -70,11 +72,7 @@ class OpenApiDocumentationTest {
                 .filter(operation -> ownDescription(operation.getValue()).isEmpty())
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toCollection(TreeSet::new));
-        Set<String> listed = Files.readAllLines(
-                        Path.of("src", "test", "resources", "openapi-undocumented-operations.txt"))
-                .stream()
-                .filter(line -> !line.isBlank() && !line.startsWith("#"))
-                .collect(Collectors.toCollection(TreeSet::new));
+        Set<String> listed = allowlist("openapi-undocumented-operations.txt");
 
         assertThat(undocumented.stream().filter(operation -> !listed.contains(operation)))
                 .as("New operations need @Operation(description = ...); the list is not for them")
@@ -114,6 +112,25 @@ class OpenApiDocumentationTest {
     }
 
     @Test
+    void onlyListedPropertiesLackADescription() throws IOException {
+        Set<String> undocumented = new TreeSet<>();
+        document.path("components").path("schemas").fields().forEachRemaining(schema ->
+                schema.getValue().path("properties").fields().forEachRemaining(property -> {
+                    if (property.getValue().path("description").asText("").isBlank()) {
+                        undocumented.add(schema.getKey() + "." + property.getKey());
+                    }
+                }));
+        Set<String> listed = allowlist("openapi-undocumented-properties.txt");
+
+        assertThat(undocumented.stream().filter(property -> !listed.contains(property)))
+                .as("New properties need @Schema(description = ...); the list is not for them")
+                .isEmpty();
+        assertThat(listed.stream().filter(property -> !undocumented.contains(property)))
+                .as("These are described or gone: delete them from openapi-undocumented-properties.txt")
+                .isEmpty();
+    }
+
+    @Test
     void everyGuardCanBeStatedInTheDocument() {
         JavaClasses classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -129,6 +146,13 @@ class OpenApiDocumentationTest {
         assertThat(unworded)
                 .as("Add the form of this @PreAuthorize expression to AccessPhrases")
                 .isEmpty();
+    }
+
+    private static Set<String> allowlist(String file) throws IOException {
+        return Files.readAllLines(Path.of("src", "test", "resources", file))
+                .stream()
+                .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static void collectIfUnworded(PreAuthorize guard, String where, Set<String> unworded) {

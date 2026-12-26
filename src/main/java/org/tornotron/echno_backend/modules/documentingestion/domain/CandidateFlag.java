@@ -11,5 +11,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param message One plain sentence for the review screen
  */
 @Schema(description = "A warning on a candidate, which accepting it must acknowledge.")
-public record CandidateFlag(String code, String message) {
+public record CandidateFlag(@Schema(description = "Machine-readable flag code.") String code, @Schema(description = "What to check.") String message) {
 }

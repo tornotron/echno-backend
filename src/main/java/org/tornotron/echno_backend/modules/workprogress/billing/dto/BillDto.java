@@ -12,55 +12,65 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingMo
 
 @Schema(description = "A running account or milestone bill with its lines, adjustments and the running account worked out. Before certification the totals are worked out on read; from certification on they are as frozen.")
 public record BillDto(
+        @Schema(description = "Bill id.")
         UUID id,
+        @Schema(description = "Id of the project.")
         Long projectId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the project.", nullable = true)
         String projectName,
+        @Schema(description = "Id of the contract billed.")
         Long subContractId,
-        @Schema(nullable = true)
+        @Schema(description = "Contract reference, or null.", nullable = true)
         String contractRef,
+        @Schema(description = "Contract name.")
         String contractName,
+        @Schema(description = "Contractor's name.")
         String contractorName,
-        @Schema(nullable = true)
+        @Schema(description = "Contract value in rupees, or null.", nullable = true)
         BigDecimal contractValue,
+        @Schema(description = "RUNNING_ACCOUNT or MILESTONE.")
         BillingModel billingModel,
+        @Schema(description = "Bill number.")
         String billNumber,
+        @Schema(description = "Stage of the bill in its approval flow.")
         BillStatus status,
-        @Schema(nullable = true)
+        @Schema(description = "First day of the billing period.", nullable = true)
         LocalDate periodFrom,
-        @Schema(nullable = true)
+        @Schema(description = "Last day of the billing period.", nullable = true)
         LocalDate periodTo,
-        @Schema(nullable = true)
+        @Schema(description = "Milestone billed, for a milestone bill.", nullable = true)
         Long contractMilestoneId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the milestone billed.", nullable = true)
         String milestoneName,
-        @Schema(nullable = true)
+        @Schema(description = "Target date of the milestone.", nullable = true)
         LocalDate milestoneTargetDate,
         @Schema(description = "The milestone value, in rupees.", nullable = true)
         BigDecimal milestoneValue,
         @Schema(description = "Percent of the milestone certified on earlier bills.", nullable = true)
         BigDecimal milestoneCertifiedBeforePercent,
-        @Schema(nullable = true)
+        @Schema(description = "Milestone bill: percent of the milestone value claimed.", nullable = true)
         BigDecimal claimedPercent,
-        @Schema(nullable = true)
+        @Schema(description = "Milestone bill: percent of the milestone value accepted.", nullable = true)
         BigDecimal certifiedPercent,
-        @Schema(nullable = true)
+        @Schema(description = "The contractor's own bill or invoice number.", nullable = true)
         String contractorReference,
-        @Schema(nullable = true)
+        @Schema(description = "Where the work billed was done.", nullable = true)
         String location,
-        @Schema(nullable = true)
+        @Schema(description = "Date of the joint measurement.", nullable = true)
         LocalDate measurementDate,
-        @Schema(nullable = true)
+        @Schema(description = "Engineer who measured.", nullable = true)
         String measuredBy,
-        @Schema(nullable = true)
+        @Schema(description = "Client's representative at the measurement.", nullable = true)
         String clientRepresentative,
-        @Schema(nullable = true)
+        @Schema(description = "Free-text remarks.", nullable = true)
         String remarks,
         @Schema(description = "Why the bill was last returned for correction.", nullable = true)
         String returnReason,
+        @Schema(description = "BOQ lines of a running account bill.")
         List<BillLineDto> lines,
         @Schema(description = "The requirements of the milestone, for a milestone bill.")
         List<MilestoneRequirementDto> requirements,
+        @Schema(description = "Additions and deductions on the bill.")
         List<BillAdjustmentDto> adjustments,
         @Schema(description = "The amount claimed, in rupees.")
         BigDecimal grossClaimed,
@@ -78,29 +88,31 @@ public record BillDto(
         BigDecimal cumulativeCertified,
         @Schema(description = "True once the bill is certified and its figures are frozen.")
         boolean amountsFinal,
-        @Schema(nullable = true)
+        @Schema(description = "Who prepared the bill.", nullable = true)
         String preparedByName,
-        @Schema(nullable = true)
+        @Schema(description = "Who submitted it, or null.", nullable = true)
         String submittedByName,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of submission, or null.", nullable = true)
         LocalDateTime submittedAt,
-        @Schema(nullable = true)
+        @Schema(description = "Who verified it, or null.", nullable = true)
         String verifiedByName,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of verification, or null.", nullable = true)
         LocalDateTime verifiedAt,
-        @Schema(nullable = true)
+        @Schema(description = "Who certified it, or null.", nullable = true)
         String certifiedByName,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of certification, or null.", nullable = true)
         LocalDateTime certifiedAt,
-        @Schema(nullable = true)
+        @Schema(description = "Who approved it, or null.", nullable = true)
         String approvedByName,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of approval, or null.", nullable = true)
         LocalDateTime approvedAt,
         @Schema(description = "True when the approver also certified the bill, under the system-admin role.")
         boolean selfApproved,
         @Schema(description = "The payable handed to finance on approval.", nullable = true)
         Long payableId,
+        @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt,
         @Schema(description = "Paid against the bill's payable, in rupees, once approved.", nullable = true)
         BigDecimal amountPaid,

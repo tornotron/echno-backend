@@ -15,5 +15,5 @@ import java.util.Map;
  *                 to zero
  */
 @Schema(description = "Counts of issues.")
-public record IssueStatsDto(long total, Map<String, Long> byStatus) {
+public record IssueStatsDto(@Schema(description = "Total number of issues.") long total, @Schema(description = "Issue count per status.") Map<String, Long> byStatus) {
 }

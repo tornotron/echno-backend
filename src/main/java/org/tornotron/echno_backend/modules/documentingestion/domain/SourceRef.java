@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.documentingestion.domain;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -35,6 +36,7 @@ import org.tornotron.echno_backend.organization.Organization;
 @NoArgsConstructor
 public class SourceRef implements TenantScopedEntity {
 
+    @Schema(description = "Id of the referenced item.")
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

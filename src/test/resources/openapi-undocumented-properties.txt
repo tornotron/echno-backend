@@ -1,0 +1,11 @@
+# Schema properties without a description, one Schema.property per line. May only shrink.
+Pageable.page
+Pageable.size
+Pageable.sort
+ProblemDetail.detail
+ProblemDetail.instance
+ProblemDetail.properties
+ProblemDetail.status
+ProblemDetail.title
+ProblemDetail.type
+SseEmitter.timeout

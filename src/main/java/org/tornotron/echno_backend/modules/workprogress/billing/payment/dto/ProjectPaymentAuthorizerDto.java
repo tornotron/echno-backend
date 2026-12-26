@@ -6,18 +6,19 @@ import java.util.List;
 
 @Schema(description = "Who authorizes payments on a project's bills, and the changes to that.")
 public record ProjectPaymentAuthorizerDto(
+        @Schema(description = "Id of the project.")
         Long projectId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the project.", nullable = true)
         String projectName,
         @Schema(description = "Null when the project has none; its payments then wait.", nullable = true)
         Long employeeId,
-        @Schema(nullable = true)
+        @Schema(description = "Authorizer's name, or null.", nullable = true)
         String employeeName,
         @Schema(description = "False when the employee named is no longer active, which leaves the project without one.")
         boolean active,
-        @Schema(nullable = true)
+        @Schema(description = "Who set it, or null.", nullable = true)
         String setByName,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time the current authorizer was set, or null.", nullable = true)
         LocalDateTime setAt,
         @Schema(description = "Whether the reader is this project's payment authorizer.")
         boolean readerIsAuthorizer,

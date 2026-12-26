@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.storageLocation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import lombok.Getter;
 import org.tornotron.echno_backend.storageLocation.enums.StorageLocationType;
 
 @Schema(description = "Storage location where inventory is held, such as a site store, a central "
@@ -30,7 +31,7 @@ public class StorageLocationDto {
     @Schema(description = "Storage capacity, free text since units vary by material.", example = "5000 sq ft")
     private String capacity;
 
-    @Schema(description = "Whether the storage location is currently active.", example = "true")
+    @Getter(onMethod_ = @Schema(description = "Whether the storage location is currently active.", example = "true"))
     private boolean isActive;
 
     @Schema(description = "Count of distinct items currently stocked at this location.", example = "42")

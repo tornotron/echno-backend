@@ -27,16 +27,28 @@ import java.util.UUID;
  */
 @Schema(description = "An organization's access role and its permissions.")
 public record AccessRoleDto(
+        @Schema(description = "Role id.")
         UUID id,
+        @Schema(description = "Stable identifier of the role.")
         String slug,
+        @Schema(description = "Display name.")
         String name,
+        @Schema(description = "Short qualifier under the name, or null.")
         String subtitle,
+        @Schema(description = "Free-text description.")
         String description,
+        @Schema(description = "True for a built-in role.")
         boolean system,
+        @Schema(description = "True for the role every active employee holds.")
         boolean baseline,
+        @Schema(description = "True if carried over from the earlier role system.")
         boolean carriedOver,
+        @Schema(description = "True if it cannot be given per project.")
         boolean organizationWideOnly,
+        @Schema(description = "Permissions of the role.")
         List<AccessGrantDto> grants,
+        @Schema(description = "Who holds the role.")
         List<AccessAssignmentDto> assignments,
+        @Schema(description = "Roles its holders may assign.")
         List<UUID> grantableRoleIds) {
 }

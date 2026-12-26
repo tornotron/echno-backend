@@ -15,9 +15,14 @@ import java.util.Map;
 @NoArgsConstructor
 @Schema(description = "Refusal because the organization's subscription does not cover the feature.")
 public class SubscriptionErrorResponse {
+    @Schema(description = "Short error name.")
     private String error;
+    @Schema(description = "Why the request was refused.")
     private String message;
+    @Schema(description = "Extra values about the refusal.")
     private Map<String , Object> details;
+    @Schema(description = "UTC instant of the refusal.")
     private Instant timestamp;
+    @Schema(description = "Request path.")
     private String path;
 }

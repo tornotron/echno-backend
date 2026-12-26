@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 @Schema(description = "A payment recorded against a payable.")
 public class PaymentRecordDto {
 
+    @Schema(description = "Amount of this payment, in rupees.")
     @NotNull(message = "payment amount is required")
     @Positive(message = "payment amount must be positive")
     private BigDecimal paymentAmount;

@@ -8,5 +8,6 @@ import lombok.Data;
 @AllArgsConstructor
 @Schema(description = "A plain message reporting what was done.")
 public class ApiResponse {
+    @Schema(description = "Human-readable result.")
     private String message;
 }

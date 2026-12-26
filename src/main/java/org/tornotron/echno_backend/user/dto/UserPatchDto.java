@@ -13,6 +13,6 @@ public class UserPatchDto {
     @Schema(description = "Id of the user to update.", example = "31")
     private Long id;
 
-    @Schema(implementation = UserUpdateFieldsDto.class)
+    @Schema(description = "Field names to new values.", implementation = UserUpdateFieldsDto.class)
     private Map<String, Object> updates;
 }

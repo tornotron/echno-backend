@@ -10,5 +10,5 @@ import java.util.UUID;
  * @param slug its stable machine name, made from its name
  */
 @Schema(description = "The role that was just created.")
-public record AccessRoleCreatedDto(UUID id, String slug) {
+public record AccessRoleCreatedDto(@Schema(description = "Id of the new role.") UUID id, @Schema(description = "Slug of the new role.") String slug) {
 }

@@ -13,11 +13,13 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.qualific
  */
 @Schema(description = "A bidder qualification requirement of the tender, as printed and accepted by a person.")
 public record QualificationRequirementEntryDto(
+        @Schema(description = "Entry id.")
         UUID id,
+        @Schema(description = "Id of the package.")
         UUID packageId,
         @Schema(description = "TURNOVER, SIMILAR_PROJECTS, EXPERIENCE, EQUIPMENT or PERSONNEL.", example = "TURNOVER")
         String requirement,
-        @Schema(example = "Turnover")
+        @Schema(description = "The requirement as printed.", example = "Turnover")
         String label,
         @Schema(description = "The amount, count, years or list as printed.", example = "Rs. 100 Cr")
         String value,
@@ -29,16 +31,19 @@ public record QualificationRequirementEntryDto(
         boolean comparedAutomatically,
         @Schema(nullable = true, description = "NIT, ITB or ELIGIBILITY.", example = "NIT")
         String sourceClass,
+        @Schema(description = "Source document.")
         UUID documentId,
+        @Schema(description = "Candidate it was accepted from.")
         UUID candidateId,
         @Schema(nullable = true, description = "The status a person set, for equipment or personnel.")
         MatrixStatus personStatus,
-        @Schema(nullable = true)
+        @Schema(description = "Reviewer's note on the status.", nullable = true)
         String personNote,
-        @Schema(nullable = true)
+        @Schema(description = "Employee id of who set it, or null.", nullable = true)
         Long statusSetBy,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time the status was set by hand, or null.", nullable = true)
         LocalDateTime statusSetAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt) {
 
     public static QualificationRequirementEntryDto of(QualificationRequirementEntry q) {

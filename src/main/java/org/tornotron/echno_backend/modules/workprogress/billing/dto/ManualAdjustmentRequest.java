@@ -12,9 +12,9 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.Deduction
 
 @Schema(description = "One adjustment entered by hand on a bill: an approved variation, an extra item, escalation, or another addition or deduction.")
 public record ManualAdjustmentRequest(
-        @Schema(example = "VARIATION")
+        @Schema(description = "Type of adjustment; decides the default effect.", example = "VARIATION")
         @NotNull DeductionKind kind,
-        @Schema(example = "Approved variation VO-03")
+        @Schema(description = "Wording shown on the bill.", example = "Approved variation VO-03")
         @NotBlank @Size(max = 120) String label,
         @Schema(description = "ADD or DEDUCT; defaults by kind.", nullable = true)
         AdjustmentEffect effect,

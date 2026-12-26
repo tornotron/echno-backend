@@ -17,5 +17,5 @@ import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogRe
  *                 {@code RELATED}, {@code OWN}
  */
 @Schema(description = "Every permission area and action the access matrix can grant.")
-public record AccessCatalogDto(List<String> sections, List<AreaEntry> areas, List<String> scopes) {
+public record AccessCatalogDto(@Schema(description = "Headings the areas are grouped under.") List<String> sections, @Schema(description = "Permission areas and their actions.") List<AreaEntry> areas, @Schema(description = "Scopes a grant can have.") List<String> scopes) {
 }

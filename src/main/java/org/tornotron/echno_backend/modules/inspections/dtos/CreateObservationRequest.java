@@ -15,18 +15,24 @@ import java.util.UUID;
 @Schema(description = "A finding recorded by the signed-in inspector. The creator's act is the "
         + "decision: the observation is created accepted, with the caller as reporter and reviewer.")
 public record CreateObservationRequest(
+        @Schema(description = "Id of the project.")
         @NotNull Long projectId,
         @Schema(description = "Inspection to file it under, when there is one.", nullable = true)
         UUID inspectionId,
         @Schema(description = "Site structure node. Optional; locationNote is the free-text fallback.",
                 nullable = true)
         UUID spatialNodeId,
+        @Schema(description = "Free-text place, when there is no site node.")
         @Size(max = 300) String locationNote,
         @Schema(description = "When it was seen. Defaults to now.", nullable = true)
         LocalDateTime observedAt,
+        @Schema(description = "Short title.")
         @NotBlank @Size(max = 200) String title,
+        @Schema(description = "Free-text description.")
         @Size(max = 4000) String description,
+        @Schema(description = "Category label, free text.")
         @Size(max = 200) String category,
+        @Schema(description = "Severity judged by the inspector.")
         DefectSeverity suggestedSeverity,
         @Schema(description = "Ids of attachments already in the Echno store to cite as evidence; "
                 + "each becomes an {attachmentId} entry in evidenceRefs.", nullable = true)

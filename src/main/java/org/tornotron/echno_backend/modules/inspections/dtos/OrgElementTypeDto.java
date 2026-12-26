@@ -6,12 +6,15 @@ import java.util.UUID;
 
 @Schema(description = "An element type as the organization has it: a catalogue copy or an org-defined type.")
 public record OrgElementTypeDto(
+        @Schema(description = "Element type id.")
         UUID id,
         @Schema(description = "Slug unique within the organization; the value a spatial node's elementType carries. Fixed once created.", example = "column")
         String code,
+        @Schema(description = "Display name.")
         String name,
-        @Schema(example = "structure") String groupCode,
-        @Schema(nullable = true) String description,
+        @Schema(description = "Group heading.", example = "structure") String groupCode,
+        @Schema(description = "Free-text description.", nullable = true) String description,
+        @Schema(description = "Display position; lower comes first.")
         int sortOrder,
         @Schema(description = "Inactive types disappear from pickers and stay valid on the elements that carry them.")
         boolean active,

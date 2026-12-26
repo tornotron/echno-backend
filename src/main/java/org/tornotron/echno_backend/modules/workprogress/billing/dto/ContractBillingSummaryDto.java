@@ -7,23 +7,27 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingMo
 
 @Schema(description = "One contract on the billing home page: its billing model, what is certified so far and its open bill.")
 public record ContractBillingSummaryDto(
+        @Schema(description = "Id of the contract.")
         Long subContractId,
         @Schema(description = "The contract's own reference.", nullable = true)
         String contractRef,
+        @Schema(description = "Contract name.")
         String contractName,
+        @Schema(description = "Contractor's name.")
         String contractorName,
-        @Schema(nullable = true)
+        @Schema(description = "Id of the project.", nullable = true)
         Long projectId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the project.", nullable = true)
         String projectName,
-        @Schema(nullable = true)
+        @Schema(description = "Contract value, in rupees.", nullable = true)
         BigDecimal contractValue,
-        @Schema(nullable = true)
+        @Schema(description = "Contract status.", nullable = true)
         String contractStatus,
         @Schema(description = "Fixed by the first bill; null while billing has not started.", nullable = true)
         BillingModel billingModel,
         @Schema(description = "Bills other than cancelled ones.")
         int billCount,
+        @Schema(description = "Number of approved bills.")
         int approvedBillCount,
         @Schema(description = "Gross certified on certified and approved bills, in rupees.")
         BigDecimal certifiedToDate,
@@ -33,7 +37,7 @@ public record ContractBillingSummaryDto(
         BigDecimal billedPercent,
         @Schema(description = "The bill still in progress, if any.", nullable = true)
         BillSummaryDto openBill,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time a bill was last approved, or null.", nullable = true)
         LocalDateTime lastApprovedAt,
         @Schema(description = "Paid against approved bills' payables, in rupees.")
         BigDecimal paidToDate,

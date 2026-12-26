@@ -17,9 +17,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(description = "Confirms a finished upload by its key.")
 public record RegisterUploadRequest(
+        @Schema(description = "Storage key returned by the presign call.")
         String key,
+        @Schema(description = "File name as uploaded.")
         String filename,
+        @Schema(description = "MIME type of the file.")
         String contentType,
+        @Schema(description = "File size in bytes.")
         Long fileSize
 ) {
 }

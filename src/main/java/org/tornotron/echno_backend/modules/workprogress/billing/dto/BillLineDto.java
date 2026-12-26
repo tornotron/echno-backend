@@ -7,12 +7,19 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillLineS
 
 @Schema(description = "One BOQ item on a running account bill, with the running account worked out.")
 public record BillLineDto(
+        @Schema(description = "Line id.")
         UUID id,
+        @Schema(description = "Id of the BOQ item.")
         UUID boqItemId,
+        @Schema(description = "BOQ item code.")
         String itemCode,
+        @Schema(description = "BOQ item description.")
         String description,
+        @Schema(description = "Unit of measure.")
         String unit,
+        @Schema(description = "Quantity in the contract, in the item's unit.")
         BigDecimal contractQuantity,
+        @Schema(description = "Rate per unit, in rupees.")
         BigDecimal rate,
         @Schema(description = "Accepted on earlier certified bills.")
         BigDecimal previousQuantity,
@@ -32,9 +39,10 @@ public record BillLineDto(
         BigDecimal thisAmount,
         @Schema(description = "Cumulative quantity times the rate, in rupees.")
         BigDecimal cumulativeAmount,
+        @Schema(description = "How far the line's claim has been checked.")
         BillLineStatus status,
         @Schema(description = "A quantity to claim, from the inspected progress of the item's schedule activity.", nullable = true)
         BigDecimal suggestedQuantity,
-        @Schema(nullable = true)
+        @Schema(description = "Free-text remarks.", nullable = true)
         String remarks
 ) {}

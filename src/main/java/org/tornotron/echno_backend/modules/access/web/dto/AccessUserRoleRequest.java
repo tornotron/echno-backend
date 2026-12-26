@@ -12,5 +12,5 @@ import java.util.UUID;
  *                  stands in for an old role takes no project yet
  */
 @Schema(description = "A role to give a user.")
-public record AccessUserRoleRequest(@NotNull UUID roleId, Long projectId) {
+public record AccessUserRoleRequest(@Schema(description = "Id of the role.") @NotNull UUID roleId, @Schema(description = "Project the role holds on; null for the whole organisation.") Long projectId) {
 }

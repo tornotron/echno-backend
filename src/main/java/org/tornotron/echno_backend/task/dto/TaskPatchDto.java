@@ -13,6 +13,6 @@ public class TaskPatchDto {
     @Schema(description = "Id of the task to update.", example = "108")
     private Long id;
 
-    @Schema(implementation = TaskUpdateFieldsDto.class)
+    @Schema(description = "Field names to new values.", implementation = TaskUpdateFieldsDto.class)
     private Map<String, Object> updates;
 }

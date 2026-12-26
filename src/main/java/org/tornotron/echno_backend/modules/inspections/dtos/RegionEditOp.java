@@ -16,17 +16,18 @@ import org.tornotron.echno_backend.modules.inspections.api.RegionShape;
         + "points, and classKey; the image must already be cited by the observation (a region, an evidenceRefs "
         + "attachmentId, or its own evidence).")
 public record RegionEditOp(
+        @Schema(description = "Kind of edit.")
         @NotNull RegionEditKind op,
         @Schema(description = "The active region to replace or remove.", nullable = true)
         UUID regionId,
         @Schema(description = "add only: the image to draw on.", nullable = true)
         Long attachmentId,
-        @Schema(nullable = true) RegionShape shape,
+        @Schema(description = "BOX or POLYGON, when the geometry changes.", nullable = true) RegionShape shape,
         @Schema(description = "BOX: [x1, y1, x2, y2].", nullable = true)
         @Size(min = 4, max = 4) List<BigDecimal> box,
         @Schema(description = "POLYGON: [[x, y], ...].", nullable = true)
         @Size(min = 3, max = 201) List<List<BigDecimal>> points,
-        @Schema(nullable = true) @Size(max = 50) String classKey,
+        @Schema(description = "New class for the region, or null.", nullable = true) @Size(max = 50) String classKey,
         @Schema(description = "add only: pixel width of the image as displayed.", nullable = true)
         @Positive Integer imageWidth,
         @Schema(description = "add only: pixel height of the image as displayed.", nullable = true)

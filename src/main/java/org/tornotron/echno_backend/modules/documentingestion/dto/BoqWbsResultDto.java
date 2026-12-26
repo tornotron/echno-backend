@@ -17,7 +17,8 @@ public record BoqWbsResultDto(
     @Schema(description = "One WBS element built from a BOQ sheet or section.")
     public record BoqWbsElement(
             @Schema(description = "The element's id in the project's WBS") Long id,
-            @Schema(example = "BOQ-1.2") String wbsCode,
+            @Schema(description = "WBS code given.", example = "BOQ-1.2") String wbsCode,
+            @Schema(description = "Element title.")
             String title,
             @Schema(description = "Sum of the counted rows' amounts; for a sheet, of its sections") BigDecimal budgetedCost,
             @Schema(description = "Rows counted into this element") int rows,

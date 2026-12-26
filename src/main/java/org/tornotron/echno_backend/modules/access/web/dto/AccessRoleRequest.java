@@ -15,7 +15,10 @@ import jakarta.validation.constraints.Size;
  */
 @Schema(description = "Name and details of an access role.")
 public record AccessRoleRequest(
+        @Schema(description = "Role name, unique in the organisation ignoring case.")
         @NotBlank @Size(max = 120) String name,
+        @Schema(description = "Short qualifier under the name, or null.")
         @Size(max = 120) String subtitle,
+        @Schema(description = "What the role is for, or null.")
         @Size(max = 2000) String description) {
 }

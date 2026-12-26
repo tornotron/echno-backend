@@ -7,19 +7,21 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ClientConfigDto(
         @Schema(description = "The identity provider this backend runs on.", example = "workos")
         String provider,
+        @Schema(description = "Sign-in client id per app.")
         ClientIds clientIds,
+        @Schema(description = "Oldest app versions allowed.")
         MinimumVersions minimumVersions) {
 
     @Schema(description = "Public client ids. None of them is a secret.")
     public record ClientIds(
-            @Schema(nullable = true) String web,
-            @Schema(nullable = true) String android,
-            @Schema(nullable = true) String ios) {
+            @Schema(description = "Client id for the web app.", nullable = true) String web,
+            @Schema(description = "Client id for the Android app.", nullable = true) String android,
+            @Schema(description = "Client id for the iOS app.", nullable = true) String ios) {
     }
 
     @Schema(description = "The oldest app version allowed to sign in. Absent means any version.")
     public record MinimumVersions(
-            @Schema(nullable = true, example = "2.4.0") String android,
-            @Schema(nullable = true, example = "2.4.0") String ios) {
+            @Schema(description = "Oldest Android app version allowed.", nullable = true, example = "2.4.0") String android,
+            @Schema(description = "Oldest iOS app version allowed.", nullable = true, example = "2.4.0") String ios) {
     }
 }

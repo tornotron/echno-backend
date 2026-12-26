@@ -9,28 +9,31 @@ import org.tornotron.echno_backend.modules.workprogress.billing.payment.BillPaym
 
 @Schema(description = "A bill's payments and what is left to pay. The figures are the payable's, so a payment recorded in Finance shows here too.")
 public record BillPaymentsDto(
+        @Schema(description = "Id of the bill.")
         UUID billId,
+        @Schema(description = "Bill number.")
         String billNumber,
         @Schema(description = "What would carry a new payment. MANUAL means a person pays from the bank and records the reference.")
         BillPaymentProvider provider,
-        @Schema(nullable = true)
+        @Schema(description = "Finance payable of the bill, or null.", nullable = true)
         Long payableId,
         @Schema(description = "Rupees; null until the bill is approved with something payable.", nullable = true)
         BigDecimal amountRecorded,
-        @Schema(nullable = true)
+        @Schema(description = "Rupees already paid on the payable.", nullable = true)
         BigDecimal amountPaid,
-        @Schema(nullable = true)
+        @Schema(description = "Rupees still due on the payable.", nullable = true)
         BigDecimal amountDue,
-        @Schema(nullable = true)
+        @Schema(description = "How far the bill has been paid.", nullable = true)
         BillPaymentState paymentState,
         @Schema(description = "True while a payment on this bill has not ended. A bill has one at a time.")
         boolean inFlight,
         @Schema(description = "Whether the contract has the account number and IFSC a provider needs.")
         boolean beneficiaryReady,
+        @Schema(description = "Id of the project.")
         Long projectId,
         @Schema(description = "The employee the project names as its payment authorizer; null when it names none.", nullable = true)
         Long authorizerEmployeeId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the project's payment authorizer, or null.", nullable = true)
         String authorizerName,
         @Schema(description = "False when the employee named is no longer active, which leaves the project without one.")
         boolean authorizerActive,

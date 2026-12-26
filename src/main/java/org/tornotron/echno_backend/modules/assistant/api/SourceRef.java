@@ -14,7 +14,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(description = "Where a piece of evidence can be opened.")
 public record SourceRef(
+        @Schema(description = "Kind of referenced item.")
         String type,
+        @Schema(description = "Id of the referenced item.")
         String id,
         @Schema(nullable = true, description = "Page number in a document, or null for entity records.") Integer page,
         @Schema(nullable = true, description = "Start character offset on the page, or null for entity records.") Integer charStart,

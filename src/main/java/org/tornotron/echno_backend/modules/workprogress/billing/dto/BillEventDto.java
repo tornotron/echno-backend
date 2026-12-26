@@ -8,15 +8,18 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatu
 
 @Schema(description = "One entry on a bill's timeline.")
 public record BillEventDto(
+        @Schema(description = "Event id.")
         UUID id,
+        @Schema(description = "Kind of event.")
         BillEventType type,
-        @Schema(nullable = true)
+        @Schema(description = "Bill status before, or null.", nullable = true)
         BillStatus fromStatus,
-        @Schema(nullable = true)
+        @Schema(description = "Bill status after, or null.", nullable = true)
         BillStatus toStatus,
-        @Schema(nullable = true)
+        @Schema(description = "Note recorded with the event, or null.", nullable = true)
         String note,
-        @Schema(nullable = true)
+        @Schema(description = "Who did it, or null.", nullable = true)
         String actorName,
+        @Schema(description = "UTC time of the event.")
         LocalDateTime createdAt
 ) {}

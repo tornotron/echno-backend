@@ -12,5 +12,5 @@ import java.util.List;
  * @param roles the roles, each on a project or across the organization; empty takes every role away
  */
 @Schema(description = "The full set of roles a user is to have.")
-public record AccessUserRolesRequest(@NotNull List<@Valid @NotNull AccessUserRoleRequest> roles) {
+public record AccessUserRolesRequest(@Schema(description = "Every role the person should hold; empty removes all.") @NotNull List<@Valid @NotNull AccessUserRoleRequest> roles) {
 }

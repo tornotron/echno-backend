@@ -16,8 +16,12 @@ public record SpatialImportResult(
         @Schema(description = "Distinct nodes that already existed on the code path and were reused.",
                 example = "0") int matched,
         @Schema(description = "Rows the import read.", example = "4") int rows,
+        @Schema(description = "Building counts.")
         SpatialImportLevelCounts buildings,
+        @Schema(description = "Floor counts.")
         SpatialImportLevelCounts floors,
+        @Schema(description = "Zone counts.")
         SpatialImportLevelCounts zones,
+        @Schema(description = "Element counts.")
         SpatialImportLevelCounts elements
 ) {}

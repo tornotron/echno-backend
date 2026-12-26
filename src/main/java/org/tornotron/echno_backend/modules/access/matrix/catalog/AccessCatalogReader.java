@@ -28,7 +28,7 @@ public class AccessCatalogReader {
 
     /** One action of an area, and whether some guard checks it. */
     @Schema(description = "One action of a permission area, and whether any guard checks it.")
-    public record ActionEntry(String action, boolean enforced) {
+    public record ActionEntry(@Schema(description = "Action name.") String action, @Schema(description = "Whether any endpoint checks it.") boolean enforced) {
     }
 
     /**
@@ -38,7 +38,7 @@ public class AccessCatalogReader {
      *                   fewer than all records
      */
     @Schema(description = "One permission area with its actions.")
-    public record AreaEntry(String id, String label, String section, List<ActionEntry> actions, boolean scopeAware) {
+    public record AreaEntry(@Schema(description = "Area id.") String id, @Schema(description = "Display name.") String label, @Schema(description = "Heading it is grouped under.") String section, @Schema(description = "Actions of the area.") List<ActionEntry> actions, @Schema(description = "Whether grants can be narrowed by scope.") boolean scopeAware) {
     }
 
     private final ModuleRegistry modules;

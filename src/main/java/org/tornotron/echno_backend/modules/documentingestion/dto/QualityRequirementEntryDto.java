@@ -17,38 +17,42 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.quality.
         + "citations. A frequency or acceptance criterion the specification does not state is null and named in "
         + "notStated.")
 public record QualityRequirementEntryDto(
+        @Schema(description = "Entry id.")
         UUID id,
+        @Schema(description = "Id of the package.")
         UUID packageId,
-        @Schema(nullable = true) Long projectId,
+        @Schema(description = "Id of the project.", nullable = true) Long projectId,
         @Schema(description = "The material or subject as printed.", example = "Concrete")
         String subject,
-        @Schema(nullable = true, example = "Concreting") String activity,
+        @Schema(description = "Work activity it applies to.", nullable = true, example = "Concreting") String activity,
         @Schema(nullable = true, description = "The organization's inspection trade the activity was matched to.")
         UUID tradeId,
-        @Schema(nullable = true, example = "rcc") String tradeCode,
-        @Schema(nullable = true, example = "RCC") String tradeName,
-        @Schema(nullable = true, example = "Concrete") String material,
-        @Schema(nullable = true, example = "M25") String grade,
+        @Schema(description = "Trade slug.", nullable = true, example = "rcc") String tradeCode,
+        @Schema(description = "Trade display name.", nullable = true, example = "RCC") String tradeName,
+        @Schema(description = "Material it applies to.", nullable = true, example = "Concrete") String material,
+        @Schema(description = "Material grade as printed.", nullable = true, example = "M25") String grade,
         @Schema(description = "Standards cited, as printed.", example = "[\"IS 456:2000\"]")
         List<String> standards,
-        @Schema(nullable = true, example = "Cube compressive strength") String test,
+        @Schema(description = "Test or check required.", nullable = true, example = "Cube compressive strength") String test,
         @Schema(nullable = true, description = "As printed; null when the specification does not state one.")
         String frequency,
         @Schema(nullable = true, description = "As printed; null when the specification does not state one.")
         String acceptanceCriterion,
-        @Schema(nullable = true, example = "Pre-pour inspection") String holdOrWitnessPoint,
+        @Schema(description = "Hold or witness point as printed, or null.", nullable = true, example = "Pre-pour inspection") String holdOrWitnessPoint,
         @Schema(description = "Documents to be given, as printed.") List<String> requiredDocuments,
         @Schema(description = "Fields the specification does not state: frequency, acceptance_criterion.")
         List<String> notStated,
-        @Schema(nullable = true, example = "SPECIFICATION") String sourceClass,
-        @Schema(nullable = true) UUID documentId,
+        @Schema(description = "Class of the source document.", nullable = true, example = "SPECIFICATION") String sourceClass,
+        @Schema(description = "Source document.", nullable = true) UUID documentId,
+        @Schema(description = "Candidate it was accepted from.")
         UUID candidateId,
         @Schema(description = "Where each value came from: page, box and quote.") List<SourceRefDto> citations,
         @Schema(nullable = true, description = "The checklist template the row was copied into, if it was.")
         UUID templateId,
-        @Schema(nullable = true) UUID templateItemId,
+        @Schema(description = "Checklist template item it was copied to, or null.", nullable = true) UUID templateItemId,
         @Schema(nullable = true, description = "The template's revision after the copy.") Integer templateVersion,
-        @Schema(nullable = true) LocalDateTime copiedAt,
+        @Schema(description = "UTC time copied to a checklist template, or null.", nullable = true) LocalDateTime copiedAt,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt) {
 
     public static QualityRequirementEntryDto of(QualityRequirementEntry q, List<SourceRefDto> citations) {

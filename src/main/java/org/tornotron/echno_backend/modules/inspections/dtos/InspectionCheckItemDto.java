@@ -10,16 +10,21 @@ import java.util.UUID;
 
 @Schema(description = "A checklist item within an inspection, as returned by the API.")
 public record InspectionCheckItemDto(
+        @Schema(description = "Check item id.")
         UUID id,
+        @Schema(description = "Grouping of the check point.")
         String category,
+        @Schema(description = "What is to be checked.")
         String checkPoint,
         @Schema(description = "Reference specification for the check point. Null where none was "
                 + "recorded.", nullable = true)
         String specification,
+        @Schema(description = "Result recorded for the check point.")
         CheckItemStatus status,
         @Schema(description = "Free-text remarks recorded against the check point. Null where none "
                 + "were recorded.", nullable = true)
         String remarks,
+        @Schema(description = "Whether photo evidence is required.")
         boolean photosRequired,
         @Schema(description = "The check point's photos as stored: storage keys for photos added "
                 + "through the photo endpoints. Send this list back unchanged on a full save to keep them.")

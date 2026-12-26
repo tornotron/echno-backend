@@ -8,7 +8,7 @@ import java.util.List;
  * column is which before any row is read.
  */
 @Schema(description = "One sheet row as shown when mapping BOQ columns.")
-public record BoqPreviewRow(int row, boolean hidden, List<PreviewCell> cells) {
+public record BoqPreviewRow(@Schema(description = "Row number in the sheet.") int row, @Schema(description = "Whether the row is hidden in the workbook.") boolean hidden, @Schema(description = "Cells of the row.") List<PreviewCell> cells) {
 
     public BoqPreviewRow {
         cells = cells == null ? List.of() : List.copyOf(cells);
@@ -16,6 +16,6 @@ public record BoqPreviewRow(int row, boolean hidden, List<PreviewCell> cells) {
 
     /** A cell's column number, reference and shown text, cut to a readable length. */
     @Schema(description = "A cell of a previewed row: column, reference and shown text.")
-    public record PreviewCell(int col, String ref, String text) {
+    public record PreviewCell(@Schema(description = "Column index.") int col, @Schema(description = "Cell reference, for example B7.") String ref, @Schema(description = "Shown text.") String text) {
     }
 }

@@ -55,8 +55,11 @@ public record ComplianceGenerationJobDto(
         @Schema(description = "Attempts before the job gives up.")
         int maxAttempts,
 
+        @Schema(description = "UTC time the job was queued.")
         LocalDateTime createdAt,
+        @Schema(description = "UTC time it started, or null.")
         LocalDateTime startedAt,
+        @Schema(description = "UTC time it finished, or null.")
         LocalDateTime finishedAt) {
 
     static ComplianceGenerationJobDto from(ComplianceGenerationJob job) {

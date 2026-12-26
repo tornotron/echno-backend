@@ -20,6 +20,6 @@ public record MeasurementRequest(
         @Size(max = 150) String clientRepresentative,
         @Schema(description = "Percent of the milestone value accepted, for a milestone bill; not more than claimed.", nullable = true)
         @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal certifiedPercent,
-        @Schema(nullable = true)
+        @Schema(description = "Measured and accepted quantities per line.", nullable = true)
         @Valid @Size(max = 2000) List<MeasurementLineRequest> lines
 ) {}

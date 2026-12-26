@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.issue.enums.IssueStatus;
 public class IssueCreationDto {
 
     /** The column is VARCHAR(255); the cap matches it rather than the shorter figure that never ran. */
+    @Schema(description = "Short title.")
     @NotBlank
     @Size(min = 3, max = 255, message = "Title must be between 3 and 255 characters")
     private String title;
@@ -40,6 +41,7 @@ public class IssueCreationDto {
      * that was written here and never ran, and the message no longer claims a minimum of ten
      * that the constraint never asked for.
      */
+    @Schema(description = "Free-text description.")
     @NotBlank
     @Size(min = 5, max = 2000, message = "Description must be between 5 and 2000 characters")
     private String description;
@@ -52,6 +54,7 @@ public class IssueCreationDto {
      * the name could not change on both sides at once. echno-core 2.2.0 sends {@code type} and the
      * deployed web app is on it, so the alias is gone and this is the only name accepted.
      */
+    @Schema(description = "Issue type: technical, design, quality, safety, material, equipment, labour, weather, permit or coordination.")
     @NotNull
     @Enumerated(EnumType.STRING)
     private String type;
@@ -92,5 +95,6 @@ public class IssueCreationDto {
      * recorded as somebody else's. Clients that still send it keep working, because a property no
      * payload declares is ignored rather than refused.
      */
+    @Schema(description = "Employee id of the assignee, or null.")
     private Long assignedToId;
 }

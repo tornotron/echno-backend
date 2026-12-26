@@ -11,23 +11,31 @@ import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillingMo
 
 @Schema(description = "A bill as a row in a list.")
 public record BillSummaryDto(
+        @Schema(description = "Bill id.")
         UUID id,
+        @Schema(description = "Id of the contract billed.")
         Long subContractId,
+        @Schema(description = "Contract name.")
         String contractName,
+        @Schema(description = "Contractor's name.")
         String contractorName,
+        @Schema(description = "Id of the project.")
         Long projectId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the project.", nullable = true)
         String projectName,
+        @Schema(description = "Bill number.")
         String billNumber,
+        @Schema(description = "RUNNING_ACCOUNT or MILESTONE.")
         BillingModel billingModel,
+        @Schema(description = "Stage of the bill in its approval flow.")
         BillStatus status,
-        @Schema(nullable = true)
+        @Schema(description = "First day of the billing period.", nullable = true)
         LocalDate periodFrom,
-        @Schema(nullable = true)
+        @Schema(description = "Last day of the billing period.", nullable = true)
         LocalDate periodTo,
-        @Schema(nullable = true)
+        @Schema(description = "Milestone billed, for a milestone bill.", nullable = true)
         Long contractMilestoneId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the milestone billed.", nullable = true)
         String milestoneName,
         @Schema(description = "The amount claimed, in rupees.")
         BigDecimal grossClaimed,
@@ -35,10 +43,11 @@ public record BillSummaryDto(
         BigDecimal grossCertified,
         @Schema(description = "The net payable, once the bill is certified.", nullable = true)
         BigDecimal netPayable,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of submission, or null.", nullable = true)
         LocalDateTime submittedAt,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of approval, or null.", nullable = true)
         LocalDateTime approvedAt,
+        @Schema(description = "UTC time the record was created.")
         LocalDateTime createdAt,
         @Schema(description = "Paid against the bill's payable, in rupees, once approved.", nullable = true)
         BigDecimal amountPaid,

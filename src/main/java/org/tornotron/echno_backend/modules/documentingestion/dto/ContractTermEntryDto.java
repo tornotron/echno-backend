@@ -14,8 +14,11 @@ import org.tornotron.echno_backend.modules.documentingestion.extraction.contract
         + "documents it came from. These describe the main contract as the tender states it; Echno does not "
         + "interpret the clause.")
 public record ContractTermEntryDto(
+        @Schema(description = "Entry id.")
         UUID id,
+        @Schema(description = "Id of the package.")
         UUID packageId,
+        @Schema(description = "Id of the project.")
         Long projectId,
         @Schema(description = "The term's key, such as ld_rate.", example = "ld_rate")
         String term,
@@ -27,10 +30,13 @@ public record ContractTermEntryDto(
         String clause,
         @Schema(nullable = true, description = "GCC, SCC or CONTRACT_DATA.", example = "SCC")
         String sourceClass,
+        @Schema(description = "Source document.")
         UUID documentId,
+        @Schema(description = "Candidate it was accepted from.")
         UUID candidateId,
         @Schema(nullable = true, description = "The project risk raised from this term, if any.")
         UUID riskId,
+        @Schema(description = "UTC time of the last change.")
         LocalDateTime updatedAt) {
 
     public static ContractTermEntryDto of(ContractTermEntry t) {

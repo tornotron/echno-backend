@@ -11,16 +11,21 @@ import org.tornotron.echno_backend.modules.documentingestion.domain.CompanyProfi
 public record CompanyProfileDto(
         @Schema(nullable = true, description = "Null until the profile is first saved.")
         UUID id,
-        @Schema(nullable = true, example = "11")
+        @Schema(description = "Whole years trading, or null if unknown.", nullable = true, example = "11")
         Integer yearsInBusiness,
+        @Schema(description = "Turnover by financial year.")
         List<CompanyProfile.TurnoverYear> turnover,
+        @Schema(description = "Past similar works.")
         List<CompanyProfile.SimilarProject> similarProjects,
+        @Schema(description = "Plant and equipment held.")
         List<CompanyProfile.EquipmentItem> equipment,
+        @Schema(description = "Key people.")
         List<CompanyProfile.PersonnelEntry> personnel,
+        @Schema(description = "Evidence files.")
         List<CompanyEvidenceDto> evidence,
-        @Schema(nullable = true)
+        @Schema(description = "Employee id of who last saved it.", nullable = true)
         Long updatedBy,
-        @Schema(nullable = true)
+        @Schema(description = "UTC time of the last save, or null if never saved.", nullable = true)
         LocalDateTime updatedAt) {
 
     public static CompanyProfileDto of(CompanyProfile p, List<CompanyEvidenceDto> evidence) {

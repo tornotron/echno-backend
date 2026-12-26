@@ -13,5 +13,5 @@ import java.util.List;
  * @param grants the grants; empty takes every grant away
  */
 @Schema(description = "The full set of permissions a role is to have.")
-public record AccessGrantsRequest(@NotNull List<@Valid @NotNull AccessGrantRequest> grants) {
+public record AccessGrantsRequest(@Schema(description = "Every grant the role should hold; empty removes all.") @NotNull List<@Valid @NotNull AccessGrantRequest> grants) {
 }

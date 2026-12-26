@@ -6,16 +6,18 @@ import java.util.UUID;
 
 @Schema(description = "One change to a project's payment authorizer. A null employee on either side means none.")
 public record PaymentAuthorizerChangeDto(
+        @Schema(description = "Change id.")
         UUID id,
-        @Schema(nullable = true)
+        @Schema(description = "Authorizer before, or null for none.", nullable = true)
         Long previousEmployeeId,
-        @Schema(nullable = true)
+        @Schema(description = "Name of the authorizer before, or null.", nullable = true)
         String previousEmployeeName,
-        @Schema(nullable = true)
+        @Schema(description = "New authorizer's employee id, or null for none.", nullable = true)
         Long employeeId,
-        @Schema(nullable = true)
+        @Schema(description = "New authorizer's name, or null.", nullable = true)
         String employeeName,
-        @Schema(nullable = true)
+        @Schema(description = "Who made the change.", nullable = true)
         String changedByName,
+        @Schema(description = "UTC time of the change.")
         LocalDateTime changedAt
 ) {}

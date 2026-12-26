@@ -10,6 +10,6 @@ public record VisionSettingsDto(
         boolean autoInfer,
         @Schema(description = "The model families to run, by key. Empty means every family with an ACTIVE version.")
         List<String> modelKeys,
-        @Schema(nullable = true) Long updatedById,
-        @Schema(nullable = true) LocalDateTime updatedAt
+        @Schema(description = "Who last changed it, or null.", nullable = true) Long updatedById,
+        @Schema(description = "UTC time of the last change, or null.", nullable = true) LocalDateTime updatedAt
 ) {}

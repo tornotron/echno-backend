@@ -15,12 +15,19 @@ import java.util.List;
  */
 @Schema(description = "A module, whether it is switched on and whether the organization holds it.")
 public record ModuleDescriptorDto(
+        @Schema(description = "Module id.")
         String id,
+        @Schema(description = "Display name.")
         String name,
+        @Schema(description = "Module version.")
         String version,
-        @Schema(nullable = true) String entitlementFeatureKey,
+        @Schema(description = "Subscription feature that grants it, or null.", nullable = true) String entitlementFeatureKey,
+        @Schema(description = "Whether the module is switched on.")
         boolean enabled,
+        @Schema(description = "Whether the organisation holds it.")
         boolean entitled,
+        @Schema(description = "Navigation entries.")
         List<ModuleNavDescriptorDto> nav,
+        @Schema(description = "Permissions the module defines.")
         List<String> permissions) {
 }
