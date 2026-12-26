@@ -61430,7 +61430,7 @@
                 }
               }
             },
-            "description": "The project's payment authorizer was changed while this authorization was in progress; nothing was recorded"
+            "description": "The project's payment authorizer was changed while this authorization was in progress, in which case nothing was recorded; or the request kept colliding with a concurrent change and can be retried"
           },
           "422": {
             "content": {
@@ -67060,7 +67060,7 @@
                 }
               }
             },
-            "description": "The project's payment authorizer was changed while this authorization was in progress; nothing was recorded"
+            "description": "The project's payment authorizer was changed while this authorization was in progress, in which case nothing was recorded; or the request kept colliding with a concurrent change and can be retried"
           },
           "422": {
             "content": {
