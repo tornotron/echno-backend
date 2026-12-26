@@ -34,3 +34,18 @@ not change the year keys. The migration rollback refuses to drop the month while
 policies exist. Never deploy a calendar-only binary over those rows. Returning to calendar
 years requires a separate reviewed conversion of requests, balances and linked transactions,
 including a comparison of each employee's approved, held and available days against a backup.
+
+## Before enabling carry reconciliation
+
+Keep `echno.leave.carry-reconciliation.enabled=false` until the following checks are complete.
+
+- Confirm each company’s limits and expiry settings with Anand. Check seeded SL, ML and PL
+  in particular. With no limit or expiry, unused credit accumulates across cycles. A 182-day
+  ML entitlement could therefore add another 182 days each year.
+- For policies with expiry, confirm that carry is spent first, the expiry date is the first
+  unavailable day, a spanning request counts in full by start date, and adjustment debits
+  do not consume carry. Agree on the `expiry-effective-from` cutoff.
+- Run `scripts/preview-carry-reconciliation.sql` on staging with that cutoff. Review flagged
+  unfinished cycles and compare opening balances and ledger changes. Prior pending days
+  reserve credit until rejection or withdrawal. Check backdated requests against days
+  already spent or held in the following cycle.

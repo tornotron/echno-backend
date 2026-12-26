@@ -1,5 +1,11 @@
 package org.tornotron.echno_backend.leave;
 
+import org.tornotron.echno_backend.leave.enums.LeaveStatus;
+import org.tornotron.echno_backend.leave.enums.TransactionType;
+import java.time.Clock;
+import java.time.LocalDate;
+import static org.tornotron.echno_backend.leave.LeaveCarryFixture.YEAR;
+import static org.tornotron.echno_backend.leave.LeaveCarryFixture.clockOn;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -181,7 +187,7 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
         LeaveBalanceService service = new LeaveBalanceService(balanceRepository, policyRepository,
                 transactionRepository, employeeRepository, mock(LeaveTransactionMapper.class),
                 mock(LeaveBalanceMapper.class), new LeaveAccrualService(balanceRepository, transactionRepository,
-                requestRepository, attendanceRepository, clock), retryTemplate);
+                requestRepository, attendanceRepository, clock), LeaveCarryService.disabled(), retryTemplate);
         Callable<Void> read = () -> {
             TenantContext.setCurrentOrgId(ids[2]);
             try {
@@ -199,5 +205,104 @@ class LeaveBalanceConcurrencyIT extends AbstractIntegrationTest {
                 .orElseThrow();
         assertThat(transactionRepository.findByBalanceAndTypeAndMonthYear(previous.getId(),
                 org.tornotron.echno_backend.leave.enums.TransactionType.ACCRUAL, 12, year - 1)).hasSize(1);
+    }
+    private LeaveBalanceService carryEnabledService(Clock clock) {
+        LeaveCarryService carry = LeaveCarryFixture.carryService(
+                balanceRepository, transactionRepository, requestRepository, LocalDate.of(YEAR, 1, 1), clock);
+        return LeaveCarryFixture.balanceService(balanceRepository, policyRepository, transactionRepository,
+                employeeRepository, requestRepository, attendanceRepository, carry, retryTemplate, clock);
+    }
+
+    private Callable<Void> readAs(LeaveBalanceService service, LeaveCarryFixture fixture) {
+        return () -> {
+            TenantContext.setCurrentOrgId(fixture.organizationId);
+            try {
+                service.getOrCalculateBalance(fixture.employeeId, fixture.policyId, YEAR);
+            } finally {
+                TenantContext.clear();
+            }
+            return null;
+        };
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void twoConcurrentFirstReads_openTheRowAndPostTheCarryOnce() throws Exception {
+        // No row for this year yet: both reads have to create it, as on 1 January.
+        LeaveCarryFixture fixture = new LeaveCarryFixture(entityManager, txManager).withEmployeeAndLastYear();
+        LeaveBalanceService service = carryEnabledService(clockOn(2, 10));
+
+        race(List.of(readAs(service, fixture), readAs(service, fixture)));
+
+        assertThat(fixture.balanceRowCount(YEAR)).isEqualTo(1);
+        LeaveBalance row = fixture.balanceRow(YEAR);
+        assertThat(fixture.ledger(row.getId(), TransactionType.CARRY_FORWARD)).containsExactly(5.0);
+        assertThat(row.getOpeningBalance()).isEqualTo(5.0);
+        // The accrual check runs under the same lock, so no month is posted twice either.
+        List<Integer> months = fixture.accrualMonths(row.getId());
+        assertThat(months).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentFirstReadsAfterTheExpiry_postTheCarryAndTheExpiryOnce() throws Exception {
+        // The row exists as the old snapshot left it (three days carried where five are due), and
+        // the expiry date has passed: the first read posts both rows, the others find nothing.
+        LeaveCarryFixture fixture = new LeaveCarryFixture(entityManager, txManager).withEmployeeAndLastYear();
+        long balanceId = fixture.thisYearAsSnapshot(3.0);
+        LeaveBalanceService service = carryEnabledService(clockOn(4, 10));
+
+        List<Callable<Void>> reads = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            reads.add(readAs(service, fixture));
+        }
+        race(reads);
+
+        assertThat(fixture.ledger(balanceId, TransactionType.CARRY_FORWARD)).containsExactly(2.0);
+        assertThat(fixture.ledger(balanceId, TransactionType.EXPIRY)).containsExactly(-5.0);
+        assertThat(fixture.balanceRow(YEAR).getOpeningBalance()).isEqualTo(0.0);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void anApprovalRacingAReadSerializesOnTheBalanceLock() throws Exception {
+        LeaveCarryFixture fixture = new LeaveCarryFixture(entityManager, txManager).withEmployeeAndLastYear();
+        long balanceId = fixture.thisYearAsSnapshot(3.0);
+        long requestId = fixture.request("RACE-1", LocalDate.of(YEAR, 2, 2), LocalDate.of(YEAR, 2, 3), 2.0,
+                LeaveStatus.PENDING_APPROVAL);
+        new TransactionTemplate(txManager).executeWithoutResult(tx ->
+                entityManager.find(LeaveBalance.class, balanceId).setPending(2.0));
+        LeaveBalanceService service = carryEnabledService(clockOn(4, 10));
+
+        Callable<Void> approval = () -> {
+            new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+                LeaveRequest request = requestRepository
+                        .lockByIdAndOrganizationId(requestId, fixture.organizationId)
+                        .orElseThrow();
+                LeaveBalance balance = balanceRepository
+                        .lockByEmployeeIdAndLeavePolicyIdAndYear(fixture.employeeId, fixture.policyId, YEAR)
+                        .orElseThrow();
+                request.setStatus(LeaveStatus.APPROVED);
+                requestRepository.save(request);
+                balance.setPending(Math.max(0.0, balance.getPending() - 2.0));
+                balance.setUsed(balance.getUsed() + 2.0);
+                balanceRepository.save(balance);
+            });
+            return null;
+        };
+
+        race(List.of(readAs(service, fixture), approval));
+        // Whichever ran first, the next read settles the expiry against the approved leave.
+        readAs(service, fixture).call();
+
+        LeaveBalance row = fixture.balanceRow(YEAR);
+        assertThat(row.getUsed()).isEqualTo(2.0);
+        assertThat(row.getPending()).isEqualTo(0.0);
+        assertThat(row.getCarryForwardFromPrevious()).isEqualTo(5.0);
+        assertThat(fixture.ledger(balanceId, TransactionType.CARRY_FORWARD)).containsExactly(2.0);
+        // Five carried, two drawn before the expiry date: three expired, in one row or two.
+        assertThat(fixture.ledger(balanceId, TransactionType.EXPIRY).stream().mapToDouble(Double::doubleValue).sum())
+                .isEqualTo(-3.0);
+        assertThat(row.getOpeningBalance()).isEqualTo(2.0);
     }
 }

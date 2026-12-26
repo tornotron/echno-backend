@@ -6,6 +6,7 @@ import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.tornotron.echno_backend.leave.mapper.LeaveBalanceMapper;
 import org.tornotron.echno_backend.leave.mapper.LeaveTransactionMapper;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.employee.Employee;
@@ -40,6 +41,7 @@ public class LeaveBalanceService {
     private final LeaveTransactionMapper leaveTransactionMapper;
     private final LeaveBalanceMapper leaveBalanceMapper;
     private final LeaveAccrualService leaveAccrualService;
+    private final LeaveCarryService leaveCarryService;
     private final TransactionRetryTemplate retryTemplate;
 
     public LeaveBalanceService(
@@ -50,6 +52,7 @@ public class LeaveBalanceService {
             LeaveTransactionMapper leaveTransactionMapper,
             LeaveBalanceMapper leaveBalanceMapper,
             LeaveAccrualService leaveAccrualService,
+            LeaveCarryService leaveCarryService,
             TransactionRetryTemplate retryTemplate) {
         this.balanceRepository = balanceRepository;
         this.policyRepository = policyRepository;
@@ -58,6 +61,7 @@ public class LeaveBalanceService {
         this.leaveTransactionMapper = leaveTransactionMapper;
         this.leaveBalanceMapper = leaveBalanceMapper;
         this.leaveAccrualService = leaveAccrualService;
+        this.leaveCarryService = leaveCarryService;
         this.retryTemplate = retryTemplate;
     }
 
@@ -285,6 +289,8 @@ public class LeaveBalanceService {
      * @param dto The employee, policy, signed day count, reason, and adjusting user.
      * @return The recorded adjustment transaction.
      * @throws ResourceNotFoundException if the employee or policy is not found in this organization.
+     * @throws InvalidRequestException if carry reconciliation is on and a debit would take credit
+     *     that leave in a later cycle has already booked.
      */
     @Transactional
     public LeaveTransactionDto adjustBalance(LeaveBalanceAdjustmentDto dto) {
@@ -300,9 +306,22 @@ public class LeaveBalanceService {
 
         LocalDateTime startedAt = leaveAccrualService.calculationTime();
         int year = LeaveYear.endingYear(policy, startedAt.toLocalDate());
+        // A debit can take credit a later cycle has already booked. Lock those rows first,
+        // newest first like every other path.
+        List<LeaveBalance> successors = dto.getDays() < 0
+                ? lockSuccessors(employee.getId(), policy.getId(), year) : List.of();
         // Lock the balance row so concurrent adjustments serialize (read-modify-write
         // on accrued/used would otherwise lose updates and could overdraw).
         LeaveBalance balance = openBalance(employee, policy, year, startedAt);
+
+        if (!successors.isEmpty()) {
+            if (leaveAccrualService.needsRecalculation(balance, startedAt.toLocalDate())) {
+                leaveAccrualService.recalculate(balance, startedAt);
+            }
+            // No start date: a debit never consumes carried credit before it expires.
+            leaveCarryService.checkSuccessors(successors, year, Math.abs(dto.getDays()), null,
+                    startedAt, leaveAccrualService);
+        }
 
         double balanceBefore = balance.getAvailableBalance();
         double balanceAfter = LeaveDays.round(balanceBefore + dto.getDays());
@@ -385,6 +404,7 @@ public class LeaveBalanceService {
     /** A new cycle row can already exist from a preview. Settle its opening credit once,
      * after closing the last month of the cycle, before the first calculation in the new year. */
     private LeaveBalance openBalance(Employee employee, LeavePolicy policy, Integer year, LocalDateTime startedAt) {
+        boolean reconcile = leaveCarryService.appliesTo(policy, year, startedAt.toLocalDate());
         var existing = balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(
                 employee.getId(), policy.getId(), year);
         LeaveBalance balance = existing.orElseGet(() -> {
@@ -399,17 +419,68 @@ public class LeaveBalanceService {
             return balance;
         }
         boolean preview = last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start());
-        if (existing.isEmpty() || (preview && year == LeaveYear.endingYear(policy, startedAt.toLocalDate()))) {
+        int current = LeaveYear.endingYear(policy, startedAt.toLocalDate());
+        if (leaveCarryService.isEnabled() && (preview || reconcile)) {
+            leaveAccrualService.closeUnfinishedPredecessors(balance, startedAt, leaveCarryService);
+            if (preview && !reconcile) {
+                // A historical read can create the new nearest predecessor across a gap.
+                // Give it its opening before marking its first calculation complete.
+                leaveCarryService.settleOpening(balance, startedAt.toLocalDate());
+                leaveAccrualService.recalculate(balance, startedAt);
+            }
+        } else if (existing.isEmpty() || (preview && year == current)) {
             balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employee.getId(), policy.getId(), year - 1)
                     .ifPresent(previous -> {
                         leaveAccrualService.closePreviousYear(previous, startedAt);
-                        if (employee.getJoiningDate() != null
+                        if (!reconcile && employee.getJoiningDate() != null
                                 && year > LeaveYear.endingYear(policy, employee.getJoiningDate().toLocalDate())) {
                             applyCarry(balance, previous);
                         }
                     });
         }
+        if (reconcile) {
+            leaveCarryService.reconcile(balance, startedAt.toLocalDate());
+        }
         return balance;
+    }
+
+    List<LeaveBalance> lockSuccessors(Long employeeId, Long policyId, int year) {
+        return leaveCarryService.lockSuccessors(employeeId, policyId, year);
+    }
+
+    void checkSuccessors(List<LeaveBalance> rows, int year, double days, LocalDate start) {
+        leaveCarryService.checkSuccessors(rows, year, days, start, leaveCarryService.calculationTime(), leaveAccrualService);
+    }
+
+    public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
+                               LocalDate start, Long excludeRequestId) {
+        return leaveCarryService.bookableFrom(balance, employeeId, policyId, start, excludeRequestId);
+    }
+
+    /**
+     * Keeps the ledger complete when carry reconciliation is switched off after it posted this
+     * row's carry. A snapshot that was never reconciled has no CARRY_FORWARD rows and posts none.
+     */
+    private void recordReconciledCarryChange(LeaveBalance balance, double carry) {
+        double recorded = balance.getCarryForwardFromPrevious() == null ? 0.0 : balance.getCarryForwardFromPrevious();
+        double difference = LeaveDays.round(carry - recorded);
+        if (difference == 0.0 || transactionRepository.findByLeaveBalanceIdOrderByCreatedAtDesc(balance.getId())
+                .stream().noneMatch(row -> row.getTransactionType() == TransactionType.CARRY_FORWARD)) {
+            return;
+        }
+        double before = balance.getAvailableBalance();
+        LeaveTransaction transaction = new LeaveTransaction();
+        transaction.setEmployee(balance.getEmployee());
+        transaction.setOrganization(balance.getEmployee().getOrganization());
+        transaction.setLeaveBalance(balance);
+        transaction.setTransactionType(TransactionType.CARRY_FORWARD);
+        transaction.setDays(difference);
+        transaction.setBalanceBefore(before);
+        transaction.setBalanceAfter(LeaveDays.round(before + difference));
+        transaction.setTransactionDate(LeaveYear.of(balance.getLeavePolicy(), balance.getYear()).start());
+        transaction.setReferenceYear(balance.getYear());
+        transaction.setDescription("Carry-forward from " + (balance.getYear() - 1) + " settled at rollover");
+        transactionRepository.save(transaction);
     }
 
     private void applyCarry(LeaveBalance balance, LeaveBalance previous) {
@@ -418,6 +489,7 @@ public class LeaveBalanceService {
         if (policy.getCarryForwardLimit() != null) {
             carry = Math.min(carry, policy.getCarryForwardLimit());
         }
+        recordReconciledCarryChange(balance, carry);
         balance.setCarryForwardFromPrevious(carry);
         balance.setOpeningBalance(carry);
         balance.setCarryForwardExpiryDate(carry > 0 && policy.getCarryForwardExpiryMonths() != null
