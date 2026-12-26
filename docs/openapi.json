@@ -96515,8 +96515,20 @@
     },
     "/api/v1/generate-report/pdf": {
       "get": {
-        "description": "Renders and returns a PDF covering the current tenant's tasks, their status breakdown, projects and indents. The task and indent sections show at most 500 rows each; the report states the true totals and flags itself when it is showing only part of them.\n\nAccess: requires the `documents:read-reports` permission.",
+        "description": "Renders and returns a PDF covering the current tenant's tasks, their status breakdown, projects and indents. A reader limited to the projects they are on, such as a client or owner, gets the tasks and indents of those projects only; projectId narrows the report to one project. The task and indent sections show at most 500 rows each; the report states the true totals and flags itself when it is showing only part of them.\n\nAccess: requires the `documents:read-reports` permission on at least one project.",
         "operationId": "ReportController_pdfReport",
+        "parameters": [
+          {
+            "description": "Only this project's tasks and indents.",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -96557,7 +96569,7 @@
                 }
               }
             },
-            "description": "Caller may not read the organization's reports"
+            "description": "Caller may not read reports, or not this project's"
           },
           "404": {
             "content": {
@@ -96567,7 +96579,7 @@
                 }
               }
             },
-            "description": "Not Found"
+            "description": "No project with the given id in the current tenant"
           },
           "409": {
             "content": {
@@ -142689,7 +142701,7 @@
     },
     "/api/v1/ncrs/punch-list/pdf": {
       "get": {
-        "description": "Renders every non-conformance that is not yet closed, newest first. This is the same query the open=true filter on the listing answers, rendered rather than recomputed. The projectId, inspectionId, type and siteEngineerId parameters narrow it the same way they narrow the listing. At most 500 rows print; the document states the true total and flags itself when it is showing only part of it.\n\nAccess: requires the `ncrs:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Renders every non-conformance that is not yet closed, newest first. This is the same query the open=true filter on the listing answers, rendered rather than recomputed. The projectId, inspectionId, type and siteEngineerId parameters narrow it the same way they narrow the listing, and so does the caller's project reach: a reader limited to some projects gets theirs only. At most 500 rows print; the document states the true total and flags itself when it is showing only part of it.\n\nAccess: requires the `ncrs:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "NcrController_downloadPunchList",
         "parameters": [
           {
@@ -143400,7 +143412,7 @@
     },
     "/api/v1/ncrs/web/punch-list/pdf": {
       "get": {
-        "description": "Renders every non-conformance that is not yet closed, newest first. This is the same query the open=true filter on the listing answers, rendered rather than recomputed. The projectId, inspectionId, type and siteEngineerId parameters narrow it the same way they narrow the listing. At most 500 rows print; the document states the true total and flags itself when it is showing only part of it.\n\nAccess: requires the `ncrs:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Renders every non-conformance that is not yet closed, newest first. This is the same query the open=true filter on the listing answers, rendered rather than recomputed. The projectId, inspectionId, type and siteEngineerId parameters narrow it the same way they narrow the listing, and so does the caller's project reach: a reader limited to some projects gets theirs only. At most 500 rows print; the document states the true total and flags itself when it is showing only part of it.\n\nAccess: requires the `ncrs:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "NcrControllerWeb_downloadPunchList",
         "parameters": [
           {
@@ -192719,7 +192731,7 @@
       "name": "Organizations (Platform Admin)"
     },
     {
-      "description": "Generates a consolidated PDF report covering tasks, task status counts, projects and indents. The report is rendered from a Thymeleaf template and returned as a downloadable file.",
+      "description": "Generates a consolidated PDF report covering tasks, task status counts, projects and indents. The report is rendered from a Thymeleaf template and returned as a downloadable file. A reader limited to the projects they are on gets a report on those projects only.",
       "name": "PDF Reports"
     },
     {
