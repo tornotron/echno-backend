@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.finance.common.csv;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * A small, dependency-free CSV reader and writer for the finance interchange endpoints.
@@ -11,8 +12,21 @@ import java.util.List;
  * quote, or a line break; and a literal quote inside a quoted field is written as two quotes.
  * Reading accepts both LF and CRLF line endings and unquotes fields symmetrically, so a file this
  * class writes round-trips back through {@link #parse} unchanged.
+ *
+ * <p>A field a spreadsheet would run as a formula (starting with {@code = + - @}, a tab or a
+ * carriage return) is written with a leading single quote, as OWASP advises against CSV injection.
+ * Plain numbers such as {@code -1500.00} are left as they are. Reading removes that quote again.
  */
 public final class CsvUtils {
+
+    /** A field starting a formula, possibly already behind quote guards. */
+    private static final Pattern FORMULA_START = Pattern.compile("^'*[=+\\-@\t\r]");
+
+    /** A field this class guarded: at least one quote ahead of a formula start. */
+    private static final Pattern GUARDED = Pattern.compile("^'+[=+\\-@\t\r]");
+
+    private static final Pattern PLAIN_NUMBER =
+            Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?");
 
     private CsvUtils() {}
 
@@ -34,6 +48,9 @@ public final class CsvUtils {
     private static String escape(String field) {
         if (field == null) {
             return "";
+        }
+        if (FORMULA_START.matcher(field).find() && !PLAIN_NUMBER.matcher(field).matches()) {
+            field = "'" + field;
         }
         boolean mustQuote = field.indexOf(',') >= 0
                 || field.indexOf('"') >= 0
@@ -89,7 +106,7 @@ public final class CsvUtils {
                     i++;
                 }
                 case ',' -> {
-                    currentRow.add(field.toString());
+                    currentRow.add(unguard(field.toString()));
                     field.setLength(0);
                     fieldStarted = true;
                     i++;
@@ -119,10 +136,14 @@ public final class CsvUtils {
 
         // Flush the final field/row if the content did not end on a newline.
         if (fieldStarted || !currentRow.isEmpty() || field.length() > 0) {
-            currentRow.add(field.toString());
+            currentRow.add(unguard(field.toString()));
             rows.add(currentRow);
         }
         return rows;
+    }
+
+    private static String unguard(String field) {
+        return GUARDED.matcher(field).find() ? field.substring(1) : field;
     }
 
     private static void endRow(List<List<String>> rows, List<String> currentRow,
@@ -131,7 +152,7 @@ public final class CsvUtils {
             // A wholly blank line: skip it.
             return;
         }
-        currentRow.add(field.toString());
+        currentRow.add(unguard(field.toString()));
         rows.add(currentRow);
     }
 }
