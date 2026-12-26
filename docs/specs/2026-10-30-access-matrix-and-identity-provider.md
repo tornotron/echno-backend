@@ -196,9 +196,11 @@ areas are converted. Every role takes one once `OrgRole` is deleted.
   request and are memoized for its length, so a per-record check in a list does not query per row.
 - Across requests they are cached for five minutes in Redis, with Caffeine in front.
 - Eviction runs in `TransactionSynchronization.afterCommit`, never before commit, and project membership
-  changes evict too. A read that loaded the old rows just before a commit and writes the cache just after
-  the eviction can still keep the old holdings for up to the five minutes (#958). Membership is read
-  fresh on every request, so removing a person is never delayed this way.
+  changes evict too. Each cached entry carries a per-person token and a token every entry shares, both
+  read before the database load; an eviction replaces the person's token and a role edit the shared
+  one. A read that loaded the old rows just before a commit and writes the cache just after the eviction
+  therefore writes an entry that no longer counts, and the next read loads again (#958). Membership is
+  read fresh on every request.
 - Employees with status `active`, `onLeave` or `probation` hold their access. Any other status
   (`inactive`, `terminated`, `resigned`, `suspended`), and null, holds nothing. Today no check reads
   this field (audit G-18), so the backfill first sets null to `active` (section 4). A person invited

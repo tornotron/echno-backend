@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.access.matrix.service;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
@@ -27,9 +28,14 @@ import org.tornotron.echno_backend.modules.access.api.AccessSubject;
  *
  * <p>A writer evicts through {@link #evictAfterCommit} or {@link #evictAllAfterCommit}, which run
  * after its transaction commits and not at all if it rolls back. Evicting before commit would let
- * a concurrent read put the old state back for the full five minutes. A read that loaded the old
- * state just before the commit and writes it just after the eviction can still do that, and the
- * five minutes is the bound on it; membership is unaffected, since it is never cached.
+ * a concurrent read put the old state back for the full five minutes.
+ *
+ * <p>Each cached entry carries two tokens: one for the person and one for everyone. A read takes both
+ * before it loads from the database and stores them with what it loaded; an eviction replaces the
+ * token, so an entry counts only while both tokens it carries are still current. A read that loaded
+ * the old rows just before a commit and writes them just after the eviction therefore writes an entry
+ * that is already out of date, and the next read loads again. A token that has expired or was never
+ * written is replaced with a new one, which also only causes a reload.
  *
  * <p>The cache only saves queries, so when it fails the answer comes from the database and the
  * failure is logged. It never turns into an allow or a refusal.
@@ -41,6 +47,8 @@ public class CachedAccessFactsSource implements AccessFactsSource {
     public static final String CACHE = "access-facts";
 
     static final String MEMO = CachedAccessFactsSource.class.getName() + ".memo";
+
+    static final String EVERYONE_TOKEN = "token:everyone";
 
     private final DatabaseAccessFactsSource database;
     private final CacheManager cacheManager;
@@ -70,30 +78,67 @@ public class CachedAccessFactsSource implements AccessFactsSource {
             return AccessFacts.noAccess();
         }
         String key = key(subject.organizationId(), subject.employeeId());
-        CachedHoldings cached = read(key);
-        if (cached != null) {
-            return cached.toFacts();
+        Tokens tokens = tokens(subject.organizationId(), subject.employeeId());
+        if (tokens == null) {
+            return database.loadHoldings(subject);
+        }
+        TaggedHoldings cached = read(key);
+        if (cached != null && tokens.match(cached)) {
+            return cached.holdings().toFacts();
         }
         AccessFacts facts = database.loadHoldings(subject);
-        write(key, facts);
+        write(key, new TaggedHoldings(tokens.person(), tokens.everyone(), CachedHoldings.of(facts)));
         return facts;
     }
 
-    private CachedHoldings read(String key) {
+    private record Tokens(String person, String everyone) {
+        boolean match(TaggedHoldings cached) {
+            return person.equals(cached.person()) && everyone.equals(cached.everyone());
+        }
+    }
+
+    /** The current tokens, taken before the database is read; null if the cache cannot give them. */
+    private Tokens tokens(Long organizationId, Long employeeId) {
         try {
             Cache cache = cacheManager.getCache(CACHE);
-            return cache == null ? null : cache.get(key, CachedHoldings.class);
+            if (cache == null) {
+                return null;
+            }
+            return new Tokens(currentToken(cache, personToken(organizationId, employeeId)),
+                    currentToken(cache, EVERYONE_TOKEN));
+        } catch (RuntimeException e) {
+            log.warn("Could not read the access facts cache tokens; loading from the database", e);
+            return null;
+        }
+    }
+
+    private static String currentToken(Cache cache, String key) {
+        String held = cache.get(key, String.class);
+        if (held != null) {
+            return held;
+        }
+        String fresh = UUID.randomUUID().toString();
+        Cache.ValueWrapper existing = cache.putIfAbsent(key, fresh);
+        return existing != null && existing.get() instanceof String other ? other : fresh;
+    }
+
+    /** The entry, or null on a miss, a failure, or a value in a form this release does not write. */
+    private TaggedHoldings read(String key) {
+        try {
+            Cache cache = cacheManager.getCache(CACHE);
+            Cache.ValueWrapper value = cache == null ? null : cache.get(key);
+            return value != null && value.get() instanceof TaggedHoldings tagged ? tagged : null;
         } catch (RuntimeException e) {
             log.warn("Could not read {} from the access facts cache; loading from the database", key, e);
             return null;
         }
     }
 
-    private void write(String key, AccessFacts facts) {
+    private void write(String key, TaggedHoldings holdings) {
         try {
             Cache cache = cacheManager.getCache(CACHE);
             if (cache != null) {
-                cache.put(key, CachedHoldings.of(facts));
+                cache.put(key, holdings);
             }
         } catch (RuntimeException e) {
             log.warn("Could not write {} to the access facts cache", key, e);
@@ -103,6 +148,7 @@ public class CachedAccessFactsSource implements AccessFactsSource {
     /** Drops one person's cached holdings once the current transaction commits. */
     public void evictAfterCommit(Long organizationId, Long employeeId) {
         afterCommit(() -> {
+            replaceToken(personToken(organizationId, employeeId));
             evictNow(key(organizationId, employeeId));
             Map<AccessSubject, AccessFacts> memo = requestMemo();
             if (memo != null) {
@@ -128,11 +174,25 @@ public class CachedAccessFactsSource implements AccessFactsSource {
                 log.error("Could not clear the access facts cache; changes may take up to {} to show",
                         AccessFactsCacheConfiguration.TIME_TO_LIVE, e);
             }
+            replaceToken(EVERYONE_TOKEN);
             Map<AccessSubject, AccessFacts> memo = requestMemo();
             if (memo != null) {
                 memo.clear();
             }
         });
+    }
+
+    /** Makes every entry written with the old token out of date, including one written later. */
+    private void replaceToken(String key) {
+        try {
+            Cache cache = cacheManager.getCache(CACHE);
+            if (cache != null) {
+                cache.put(key, UUID.randomUUID().toString());
+            }
+        } catch (RuntimeException e) {
+            log.error("Could not replace {} in the access facts cache; the change may take up to {} to show",
+                    key, AccessFactsCacheConfiguration.TIME_TO_LIVE, e);
+        }
     }
 
     private void evictNow(String key) {
@@ -178,5 +238,9 @@ public class CachedAccessFactsSource implements AccessFactsSource {
 
     static String key(Long organizationId, Long employeeId) {
         return organizationId + ":" + employeeId;
+    }
+
+    static String personToken(Long organizationId, Long employeeId) {
+        return "token:" + key(organizationId, employeeId);
     }
 }
