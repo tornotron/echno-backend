@@ -16,10 +16,18 @@
         .label { font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.5px; color: #7b8794; }
         .value { font-size: 10px; font-weight: bold; }
         .section { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #52606d; margin: 12px 0 4px 0; font-weight: bold; }
-        .grid th { background: #eef2ff; font-size: 8px; text-align: left; padding: 4px; border-bottom: 1px solid #c7d2fe; }
-        .grid td { padding: 3px 4px; border-bottom: 1px solid #e4e7eb; }
+        /* Rows are never cut by a page boundary, and the column headings are printed on every page. */
+        tr { page-break-inside: avoid; }
+        thead { display: table-header-group; }
+        .grid { -fs-table-paginate: paginate; }
+        /* The last line, the bill summary and the signatures move to the next page together. */
+        .grid > tbody.closing { page-break-inside: avoid; }
+        .grid > thead > tr > th { background: #eef2ff; font-size: 8px; text-align: left; padding: 4px; border-bottom: 1px solid #c7d2fe; }
+        .grid > tbody > tr > td { padding: 3px 4px; border-bottom: 1px solid #e4e7eb; }
         .num { text-align: right; }
-        .summary { width: 45%; margin-left: 55%; }
+        .grid > tbody > tr > td.summary-cell { padding: 0; border-bottom: none; }
+        /* 148mm is 55% of the landscape page between its margins; a percentage is ignored inside a cell. */
+        .summary-wrap { padding-left: 148mm; page-break-inside: avoid; }
         .summary td { padding: 3px 4px; }
         .summary .net td { font-weight: bold; font-size: 11px; border-top: 1px solid #1f2933; }
         .signs td { width: 20%; padding: 18px 6px 0 0; vertical-align: top; }
@@ -63,8 +71,8 @@
             <th class="num">Cumulative</th><th class="num">This bill</th><th class="num">Cumulative value</th>
         </tr>
         </thead>
-        <tbody>
-        <tr th:each="l : ${lines}">
+        <tbody th:each="l, iter : ${lines}" th:classappend="${iter.last} ? 'closing'">
+        <tr>
             <td th:text="${l.code}">CP-01</td>
             <td th:text="${l.description}">RCC</td>
             <td th:text="${l.unit}">m3</td>
@@ -77,6 +85,40 @@
             <td class="num" th:text="${l.thisAmount}">Rs.</td>
             <td class="num" th:text="${l.cumulativeAmount}">Rs.</td>
         </tr>
+        <tr th:if="${iter == null or iter.last}" th:fragment="summary">
+            <td class="summary-cell" colspan="11">
+                <div class="section">Bill summary</div>
+                <div class="summary-wrap">
+                    <table class="summary">
+                        <tr><td>Gross amount claimed</td><td class="num" th:text="${grossClaimed}">Rs.</td></tr>
+                        <tr><td>Gross amount of this bill</td><td class="num" th:text="${grossAmount}">Rs.</td></tr>
+                        <tr th:each="a : ${adjustments}">
+                            <td><span th:text="${a.effect}">Less</span>: <span th:text="${a.label}">Retention</span></td>
+                            <td class="num" th:text="${a.amount}">Rs.</td>
+                        </tr>
+                        <tr><td>Total additions</td><td class="num" th:text="${additions}">Rs.</td></tr>
+                        <tr><td>Total deductions</td><td class="num" th:text="${deductions}">Rs.</td></tr>
+                        <tr class="net"><td>Net payable</td><td class="num" th:text="${netPayable}">Rs.</td></tr>
+                        <tr><td>Previously certified</td><td class="num" th:text="${previousCertified}">Rs.</td></tr>
+                        <tr><td>Cumulative certified</td><td class="num" th:text="${cumulativeCertified}">Rs.</td></tr>
+                    </table>
+                </div>
+                <table class="signs">
+                    <tr>
+                        <td th:each="s : ${signatures}">
+                            <div class="label" th:text="${s.step}">Prepared</div>
+                            <div class="value" th:text="${s.name}">Name</div>
+                            <div th:text="${s.at}">date</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="foot">Generated <span th:text="${generatedAt}">now</span>.</div>
+            </td>
+        </tr>
+        </tbody>
+        <tbody class="closing" th:if="${#lists.isEmpty(lines)}">
+        <tr th:replace="~{:: summary}"></tr>
         </tbody>
     </table>
 </div>
@@ -91,33 +133,35 @@
             <td><div class="label">Accepted</div><div class="value" th:text="${certifiedPercent}">85%</div></td>
         </tr>
     </table>
+
+    <div class="section">Bill summary</div>
+    <div class="summary-wrap">
+        <table class="summary">
+            <tr><td>Gross amount claimed</td><td class="num" th:text="${grossClaimed}">Rs.</td></tr>
+            <tr><td>Gross amount of this bill</td><td class="num" th:text="${grossAmount}">Rs.</td></tr>
+            <tr th:each="a : ${adjustments}">
+                <td><span th:text="${a.effect}">Less</span>: <span th:text="${a.label}">Retention</span></td>
+                <td class="num" th:text="${a.amount}">Rs.</td>
+            </tr>
+            <tr><td>Total additions</td><td class="num" th:text="${additions}">Rs.</td></tr>
+            <tr><td>Total deductions</td><td class="num" th:text="${deductions}">Rs.</td></tr>
+            <tr class="net"><td>Net payable</td><td class="num" th:text="${netPayable}">Rs.</td></tr>
+            <tr><td>Previously certified</td><td class="num" th:text="${previousCertified}">Rs.</td></tr>
+            <tr><td>Cumulative certified</td><td class="num" th:text="${cumulativeCertified}">Rs.</td></tr>
+        </table>
+    </div>
+    <table class="signs">
+        <tr>
+            <td th:each="s : ${signatures}">
+                <div class="label" th:text="${s.step}">Prepared</div>
+                <div class="value" th:text="${s.name}">Name</div>
+                <div th:text="${s.at}">date</div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="foot">Generated <span th:text="${generatedAt}">now</span>.</div>
 </div>
 
-<div class="section">Bill summary</div>
-<table class="summary">
-    <tr><td>Gross amount claimed</td><td class="num" th:text="${grossClaimed}">Rs.</td></tr>
-    <tr><td>Gross amount of this bill</td><td class="num" th:text="${grossAmount}">Rs.</td></tr>
-    <tr th:each="a : ${adjustments}">
-        <td><span th:text="${a.effect}">Less</span>: <span th:text="${a.label}">Retention</span></td>
-        <td class="num" th:text="${a.amount}">Rs.</td>
-    </tr>
-    <tr><td>Total additions</td><td class="num" th:text="${additions}">Rs.</td></tr>
-    <tr><td>Total deductions</td><td class="num" th:text="${deductions}">Rs.</td></tr>
-    <tr class="net"><td>Net payable</td><td class="num" th:text="${netPayable}">Rs.</td></tr>
-    <tr><td>Previously certified</td><td class="num" th:text="${previousCertified}">Rs.</td></tr>
-    <tr><td>Cumulative certified</td><td class="num" th:text="${cumulativeCertified}">Rs.</td></tr>
-</table>
-
-<table class="signs">
-    <tr>
-        <td th:each="s : ${signatures}">
-            <div class="label" th:text="${s.step}">Prepared</div>
-            <div class="value" th:text="${s.name}">Name</div>
-            <div th:text="${s.at}">date</div>
-        </td>
-    </tr>
-</table>
-
-<div class="foot">Generated <span th:text="${generatedAt}">now</span>.</div>
 </body>
 </html>
