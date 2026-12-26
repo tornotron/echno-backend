@@ -108,6 +108,27 @@ class CachedAccessFactsSourceTest {
     }
 
     @Test
+    void aLoadInsideTheCallersTransactionIsNotCachedButOneOutsideIs() {
+        aMember();
+
+        transactions.executeWithoutResult(status -> assertThat(source.load(ALICE)).isEqualTo(HOLDINGS));
+        assertThat(source.load(ALICE)).isEqualTo(HOLDINGS);
+        assertThat(source.load(ALICE)).isEqualTo(HOLDINGS);
+
+        verify(database, times(2)).loadHoldings(ALICE);
+    }
+
+    @Test
+    void anEntryCachedOutsideATransactionIsStillReadInsideOne() {
+        aMember();
+        source.load(ALICE);
+
+        transactions.executeWithoutResult(status -> assertThat(source.load(ALICE)).isEqualTo(HOLDINGS));
+
+        verify(database, times(1)).loadHoldings(ALICE);
+    }
+
+    @Test
     void aMemberRemovedAfterCachingLosesAccessOnTheNextRequest() {
         when(database.isActiveMember(ALICE)).thenReturn(true, false);
         when(database.loadHoldings(ALICE)).thenReturn(HOLDINGS);
