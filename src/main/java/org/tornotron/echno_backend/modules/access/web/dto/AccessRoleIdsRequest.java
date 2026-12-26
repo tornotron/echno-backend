@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
@@ -9,5 +10,6 @@ import java.util.UUID;
  *
  * @param roleIds the roles; empty clears the set
  */
+@Schema(description = "The roles to assign.")
 public record AccessRoleIdsRequest(@NotNull List<@NotNull UUID> roleIds) {
 }

@@ -744,6 +744,9 @@ public class ObservationService {
         }
     }
 
+    /**
+     * Files an already accepted observation for a failed check point, in the caller's transaction.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public Observation recordFailedCheckItem(InspectionCheckItem item) {
         Inspection inspection = item.getInspection();
@@ -761,6 +764,10 @@ public class ObservationService {
         return saved;
     }
 
+    /**
+     * Files an already accepted observation for a defect and links the defect to it, in the
+     * caller's transaction.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public Observation recordDefect(InspectionDefect defect) {
         Inspection inspection = defect.getInspection();

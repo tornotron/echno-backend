@@ -74,6 +74,11 @@ public class ApplyService {
         this.userContextService = userContextService;
     }
 
+    /**
+     * Writes a package's accepted values of one kind to the live records, in batches. A batch that
+     * fails is retried row by row and failing rows are marked, so one bad row does not stop the
+     * rest. A call stops at its batch limit; the result says how many remain.
+     */
     public ApplyResultDto apply(UUID packageId, CandidateKind kind) {
         ApplyGuard.requireSignedIn();
         IngestionApplier applier = appliers.get(kind);

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.matrix.catalog;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -26,6 +27,7 @@ public class AccessCatalogReader {
     static final String MODULES_SECTION = "Modules";
 
     /** One action of an area, and whether some guard checks it. */
+    @Schema(description = "One action of a permission area, and whether any guard checks it.")
     public record ActionEntry(String action, boolean enforced) {
     }
 
@@ -35,6 +37,7 @@ public class AccessCatalogReader {
      * @param scopeAware whether the area filters its records by scope, so a grant on it may cover
      *                   fewer than all records
      */
+    @Schema(description = "One permission area with its actions.")
     public record AreaEntry(String id, String label, String section, List<ActionEntry> actions, boolean scopeAware) {
     }
 

@@ -9,6 +9,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
+@Schema(description = "Details for registering a user.")
 public class UserRegistrationDto {
 
     @NotBlank(message = "userName is required")

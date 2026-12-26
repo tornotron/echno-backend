@@ -1,9 +1,11 @@
 package org.tornotron.echno_backend.indentItem.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.tornotron.echno_backend.material.dto.MaterialDto;
 
 @Data
+@Schema(description = "A material line of an indent.")
 public class IndentItemDto {
     private Long id;
     private MaterialDto material;

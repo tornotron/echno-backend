@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.common.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +13,7 @@ import java.util.Map;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
+@Schema(description = "Refusal because the organization's subscription does not cover the feature.")
 public class SubscriptionErrorResponse {
     private String error;
     private String message;

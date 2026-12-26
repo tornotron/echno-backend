@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** One timeline entry as the web app reads it. */
+@Schema(description = "One entry of an inspection's history.")
 public record InspectionEventDto(UUID id,
                                  InspectionEventSubjectType subjectType,
                                  UUID subjectId,

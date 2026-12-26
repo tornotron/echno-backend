@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.documentingestion.domain;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
@@ -14,6 +15,7 @@ import java.util.List;
  * @param ignoredRows Rows neither item, section nor total, such as a repeated header; at most 500 listed
  * @param warnings Sheet-level findings
  */
+@Schema(description = "A workbook sheet with its mapping and what reading it found.")
 public record BoqSheetSummary(int rowsRead, int items, int sections, int totals, int flaggedItems,
                               List<Integer> ignoredRows, List<BoqWarning> warnings) {
 

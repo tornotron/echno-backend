@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.organization.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -9,6 +10,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
+@Schema(description = "Details of a new organization.")
 public class OrganizationCreationDto {
 
     /**

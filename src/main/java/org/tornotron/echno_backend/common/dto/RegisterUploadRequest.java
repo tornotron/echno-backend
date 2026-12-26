@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.common.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * A client's confirmation that an object has been uploaded to storage, so the
  * application can record it as an attachment.
@@ -13,6 +15,7 @@ package org.tornotron.echno_backend.common.dto;
  * @param contentType the object's content type
  * @param fileSize    size in bytes
  */
+@Schema(description = "Confirms a finished upload by its key.")
 public record RegisterUploadRequest(
         String key,
         String filename,

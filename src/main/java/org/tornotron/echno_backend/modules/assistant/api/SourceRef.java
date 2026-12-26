@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param charStart where in the page's text the cited passage starts, or null
  * @param charEnd   where it ends, or null
  */
+@Schema(description = "Where a piece of evidence can be opened.")
 public record SourceRef(
         String type,
         String id,

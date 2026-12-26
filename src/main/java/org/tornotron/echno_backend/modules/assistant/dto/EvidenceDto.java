@@ -13,7 +13,8 @@ public record EvidenceDto(
                 additionalPropertiesSchema = EvidenceValueSchema.class) Map<String, Object> values,
         @Schema(description = "Where to open it: a record, or a place in a document.") SourceRef source
 ) {
-    @Schema(types = {"string", "number", "integer", "boolean", "object", "array"})
+    @Schema(description = "A value of an evidence field: text, number, flag, object or list.",
+            types = {"string", "number", "integer", "boolean", "object", "array"})
     public static final class EvidenceValueSchema {
         private EvidenceValueSchema() {}
     }

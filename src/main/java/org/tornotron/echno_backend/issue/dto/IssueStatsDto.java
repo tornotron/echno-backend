@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.issue.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 
 /**
@@ -13,5 +14,6 @@ import java.util.Map;
  *                 matches are omitted, so consumers should default absent keys
  *                 to zero
  */
+@Schema(description = "Counts of issues.")
 public record IssueStatsDto(long total, Map<String, Long> byStatus) {
 }

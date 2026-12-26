@@ -256,6 +256,10 @@ public class InspectionService {
         }
     }
 
+    /**
+     * Schedules an inspection under the next number. When no check points are sent, they come from
+     * the applicable checklist template.
+     */
     @Transactional
     public InspectionDto create(CreateInspectionRequest req) {
         Inspection inspection = new Inspection();

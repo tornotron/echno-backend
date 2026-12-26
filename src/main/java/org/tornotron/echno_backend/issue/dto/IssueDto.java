@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.issue.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentDto;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
@@ -11,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
+@Schema(description = "An issue raised on a project.")
 public class IssueDto {
     private Long id;
     private String title;

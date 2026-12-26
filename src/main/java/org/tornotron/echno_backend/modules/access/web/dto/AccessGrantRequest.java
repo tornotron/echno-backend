@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -9,5 +10,6 @@ import jakarta.validation.constraints.NotBlank;
  * @param scope      {@code ALL}, {@code ASSIGNED_PROJECTS}, {@code RELATED} or {@code OWN}; anything
  *                   but {@code ALL} only on an area the catalog marks scope aware
  */
+@Schema(description = "A permission to give a role, with the scope it covers.")
 public record AccessGrantRequest(@NotBlank String permission, @NotBlank String scope) {
 }

@@ -7,6 +7,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 
 @Data
+@Schema(description = "Details of new vendor payment terms.")
 public class VendorPaymentTermsCreationDto {
 
     @NotNull(message = "payment terms type is required")

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.web.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogReader.AreaEntry;
 
@@ -15,5 +16,6 @@ import org.tornotron.echno_backend.modules.access.matrix.catalog.AccessCatalogRe
  * @param scopes   the scopes a grant can carry: {@code ALL}, {@code ASSIGNED_PROJECTS},
  *                 {@code RELATED}, {@code OWN}
  */
+@Schema(description = "Every permission area and action the access matrix can grant.")
 public record AccessCatalogDto(List<String> sections, List<AreaEntry> areas, List<String> scopes) {
 }

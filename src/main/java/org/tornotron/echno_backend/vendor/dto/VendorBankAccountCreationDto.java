@@ -1,9 +1,11 @@
 package org.tornotron.echno_backend.vendor.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
+@Schema(description = "Details of a new vendor bank account.")
 public class VendorBankAccountCreationDto {
 
     @NotBlank(message = "bank name is required")

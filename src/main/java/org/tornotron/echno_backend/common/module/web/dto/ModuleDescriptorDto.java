@@ -13,6 +13,7 @@ import java.util.List;
  * module is usable by the organization only when both are true and its dependencies are usable
  * too, which is exactly the set the {@code /enabled} route returns.
  */
+@Schema(description = "A module, whether it is switched on and whether the organization holds it.")
 public record ModuleDescriptorDto(
         String id,
         String name,

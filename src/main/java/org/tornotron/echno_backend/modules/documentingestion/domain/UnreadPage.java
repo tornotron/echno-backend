@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.documentingestion.domain;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * A page that was not read, and why, for the banner on the review screen.
  *
@@ -7,6 +9,7 @@ package org.tornotron.echno_backend.modules.documentingestion.domain;
  * @param reason {@link #NOT_ENGLISH}, {@link #NOT_PARSED} or {@link #READ_FAILED}
  * @param detail One plain sentence, or null
  */
+@Schema(description = "A page that could not be read, and why.")
 public record UnreadPage(int page, String reason, String detail) {
 
     /** The page's text is not English; this version reads English only, so it was not sent. */
