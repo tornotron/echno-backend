@@ -24,6 +24,7 @@ class IssueGuardsTest {
     /** Keyed by controller and handler, as {@link #key} names them. */
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             Map.entry("IssueController#readAnIssue", "read"),
+            Map.entry("IssueController#readIssueStats", "read"),
             Map.entry("IssueController#createIssue", "create"),
             Map.entry("IssueController#partialUpdateAnIssue", "edit"),
             Map.entry("IssueController#deleteAnIssue", "delete"),
