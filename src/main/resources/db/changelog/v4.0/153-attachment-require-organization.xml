@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Closes out attachment.organization_id (#857). Every upload path sets it, and 038 filled in
+         the legacy rows it could, but the column was left nullable, so a row without an
+         organization could still be written by a path that forgets it and would then be refused
+         on every read by the tenant isolation listener. -->
+
+    <changeSet id="153-01-attachment-backfill-organization-by-owner" author="abhijith">
+        <comment>
+            Gives any attachment still without an organization the organization of the record it
+            is filed against, for the owners whose organization is not open to doubt: an
+            organization, a project, a task or an issue. A user's file takes the user's
+            organization only when every employee record that user has is in the same one.
+            Only rows still null are written and no row is removed, so the statements are safe to
+            run again; anything left null is reported by 153-02.
+        </comment>
+        <sql>
+            UPDATE attachment a
+            SET organization_id = o.id
+            FROM organization o
+            WHERE a.organization_id IS NULL
+              AND a.entity_type IN ('ORGANIZATION', 'ORGANIZATION_LOGO')
+              AND a.entity_id = o.id
+        </sql>
+        <sql>
+            UPDATE attachment a
+            SET organization_id = p.organization_id
+            FROM project p
+            WHERE a.organization_id IS NULL
+              AND a.entity_type IN ('PROJECT', 'PROJECT_ATTACHMENTS')
+              AND a.entity_id = p.id
+              AND p.organization_id IS NOT NULL
+        </sql>
+        <sql>
+            UPDATE attachment a
+            SET organization_id = t.organization_id
+            FROM task t
+            WHERE a.organization_id IS NULL
+              AND a.entity_type IN ('TASK', 'TASK_ATTACHMENTS')
+              AND a.entity_id = t.id
+              AND t.organization_id IS NOT NULL
+        </sql>
+        <sql>
+            UPDATE attachment a
+            SET organization_id = i.organization_id
+            FROM issue i
+            WHERE a.organization_id IS NULL
+              AND a.entity_type IN ('ISSUE', 'ISSUE_ATTACHMENTS')
+              AND a.entity_id = i.id
+              AND i.organization_id IS NOT NULL
+        </sql>
+        <sql>
+            UPDATE attachment a
+            SET organization_id = m.organization_id
+            FROM (
+                SELECT user_id, MIN(organization_id) AS organization_id
+                FROM employee
+                WHERE organization_id IS NOT NULL
+                GROUP BY user_id
+                HAVING COUNT(DISTINCT organization_id) = 1
+            ) m
+            WHERE a.organization_id IS NULL
+              AND a.entity_type IN ('USER_PROFILE_PICTURE', 'USER_CV', 'USER')
+              AND a.entity_id = m.user_id
+        </sql>
+    </changeSet>
+
+    <!-- CONTINUE, not HALT: a database still holding a row no owner could place keeps starting,
+         logs the message below, and this changeset is tried again on the next start. Nothing is
+         deleted to make the constraint fit. -->
+    <changeSet id="153-02-attachment-require-organization" author="abhijith">
+        <preConditions onFail="CONTINUE"
+                       onFailMessage="attachment.organization_id left nullable: rows remain with no organization their owner could supply. List them with SELECT id, entity_type, entity_id, entity_uuid FROM attachment WHERE organization_id IS NULL, place them by hand, and restart (see #857).">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM attachment WHERE organization_id IS NULL</sqlCheck>
+        </preConditions>
+        <addNotNullConstraint tableName="attachment" columnName="organization_id" columnDataType="BIGINT"/>
+    </changeSet>
+
+</databaseChangeLog>
