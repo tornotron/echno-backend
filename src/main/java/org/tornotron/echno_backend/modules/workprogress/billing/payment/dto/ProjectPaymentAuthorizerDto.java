@@ -18,7 +18,7 @@ public record ProjectPaymentAuthorizerDto(
         boolean active,
         @Schema(description = "Who set it, or null.", nullable = true)
         String setByName,
-        @Schema(description = "UTC time the current authorizer was set, or null.", nullable = true)
+        @Schema(description = "Time the current authorizer was set, site time (Asia/Kolkata) without offset, not UTC; null if never set.", nullable = true)
         LocalDateTime setAt,
         @Schema(description = "Whether the reader is this project's payment authorizer.")
         boolean readerIsAuthorizer,
