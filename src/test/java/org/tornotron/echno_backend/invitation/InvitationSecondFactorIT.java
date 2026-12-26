@@ -50,7 +50,7 @@ class InvitationSecondFactorIT extends InvitationITSupport {
 
     @BeforeEach
     void aProviderThatAsksForASecondFactor() {
-        doReturn(new IdentityCapabilities(Optional.empty(), Optional.empty(), Optional.empty(),
+        doReturn(new IdentityCapabilities(Optional.empty(), Optional.empty(),
                 Optional.of(secondFactor))).when(spied).capabilities();
         reconciler.reconcile(organization.getId());
     }

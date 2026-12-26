@@ -73,7 +73,7 @@ public class WorkOsIdentityProvider implements IdentityProvider {
         this.externalIdPrefix = externalIdPrefix == null ? "" : externalIdPrefix;
         this.clock = clock;
         this.pause = pause;
-        this.capabilities = new IdentityCapabilities(Optional.empty(), Optional.empty(),
+        this.capabilities = new IdentityCapabilities(Optional.empty(),
                 Optional.of(new WorkOsSignInEmails(api)));
     }
 

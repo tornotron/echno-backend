@@ -38,7 +38,7 @@ class AdminSecondFactorOnGrantIT extends RoleAssignmentITSupport {
 
     @BeforeEach
     void aProviderThatAsksForASecondFactor() {
-        when(identityProvider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.empty(),
+        when(identityProvider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(),
                 Optional.empty(), Optional.of(secondFactor)));
         reconciler.ensureStartingRoles(organization.getId());
     }

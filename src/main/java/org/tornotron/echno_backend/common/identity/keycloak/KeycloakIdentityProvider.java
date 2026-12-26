@@ -7,7 +7,6 @@ import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
-import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.identity.ConditionalOnKeycloak;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.EmailUnavailableException;
@@ -17,7 +16,6 @@ import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityCapabilities;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
 import org.tornotron.echno_backend.common.identity.InvitationStatus;
-import org.tornotron.echno_backend.common.identity.OrgRoleGroups;
 import org.tornotron.echno_backend.common.identity.SelfRegistration;
 import org.tornotron.echno_backend.common.identity.UserProfile;
 
@@ -29,8 +27,8 @@ import java.util.stream.Stream;
 
 /**
  * Keycloak behind the port. An organization is the group {@code org-{id}}, and a member is someone in
- * that group, as {@link KeycloakGroupService} describes. Self-registration, role subgroups and the
- * System Admins' second factor are the extras only this adapter has.
+ * that group, as {@link KeycloakGroupService} describes. Self-registration and the System Admins'
+ * second factor are the extras only this adapter has.
  */
 @Service
 @ConditionalOnKeycloak
@@ -56,7 +54,6 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         this.invitations = invitations;
         this.capabilities = new IdentityCapabilities(
                 Optional.of(new Registration(provisioning)),
-                Optional.of(new RoleSubgroups(groups)),
                 Optional.empty(),
                 Optional.of(new KeycloakAdminSecondFactor(groups)));
     }
@@ -118,13 +115,15 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     public void changeEmail(ExternalUserId user, String email) {
         try (Keycloak keycloak = groups.adminClient()) {
             UserResource account = keycloak.realm(groups.realm()).users().get(user.value());
-            UserRepresentation current = account.toRepresentation();
-            current.setEmail(email);
-            current.setEmailVerified(true);
-            // Left out of the update: a temporarily locked-out account reads as disabled on some Keycloak
-            // versions, and writing that back would keep it disabled after the lockout ends.
-            current.setEnabled(null);
-            account.update(current);
+            // Only the address and its verified flag are sent. Keycloak leaves a field the update omits as
+            // it is, so a second-factor request, lockout or other edit landing at the same moment is not
+            // written back over. The username stays: the realm neither uses the email as the username nor
+            // lets it be edited, and sign-in by email follows the address. Enabled is left out on purpose,
+            // as a temporarily locked-out account reads as disabled on some Keycloak versions.
+            UserRepresentation update = new UserRepresentation();
+            update.setEmail(email);
+            update.setEmailVerified(true);
+            account.update(update);
         } catch (WebApplicationException refused) {
             if (refused.getResponse() != null && refused.getResponse().getStatus() == CONFLICT) {
                 throw new EmailUnavailableException("Another Keycloak account already has this address");
@@ -174,19 +173,6 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         @Override
         public void deleteAccount(ExternalUserId user) {
             provisioning.deleteUser(user.value());
-        }
-    }
-
-    private record RoleSubgroups(KeycloakGroupService groups) implements OrgRoleGroups {
-
-        @Override
-        public void assign(ExternalUserId user, EchnoOrgId organization, OrgRole role) {
-            groups.assignOrgRole(user.value(), key(organization), role);
-        }
-
-        @Override
-        public void remove(ExternalUserId user, EchnoOrgId organization, OrgRole role) {
-            groups.removeOrgRole(user.value(), key(organization), role);
         }
     }
 }

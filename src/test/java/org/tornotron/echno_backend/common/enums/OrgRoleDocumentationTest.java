@@ -26,12 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * prevent. The document is free to say whatever it likes about a role as long as it says the role
  * is there.
  *
- * <p>It also pins the two instructions that were wrong rather than merely incomplete. The guide told
- * an operator to create role subgroups by hand in the Keycloak admin console for every existing
- * organization, which stopped being true when {@code KeycloakGroupService.ensureRoleSubgroup} began
- * creating a missing subgroup on first assignment. Following the old instruction is not harmless: it
- * is per-tenant console work that the code already does, and it invites hand-typed group names that
- * no enum vouches for.
+ * <p>It also pins where a person's role lives. The guide once sent readers to
+ * {@code KeycloakGroupService.assignOrgRole} and told an operator to create role subgroups by hand for
+ * every existing organization. Both are gone: a person's role is in Echno's role assignments, and
+ * nothing in the application writes a role subgroup any more. A guide still naming those methods would
+ * send someone to code that does not exist, or to console work that grants a person nothing.
  */
 class OrgRoleDocumentationTest {
 
@@ -62,24 +61,30 @@ class OrgRoleDocumentationTest {
     }
 
     @Test
-    void theGuideDoesNotStillAskForSubgroupsToBeCreatedByHand() throws IOException {
+    void theGuideSaysWhereAPersonsRoleLivesAndNamesNoRemovedWriter() throws IOException {
         String text = guide();
 
         assertThat(text)
-                .as("ensureRoleSubgroup creates a missing subgroup on first assignment, so the "
-                        + "guide must not send anyone to the Keycloak console to make one, nor "
-                        + "suggest recreating an organization to get it")
+                .as("the guide must not send anyone to the Keycloak console to make a subgroup for a "
+                        + "person, nor suggest recreating an organization to get it")
                 .doesNotContain("create child group")
                 .doesNotContain("add subgroups via the Keycloak admin console")
                 .doesNotContain("recreate them");
 
-        // Removing the wrong instruction is only half of it. Silence would leave a reader who has
-        // just added a role to the enum with no answer at all about existing tenants, and the
-        // answer they would reach for is the console one that was just deleted.
+        // The removed methods may be named once, in the note that says they are gone, and never as
+        // something to call.
         assertThat(text)
-                .as("the guide must say what does happen for an organization that predates a role")
-                .contains("ensureRoleSubgroup")
-                .contains("first assignment");
+                .as("the guide must not show the removed role subgroup writers as calls")
+                .doesNotContain("keycloakGroupService.assignOrgRole(")
+                .doesNotContain("keycloakGroupService.removeOrgRole(")
+                .doesNotContain("keycloakGroupService.getUserOrgRoles(")
+                .doesNotContain("ensureRoleSubgroup");
+
+        assertThat(text)
+                .as("the guide must say where a person's role is recorded, and what still reads the subgroups")
+                .contains("Echno's role assignments")
+                .contains("observation-producer")
+                .contains("KeycloakRoleImport");
     }
 
     @Test

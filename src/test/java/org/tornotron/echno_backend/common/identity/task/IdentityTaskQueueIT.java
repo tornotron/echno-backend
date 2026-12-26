@@ -35,7 +35,6 @@ import org.tornotron.echno_backend.common.identity.EchnoOrgId;
 import org.tornotron.echno_backend.common.identity.ExternalUserId;
 import org.tornotron.echno_backend.common.identity.IdentityCapabilities;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
-import org.tornotron.echno_backend.common.identity.OrgRoleGroups;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.modules.access.matrix.AccessFixtures;
 import org.tornotron.echno_backend.organization.Organization;
@@ -74,8 +73,6 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     @MockitoBean
     private EmailChangeDelivery emailChanges;
 
-    private final OrgRoleGroups roleGroups = org.mockito.Mockito.mock(OrgRoleGroups.class);
-
     private final AdminSecondFactor secondFactor = org.mockito.Mockito.mock(AdminSecondFactor.class);
 
     private ExternalUserId account;
@@ -84,7 +81,7 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
     void anAccountAndAnEmptyQueue() {
         jdbc.update("DELETE FROM identity_task");
         account = new ExternalUserId("subject-" + UUID.randomUUID());
-        when(provider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.of(roleGroups),
+        when(provider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(),
                 Optional.empty(), Optional.of(secondFactor)));
     }
 
@@ -260,7 +257,7 @@ class IdentityTaskQueueIT extends AbstractIntegrationTest {
         worker.runDue();
 
         assertThat(jdbc.queryForList("SELECT status FROM identity_task", String.class)).containsExactly("DONE", "DONE");
-        verifyNoInteractions(roleGroups);
+        verify(provider, never()).addMember(any(), any());
         verify(provider, never()).removeMember(any(), any());
     }
 

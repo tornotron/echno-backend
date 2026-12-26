@@ -1051,8 +1051,8 @@ public class KeycloakInitializer {
      * </ul>
      *
      * <p>The second is the larger population, because the first is not reachable through the
-     * application at all: {@code assignOrgRole} resolves the employee against the tenant before
-     * granting, and {@code joinOrganization} writes the employee row and the group membership in
+     * application at all: nothing in the application writes a role subgroup any more, and
+     * {@code joinOrganization} writes the employee row and the group membership in
      * one transaction. An earlier version of this method added the membership, which would have
      * handed every offboarded administrator their organization back on the next startup.
      *

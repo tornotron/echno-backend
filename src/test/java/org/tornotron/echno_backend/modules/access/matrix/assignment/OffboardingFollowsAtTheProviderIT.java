@@ -2,18 +2,13 @@ package org.tornotron.echno_backend.modules.access.matrix.assignment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tornotron.echno_backend.common.enums.OrgRole;
-import org.tornotron.echno_backend.common.identity.IdentityCapabilities;
-import org.tornotron.echno_backend.common.identity.OrgRoleGroups;
 import org.tornotron.echno_backend.common.identity.Principal;
 import org.tornotron.echno_backend.common.identity.SignInMethod;
 import org.tornotron.echno_backend.common.identity.link.MembershipAuthorities;
@@ -67,21 +62,7 @@ class OffboardingFollowsAtTheProviderIT extends RoleAssignmentITSupport {
     }
 
     @Test
-    void aRoleChangeAsksNothingOfAProviderThatKeepsRoleSubgroups() {
-        // The role assignments are the truth, so the subgroups are no longer written.
-        OrgRoleGroups roleGroups = mock(OrgRoleGroups.class);
-        when(identityProvider.capabilities()).thenReturn(new IdentityCapabilities(Optional.empty(), Optional.of(roleGroups)));
-        administrator();
-        Employee target = employee("offboarding-role");
-
-        give(target.getId(), OrgRole.STORE_KEEPER);
-
-        assertThat(tasksAbout(target)).isEmpty();
-        verifyNoInteractions(roleGroups);
-    }
-
-    @Test
-    void aProviderWithNoRoleCopyIsNotAskedToKeepOne() {
+    void aRoleChangeAsksNothingOfTheProvider() {
         administrator();
         Employee target = employee("offboarding-norole");
 
