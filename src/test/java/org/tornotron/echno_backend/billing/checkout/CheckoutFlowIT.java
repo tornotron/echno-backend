@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.tornotron.echno_backend.billing.reconcile.ProviderCompensationService;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
@@ -355,6 +356,68 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
         assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(projected().getCurrentPeriodEnd()).isEqualTo(firstCharge);
+    }
+
+    @Test
+    void aCheckoutAfterACancelledTrialAuthorizedByVerifyFirstGetsNoSecondTrial() {
+        earlierSubscription("sub_checkout_it_old_trial", SubscriptionStatus.CANCELED, true);
+
+        assertThat(trialDaysSentForTrialPlanCheckout()).as("trial days sent to the provider").isZero();
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        projection.apply(orgA, authenticated("evt_it_repeat_auth_after_verify", Instant.now().plus(30, ChronoUnit.DAYS)));
+
+        Subscription row = projected();
+        assertThat(row.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(row.getTrialStart()).isNull();
+    }
+
+    @Test
+    void aCheckoutAfterACancelledTrialAuthorizedByTheWebhookFirstGetsNoSecondTrial() {
+        earlierSubscription("sub_checkout_it_old_trial", SubscriptionStatus.CANCELED, true);
+
+        assertThat(trialDaysSentForTrialPlanCheckout()).as("trial days sent to the provider").isZero();
+        projection.apply(orgA, authenticated("evt_it_repeat_auth_before_verify", Instant.now().plus(30, ChronoUnit.DAYS)));
+        assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(projected().getTrialStart()).isNull();
+    }
+
+    @Test
+    void anEarlierPaidProviderSubscriptionAlsoUsesUpTheTrial() {
+        earlierSubscription("sub_checkout_it_old_paid", SubscriptionStatus.CANCELED, false);
+
+        assertThat(trialDaysSentForTrialPlanCheckout()).isZero();
+    }
+
+    @Test
+    void anAbandonedEarlierCheckoutLeavesTheTrialIntact() {
+        earlierSubscription("sub_checkout_it_abandoned", SubscriptionStatus.INCOMPLETE_EXPIRED, false);
+
+        assertThat(trialDaysSentForTrialPlanCheckout()).isEqualTo(14);
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+    }
+
+    /** A row of orgA's history on the trial plan, ended, with or without a trial stamped on it. */
+    private void earlierSubscription(String externalId, SubscriptionStatus status, boolean hadTrial) {
+        Instant start = Instant.now().minus(40, ChronoUnit.DAYS);
+        inCommittedTx(() -> {
+            Plan plan = (Plan) entityManager.createQuery("SELECT p FROM Plan p WHERE p.code = :code")
+                    .setParameter("code", TRIAL_PLAN).getSingleResult();
+            entityManager.persist(Subscription.builder().organizationId(orgA).plan(plan).provider(ProviderId.RAZORPAY)
+                    .externalSubscriptionId(externalId).status(status)
+                    .currentPeriodStart(start).currentPeriodEnd(start.plus(14, ChronoUnit.DAYS))
+                    .trialStart(hadTrial ? start : null).trialEnd(hadTrial ? start.plus(14, ChronoUnit.DAYS) : null)
+                    .build());
+        });
+    }
+
+    private int trialDaysSentForTrialPlanCheckout() {
+        Mockito.clearInvocations(gateway);
+        checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(TRIAL_PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
+        ArgumentCaptor<CreateSubscriptionCommand> command = ArgumentCaptor.forClass(CreateSubscriptionCommand.class);
+        Mockito.verify(gateway).createSubscription(command.capture());
+        return command.getValue().trialDays();
     }
 
     /** Razorpay's {@code subscription.authenticated}: mandate in place, nothing charged, first debit at {@code charge_at}. */

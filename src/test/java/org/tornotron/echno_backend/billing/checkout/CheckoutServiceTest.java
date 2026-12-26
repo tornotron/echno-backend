@@ -595,10 +595,67 @@ class CheckoutServiceTest {
     void aTrialPlanProjectsAsTrialing() {
         Plan trial = plan("TRIAL", "4999.00", "49990.00", 14);
         CheckoutSession session = openSession("sub_t", trial, BillingPeriod.MONTHLY);
-        NormalizedBillingEvent event = CheckoutService.activation(ProviderId.RAZORPAY, session, trial);
+        NormalizedBillingEvent event = CheckoutService.activation(ProviderId.RAZORPAY, session, 14);
         assertThat(event.subscription().status()).isEqualTo(NormalizedSubscriptionStatus.TRIAL);
         assertThat(event.subscription().currentPeriodEnd()).isAfter(Instant.now().plus(13, ChronoUnit.DAYS));
         assertThat(event.subscription().currentPeriodEnd()).isBefore(Instant.now().plus(15, ChronoUnit.DAYS));
+    }
+
+    @Test
+    void aTrialPlanCheckoutWithNoTrialGrantedProjectsAsAPaidStart() {
+        Plan trial = plan("TRIAL", "4999.00", "49990.00", 14);
+        CheckoutSession session = openSession("sub_t", trial, BillingPeriod.MONTHLY);
+        NormalizedBillingEvent event = CheckoutService.activation(ProviderId.RAZORPAY, session, 0);
+        assertThat(event.subscription().status()).isEqualTo(NormalizedSubscriptionStatus.AUTHENTICATED);
+        assertThat(event.subscription().currentPeriodEnd()).isAfter(Instant.now().plus(29, ChronoUnit.DAYS));
+    }
+
+    @Test
+    void theFirstCheckoutOnATrialPlanAsksTheProviderForThePlansTrial() {
+        assertThat(trialDaysSentOnTrialPlanCheckout(false)).isEqualTo(14);
+    }
+
+    @Test
+    void aCheckoutAfterAnEarlierTrialOrProviderSubscriptionAsksForNoTrial() {
+        assertThat(trialDaysSentOnTrialPlanCheckout(true)).isZero();
+    }
+
+    @Test
+    void verifyOfARepeatTrialPlanCheckoutActivatesWithoutATrial() {
+        razorpayWired();
+        Plan trial = plan("TRIAL", "4999.00", "49990.00", 14);
+        CheckoutSession session = openSession("sub_2", trial, BillingPeriod.MONTHLY);
+        when(sessions.findFirstByProviderAndProviderSubscriptionId(ProviderId.RAZORPAY, "sub_2")).thenReturn(Optional.of(session));
+        when(gateway.verifyCheckoutSignature(any())).thenReturn(true);
+        when(plans.findByCodeWithFeatures("TRIAL")).thenReturn(Optional.of(trial));
+        when(subscriptions.trialAlreadyUsed(ORG, "sub_2")).thenReturn(true);
+        Subscription incomplete = row(trial, SubscriptionStatus.INCOMPLETE, "sub_2");
+        when(subscriptions.findByProviderAndExternalSubscriptionId(ProviderId.RAZORPAY, "sub_2")).thenReturn(Optional.of(incomplete));
+        when(projection.apply(eq(ORG), any())).thenReturn("INCOMPLETE -> ACTIVE");
+
+        service.verify(ORG, VerifyCheckoutDto.builder().providerPaymentId("pay_2").providerSubscriptionId("sub_2")
+                .providerSignature("good").build());
+
+        ArgumentCaptor<NormalizedBillingEvent> event = ArgumentCaptor.forClass(NormalizedBillingEvent.class);
+        verify(projection).apply(eq(ORG), event.capture());
+        assertThat(event.getValue().subscription().status()).isEqualTo(NormalizedSubscriptionStatus.AUTHENTICATED);
+    }
+
+    private int trialDaysSentOnTrialPlanCheckout(boolean trialAlreadyUsed) {
+        razorpayWired();
+        Plan trial = plan("TRIAL", "4999.00", "49990.00", 14);
+        when(plans.findByCodeWithFeatures("TRIAL")).thenReturn(Optional.of(trial));
+        when(subscriptions.findActiveSubscription(ORG)).thenReturn(Optional.empty());
+        when(subscriptions.trialAlreadyUsed(ORG, null)).thenReturn(trialAlreadyUsed);
+        when(subscriptions.findByProviderAndExternalSubscriptionId(ProviderId.RAZORPAY, "sub_1")).thenReturn(Optional.empty());
+        when(sessions.findFirstByOrganization_IdAndPlanCodeAndBillingPeriodAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
+                eq(ORG), eq("TRIAL"), eq(BillingPeriod.MONTHLY), eq(CheckoutSessionStatus.OPEN), any())).thenReturn(Optional.empty());
+
+        service.createSession(ORG, USER, CheckoutSessionCreateDto.builder().planCode("TRIAL").billingPeriod(BillingPeriod.MONTHLY).build());
+
+        ArgumentCaptor<CreateSubscriptionCommand> cmd = ArgumentCaptor.forClass(CreateSubscriptionCommand.class);
+        verify(gateway).createSubscription(cmd.capture());
+        return cmd.getValue().trialDays();
     }
 
     // -- mandate -----------------------------------------------------------------------------

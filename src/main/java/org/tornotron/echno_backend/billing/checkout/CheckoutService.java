@@ -186,7 +186,7 @@ public class CheckoutService {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(checkoutWindowMinutes(), ChronoUnit.MINUTES);
         NotifyInfo notify = new NotifyInfo(organization.getOrganizationEmail(), organization.getOrganizationPhone());
-        int trialDays = Optional.ofNullable(plan.getTrialDays()).orElse(0);
+        int trialDays = grantedTrialDays(organizationId, plan, null);
         CreateSubscriptionCommand command = new CreateSubscriptionCommand(
                 organizationId, plan.getCode(), period, 1, trialDays, null, notify, request.isAcceptPerChargeAfa(),
                 expiresAt.plus(PROVIDER_EXPIRY_MARGIN_MINUTES, ChronoUnit.MINUTES));
@@ -436,7 +436,8 @@ public class CheckoutService {
             // above, still INCOMPLETE, so that instance is dropped before the row is read again.
             existing.filter(entityManager::contains).ifPresent(entityManager::detach);
             try {
-                String outcome = projection.apply(organizationId, activation(provider, session, plan));
+                int trialDays = grantedTrialDays(organizationId, plan, session.getProviderSubscriptionId());
+                String outcome = projection.apply(organizationId, activation(provider, session, trialDays));
                 log.info("Checkout session {} verified: {}", session.getId(), outcome);
             } catch (DataIntegrityViolationException e) {
                 // The webhook inserted the same provider subscription between the read above and
@@ -540,10 +541,32 @@ public class CheckoutService {
                 .orElseThrow(() -> new IllegalStateException("Verified session " + session.getId() + " has no projection row"));
     }
 
-    /** The activation the webhook would carry, so the projection treats verify exactly like it. */
-    static NormalizedBillingEvent activation(ProviderId provider, CheckoutSession session, Plan plan) {
+    /**
+     * The trial this checkout earns: the plan's trial days on the organization's first
+     * subscription, none after that. An organization that took a trial, or ran a provider
+     * subscription, and checks out again (for example after cancelling before the first
+     * charge) is charged from the start. {@code currentProviderSubscriptionId} is the
+     * checkout's own provider subscription, left out of the history once it exists.
+     */
+    private int grantedTrialDays(Long organizationId, Plan plan, String currentProviderSubscriptionId) {
+        int planTrial = Optional.ofNullable(plan.getTrialDays()).orElse(0);
+        if (planTrial <= 0) {
+            return 0;
+        }
+        if (subscriptions.trialAlreadyUsed(organizationId, currentProviderSubscriptionId)) {
+            log.info("Organization {} has already had a trial or a provider subscription; checkout on plan {} carries no trial",
+                    organizationId, plan.getCode());
+            return 0;
+        }
+        return planTrial;
+    }
+
+    /**
+     * The activation the webhook would carry, so the projection treats verify exactly like it.
+     * {@code trialDays} is what the checkout granted ({@link #grantedTrialDays}), not the plan's.
+     */
+    static NormalizedBillingEvent activation(ProviderId provider, CheckoutSession session, int trialDays) {
         Instant now = Instant.now();
-        int trialDays = Optional.ofNullable(plan.getTrialDays()).orElse(0);
         boolean trial = trialDays > 0;
         Instant periodEnd = now.plus(trial ? trialDays : periodDays(session.getBillingPeriod()), ChronoUnit.DAYS);
         GatewaySubscription snapshot = new GatewaySubscription(session.getProviderSubscriptionId(), null, null,
