@@ -33,6 +33,7 @@ import org.tornotron.echno_backend.modules.inspections.dtos.InspectionDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionPhotosRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.RecordCheckItemRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionListFilter;
+import org.tornotron.echno_backend.modules.inspections.dtos.InspectionStatsDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.InspectionSummaryDto;
 import org.tornotron.echno_backend.modules.inspections.dtos.ReplaceAnnotationsRequest;
 import org.tornotron.echno_backend.modules.inspections.dtos.UpdateInspectionRequest;
@@ -136,6 +137,41 @@ public class InspectionControllerWeb {
                                     Pageable pageable) {
         return PageResponse.of(service.findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId,
                 result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable));
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.canOnAnyProject('inspections', 'read')")
+    @Operation(
+            summary = "Get inspection figures",
+            description = "Headline figures for every inspection the caller can see, counted on the server over "
+                    + "the same filters and project reach as the listing: total, counts by status, category and "
+                    + "result, open, overdue, the pass rate and average compliance. A caller limited to some "
+                    + "projects gets figures for those projects only. from and to narrow on the scheduled date; "
+                    + "with both, the figures for the period of equal length just before come back as "
+                    + "previousPeriod. Status and result are not filters here, since the figures break down by them."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Figures returned"),
+            @ApiResponse(responseCode = "400", description = "from is after to"),
+            @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
+    })
+    public InspectionStatsDto stats(@RequestParam(required = false) Long projectId,
+                                    @RequestParam(required = false) InspectionType type,
+                                    @RequestParam(required = false) InspectionCategory category,
+                                    @RequestParam(required = false) String trade,
+                                    @RequestParam(required = false) UUID tradeId,
+                                    @Parameter(description = "Site structure node; counts inspections on it and on every node under it.")
+                                    @RequestParam(required = false) UUID spatialNodeId,
+                                    @Parameter(description = "Case-insensitive match on the inspection number, title or location.")
+                                    @RequestParam(required = false) String search,
+                                    @Parameter(description = "Earliest scheduled date, inclusive (yyyy-MM-dd).")
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                    @Parameter(description = "Latest scheduled date, inclusive (yyyy-MM-dd).")
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                    @Parameter(description = "Employee id of the inspector.")
+                                    @RequestParam(required = false) Long inspectorId) {
+        return service.stats(new InspectionListFilter(projectId, null, type, category, trade, tradeId, null,
+                spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached());
     }
 
     @GetMapping("/summary")

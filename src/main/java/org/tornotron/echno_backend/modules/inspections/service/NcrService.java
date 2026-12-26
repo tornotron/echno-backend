@@ -1,6 +1,27 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Tuple;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.query.criteria.HibernateCriteriaBuilder;
+import org.hibernate.query.sqm.TemporalUnit;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.jpa.domain.Specification;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
+import org.tornotron.echno_backend.modules.inspections.DefectSeverity;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsDto;
+import org.tornotron.echno_backend.modules.inspections.dtos.NcrStatsFilter;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -78,6 +99,18 @@ public class NcrService {
     private final ReinspectionRepository reinspectionRepo;
     private final ObservationService observations;
     private final ProjectRepository projectRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    /** "Today", for what is overdue, is a site date, read in the sites' zone (#1109). */
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    // Optional so a test context that imports this class alone keeps the default site zone.
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     @Transactional(readOnly = true)
     public NcrDto findById(UUID id) {
@@ -177,6 +210,97 @@ public class NcrService {
                 pageable);
         NcrTrace trace = traceFor(page.getContent());
         return page.map(ncr -> trace.apply(mapper.toDto(ncr)));
+    }
+
+    /**
+     * Headline figures for the reports a filter matches, counted in the database over the
+     * register's own specification, project reach included, so a caller limited to some projects
+     * gets figures for those projects only (#1130). With both {@code from} and {@code to}, the
+     * same figures for the period of equal length just before are attached.
+     *
+     * @throws InvalidRequestException if from is after to.
+     */
+    @Transactional(readOnly = true)
+    public NcrStatsDto stats(NcrStatsFilter filter, ProjectReach reach) {
+        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
+            throw new InvalidRequestException("from (" + filter.from() + ") is after to (" + filter.to() + ")");
+        }
+        NcrStatsDto current = statsFor(filter, reach);
+        if (filter.from() == null || filter.to() == null) {
+            return current;
+        }
+        long days = ChronoUnit.DAYS.between(filter.from(), filter.to()) + 1;
+        return current.withPreviousPeriod(statsFor(
+                filter.withPeriod(filter.from().minusDays(days), filter.from().minusDays(1)), reach));
+    }
+
+    private NcrStatsDto statsFor(NcrStatsFilter f, ProjectReach reach) {
+        Specification<Ncr> spec = NcrSpecifications.withFilters(f.projectId(), f.inspectionId(), f.type(), null,
+                        f.siteEngineerId(), f.raisedById(), f.verifiedById(), f.closedById(), null)
+                .and(NcrSpecifications.matching(f.search()))
+                .and(NcrSpecifications.ofInspectionCategory(f.category()))
+                .and(NcrSpecifications.raisedBetween(siteDayStart(f.from()),
+                        f.to() == null ? null : siteDayStart(f.to().plusDays(1))))
+                .and(NcrSpecifications.reachedBy(reach));
+        List<Tuple> rows = SpecificationAggregates.groupBy(entityManager, Ncr.class, spec,
+                new SpecificationAggregates.Shape<>() {
+                    @Override
+                    public List<Expression<?>> groups(Root<Ncr> root, CriteriaBuilder cb) {
+                        return List.of(root.get("status"), root.get("severity"));
+                    }
+
+                    @Override
+                    public List<Expression<?>> measures(Root<Ncr> root, AbstractQuery<?> query, CriteriaBuilder cb) {
+                        HibernateCriteriaBuilder hcb = (HibernateCriteriaBuilder) cb;
+                        Expression<Long> secondsToClose = hcb.durationByUnit(TemporalUnit.SECOND,
+                                hcb.durationBetween(root.<LocalDateTime>get("closedAt"),
+                                        root.<LocalDateTime>get("createdAt")));
+                        return List.of(cb.count(root), cb.count(root.get("closedAt")), cb.sum(secondsToClose));
+                    }
+                });
+
+        Map<NcrStatus, Long> byStatus = SpecificationAggregates.tally(NcrStatus.class);
+        Map<DefectSeverity, Long> bySeverity = SpecificationAggregates.tally(DefectSeverity.class);
+        Map<DefectSeverity, Long> awaitingBySeverity = SpecificationAggregates.tally(DefectSeverity.class);
+        long total = 0;
+        long closedTimed = 0;
+        double closingSeconds = 0;
+        for (Tuple row : rows) {
+            NcrStatus status = (NcrStatus) row.get(0);
+            DefectSeverity severity = (DefectSeverity) row.get(1);
+            long count = SpecificationAggregates.asLong(row.get(2));
+            total += count;
+            SpecificationAggregates.add(byStatus, status, count);
+            SpecificationAggregates.add(bySeverity, severity, count);
+            if (status != NcrStatus.VERIFIED && status != NcrStatus.CLOSED) {
+                SpecificationAggregates.add(awaitingBySeverity, severity, count);
+            }
+            if (status == NcrStatus.CLOSED) {
+                closedTimed += SpecificationAggregates.asLong(row.get(3));
+                closingSeconds += SpecificationAggregates.asDouble(row.get(4));
+            }
+        }
+        long closed = byStatus.getOrDefault(NcrStatus.CLOSED, 0L);
+        long verified = byStatus.getOrDefault(NcrStatus.VERIFIED, 0L);
+        long awaitingAction = total - closed - verified;
+        long overdue = awaitingAction == 0 ? 0
+                : ncrRepo.count(spec.and(NcrSpecifications.overdueOn(LocalDate.now(siteClock))));
+        Double averageDaysToClose = closedTimed == 0 ? null
+                : SpecificationAggregates.mean(closingSeconds / SECONDS_PER_DAY, closedTimed);
+
+        return new NcrStatsDto(total, total - closed, awaitingAction, overdue,
+                SpecificationAggregates.breakdown(NcrStatus.class, byStatus, NcrStatus::getValue),
+                SpecificationAggregates.breakdown(DefectSeverity.class, bySeverity, DefectSeverity::getValue),
+                SpecificationAggregates.breakdown(DefectSeverity.class, awaitingBySeverity, DefectSeverity::getValue),
+                averageDaysToClose, f.from(), f.to(), null);
+    }
+
+    private static final double SECONDS_PER_DAY = 86_400d;
+
+    /** The stored (UTC) instant a site date starts at, or null for no bound. */
+    private LocalDateTime siteDayStart(LocalDate siteDate) {
+        return siteDate == null ? null
+                : siteDate.atStartOfDay(siteClock.getZone()).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     /**

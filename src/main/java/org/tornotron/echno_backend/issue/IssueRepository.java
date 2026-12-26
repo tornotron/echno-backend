@@ -71,8 +71,9 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
 
     /**
      * Counts issues per status under the same optional filters as {@link #search}
-     * (status itself excluded, so the breakdown always spans every status). Each
-     * row is {@code [IssueStatus, Long]}.
+     * (status itself excluded, so the breakdown always spans every status), and
+     * {@code assigneeId} for the issues assigned to one employee. Each row is
+     * {@code [IssueStatus, Long]}.
      */
     @Query("""
             SELECT i.status, COUNT(i) FROM Issue i
@@ -85,12 +86,14 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
                  OR LOWER(i.title) LIKE :search
                  OR LOWER(i.description) LIKE :search
                  OR LOWER(i.createdBy.employeeName) LIKE :search) AND
-              (:type IS NULL OR i.type = :type)
+              (:type IS NULL OR i.type = :type) AND
+              (:assigneeId IS NULL OR i.assignedTo.id = :assigneeId)
             GROUP BY i.status
             """)
     List<Object[]> countByStatus(
             @Param("projectId") Long projectId,
             @Param("search") String search,
-            @Param("type") IssueType type);
+            @Param("type") IssueType type,
+            @Param("assigneeId") Long assigneeId);
 
 }

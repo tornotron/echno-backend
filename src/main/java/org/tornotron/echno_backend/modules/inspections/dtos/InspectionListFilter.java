@@ -36,4 +36,19 @@ public record InspectionListFilter(Long projectId,
                                 UUID spatialNodeId, String search, LocalDate from, LocalDate to) {
         this(projectId, status, type, category, trade, tradeId, result, spatialNodeId, search, from, to, null);
     }
+
+    /**
+     * The narrowing a stats read counts over (#1130): this filter without its status and result,
+     * which the stats break down by rather than narrow on.
+     */
+    public InspectionListFilter forStats() {
+        return new InspectionListFilter(projectId, null, type, category, trade, tradeId, null, spatialNodeId,
+                search, from, to, inspectorId);
+    }
+
+    /** This filter over another scheduled-date period. */
+    public InspectionListFilter withPeriod(LocalDate periodFrom, LocalDate periodTo) {
+        return new InspectionListFilter(projectId, status, type, category, trade, tradeId, result, spatialNodeId,
+                search, periodFrom, periodTo, inspectorId);
+    }
 }

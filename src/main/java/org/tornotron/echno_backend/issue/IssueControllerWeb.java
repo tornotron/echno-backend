@@ -95,9 +95,11 @@ public class IssueControllerWeb {
     @PreAuthorize("@access.can('issues', 'read')")
     @Operation(
             summary = "Get issue counts",
-            description = "Returns the total matching issue count and a per-status breakdown, computed "
-                    + "over the same project/search/type filters as the paginated listing, so the "
-                    + "dashboard stats stay accurate under server-side paging."
+            description = "Returns the total matching issue count, a per-status breakdown with every status "
+                    + "present, and the open (neither resolved nor closed) and blocked counts, computed in the "
+                    + "database over the same project/search/type filters as the paginated listing, so the "
+                    + "dashboard stats stay accurate under server-side paging. mine=true counts only the issues "
+                    + "assigned to the caller."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Stats returned"),
@@ -106,8 +108,10 @@ public class IssueControllerWeb {
     public ResponseEntity<IssueStatsDto> readIssueStats(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) String search,
-            @RequestParam(required = false) String type) {
-        return new ResponseEntity<>(issueService.getIssueStats(projectId, search, type), HttpStatus.OK);
+            @RequestParam(required = false) String type,
+            @Parameter(description = "Count only the issues assigned to the caller.")
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return new ResponseEntity<>(issueService.getIssueStats(projectId, search, type, mine), HttpStatus.OK);
     }
 
     @GetMapping("/project/{projectId}")

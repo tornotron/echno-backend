@@ -23,6 +23,10 @@ import org.tornotron.echno_backend.modules.access.api.AccessFilter.Links;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.matrix.AccessFixtures;
 import org.tornotron.echno_backend.organization.Organization;
+import org.tornotron.echno_backend.project.dto.ProjectStatsDto;
+import org.tornotron.echno_backend.project.enums.ProjectCreationStatus;
+import org.tornotron.echno_backend.task.Task;
+import org.tornotron.echno_backend.task.enums.TaskStatus;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 /**
@@ -119,6 +123,65 @@ class ProjectAccessFilterIT extends AbstractIntegrationTest {
         assertThat(names(all.stream().filter(project -> mix.admits(factsOf(project))).toList()))
                 .containsExactlyInAnyOrder("Second", "With the member", "For the customer",
                         "For the customer, with the member");
+    }
+
+    /**
+     * #1130: the project figures are counted over the listing's own access condition, so a caller
+     * limited to one project gets that project's figures, one who may read none gets zeros, and
+     * another organization's projects and team members never count.
+     */
+    @Test
+    void statsCountOnlyTheProjectsTheFilterAdmits() {
+        Project withMember = em.find(Project.class, idOf("With the member"));
+        Project firstProject = em.find(Project.class, first.getId());
+        Project secondProject = em.find(Project.class, second.getId());
+        firstProject.setStatus(ProjectCreationStatus.open);
+        firstProject.setProjectCity(" Chennai ");
+        secondProject.setStatus(ProjectCreationStatus.approved);
+        secondProject.setProjectCity("chennai");
+        withMember.setStatus(ProjectCreationStatus.completed);
+        withMember.setProjectCity("Coimbatore");
+        task(firstProject, 50.0);
+        task(firstProject, 100.0);
+        task(firstProject, null);
+        em.flush();
+        em.clear();
+        Long org = mine.getId();
+
+        ProjectStatsDto everything = ProjectStats.of(em, ProjectAccess.admittedBy(AccessFilter.all(org)));
+        assertThat(everything.total()).as("their project is not counted").isEqualTo(6);
+        assertThat(everything.byStatus()).containsEntry("open", 1L).containsEntry("approved", 1L)
+                .containsEntry("completed", 1L).containsEntry("onHold", 0L)
+                .hasSize(ProjectCreationStatus.values().length);
+        assertThat(everything.active()).isEqualTo(2);
+        assertThat(everything.completed()).isEqualTo(1);
+        assertThat(everything.cities()).as("one Chennai however it is spelt, and Coimbatore").isEqualTo(2);
+        assertThat(everything.workforce()).as("the member and the colleague, once each").isEqualTo(2);
+        assertThat(everything.averageProgress()).as("75 on the first project, 0 on the other five").isEqualTo(12.5);
+
+        ProjectStatsDto one = ProjectStats.of(em,
+                ProjectAccess.admittedBy(new AccessFilter(org, false, Set.of(first.getId()), null, null)));
+        assertThat(one.total()).isEqualTo(1);
+        assertThat(one.active()).isEqualTo(1);
+        assertThat(one.cities()).isEqualTo(1);
+        assertThat(one.workforce()).isEqualTo(1);
+        assertThat(one.averageProgress()).isEqualTo(75.0);
+
+        ProjectStatsDto none = ProjectStats.of(em, ProjectAccess.admittedBy(AccessFilter.none(org)));
+        assertThat(none.total()).isZero();
+        assertThat(none.workforce()).isZero();
+        assertThat(none.averageProgress()).isNull();
+    }
+
+    private void task(Project project, Double progress) {
+        Task task = new Task();
+        task.setTitle(project.getProjectName() + " task " + System.nanoTime());
+        task.setOrganization(project.getOrganization());
+        task.setCreator(colleague);
+        task.setProject(project);
+        task.setStatus(TaskStatus.upcoming);
+        task.setProgress(progress);
+        em.persist(task);
     }
 
     private Links team() {

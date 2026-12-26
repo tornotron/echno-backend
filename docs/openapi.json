@@ -14393,6 +14393,119 @@
         ],
         "type": "object"
       },
+      "InspectionStatsDto": {
+        "description": "Headline figures for the inspections the caller can see, over the listing's filters.",
+        "properties": {
+          "averageCompliance": {
+            "description": "Mean checklist compliance of the concluded inspections, as a percentage to one decimal place. Each inspection scores passed check points over assessed ones, and one with none assessed scores 0. Null when none is concluded.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "awaitingVerdict": {
+            "description": "Completed but not yet given a verdict.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "byCategory": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per category, keyed by the category wire value (safety, qa-qc, compliance, other). Every category is present.",
+            "type": "object"
+          },
+          "byResult": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per recorded result, keyed by the result wire value. Every result is present; inspections with no result recorded are not in this map.",
+            "type": "object"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status wire value (scheduled, in-progress, ...). Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "concluded": {
+            "description": "Completed, passed, passed with remarks or failed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "defectsFound": {
+            "description": "Defects recorded across every matching inspection.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Failed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "description": "Start of the period counted, inclusive; null when no from was given.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "Scheduled or in progress: work on the books and not yet carried out.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "overdue": {
+            "description": "Open inspections whose scheduled date is before today in the sites' zone.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "passRate": {
+            "description": "passed / (passed + failed) as a percentage to one decimal place; null when no inspection has a verdict.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "passed": {
+            "description": "Passed, including passed with remarks.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "previousPeriod": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionStatsDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same figures for the period of equal length just before from..to, for showing the change. Present only when both from and to are given; its own previousPeriod is null."
+          },
+          "to": {
+            "description": "End of the period counted, inclusive; null when no to was given.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Every inspection matching the filters, whatever its status.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "InspectionSummaryDto": {
         "description": "An inspection as a list row: its scalar fields and counts, the project and inspector by name, and no check items or defects. Read the inspection by id for those.",
         "properties": {
@@ -15824,13 +15937,23 @@
       "IssueStatsDto": {
         "description": "Counts of issues.",
         "properties": {
+          "blocked": {
+            "description": "Issues in the blocked status.",
+            "format": "int64",
+            "type": "integer"
+          },
           "byStatus": {
             "additionalProperties": {
               "format": "int64",
               "type": "integer"
             },
-            "description": "Issue count per status.",
+            "description": "Issue count per status, keyed by the status name. Every status is present, zero when none match.",
             "type": "object"
+          },
+          "open": {
+            "description": "Issues neither resolved nor closed.",
+            "format": "int64",
+            "type": "integer"
           },
           "total": {
             "description": "Total number of issues.",
@@ -20486,6 +20609,91 @@
             "maxLength": 2000,
             "minLength": 0,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "NcrStatsDto": {
+        "description": "Headline figures for the NCRs the caller can see, over the register's filters.",
+        "properties": {
+          "averageDaysToClose": {
+            "description": "Mean days from raising to closing, over the closed reports, to one decimal place; null when none is closed.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "awaitingAction": {
+            "description": "Neither verified nor closed: corrective work still to be done or accepted.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "awaitingActionBySeverity": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "As bySeverity, counting only the reports awaiting action.",
+            "type": "object"
+          },
+          "bySeverity": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per severity (critical, major, minor). Every severity is present; reports with no severity are not in this map.",
+            "type": "object"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status wire value. Every status is present.",
+            "type": "object"
+          },
+          "from": {
+            "description": "Earliest raised date counted, inclusive; null when no from was given.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "Not closed: the register's open=true set and the punch list.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "overdue": {
+            "description": "Awaiting action and past its target date, judged against today in the sites' zone.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "previousPeriod": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NcrStatsDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same figures for the period of equal length just before from..to. Present only when both from and to are given; its own previousPeriod is null."
+          },
+          "to": {
+            "description": "Latest raised date counted, inclusive; null when no to was given.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Every NCR matching the filters, whatever its status.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -26568,6 +26776,53 @@
             ],
             "example": "IN_PROGRESS",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectStatsDto": {
+        "description": "Headline figures for the projects the caller can see.",
+        "properties": {
+          "active": {
+            "description": "Open or approved.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "averageProgress": {
+            "description": "Mean progress of the projects, each project's progress being the mean of its tasks' progress as on the project itself, and 0 for a project with none. One decimal place; null when no project matches.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "cities": {
+            "description": "Distinct cities across the projects, compared trimmed and ignoring case; projects with no city are not counted.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "completed": {
+            "description": "Completed or closed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every project the caller can see that matches the search.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "workforce": {
+            "description": "Distinct employees on the teams of the projects, each counted once however many teams they are on.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -106098,6 +106353,223 @@
         ]
       }
     },
+    "/api/v1/inspections/stats": {
+      "get": {
+        "description": "Headline figures for every inspection the caller can see, counted on the server over the same filters and project reach as the listing: total, counts by status, category and result, open, overdue, the pass rate and average compliance. A caller limited to some projects gets figures for those projects only. from and to narrow on the scheduled date; with both, the figures for the period of equal length just before come back as previousPeriod. Status and result are not filters here, since the figures break down by them.\n\nAccess: requires the `inspections:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "operationId": "InspectionController_stats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Type to filter by.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "quality",
+                "progress",
+                "final",
+                "structural",
+                "electrical",
+                "plumbing",
+                "finishing",
+                "compliance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category to filter by.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Trade code.",
+            "in": "query",
+            "name": "trade",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this trade (its id).",
+            "in": "query",
+            "name": "tradeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Site structure node; counts inspections on it and on every node under it.",
+            "in": "query",
+            "name": "spatialNodeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get inspection figures",
+        "tags": [
+          "Inspections (Mobile)"
+        ]
+      }
+    },
     "/api/v1/inspections/summary": {
       "get": {
         "description": "The list endpoint for lists and cards: the same filters, search and date range as the full listing, each row carrying the scalar fields, the counts and the project and inspector by name, and no check items or defects. Read an inspection by id for its checklist.\n\nAccess: requires the `inspections:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
@@ -110071,6 +110543,223 @@
         "summary": "Record what the reinspection found",
         "tags": [
           "Reinspections"
+        ]
+      }
+    },
+    "/api/v1/inspections/web/stats": {
+      "get": {
+        "description": "Headline figures for every inspection the caller can see, counted on the server over the same filters and project reach as the listing: total, counts by status, category and result, open, overdue, the pass rate and average compliance. A caller limited to some projects gets figures for those projects only. from and to narrow on the scheduled date; with both, the figures for the period of equal length just before come back as previousPeriod. Status and result are not filters here, since the figures break down by them.\n\nAccess: requires the `inspections:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "operationId": "InspectionControllerWeb_stats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Type to filter by.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "quality",
+                "progress",
+                "final",
+                "structural",
+                "electrical",
+                "plumbing",
+                "finishing",
+                "compliance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category to filter by.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Trade code.",
+            "in": "query",
+            "name": "trade",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this trade (its id).",
+            "in": "query",
+            "name": "tradeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Site structure node; counts inspections on it and on every node under it.",
+            "in": "query",
+            "name": "spatialNodeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the inspection number, title or location.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest scheduled date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Employee id of the inspector.",
+            "in": "query",
+            "name": "inspectorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read inspections"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get inspection figures",
+        "tags": [
+          "Inspections"
         ]
       }
     },
@@ -120769,6 +121458,148 @@
         ]
       }
     },
+    "/api/v1/issues/stats": {
+      "get": {
+        "description": "The mobile path of /api/v1/issues/web/stats: the total, every status's count, and the open (neither resolved nor closed) and blocked counts, computed in the database over the optional project, search and type filters. mine=true counts only the issues assigned to the caller.\n\nAccess: requires the `issues:read` permission.",
+        "operationId": "IssueController_readIssueStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Free-text filter on the records listed.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Type to filter by.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count only the issues assigned to the caller.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueStatsDto"
+                }
+              }
+            },
+            "description": "Stats returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read issues"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get issue counts",
+        "tags": [
+          "Issues"
+        ]
+      }
+    },
     "/api/v1/issues/web": {
       "get": {
         "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `issues:read` permission.",
@@ -121331,7 +122162,7 @@
     },
     "/api/v1/issues/web/stats": {
       "get": {
-        "description": "Returns the total matching issue count and a per-status breakdown, computed over the same project/search/type filters as the paginated listing, so the dashboard stats stay accurate under server-side paging.\n\nAccess: requires the `issues:read` permission.",
+        "description": "Returns the total matching issue count, a per-status breakdown with every status present, and the open (neither resolved nor closed) and blocked counts, computed in the database over the same project/search/type filters as the paginated listing, so the dashboard stats stay accurate under server-side paging. mine=true counts only the issues assigned to the caller.\n\nAccess: requires the `issues:read` permission.",
         "operationId": "IssueControllerWeb_readIssueStats",
         "parameters": [
           {
@@ -121360,6 +122191,16 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Count only the issues assigned to the caller.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -140979,6 +141820,227 @@
         ]
       }
     },
+    "/api/v1/ncrs/stats": {
+      "get": {
+        "description": "Headline figures for every NCR the caller can see, counted on the server over the same filters and project reach as the register: total, open (not closed), awaiting action (neither verified nor closed), overdue, counts by status and severity, and the average days to close. A caller limited to some projects gets figures for those projects only. category is the category of the inspection each report was raised against. from and to narrow on the date a report was raised; with both, the figures for the period of equal length just before come back as previousPeriod. Status and open are not filters here, since the figures break down by them.\n\nAccess: requires the `ncrs:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "operationId": "NcrController_stats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this inspection (its id).",
+            "in": "query",
+            "name": "inspectionId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Type to filter by.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "quality",
+                "safety"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category of the inspection each report was raised against.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this site engineer (its id).",
+            "in": "query",
+            "name": "siteEngineerId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this employee who raised it (its id).",
+            "in": "query",
+            "name": "raisedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this verifying employee (its id).",
+            "in": "query",
+            "name": "verifiedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this employee who closed it (its id).",
+            "in": "query",
+            "name": "closedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the NCR number or title.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest raised date, inclusive (yyyy-MM-dd), in the sites' zone.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest raised date, inclusive (yyyy-MM-dd), in the sites' zone.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcrStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read NCRs"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get NCR figures",
+        "tags": [
+          "Non-conformance reports (Mobile)"
+        ]
+      }
+    },
     "/api/v1/ncrs/web": {
       "get": {
         "description": "Returns a page of NCRs in the current tenant. Every parameter is an optional filter, and they narrow together. projectId matches every report whose inspection belongs to that project, which is also the project each row reports. Setting open=true returns the punch list: every NCR that has not been closed, whatever stage it has reached. siteEngineerId, raisedById, verifiedById and closedById are employee ids, the same ids the employee directory hands out, and they answer a person's trail through the register: what they were given, what they raised, what they accepted on re-inspection and what they closed. search matches the NCR number or title. Each row names the project and the four people next to their ids.\n\nAccess: requires the `ncrs:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
@@ -141454,6 +142516,227 @@
           }
         },
         "summary": "Download the punch list",
+        "tags": [
+          "Non-conformance reports"
+        ]
+      }
+    },
+    "/api/v1/ncrs/web/stats": {
+      "get": {
+        "description": "Headline figures for every NCR the caller can see, counted on the server over the same filters and project reach as the register: total, open (not closed), awaiting action (neither verified nor closed), overdue, counts by status and severity, and the average days to close. A caller limited to some projects gets figures for those projects only. category is the category of the inspection each report was raised against. from and to narrow on the date a report was raised; with both, the figures for the period of equal length just before come back as previousPeriod. Status and open are not filters here, since the figures break down by them.\n\nAccess: requires the `ncrs:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "operationId": "NcrControllerWeb_stats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this inspection (its id).",
+            "in": "query",
+            "name": "inspectionId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Type to filter by.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "quality",
+                "safety"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category of the inspection each report was raised against.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "safety",
+                "qa-qc",
+                "compliance",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this site engineer (its id).",
+            "in": "query",
+            "name": "siteEngineerId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this employee who raised it (its id).",
+            "in": "query",
+            "name": "raisedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this verifying employee (its id).",
+            "in": "query",
+            "name": "verifiedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this employee who closed it (its id).",
+            "in": "query",
+            "name": "closedById",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the NCR number or title.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest raised date, inclusive (yyyy-MM-dd), in the sites' zone.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest raised date, inclusive (yyyy-MM-dd), in the sites' zone.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcrStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read NCRs"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get NCR figures",
         "tags": [
           "Non-conformance reports"
         ]
@@ -151011,6 +152294,119 @@
         ]
       }
     },
+    "/api/v1/project/stats": {
+      "get": {
+        "description": "Headline figures for every project the caller can see that matches the search, counted on the server over the same access filter as the listing: total, counts by status, active (open or approved), completed (completed or closed), distinct cities, the workforce on their teams and the average progress. A caller limited to some projects gets figures for those only.\n\nAccess: requires the `projects:read` permission.",
+        "operationId": "ProjectController_readProjectStats",
+        "parameters": [
+          {
+            "description": "Case-insensitive match on the project name.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read projects"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get project figures",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
     "/api/v1/project/web": {
       "get": {
         "description": "Returns the current tenant's projects as a bare array, capped at 500 rows. The response always carries the true total in X-Total-Count, and carries X-Result-Capped when rows were left out, so a caller can tell a complete result from a capped one. Use /paginated to page beyond the cap.\n\nAccess: requires the `projects:read` permission.",
@@ -151518,6 +152914,119 @@
           }
         },
         "summary": "List projects, paginated and filtered",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/project/web/stats": {
+      "get": {
+        "description": "Headline figures for every project the caller can see that matches the search, counted on the server over the same access filter as the listing: total, counts by status, active (open or approved), completed (completed or closed), distinct cities, the workforce on their teams and the average progress. A caller limited to some projects gets figures for those only.\n\nAccess: requires the `projects:read` permission.",
+        "operationId": "ProjectControllerWeb_readProjectStats",
+        "parameters": [
+          {
+            "description": "Case-insensitive match on the project name.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read projects"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get project figures",
         "tags": [
           "Projects"
         ]

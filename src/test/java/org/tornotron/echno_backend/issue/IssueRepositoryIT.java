@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.issue;
 
+import org.hibernate.Session;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -19,6 +20,9 @@ import org.tornotron.echno_backend.task.enums.TaskStatus;
 import org.tornotron.echno_backend.user.User;
 
 import java.time.LocalDateTime;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -96,7 +100,7 @@ class IssueRepositoryIT extends AbstractIntegrationTest {
         Organization org = persistOrganization("Org D");
         Employee frank = persistEmployee(org, "Frank");
         persistIssue(org, "Raised as critical", frank, frank, IssuePriority.critical);
-        persistIssue(org, "Raised with no priority", frank, frank, null);
+        persistIssue(org, "Raised with no priority", frank, frank, (IssuePriority) null);
         em.flush();
         em.clear();
 
@@ -109,6 +113,42 @@ class IssueRepositoryIT extends AbstractIntegrationTest {
                 null, "%raised with no priority%", null, null, null, null, PageRequest.of(0, 10));
         assertThat(unranked.getContent()).singleElement()
                 .extracting(Issue::getPriority).isNull();
+    }
+
+    /**
+     * #1130: the issue counts group in the database, narrow to one assignee for {@code mine}, and
+     * under the organization filter every request runs with never count another organization's
+     * issues.
+     */
+    @Test
+    void countByStatus_groupsNarrowsToTheAssigneeAndStaysInTheOrganization() {
+        Organization org = persistOrganization("Org Stats");
+        Organization other = persistOrganization("Org Stats Other");
+        Employee grace = persistEmployee(org, "Grace");
+        Employee heidi = persistEmployee(org, "Heidi");
+        Employee ivan = persistEmployee(other, "Ivan");
+        persistIssue(org, "Stats open for Grace", heidi, grace);
+        persistIssue(org, "Stats blocked for Grace", heidi, grace, IssueStatus.blocked);
+        persistIssue(org, "Stats closed for Heidi", grace, heidi, IssueStatus.closed);
+        persistIssue(other, "Stats theirs", ivan, ivan, IssueStatus.blocked);
+        em.flush();
+        em.clear();
+        em.getEntityManager().unwrap(Session.class).enableFilter("orgFilter")
+                .setParameter("organizationId", org.getId());
+
+        assertThat(counts(issueRepository.countByStatus(null, null, null, null)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        IssueStatus.open, 1L, IssueStatus.blocked, 1L, IssueStatus.closed, 1L));
+        assertThat(counts(issueRepository.countByStatus(null, null, null, grace.getId())))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(IssueStatus.open, 1L, IssueStatus.blocked, 1L));
+        assertThat(issueRepository.countByStatus(null, null, null, ivan.getId()))
+                .as("another organization's employee matches nothing here").isEmpty();
+    }
+
+    private static Map<IssueStatus, Long> counts(List<Object[]> rows) {
+        Map<IssueStatus, Long> out = new EnumMap<>(IssueStatus.class);
+        rows.forEach(row -> out.put((IssueStatus) row[0], (Long) row[1]));
+        return out;
     }
 
     private Organization persistOrganization(String name) {
@@ -139,17 +179,27 @@ class IssueRepositoryIT extends AbstractIntegrationTest {
     }
 
     private void persistIssue(Organization org, String title, Employee createdBy, Employee assignedTo) {
-        persistIssue(org, title, createdBy, assignedTo, null);
+        persistIssue(org, title, createdBy, assignedTo, (IssuePriority) null);
+    }
+
+    private void persistIssue(Organization org, String title, Employee createdBy, Employee assignedTo,
+                              IssueStatus status) {
+        persistIssue(org, title, createdBy, assignedTo, null, status);
     }
 
     private void persistIssue(Organization org, String title, Employee createdBy,
                               Employee assignedTo, IssuePriority priority) {
+        persistIssue(org, title, createdBy, assignedTo, priority, IssueStatus.open);
+    }
+
+    private void persistIssue(Organization org, String title, Employee createdBy,
+                              Employee assignedTo, IssuePriority priority, IssueStatus status) {
         Issue issue = new Issue();
         issue.setPriority(priority);
         issue.setTitle(title);
         issue.setDescription(title + " description");
         issue.setType(IssueType.safety);
-        issue.setStatus(IssueStatus.open);
+        issue.setStatus(status);
         issue.setOrganization(org);
         issue.setCreatedBy(createdBy);
         issue.setAssignedTo(assignedTo);
