@@ -29,6 +29,18 @@ public interface UserRepository extends JpaRepository<User,Long> {
     List<Organization> findOrganizationsByUserId(@Param("userId") Long userId);
 
     /**
+     * One page of the organizations a user is associated with through their employment, in id
+     * order so that a page boundary does not move between requests.
+     *
+     * @param userId   The ID of the user.
+     * @param pageable The page to read. Its sort is left unset; the query orders by id.
+     * @return A page of {@link Organization}s the user belongs to.
+     */
+    @Query(value = "SELECT DISTINCT o FROM Employee e JOIN e.organization o WHERE e.user.id = :userId ORDER BY o.id",
+            countQuery = "SELECT COUNT(DISTINCT e.organization.id) FROM Employee e WHERE e.user.id = :userId")
+    Page<Organization> findOrganizationsByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    /**
      * Finds the distinct users who have an employment in the given organization.
      * Used to scope the user directory to the caller's tenant (User is not itself
      * a tenant-scoped entity, so it must be scoped via Employee).

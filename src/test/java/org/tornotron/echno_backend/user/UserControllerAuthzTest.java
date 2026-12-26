@@ -17,13 +17,23 @@ import org.tornotron.echno_backend.common.configuration.RPTCache;
 import org.tornotron.echno_backend.common.service.OrganizationSecurityService;
 import org.tornotron.echno_backend.employee.TeamAccess;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.organization.dto.OrganizationDto;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -111,6 +121,56 @@ class UserControllerAuthzTest {
 
         mockMvc.perform(delete("/api/v1/user/5").with(jwt()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void organizationsPage_isForbidden_forAnotherUsersId() throws Exception {
+        when(orgSecurity.isSelfUser(5L)).thenReturn(true);
+        when(access.can(anyString(), anyString())).thenReturn(false);
+
+        mockMvc.perform(get("/api/v1/user/6/organizations/paginated").with(jwt()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void organizationsPage_answersTheEnvelope_forTheCallersOwnId() throws Exception {
+        when(orgSecurity.isSelfUser(5L)).thenReturn(true);
+        when(userContextService.getCurrentUserId()).thenReturn(5L);
+        when(userService.getOwnOrganizations(5L, PageRequest.of(1, 2)))
+                .thenReturn(new PageImpl<>(List.of(new OrganizationDto()), PageRequest.of(1, 2), 3));
+
+        mockMvc.perform(get("/api/v1/user/5/organizations/paginated?page=1&size=2").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    void organizationsPage_readsTheTenantScopedList_forAnAdminAskingAboutAnotherUser() throws Exception {
+        when(userContextService.getCurrentUserId()).thenReturn(5L);
+        when(access.can("team", "manage-user-accounts")).thenReturn(true);
+        when(teamAccess.acrossOrganization("manage-user-accounts")).thenReturn(true);
+        when(userService.getOrganizationsForCurrentUser(6L, PageRequest.of(0, 10)))
+                .thenReturn(Page.empty(PageRequest.of(0, 10)));
+
+        mockMvc.perform(get("/api/v1/user/6/organizations/paginated").with(jwt()))
+                .andExpect(status().isOk());
+        verify(userService, never()).getOwnOrganizations(any(), any());
+    }
+
+    @Test
+    void organizationsPage_isRejected_forAPageSizeBelowOne() throws Exception {
+        when(orgSecurity.isSelfUser(5L)).thenReturn(true);
+
+        mockMvc.perform(get("/api/v1/user/5/organizations/paginated?pageSize=0").with(jwt()))
+                .andExpect(status().isBadRequest());
     }
 
     @TestConfiguration

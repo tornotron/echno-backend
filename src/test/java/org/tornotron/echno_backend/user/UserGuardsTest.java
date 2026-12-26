@@ -29,6 +29,7 @@ class UserGuardsTest {
     static final Map<String, String> GUARD_BY_HANDLER = Map.ofEntries(
             Map.entry("UserController#readAllUsers", acrossOrganization("read-user-accounts")),
             Map.entry("UserController#readAllOrganizationsForCurrentUser", selfOr("userId")),
+            Map.entry("UserController#readOrganizationsPageForUser", selfOr("userId")),
             Map.entry("UserController#readAnUser", OPEN),
             Map.entry("UserController#partialUpdateAUser", selfOr("id")),
             Map.entry("UserController#batchUpdateUsers", acrossOrganization("manage-user-accounts")),
