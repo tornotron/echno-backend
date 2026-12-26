@@ -442,6 +442,35 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
         assertThat(projected().getTrialEnd()).isNotNull();
     }
 
+    @Test
+    void anAuthorizationWithTheFirstChargeAheadEndsThePeriodAtThatCharge() {
+        // The checkout wrote a one-cycle placeholder; Razorpay's authenticated snapshot says
+        // the first debit is at start_at (a plan trial), earlier than that placeholder. The
+        // billing page reads the period end as the next charge, so it must be the provider's.
+        Instant now = Instant.now();
+        Instant firstCharge = now.plus(14, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        inCommittedTx(() -> {
+            Plan plan = (Plan) entityManager.createQuery("SELECT p FROM Plan p WHERE p.code = :code").setParameter("code", PLAN).getSingleResult();
+            entityManager.persist(Subscription.builder().organizationId(orgId).plan(plan).provider(ProviderId.RAZORPAY)
+                    .externalSubscriptionId("sub_FixtureSub00001").status(SubscriptionStatus.INCOMPLETE)
+                    .currentPeriodStart(now).currentPeriodEnd(now.plus(30, ChronoUnit.DAYS)).build());
+        });
+        GatewaySubscription authenticated = new GatewaySubscription("sub_FixtureSub00001", "plan_FixturePlan001", "cust_FixtureCust001",
+                NormalizedSubscriptionStatus.AUTHENTICATED, null, null, firstCharge, null, null);
+        projection.apply(orgId, new NormalizedBillingEvent(ProviderId.RAZORPAY, "evt_auth_first_charge", NormalizedEventType.SUBSCRIPTION_AUTHENTICATED,
+                now, orgId, "sub_FixtureSub00001", "cust_FixtureCust001", "plan_FixturePlan001", PLAN, authenticated, null, null, null, null));
+
+        assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(projected().getCurrentPeriodEnd()).isEqualTo(firstCharge);
+
+        // A replay of the same authorization once the row is live does not move the end back.
+        GatewaySubscription earlier = new GatewaySubscription("sub_FixtureSub00001", "plan_FixturePlan001", "cust_FixtureCust001",
+                NormalizedSubscriptionStatus.AUTHENTICATED, null, null, now.plus(3, ChronoUnit.DAYS), null, null);
+        projection.apply(orgId, new NormalizedBillingEvent(ProviderId.RAZORPAY, "evt_auth_replay", NormalizedEventType.SUBSCRIPTION_AUTHENTICATED,
+                now, orgId, "sub_FixtureSub00001", "cust_FixtureCust001", "plan_FixturePlan001", PLAN, earlier, null, null, null, null));
+        assertThat(projected().getCurrentPeriodEnd()).isEqualTo(firstCharge);
+    }
+
     private void deliverTokenEvent(String eventName, String eventId) {
         byte[] body = new String(RazorpayFixtures.body("token.confirmed"), StandardCharsets.UTF_8)
                 .replace("\"event\":\"token.confirmed\"", "\"event\":\"" + eventName + "\"")

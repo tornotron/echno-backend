@@ -52645,7 +52645,7 @@
     },
     "/api/v1/billing/subscriptions/web/cancel": {
       "post": {
-        "description": "Cancels the current organization's active subscription. By default it stays active until the end of the current billing period; setting immediate true in the request body ends it right away. A provider-backed subscription is cancelled at the provider, so the mandate stops, and the record follows the provider's answer.\n\nAccess: requires the `org-admin:create` permission.",
+        "description": "Cancels the current organization's active subscription. By default it stays active until the end of the current billing period; setting immediate true in the request body ends it right away. A provider-backed subscription is cancelled at the provider, so the mandate stops, and the record follows the provider's answer. One that is authorized but not yet charged has no billing period to run out and ends at once.\n\nAccess: requires the `org-admin:create` permission.",
         "operationId": "SubscriptionController_cancelSubscription",
         "requestBody": {
           "content": {
@@ -52715,7 +52715,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "The payment provider refused the cancel in the subscription's current state; the message gives its reason"
           },
           "422": {
             "content": {
@@ -52745,7 +52745,7 @@
                 }
               }
             },
-            "description": "Bad Gateway"
+            "description": "The payment provider could not be reached or failed; worth retrying"
           }
         },
         "summary": "Cancel the current organization's subscription",
@@ -53526,7 +53526,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "The payment provider refused the cancel in the subscription's current state; the message gives its reason"
           },
           "422": {
             "content": {
@@ -53556,7 +53556,7 @@
                 }
               }
             },
-            "description": "Bad Gateway"
+            "description": "The payment provider could not be reached or failed; worth retrying"
           }
         },
         "summary": "Cancel an organization's subscription",

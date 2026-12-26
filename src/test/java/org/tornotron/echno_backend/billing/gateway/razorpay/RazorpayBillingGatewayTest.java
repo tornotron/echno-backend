@@ -66,6 +66,8 @@ class RazorpayBillingGatewayTest {
     private final PlanRepository plans = mock(PlanRepository.class);
     private RazorpayBillingGateway gateway;
     private String nextResponse = "{\"id\":\"x\"}";
+    /** What a GET answers when set; otherwise GETs answer {@link #nextResponse} too. */
+    private String nextGetResponse;
 
     @BeforeEach
     void wire() {
@@ -90,7 +92,7 @@ class RazorpayBillingGatewayTest {
             @Override
             public JsonNode get(String path) {
                 calls.add("GET " + path);
-                return read(nextResponse);
+                return read(nextGetResponse != null ? nextGetResponse : nextResponse);
             }
         };
         gateway = new RazorpayBillingGateway(recording, new RazorpayWebhookSignature(RazorpayFixtures.WEBHOOK_SECRET),
@@ -294,7 +296,51 @@ class RazorpayBillingGatewayTest {
         nextResponse = "{\"id\":\"sub_X\",\"status\":\"active\",\"current_start\":1727740800,\"current_end\":1730419200}";
         GatewaySubscription answer = gateway.cancelSubscription("sub_X", true);
         assertThat(answer.status()).isEqualTo(NormalizedSubscriptionStatus.ACTIVE);
-        assertThat(bodies.getFirst()).containsEntry("cancel_at_cycle_end", 1);
+        assertThat(calls).containsExactly("GET /subscriptions/sub_X", "POST /subscriptions/sub_X/cancel");
+        assertThat(bodies.getFirst()).as("mid-cycle keeps the cancel at cycle end").containsEntry("cancel_at_cycle_end", 1);
+    }
+
+    @Test
+    void anAuthenticatedSubscriptionWithNoCycleIsCancelledNowWhenTheCycleEndIsAsked() {
+        // Authorized, first charge at start_at, nothing charged: Razorpay refuses a cycle-end
+        // cancel with "no billing cycle is going on", so the adapter must not send one.
+        nextGetResponse = "{\"id\":\"sub_X\",\"status\":\"authenticated\",\"current_start\":null,\"current_end\":null,"
+                + "\"charge_at\":1799468738,\"start_at\":1799468738,\"paid_count\":0}";
+        nextResponse = "{\"id\":\"sub_X\",\"status\":\"cancelled\",\"current_start\":null,\"current_end\":null,"
+                + "\"ended_at\":1798260000}";
+
+        GatewaySubscription answer = gateway.cancelSubscription("sub_X", true);
+
+        assertThat(calls).containsExactly("GET /subscriptions/sub_X", "POST /subscriptions/sub_X/cancel");
+        assertThat(bodies.getFirst()).containsEntry("cancel_at_cycle_end", 0);
+        assertThat(answer.status()).isEqualTo(NormalizedSubscriptionStatus.CANCELLED);
+    }
+
+    @Test
+    void anImmediateCancelSkipsTheStateLookup() {
+        nextResponse = "{\"id\":\"sub_X\",\"status\":\"cancelled\"}";
+        gateway.cancelSubscription("sub_X", false);
+        assertThat(calls).containsExactly("POST /subscriptions/sub_X/cancel");
+        assertThat(bodies.getFirst()).containsEntry("cancel_at_cycle_end", 0);
+    }
+
+    @Test
+    void aProviderRefusalCarriesTheProvidersReason() {
+        BillingGatewayProperties.Razorpay props = new BillingGatewayProperties.Razorpay();
+        RazorpayRestClient client = new RazorpayRestClient(props);
+        assertThat(client.errorDescription("{\"error\":{\"code\":\"BAD_REQUEST_ERROR\","
+                + "\"description\":\"Subscription cannot be cancelled since no billing cycle is going on\"}}"))
+                .isEqualTo("Subscription cannot be cancelled since no billing cycle is going on");
+        assertThat(client.errorDescription("<html>Bad gateway</html>")).isNull();
+        assertThat(client.errorDescription("{\"error\":{\"code\":\"SERVER_ERROR\"}}")).isNull();
+        assertThat(client.errorDescription(null)).isNull();
+
+        assertThat(new BillingGatewayException("x", 400, "Subscription cannot be cancelled", null).isProviderRefusal()).isTrue();
+        assertThat(new BillingGatewayException("x", 401, "Authentication failed", null).isProviderRefusal())
+                .as("our credentials failing is not the caller's conflict").isFalse();
+        assertThat(new BillingGatewayException("x", 502, "upstream", null).isProviderRefusal()).isFalse();
+        assertThat(new BillingGatewayException("x", 400, null, null).isProviderRefusal()).isFalse();
+        assertThat(new BillingGatewayException("timeout").isProviderRefusal()).isFalse();
     }
 
     @Test
@@ -306,7 +352,7 @@ class RazorpayBillingGatewayTest {
         GatewaySubscription fetched = gateway.fetchSubscription("sub_X");
 
         assertThat(calls).containsExactly("POST /subscriptions/sub_X/pause", "POST /subscriptions/sub_X/resume",
-                "POST /subscriptions/sub_X/cancel", "GET /subscriptions/sub_X");
+                "GET /subscriptions/sub_X", "POST /subscriptions/sub_X/cancel", "GET /subscriptions/sub_X");
         assertThat(bodies.get(2)).containsEntry("cancel_at_cycle_end", 1);
         assertThat(fetched.status()).isEqualTo(NormalizedSubscriptionStatus.PAUSED);
     }

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.common.exception;
 
+import org.tornotron.echno_backend.billing.gateway.BillingGatewayException;
 import org.tornotron.echno_backend.billing.gateway.BillingNotConfiguredException;
 import org.tornotron.echno_backend.billing.gateway.MandatePolicyViolationException;
 import jakarta.persistence.EntityNotFoundException;
@@ -500,6 +501,31 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleBillingNotConfiguredException(BillingNotConfiguredException ex, WebRequest request) {
         logger.info("Billing not configured: {}", ex.getMessage());
         return problem(HttpStatus.CONFLICT, "Billing Not Configured", ex.getMessage(), request);
+    }
+
+    /**
+     * A payment provider call that did not go through. When the provider answered and refused
+     * the request for a reason it gave (a cancel the subscription's state does not allow, for
+     * one), that reason is the answer, as a 409: the request reached the provider and the
+     * state it found is the conflict. Anything else (a timeout, a 5xx, a credentials failure,
+     * an answer the adapter could not read) is a 502 with a fixed message, worth retrying.
+     *
+     * <p>The exception's own message stays in the log. It quotes the provider's raw response
+     * and names the endpoint, which is for whoever is debugging, not for the billing page.
+     */
+    @ExceptionHandler(BillingGatewayException.class)
+    public ResponseEntity<ProblemDetail> handleBillingGatewayException(BillingGatewayException ex, WebRequest request) {
+        if (ex.isProviderRefusal()) {
+            logger.warn("Payment provider refused the request: {}", ex.getMessage());
+            ProblemDetail pd = problem(HttpStatus.CONFLICT, "Payment Provider Refused",
+                    "The payment provider refused the request: " + ex.providerReason(), request);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(pd);
+        }
+        logger.error("Payment provider call failed: {}", ex.getMessage(), ex);
+        ProblemDetail pd = problem(HttpStatus.BAD_GATEWAY, "Payment Provider Unavailable",
+                "The payment provider could not complete the request; try again in a few minutes.", request);
+        pd.setProperty("retryable", true);
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(pd);
     }
 
     @ExceptionHandler(MandatePolicyViolationException.class)

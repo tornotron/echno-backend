@@ -165,20 +165,20 @@ public class SubscriptionController {
             description = "Cancels the current organization's active subscription. By default it stays active "
                     + "until the end of the current billing period; setting immediate true in the request "
                     + "body ends it right away. A provider-backed subscription is cancelled at the provider, so the "
-                    + "mandate stops, and the record follows the provider's answer."
+                    + "mandate stops, and the record follows the provider's answer. One that is authorized but "
+                    + "not yet charged has no billing period to run out and ends at once."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Subscription canceled"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Organization has no active subscription")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Organization has no active subscription"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The payment provider refused the cancel in the subscription's current state; the message gives its reason"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502", description = "The payment provider could not be reached or failed; worth retrying")
     })
     public ResponseEntity<ApiResponse> cancelSubscription(@RequestBody(required = false) SubscriptionCancelDto dto) {
         boolean immediate = dto != null && dto.isImmediate();
         boolean endedNow = lifecycle.cancel(currentOrganizationId(), immediate);
-        String message = endedNow
-                ? "Subscription canceled immediately"
-                : "Subscription will be canceled at the end of the current billing period";
-        return ResponseEntity.ok(new ApiResponse(message));
+        return ResponseEntity.ok(new ApiResponse(cancelMessage(immediate, endedNow)));
     }
 
     /**
@@ -360,16 +360,29 @@ public class SubscriptionController {
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Subscription canceled"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the platform-admin role"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Organization has no active subscription")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Organization has no active subscription"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The payment provider refused the cancel in the subscription's current state; the message gives its reason"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502", description = "The payment provider could not be reached or failed; worth retrying")
     })
     public ResponseEntity<ApiResponse> cancelSubscriptionForOrganization(
             @PathVariable Long organizationId,
             @RequestBody(required = false) SubscriptionCancelDto dto) {
         boolean immediate = dto != null && dto.isImmediate();
         boolean endedNow = lifecycle.cancel(organizationId, immediate);
-        String message = endedNow
+        return ResponseEntity.ok(new ApiResponse(cancelMessage(immediate, endedNow)));
+    }
+
+    /**
+     * What a cancel did, in words the billing page can show as is. A provider subscription
+     * with no billing period running (authorized but not yet charged, for one) ends at once
+     * even when the end of the period was asked for, and the message says why.
+     */
+    static String cancelMessage(boolean immediate, boolean endedNow) {
+        if (!endedNow) {
+            return "Subscription will be canceled at the end of the current billing period";
+        }
+        return immediate
                 ? "Subscription canceled immediately"
-                : "Subscription will be canceled at the end of the current billing period";
-        return ResponseEntity.ok(new ApiResponse(message));
+                : "Subscription canceled immediately: no billing period was running, so there was none to wait out";
     }
 }
