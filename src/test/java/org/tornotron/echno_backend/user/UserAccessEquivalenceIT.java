@@ -50,6 +50,7 @@ class UserAccessEquivalenceIT extends RoleAssignmentITSupport {
     private static final Map<String, Old> OLD_GUARDS = Map.ofEntries(
             Map.entry("UserController#readAllUsers", LIST),
             Map.entry("UserController#readAllOrganizationsForCurrentUser", SELF_OR_ADMIN),
+            Map.entry("UserController#readOrganizationsPageForUser", SELF_OR_ADMIN),
             Map.entry("UserController#readAnUser", OPEN),
             Map.entry("UserController#partialUpdateAUser", SELF_OR_ADMIN),
             Map.entry("UserController#batchUpdateUsers", ADMIN),

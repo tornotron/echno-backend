@@ -26,6 +26,7 @@ import org.tornotron.echno_backend.common.identity.SelfRegistration;
 import org.tornotron.echno_backend.common.identity.link.IdentityLinks;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.service.FileStorageService;
+import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.organization.dto.OrganizationDto;
 import org.tornotron.echno_backend.user.dto.UserDto;
 import org.tornotron.echno_backend.user.dto.UserPatchDto;
@@ -186,10 +187,46 @@ public class UserService {
         Long currentOrgId = TenantContext.getCurrentOrgId();
         return userRepository.findOrganizationsByUserId(callerId)
                 .stream()
-                .map(org -> org.getId().equals(currentOrgId)
-                        ? organizationMapper.toDto(org)
-                        : organizationMapper.toMembershipDto(org))
+                .map(org -> toOwnMembershipDto(org, currentOrgId))
                 .toList();
+    }
+
+    /**
+     * One page of {@link #getOrganizationsForCurrentUser(Long)}, under the same tenant filter.
+     *
+     * @param userId   The ID of the user.
+     * @param pageable The page to read.
+     * @return A page of organization DTOs.
+     */
+    @Transactional(readOnly = true)
+    public Page<OrganizationDto> getOrganizationsForCurrentUser(Long userId, Pageable pageable) {
+        return userRepository.findOrganizationsByUserId(userId, pageable)
+                .map(organizationMapper::toDto);
+    }
+
+    /**
+     * One page of {@link #getOwnOrganizations(Long)}. The bypass is safe on the same condition:
+     * {@code callerId} is the caller's own user id.
+     *
+     * @param callerId The caller's own Echno user id.
+     * @param pageable The page to read.
+     * @return A page of organization DTOs, one per organization the caller is employed by.
+     */
+    @BypassTenantFilter
+    @Transactional(readOnly = true)
+    public Page<OrganizationDto> getOwnOrganizations(Long callerId, Pageable pageable) {
+        if (callerId == null) {
+            return Page.empty(pageable);
+        }
+        Long currentOrgId = TenantContext.getCurrentOrgId();
+        return userRepository.findOrganizationsByUserId(callerId, pageable)
+                .map(org -> toOwnMembershipDto(org, currentOrgId));
+    }
+
+    private OrganizationDto toOwnMembershipDto(Organization org, Long currentOrgId) {
+        return org.getId().equals(currentOrgId)
+                ? organizationMapper.toDto(org)
+                : organizationMapper.toMembershipDto(org);
     }
 
     /**

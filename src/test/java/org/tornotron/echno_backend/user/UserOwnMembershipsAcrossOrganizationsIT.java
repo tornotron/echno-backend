@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
@@ -176,6 +178,33 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
         assertThat(userService.getOrganizationsForCurrentUser(userId))
                 .extracting(OrganizationDto::getId)
                 .containsExactly(orgAId);
+    }
+
+    @Test
+    void theirOwnOrganizationPagesWalkBothInIdOrderWhicheverOneIsCurrent() {
+        TenantContext.setCurrentOrgId(orgBId);
+
+        Page<OrganizationDto> first = userService.getOwnOrganizations(userId, PageRequest.of(0, 1));
+        Page<OrganizationDto> second = userService.getOwnOrganizations(userId, PageRequest.of(1, 1));
+
+        assertThat(first.getTotalElements()).isEqualTo(2);
+        assertThat(first.getContent()).extracting(OrganizationDto::getId)
+                .containsExactly(Math.min(orgAId, orgBId));
+        assertThat(second.getContent()).extracting(OrganizationDto::getId)
+                .containsExactly(Math.max(orgAId, orgBId));
+        assertThat(List.of(first.getContent().getFirst(), second.getContent().getFirst()))
+                .allSatisfy(org -> assertThat(org.getIsActive()).isEqualTo(org.getId().equals(orgBId)));
+        assertThat(TenantContext.isBypassed()).as("the bypass ends with the call").isFalse();
+    }
+
+    @Test
+    void anotherPersonsOrganizationPageStaysWithinTheCurrentTenant() {
+        TenantContext.setCurrentOrgId(orgAId);
+
+        Page<OrganizationDto> page = userService.getOrganizationsForCurrentUser(userId, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent()).extracting(OrganizationDto::getId).containsExactly(orgAId);
     }
 
     /** Marks the full mapping with isActive true and the membership one with false, to tell them apart. */

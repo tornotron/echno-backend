@@ -177,7 +177,8 @@ class TenantFilterTest {
     @Test
     void aMemberOfTwoOrganizationsCanListThemBeforeChoosing() throws Exception {
         // #1112: the list is what the caller chooses from, so it cannot require the choice first.
-        for (String path : List.of("/api/v1/user/web/42/organizations", "/api/v1/user/42/organizations")) {
+        for (String path : List.of("/api/v1/user/web/42/organizations", "/api/v1/user/42/organizations",
+                "/api/v1/user/42/organizations/paginated")) {
             TenantContext.clear();
             observed = null;
             response = new MockHttpServletResponse();
