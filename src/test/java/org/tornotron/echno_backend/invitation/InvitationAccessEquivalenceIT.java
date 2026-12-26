@@ -54,7 +54,7 @@ class InvitationAccessEquivalenceIT extends RoleAssignmentITSupport {
                 .filter(method -> Arrays.stream(method.getAnnotations())
                         .anyMatch(a -> a.annotationType().isAnnotationPresent(RequestMapping.class)))
                 .map(method -> method.getAnnotation(PreAuthorize.class).value()))
-                .hasSize(5)
+                .hasSize(6)
                 .containsOnly(GUARD);
     }
 
