@@ -76,9 +76,9 @@
                           the bar to fit the label would have been worse: it would show a task that
                           has not started as though it had.
                         -->
-                        <div class="label">Progress Till Date<span class="progress-value" th:text="${task.getProgress()} + '%'">0%</span></div>
+                        <div class="label">Progress Till Date<span class="progress-value" th:text="${task.progress ?: 0} + '%'">0%</span></div>
                         <div class="progress-bar-container">
-                            <div class="progress-bar" th:classappend="${task.getProgress() == 100 ? 'completed' : ''}" th:style="'width: ' + ${task.getProgress()} + '%;'"></div>
+                            <div class="progress-bar" th:classappend="${task.getProgress() == 100 ? 'completed' : ''}" th:style="'width: ' + ${task.progress ?: 0} + '%;'"></div>
                         </div>
                     </div>
                     <!--                    <div class="valbox"><div class="label">Today's Update</div><div class="value" th:text="${task.progressPercent} + '%'">0%</div></div>-->

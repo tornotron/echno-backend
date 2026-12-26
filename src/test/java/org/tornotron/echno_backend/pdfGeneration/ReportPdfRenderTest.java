@@ -103,6 +103,19 @@ class ReportPdfRenderTest {
         assertThat(text).contains("Rebar tying, block C");
     }
 
+    @Test
+    void aTaskWithNoProgressRecorded_isShownAsZeroPercent() throws Exception {
+        TaskDto unstarted = task(1L, "Blockwork, block C", null);
+        unstarted.setProgress(null);
+        given(List.of(unstarted), List.of());
+
+        String text = textOf(controller.pdfReport().getBody());
+
+        // The value is floated right, so it is extracted on a line of its own.
+        assertThat(text.lines()).contains("0%");
+        assertThat(text).doesNotContain("null");
+    }
+
     /**
      * The diagnosability half. A template that cannot evaluate used to escape as an
      * unhandled exception and reach the caller as "An unexpected error occurred",
