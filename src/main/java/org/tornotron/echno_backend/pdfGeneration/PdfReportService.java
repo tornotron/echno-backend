@@ -16,15 +16,15 @@ public class PdfReportService {
     }
 
     /**
-     * The task status breakdown shown on the PDF report.
+     * The task stage breakdown shown on the PDF report.
      *
      * <p>Delegates to a database aggregate rather than loading every task and grouping in memory,
      * so the figure stays correct and the cost stays flat however much history a tenant has.
      *
-     * @return Status name to task count.
+     * @return {@code COMPLETED}, {@code IN_PROGRESS} and {@code NOT_STARTED} to task count.
      */
     public Map<String, Long> statusCount() {
-        return taskService.countTasksByStatus();
+        return taskService.countTasksByStage();
     }
 
 

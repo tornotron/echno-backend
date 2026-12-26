@@ -295,20 +295,14 @@ public class TaskService {
     }
 
     /**
-     * Counts the current tenant's tasks by status.
+     * Counts the current tenant's tasks by stage, as the site progress report shows them.
      *
-     * <p>Replaces a full-table read that grouped in memory. The grouping happens in the database,
-     * so the work is proportional to the number of distinct statuses rather than to the number of
-     * tasks.
-     *
-     * @return Status name to task count, with a null status reported as {@code Unknown}.
+     * @return {@code COMPLETED}, {@code IN_PROGRESS} and {@code NOT_STARTED} to task count; the three
+     * add up to the number of tasks. See {@link TaskRepository#countByStage()} for the rule.
      */
     @Transactional(readOnly = true)
-    public Map<String, Long> countTasksByStatus() {
-        return taskRepository.countByStatus().stream()
-                .collect(Collectors.toMap(
-                        row -> row.getStatus() == null ? "Unknown" : row.getStatus().toString(),
-                        TaskRepository.TaskStatusCount::getTotal));
+    public Map<String, Long> countTasksByStage() {
+        return new TaskStageCounter(taskRepository).count();
     }
 
     /**

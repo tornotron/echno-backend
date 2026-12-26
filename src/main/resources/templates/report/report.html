@@ -52,7 +52,7 @@
 <p class="truncation-note" th:if="${truncated}"
    th:text="|Showing the first ${rowCap} tasks and indents. This tenant has ${taskTotal} tasks and ${indentTotal} indents in total.|"></p>
 <div th:each="task : ${tasks}">
-    <div class="task-block" th:classappend="${task.getProgress() == 100 ? 'completed' : (task.getProgress() > 0 ? 'inprogress' : 'notstarted')}">
+    <div class="task-block" th:classappend="${task.status?.name() == 'completed' or task.progress >= 100 ? 'completed' : (task.status?.name() == 'onGoing' or task.progress > 0 ? 'inprogress' : 'notstarted')}">
         <div class="section-heading">
             Task Created: <span th:text="${dateConverter.convertDateToString(task.getUpdatedAt())}"></span>
             <span class="category-span">Category: <span th:text="${task.category?.name ?: '-'}"></span></span>
