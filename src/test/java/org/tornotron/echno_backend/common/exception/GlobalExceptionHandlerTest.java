@@ -348,6 +348,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void tooManyAttempts_roundsFractionalRetryAfterUpToNextWholeSecond() {
+        ResponseEntity<ProblemDetail> response = handler.handleTooManyAttempts(
+                new TooManyAttemptsException("Too many assistant questions. Try again later.",
+                        Duration.ofMillis(2700)),
+                requestWithPath("uri=/api/v1/assistant/ask"));
+
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("3");
+    }
+
+    @Test
     void billingGatewayRefusal_isA409CarryingTheProvidersReason() {
         ResponseEntity<ProblemDetail> response = handler.handleBillingGatewayException(
                 new org.tornotron.echno_backend.billing.gateway.BillingGatewayException(
