@@ -19,6 +19,7 @@ import org.tornotron.echno_backend.billing.dto.SubscriptionDto;
 import org.tornotron.echno_backend.billing.enums.BillingPeriod;
 import org.tornotron.echno_backend.billing.enums.SubscriptionStatus;
 import org.tornotron.echno_backend.billing.gateway.BillingGateway;
+import org.tornotron.echno_backend.billing.gateway.BillingGatewayException;
 import org.tornotron.echno_backend.billing.gateway.BillingGatewayProperties;
 import org.tornotron.echno_backend.billing.gateway.BillingNotConfiguredException;
 import org.tornotron.echno_backend.billing.gateway.NormalizedEventType;
@@ -224,6 +225,40 @@ class SubscriptionLifecycleServiceTest {
         ArgumentCaptor<NormalizedBillingEvent> event = ArgumentCaptor.forClass(NormalizedBillingEvent.class);
         verify(projection).apply(eq(ORG), event.capture());
         assertThat(event.getValue().type()).isEqualTo(NormalizedEventType.SUBSCRIPTION_CANCELLED);
+    }
+
+    @Test
+    void anAtPeriodEndCancelOfAnUnchargedSubscriptionEndsItNow() {
+        // Authorized, nothing charged yet: the provider has no period to run out and answers
+        // cancelled. The row must follow that answer (ended now), not the request.
+        razorpayWired();
+        liveProviderRow();
+        GatewaySubscription cancelled = new GatewaySubscription(SUB, "plan_rzp_pro", "cust_1", NormalizedSubscriptionStatus.CANCELLED,
+                null, null, null, null, null);
+        when(gateway.cancelSubscription(SUB, true)).thenReturn(cancelled);
+
+        boolean endedNow = service.cancel(ORG, false);
+
+        assertThat(endedNow).isTrue();
+        verify(gateway).cancelSubscription(SUB, true);
+        verify(subscriptions).markCancelRequested(ProviderId.RAZORPAY, SUB, false);
+        ArgumentCaptor<NormalizedBillingEvent> event = ArgumentCaptor.forClass(NormalizedBillingEvent.class);
+        verify(projection).apply(eq(ORG), event.capture());
+        assertThat(event.getValue().type()).isEqualTo(NormalizedEventType.SUBSCRIPTION_CANCELLED);
+        assertThat(event.getValue().subscription()).isSameAs(cancelled);
+    }
+
+    @Test
+    void aCancelTheProviderRefusedLeavesTheRowUntouched() {
+        razorpayWired();
+        liveProviderRow();
+        when(gateway.cancelSubscription(SUB, true)).thenThrow(new BillingGatewayException(
+                "Razorpay POST /subscriptions/" + SUB + "/cancel failed: 400", 400, "Subscription cannot be cancelled", null));
+
+        assertThatThrownBy(() -> service.cancel(ORG, false)).isInstanceOf(BillingGatewayException.class);
+
+        verify(subscriptions, never()).markCancelRequested(any(), anyString(), any(Boolean.class));
+        verify(projection, never()).apply(anyLong(), any());
     }
 
     @Test

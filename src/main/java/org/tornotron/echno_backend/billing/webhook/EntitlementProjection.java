@@ -117,7 +117,7 @@ public class EntitlementProjection {
         target = keepTrialing(row, before, target, snapshot);
         row.setStatus(target);
         trackPastDue(row, before, target, event.occurredAt());
-        applyPeriod(row, snapshot, event);
+        applyPeriod(row, snapshot, event, before);
         switchPlanIfChanged(row, event);
         if (target == SubscriptionStatus.CANCELED && before != SubscriptionStatus.CANCELED) {
             row.setCanceledAt(Optional.ofNullable(event.occurredAt()).orElse(Instant.now()));
@@ -200,15 +200,31 @@ public class EntitlementProjection {
         }
     }
 
-    private void applyPeriod(Subscription row, GatewaySubscription snapshot, NormalizedBillingEvent event) {
+    /**
+     * The period the row is entitled for. A charged cycle carries its own bounds. An
+     * authorization with nothing charged yet (Razorpay's {@code authenticated}) carries only
+     * {@code charge_at}, the first debit, which a plan trial puts at the subscription's
+     * {@code start_at}: the row is entitled until then. On the first projection of the
+     * authorization the end is set to that charge even when it is earlier than the one-cycle
+     * placeholder the checkout wrote, so the billing page shows the date the provider will
+     * actually debit. After that the end only moves forward, so a late or replayed
+     * authorization cannot pull back a period a charge already set.
+     */
+    private void applyPeriod(Subscription row, GatewaySubscription snapshot, NormalizedBillingEvent event,
+                             SubscriptionStatus before) {
         if (snapshot.currentPeriodStart() != null) {
             row.setCurrentPeriodStart(snapshot.currentPeriodStart());
         }
+        Instant chargeAt = snapshot.nextChargeAt();
+        boolean firstAuthorization = before == SubscriptionStatus.INCOMPLETE || before == SubscriptionStatus.TRIALING;
         if (snapshot.currentPeriodEnd() != null) {
             row.setCurrentPeriodEnd(snapshot.currentPeriodEnd());
-        } else if (row.isActive() && snapshot.nextChargeAt() != null && snapshot.nextChargeAt().isAfter(row.getCurrentPeriodEnd())) {
-            // Authenticated with the first charge still ahead: entitled until that charge.
-            row.setCurrentPeriodEnd(snapshot.nextChargeAt());
+        } else if (row.isActive() && chargeAt != null && firstAuthorization && snapshot.currentPeriodStart() == null
+                && chargeAt.isAfter(Instant.now())) {
+            // Authorized, nothing charged, first charge ahead: entitled until that charge.
+            row.setCurrentPeriodEnd(chargeAt);
+        } else if (row.isActive() && chargeAt != null && chargeAt.isAfter(row.getCurrentPeriodEnd())) {
+            row.setCurrentPeriodEnd(chargeAt);
         }
         if (row.getStatus() == SubscriptionStatus.TRIALING && row.getTrialStart() == null) {
             row.setTrialStart(Optional.ofNullable(event.occurredAt()).orElse(Instant.now()));

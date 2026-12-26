@@ -68,7 +68,9 @@ public interface BillingGateway {
 
     /**
      * Cancels a provider subscription, at once or at the end of the current cycle, and returns
-     * the provider's answer: the projection follows that, never the request.
+     * the provider's answer: the projection follows that, never the request. A cycle-end cancel
+     * of a subscription with no cycle running yet (authorized, nothing charged) ends it at once,
+     * since there is no paid period to run out; the answer then reports it cancelled.
      */
     GatewaySubscription cancelSubscription(String providerSubscriptionId, boolean atCycleEnd);
 

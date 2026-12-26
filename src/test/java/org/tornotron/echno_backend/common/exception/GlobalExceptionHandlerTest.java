@@ -346,4 +346,48 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
     }
+
+    @Test
+    void billingGatewayRefusal_isA409CarryingTheProvidersReason() {
+        ResponseEntity<ProblemDetail> response = handler.handleBillingGatewayException(
+                new org.tornotron.echno_backend.billing.gateway.BillingGatewayException(
+                        "Razorpay POST /subscriptions/sub_X/cancel failed: 400 Bad Request: {raw body}", 400,
+                        "Subscription cannot be cancelled since no billing cycle is going on", null),
+                requestWithPath("uri=/api/v1/billing/subscriptions/web/cancel"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        ProblemDetail pd = response.getBody();
+        assertThat(pd).isNotNull();
+        assertThat(pd.getTitle()).isEqualTo("Payment Provider Refused");
+        assertThat(pd.getDetail()).isEqualTo(
+                "The payment provider refused the request: Subscription cannot be cancelled since no billing cycle is going on");
+        assertThat(pd.getProperties()).containsEntry("message", pd.getDetail());
+        assertThat(pd.getDetail()).doesNotContain("Razorpay POST", "raw body");
+    }
+
+    @Test
+    void billingGatewayFailure_isA502WithAFixedMessage() {
+        ResponseEntity<ProblemDetail> response = handler.handleBillingGatewayException(
+                new org.tornotron.echno_backend.billing.gateway.BillingGatewayException(
+                        "Razorpay POST /subscriptions/sub_X/cancel failed: I/O error: connect timed out"),
+                requestWithPath("uri=/api/v1/billing/subscriptions/web/cancel"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        ProblemDetail pd = response.getBody();
+        assertThat(pd).isNotNull();
+        assertThat(pd.getTitle()).isEqualTo("Payment Provider Unavailable");
+        assertThat(pd.getDetail()).isEqualTo("The payment provider could not complete the request; try again in a few minutes.");
+        assertThat(pd.getProperties()).containsEntry("retryable", true);
+    }
+
+    @Test
+    void billingGatewayCredentialFailure_isA502NotTheProvidersWords() {
+        ResponseEntity<ProblemDetail> response = handler.handleBillingGatewayException(
+                new org.tornotron.echno_backend.billing.gateway.BillingGatewayException(
+                        "Razorpay GET /subscriptions/sub_X failed: 401", 401, "Authentication failed", null),
+                requestWithPath("uri=/api/v1/billing/subscriptions/web/cancel"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(response.getBody().getDetail()).doesNotContain("Authentication failed");
+    }
 }

@@ -9,6 +9,7 @@ import org.tornotron.echno_backend.billing.gateway.BillingGateway;
 import org.tornotron.echno_backend.billing.gateway.BillingGatewayException;
 import org.tornotron.echno_backend.billing.gateway.GatewayPlanMapping;
 import org.tornotron.echno_backend.billing.gateway.MandatePolicy;
+import org.tornotron.echno_backend.billing.gateway.NormalizedSubscriptionStatus;
 import org.tornotron.echno_backend.billing.gateway.ProviderId;
 import org.tornotron.echno_backend.billing.gateway.dto.ChangePlanCommand;
 import org.tornotron.echno_backend.billing.gateway.dto.CheckoutSignature;
@@ -264,10 +265,24 @@ public class RazorpayBillingGateway implements BillingGateway {
         client.post("/subscriptions/" + providerSubscriptionId + "/resume", Map.of("resume_at", "now"));
     }
 
+    /**
+     * A cancel at cycle end needs a cycle to end. A subscription that is only
+     * {@code authenticated} (the mandate is in place, nothing has been charged yet, the first
+     * charge is at {@code start_at}) has none, and Razorpay refuses the cycle-end cancel with
+     * "no billing cycle is going on". There is no paid period to run out, so such a
+     * subscription is cancelled at once: the answer then reports {@code cancelled}, which the
+     * caller projects as an immediate end.
+     */
     @Override
     public GatewaySubscription cancelSubscription(String providerSubscriptionId, boolean atCycleEnd) {
+        boolean cycleEnd = atCycleEnd;
+        if (cycleEnd && fetchSubscription(providerSubscriptionId).status() == NormalizedSubscriptionStatus.AUTHENTICATED) {
+            log.info("Razorpay subscription {} is authenticated with no billing cycle running; cancelling it now instead of at cycle end",
+                    providerSubscriptionId);
+            cycleEnd = false;
+        }
         JsonNode answer = client.post("/subscriptions/" + providerSubscriptionId + "/cancel",
-                Map.of("cancel_at_cycle_end", atCycleEnd ? 1 : 0));
+                Map.of("cancel_at_cycle_end", cycleEnd ? 1 : 0));
         if (answer == null || !answer.hasNonNull("id")) {
             return fetchSubscription(providerSubscriptionId);
         }
