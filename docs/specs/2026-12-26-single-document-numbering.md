@@ -60,7 +60,9 @@ Existing document numbers are never touched; only counters are written, and only
 
 - For each moved family, one statement seeds `document_number_sequence` from the highest
   `PREFIX-YYYY-NNNNNN` number per organization and year found in its table (year and sequence read
-  from the number; sequence capped at 18 digits so a malformed row cannot fail the upgrade).
+  from the number; sequence capped at 18 digits so a malformed row cannot fail the upgrade, and read
+  through DECIMAL because CockroachDB parses a leading-zero text value as octal when cast straight to
+  an integer).
 - One statement folds in the old `document_sequence` counters as `next_value - 1`, so a number drawn
   and rolled back under the old counter is not issued again.
 - `ON CONFLICT ... DO UPDATE SET last_allocated = greatest(...)`: re-runnable, and a counter the
@@ -68,6 +70,11 @@ Existing document numbers are never touched; only counters are written, and only
   rows) it inserts a handful of rows or none; on the seeded stagings it seeds from the QA data.
 - `document_sequence` is no longer written but is kept for one release so the rollback has somewhere
   to go. Drop it in a later changeset.
+
+**Reseed.** The first version of 151 cast straight to INT8 and so failed on `000008` and read `000010`
+as 8. It ran on the k8s staging, where the numbers happened to parse. 151 now carries that version's
+checksum as a valid one, and `151-reseed-document-number-counters` re-runs the corrected table
+statements, which only raise counters, to lift any counter left too low.
 
 **Rollback.** `liquibase rollback` for 151 copies the moved families' counters back into
 `document_sequence` as `last_allocated + 1`, keeping any higher value already there, then deletes

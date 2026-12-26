@@ -39,6 +39,7 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
 
     private static final String CHANGELOG = "db/changelog/v4.0/151-single-document-numbering.xml";
     private static final String CHANGESET = "151-seed-single-document-numbering";
+    private static final String RESEED = "151-reseed-document-number-counters";
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -53,19 +54,23 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
     private long second;
 
     private static List<String> statements(boolean rollback) throws Exception {
+        return statements(CHANGESET, rollback);
+    }
+
+    private static List<String> statements(String changeSetId, boolean rollback) throws Exception {
         try (InputStream in = SingleDocumentNumberingMigrationIT.class.getClassLoader().getResourceAsStream(CHANGELOG)) {
             assertThat(in).as("changelog %s is on the classpath", CHANGELOG).isNotNull();
             var document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in);
             NodeList changeSets = document.getElementsByTagName("changeSet");
             for (int i = 0; i < changeSets.getLength(); i++) {
                 Element changeSet = (Element) changeSets.item(i);
-                if (!CHANGESET.equals(changeSet.getAttribute("id"))) {
+                if (!changeSetId.equals(changeSet.getAttribute("id"))) {
                     continue;
                 }
                 Node parent = changeSet;
                 if (rollback) {
                     parent = changeSet.getElementsByTagName("rollback").item(0);
-                    assertThat(parent).as("changeset %s documents a rollback", CHANGESET).isNotNull();
+                    assertThat(parent).as("changeset %s documents a rollback", changeSetId).isNotNull();
                 }
                 List<String> statements = new ArrayList<>();
                 NodeList children = parent.getChildNodes();
@@ -79,12 +84,16 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
                 return statements;
             }
         }
-        throw new AssertionError("No changeset " + CHANGESET + " in " + CHANGELOG);
+        throw new AssertionError("No changeset " + changeSetId + " in " + CHANGELOG);
     }
 
     private void run(boolean rollback) throws Exception {
+        run(statements(rollback));
+    }
+
+    private void run(List<String> statements) {
         entityManager.flush();
-        for (String statement : statements(rollback)) {
+        for (String statement : statements) {
             entityManager.createNativeQuery(statement).executeUpdate();
         }
         entityManager.flush();
@@ -150,10 +159,12 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
         first = organization("numbering-first@example.test");
         second = organization("numbering-second@example.test");
 
-        // Fiscal 2026 for the first organization: the table's highest is 11, the old counter is
-        // ahead of it at 14 (two numbers drawn and rolled back).
+        // Fiscal 2026 for the first organization: the table's highest is 9, the old counter is
+        // ahead of it at 14 (numbers drawn and rolled back). The sequences carry digits 8 and 9
+        // after leading zeros throughout, which CockroachDB rejects or misreads if it parses
+        // them as octal.
         expense(first, "EXP-2026-000003");
-        expense(first, "EXP-2026-000011");
+        expense(first, "EXP-2026-000009");
         legacyCounter(first, "EXP", 2026, 15);
         // Fiscal 2027: the application already advanced the new counter past the table.
         expense(first, "EXP-2027-000002");
@@ -162,11 +173,12 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
         // A number in another shape can never be issued by the allocator, so it does not count.
         expense(first, "EXP-MANUAL-99");
         // Receipts: the table is ahead of the old counter.
-        receipt(first, "RCP-2027-000007");
+        receipt(first, "RCP-2027-000008");
         legacyCounter(first, "RCP", 2027, 3);
 
         // The second organization has its own counters.
-        expense(second, "EXP-2027-000005");
+        expense(second, "EXP-2027-000010");
+        expense(second, "EXP-2027-000019");
         // An old counter with no rows behind it still holds its place.
         legacyCounter(second, "INSP", 2027, 4);
         // A counter that never issued anything, and one for a family this changeset does not own.
@@ -180,8 +192,8 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
 
         assertThat(counter(first, "EXPENSE", 2026)).isEqualTo(14L);
         assertThat(counter(first, "EXPENSE", 2027)).isEqualTo(50L);
-        assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(7L);
-        assertThat(counter(second, "EXPENSE", 2027)).isEqualTo(5L);
+        assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(8L);
+        assertThat(counter(second, "EXPENSE", 2027)).isEqualTo(19L);
         assertThat(counter(second, "INSPECTION", 2027)).isEqualTo(3L);
         assertThat(counter(second, "NCR", 2027)).isNull();
         Number others = (Number) entityManager.createNativeQuery("SELECT count(*) FROM document_number_sequence "
@@ -197,7 +209,7 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
         run(false);
 
         assertThat(numbers()).isEqualTo(before);
-        assertThat(before).hasSize(6);
+        assertThat(before).hasSize(7);
     }
 
     @Test
@@ -207,8 +219,27 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
 
         assertThat(counter(first, "EXPENSE", 2026)).isEqualTo(14L);
         assertThat(counter(first, "EXPENSE", 2027)).isEqualTo(50L);
-        assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(7L);
+        assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(8L);
         assertThat(counter(second, "INSPECTION", 2027)).isEqualTo(3L);
+    }
+
+    /**
+     * Where the first version of 151 ran, it read 000010 as octal 8, so a counter can sit below
+     * the highest number in its table. The reseed raises it to the table's highest, leaves a
+     * higher counter alone, and alters no document number.
+     */
+    @Test
+    void theReseedRaisesACounterSeededTooLowAndLowersNone() throws Exception {
+        execute("INSERT INTO document_number_sequence (organization_id, document_type, sequence_year, "
+                + "last_allocated) VALUES (" + second + ", 'EXPENSE', 2027, 8)");
+        Map<String, String> before = numbers();
+
+        run(statements(RESEED, false));
+
+        assertThat(counter(second, "EXPENSE", 2027)).isEqualTo(19L);
+        assertThat(counter(first, "EXPENSE", 2027)).isEqualTo(50L);
+        assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(8L);
+        assertThat(numbers()).isEqualTo(before);
     }
 
     @Test
@@ -232,8 +263,8 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
         // Raised to one past what the new counter issued, or kept where it was if already higher.
         assertThat(legacyNextValue(first, "EXP", 2026)).isEqualTo(15L);
         assertThat(legacyNextValue(first, "EXP", 2027)).isEqualTo(51L);
-        assertThat(legacyNextValue(first, "RCP", 2027)).isEqualTo(8L);
-        assertThat(legacyNextValue(second, "EXP", 2027)).isEqualTo(6L);
+        assertThat(legacyNextValue(first, "RCP", 2027)).isEqualTo(9L);
+        assertThat(legacyNextValue(second, "EXP", 2027)).isEqualTo(20L);
         assertThat(legacyNextValue(second, "INSP", 2027)).isEqualTo(4L);
         assertThat(legacyNextValue(second, "XYZ", 2027)).isEqualTo(40L);
         assertThat(counter(first, "EXPENSE", 2026)).isNull();
