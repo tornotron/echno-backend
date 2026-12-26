@@ -29,10 +29,10 @@ import java.util.Optional;
  *     └── project-manager      ← role subgroup
  *
  * When a user is added to "org-5", their JWT gets group "/org-5" → authority ORG_MEMBER_5
- * When a user is added to "org-5/system-admin", JWT gets "/org-5/system-admin" → authority ORG_5_ROLE_system-admin
  *
- * The parent group handles MEMBERSHIP (are you part of this org?).
- * The subgroups handle ROLES (what can you do within this org?).
+ * The parent group handles MEMBERSHIP (are you part of this org?). A person's role within the org lives in
+ * Echno's role assignments, not here. The role subgroups remain for machine logins, which have no employee
+ * record and are placed in one by an operator, and for the reads described at the role subgroup section.
  */
 @Slf4j
 @Service
@@ -208,123 +208,12 @@ public class KeycloakGroupService {
     }
 
     // ==========================================
-    // ORG-SCOPED ROLE METHODS (new)
+    // ROLE SUBGROUP READS
     // ==========================================
-
-    /**
-     * Assigns an org-scoped role to a user.
-     *
-     * This adds the user to the role subgroup under the org's parent group.
-     * For example, assignOrgRole("user-uuid", "5", OrgRole.SYSTEM_ADMIN)
-     * adds the user to subgroup "org-5/system-admin".
-     *
-     * After this, the user's next JWT will include "/org-5/system-admin" in the
-     * groups claim, which JwtAuthConverter converts to authority "ORG_5_ROLE_system-admin".
-     *
-     * Parent membership is granted here as well, so the "should not" below is enforced rather
-     * than merely documented. A user can be a member with no role; a user with a role is always
-     * a member. That direction is what the rest of the authority model is built on:
-     * {@code TenantFilter} resolves the tenant from {@code ORG_MEMBER_{id}} alone, so a role
-     * held without membership resolves nothing and the holder is refused everywhere, including
-     * on the endpoints their role names. Granting both together is what keeps that a statement
-     * about a state that cannot arise instead of one about a state nobody has hit yet.
-     * {@code joinGroup} is idempotent, so this costs one call on a user who is already a member.
-     *
-     * <p>Role assignment and membership remain separate operations: this adds membership, it
-     * does not make {@link #addUserToOrganization} redundant, and removing a role still leaves
-     * membership alone.
-     *
-     * A subgroup that does not exist yet is created here rather than refused. The
-     * subgroups are created from OrgRole when an organization is created, so an
-     * organization created before a role was added to the enum has no subgroup for
-     * it, and every existing tenant is in that position the moment a role is added.
-     * Creating it on first assignment keeps that a non-event instead of a migration
-     * over every tenant, and it can only ever create a name the enum already names.
-     */
-    public void assignOrgRole(String userId, String organizationId, OrgRole role) {
-        Keycloak keycloak = getKeycloakAdminClient();
-
-        try {
-            String orgGroupId = findOrgGroupId(keycloak, organizationId);
-            if (orgGroupId == null) {
-                throw new RuntimeException(
-                        "Cannot assign role: group 'org-" + organizationId + "' was not found in Keycloak");
-            }
-
-            String subgroupId = ensureRoleSubgroup(keycloak, orgGroupId, organizationId, role);
-
-            // Membership before the role, so a failure between the two leaves the weaker state.
-            keycloak.realm(realm).users().get(userId).joinGroup(orgGroupId);
-            keycloak.realm(realm).users().get(userId).joinGroup(subgroupId);
-            log.info("Assigned role '{}' to user {} in organization {}", role.getGroupName(), userId, organizationId);
-
-        } finally {
-            keycloak.close();
-        }
-    }
-
-    /**
-     * Removes an org-scoped role from a user.
-     *
-     * This removes the user from the role subgroup. The user remains a member of the
-     * organization (their membership in the parent "org-{id}" group is not affected).
-     */
-    public void removeOrgRole(String userId, String organizationId, OrgRole role) {
-        Keycloak keycloak = getKeycloakAdminClient();
-
-        try {
-            String orgGroupId = findOrgGroupId(keycloak, organizationId);
-            if (orgGroupId == null) {
-                throw new RuntimeException(
-                        "Cannot remove role: group 'org-" + organizationId + "' was not found in Keycloak");
-            }
-
-            String subgroupId = findRoleSubgroupId(keycloak, orgGroupId, role.getGroupName());
-            if (subgroupId == null) {
-                throw new RuntimeException(
-                        "Cannot remove role: subgroup '" + role.getGroupName() + "' was not found under 'org-"
-                                + organizationId + "'");
-            }
-
-            keycloak.realm(realm).users().get(userId).leaveGroup(subgroupId);
-            log.info("Removed role '{}' from user {} in organization {}", role.getGroupName(), userId, organizationId);
-
-        } finally {
-            keycloak.close();
-        }
-    }
-
-    /**
-     * Returns the list of org-scoped roles a user has in a specific organization.
-     *
-     * This works by fetching ALL groups the user belongs to, filtering for subgroups
-     * of the given organization, and extracting the role names.
-     *
-     * For example, if user is in groups ["/org-5", "/org-5/system-admin", "/org-5/hr-admin", "/org-10"],
-     * calling getUserOrgRoles(userId, "5") returns ["system-admin", "hr-admin"].
-     */
-    public List<String> getUserOrgRoles(String userId, String organizationId) {
-        Keycloak keycloak = getKeycloakAdminClient();
-
-        try {
-            String orgGroupPrefix = "org-" + organizationId;
-
-            List<GroupRepresentation> userGroups = keycloak.realm(realm)
-                    .users().get(userId).groups();
-
-            return userGroups.stream()
-                    .map(GroupRepresentation::getPath)
-                    // Path looks like "/org-5/system-admin" — strip leading "/"
-                    .map(path -> path.startsWith("/") ? path.substring(1) : path)
-                    // Keep only subgroups of this org (must have a "/" after the org prefix)
-                    .filter(path -> path.startsWith(orgGroupPrefix + "/"))
-                    // Extract role name: "org-5/system-admin" → "system-admin"
-                    .map(path -> path.substring(orgGroupPrefix.length() + 1))
-                    .toList();
-        } finally {
-            keycloak.close();
-        }
-    }
+    // Nothing writes a person into a role subgroup any more: a person's role is in Echno's role
+    // assignments. The subgroups are still made with each organization and still read, because a machine
+    // login is placed in one by an operator (observation-producer), the startup MFA reconcile reads the
+    // '/system-admin' members whose token groups still count, and the one-time role import reads them all.
 
     /**
      * Who is in each of an organization's role subgroups, by Keycloak id, for the role import. Empty
@@ -390,45 +279,6 @@ public class KeycloakGroupService {
         for (OrgRole role : OrgRole.values()) {
             createRoleSubgroup(keycloak, orgGroupId, organizationId, role);
         }
-    }
-
-    /**
-     * The id of a role subgroup, creating it if this organization does not have one.
-     *
-     * Organizations get their subgroups from OrgRole at creation, so one created
-     * before a role was added to the enum is missing that subgroup. Rather than
-     * refuse the assignment and leave an operator to create groups by hand in
-     * Keycloak for every existing tenant, the subgroup is created on demand. The
-     * name always comes from the enum, so this cannot invent an authority.
-     */
-    private String ensureRoleSubgroup(Keycloak keycloak, String orgGroupId,
-                                      String organizationId, OrgRole role) {
-        String subgroupId = findRoleSubgroupId(keycloak, orgGroupId, role.getGroupName());
-        if (subgroupId != null) {
-            return subgroupId;
-        }
-        log.info("Role subgroup '{}' is missing under org-{}; creating it",
-                role.getGroupName(), organizationId);
-        try {
-            createRoleSubgroup(keycloak, orgGroupId, organizationId, role);
-        } catch (RuntimeException e) {
-            // Two assignments of the same new role can race here and the loser is told
-            // the group already exists. That is the outcome it wanted, so it is only an
-            // error if the subgroup still is not there when it looks again.
-            if (findRoleSubgroupId(keycloak, orgGroupId, role.getGroupName()) == null) {
-                throw e;
-            }
-            log.debug("Role subgroup '{}' under org-{} was created concurrently",
-                    role.getGroupName(), organizationId);
-        }
-
-        String created = findRoleSubgroupId(keycloak, orgGroupId, role.getGroupName());
-        if (created == null) {
-            throw new RuntimeException(
-                    "Cannot assign role: subgroup '" + role.getGroupName()
-                            + "' was created under 'org-" + organizationId + "' but cannot be read back");
-        }
-        return created;
     }
 
     private void createRoleSubgroup(Keycloak keycloak, String orgGroupId,

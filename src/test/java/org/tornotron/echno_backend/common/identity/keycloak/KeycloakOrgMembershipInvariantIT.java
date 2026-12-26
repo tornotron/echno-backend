@@ -50,20 +50,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the population it would enfranchise is not bootstrap admins: it is users whose membership was
  * removed while their role subgroup stayed behind, which offboarding did until this change.
  *
- * <p>So both directions are proven here, through the real {@link KeycloakGroupService} against a
- * real server rather than a mock of it:
+ * <p>The application no longer writes role subgroups at all: a person's role lives in Echno's role
+ * assignments, and only an operator places an account in a subgroup, for a machine login. What is left
+ * to prove, through the real {@link KeycloakGroupService} against a real server rather than a mock of
+ * it, is the removal direction:
  * <ol>
- *   <li>granting a role also grants membership, even to a user who had none;</li>
  *   <li>removing membership also removes every role subgroup under that organization;</li>
- *   <li>and the group paths that result never yield a role authority without its membership
- *       authority, which is the form the guards actually read.</li>
+ *   <li>and the group paths that result yield neither authority, which is the form the guards
+ *       actually read.</li>
  * </ol>
  *
- * <p>The third is the one that cannot be faked. A {@code @WebMvcTest} slice mocks
- * {@code @orgSecurity}, so a {@code @PreAuthorize} test there passes on a stub's return value
- * whatever the real beans would decide, which is how the dead clause shipped green in
- * {@code eec6c37}. Running the real Keycloak state through the real converter leaves no stub in
- * the path.
+ * <p>The second cannot be faked. A {@code @WebMvcTest} slice mocks {@code @orgSecurity}, so a
+ * {@code @PreAuthorize} test there passes on a stub's return value whatever the real beans would
+ * decide, which is how the dead clause shipped green in {@code eec6c37}. Running the real Keycloak
+ * state through the real converter leaves no stub in the path.
  */
 class KeycloakOrgMembershipInvariantIT {
 
@@ -136,28 +136,11 @@ class KeycloakOrgMembershipInvariantIT {
     }
 
     @Test
-    void assigningARoleToANonMemberAlsoMakesThemAMember() {
-        // The provisioning half. Before this, a role could be granted to a user who was in no
-        // org group at all, and the grant "succeeded" while leaving them unable to use it.
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.SYSTEM_ADMIN);
-
-        assertThat(groupPaths()).contains(ORG_GROUP_PATH);
-    }
-
-    @Test
-    void assigningARoleGrantsTheRoleSubgroupToo() {
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.SYSTEM_ADMIN);
-
-        assertThat(groupPaths()).contains(ORG_GROUP_PATH + "/system-admin");
-    }
-
-    @Test
     void removingMembershipAlsoRemovesTheRoleSubgroup() {
         // The offboarding half, and the one that made the split reachable in production:
         // leaving the parent group leaves the subgroup row untouched, so a removed employee
         // kept ORG_5_ROLE_system-admin and lost only ORG_MEMBER_5.
-        groupService.addUserToOrganization(userId, ORG_ID);
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.SYSTEM_ADMIN);
+        placeInRoleSubgroup(ORG_ID, OrgRole.SYSTEM_ADMIN);
 
         groupService.removeUserFromOrganization(userId, ORG_ID);
 
@@ -166,8 +149,7 @@ class KeycloakOrgMembershipInvariantIT {
 
     @Test
     void removingMembershipAlsoRemovesTheParentGroup() {
-        groupService.addUserToOrganization(userId, ORG_ID);
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.SYSTEM_ADMIN);
+        placeInRoleSubgroup(ORG_ID, OrgRole.SYSTEM_ADMIN);
 
         groupService.removeUserFromOrganization(userId, ORG_ID);
 
@@ -178,8 +160,8 @@ class KeycloakOrgMembershipInvariantIT {
     void removingMembershipClearsEveryRoleHeldInThatOrganization() {
         // More than one role, because the removal walks the user's subgroups rather than one
         // named role, and a loop that stops after the first would still pass the tests above.
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.SYSTEM_ADMIN);
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.HR_ADMIN);
+        placeInRoleSubgroup(ORG_ID, OrgRole.SYSTEM_ADMIN);
+        placeInRoleSubgroup(ORG_ID, OrgRole.HR_ADMIN);
 
         groupService.removeUserFromOrganization(userId, ORG_ID);
 
@@ -187,27 +169,26 @@ class KeycloakOrgMembershipInvariantIT {
     }
 
     @Test
-    void aRoleAuthorityIsNeverMintedWithoutItsMembershipAuthority() {
-        // The invariant in the form the guards read. The group paths come from the live server
-        // after a real role grant, and the converter is the real one, so nothing here can pass
-        // on a stubbed answer.
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.PROJECT_MANAGER);
-
-        Set<String> authorities = authoritiesFor(groupPaths());
-
-        assertThat(authorities).contains("ORG_" + ORG_ID + "_ROLE_project-manager");
-        assertThat(authorities).contains("ORG_MEMBER_" + ORG_ID);
-    }
-
-    @Test
     void anOffboardedUserKeepsNeitherAuthority() {
-        groupService.assignOrgRole(userId, ORG_ID, OrgRole.PROJECT_MANAGER);
+        placeInRoleSubgroup(ORG_ID, OrgRole.PROJECT_MANAGER);
         groupService.removeUserFromOrganization(userId, ORG_ID);
 
         Set<String> authorities = authoritiesFor(groupPaths());
 
         assertThat(authorities).doesNotContain("ORG_" + ORG_ID + "_ROLE_project-manager");
         assertThat(authorities).doesNotContain("ORG_MEMBER_" + ORG_ID);
+    }
+
+    /**
+     * Puts the user in the organization's group and one of its role subgroups, the way an operator places
+     * a machine login. Nothing in the application writes a role subgroup any more.
+     */
+    private void placeInRoleSubgroup(String organizationId, OrgRole role) {
+        String orgPath = "/org-" + organizationId;
+        String orgGroup = master.realm(TEST_REALM).getGroupByPath(orgPath).getId();
+        String roleGroup = master.realm(TEST_REALM).getGroupByPath(orgPath + "/" + role.getGroupName()).getId();
+        master.realm(TEST_REALM).users().get(userId).joinGroup(orgGroup);
+        master.realm(TEST_REALM).users().get(userId).joinGroup(roleGroup);
     }
 
     /** The paths of every group the user is currently in, read back from the server. */

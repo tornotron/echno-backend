@@ -1,5 +1,25 @@
 # Organization-Scoped Roles — Complete Guide
 
+> **Where a person's role lives now.** This guide describes the Keycloak subgroup model as it was
+> first built. A person's role in an organization is now recorded in Echno's role assignments (the
+> Roles and Permissions screen, an accepted invitation, the first-organization bootstrap), and
+> `JwtAuthConverter` mints the same `ORG_{id}_ROLE_{role}` authorities from those rows. Nothing in the
+> application writes a person into a role subgroup any more; the `KeycloakGroupService` methods that
+> did (`assignOrgRole`, `removeOrgRole`, `getUserOrgRoles`) are gone.
+>
+> The subgroups still exist and are still read, in three places:
+>
+> - **Machine logins.** A service account has no employee record, so its token groups are all it has.
+>   An operator places it in `org-{id}` and `org-{id}/observation-producer`, and the observation intake
+>   check reads that from the token (see `KeycloakTokenGroups`, `MachineLogins`).
+> - **Group-only accounts.** An account the first role import found in an organization's group with
+>   no employee there (a bootstrap administrator) still has its token groups honoured in that
+>   organization, and the startup MFA reconcile enrols the members of its `/system-admin` subgroup.
+> - **The one-time role import** (`KeycloakRoleImport`) reads every role subgroup's members.
+>
+> New organizations still get one subgroup per `OrgRole` value, and offboarding still clears them.
+> Read the sections below with that in mind.
+
 ## The Problem This Solves
 
 Before this feature, your app had **global** permissions. If you gave a user the `organization:admin` permission, they became an admin for **every single organization** in the system. There was no way to say:
@@ -80,17 +100,10 @@ This part is **unchanged** from before. It gives the user **membership** in the 
 
 ### Step 3: User Is Assigned a Role
 
-This is the **new part**. To make user Ravi a system-admin of org 5, you call:
-
-```java
-keycloakGroupService.assignOrgRole(ravi.getKeycloakId(), "5", OrgRole.SYSTEM_ADMIN);
-```
-
-This adds Ravi to the `org-5/system-admin` subgroup in Keycloak.
-
-**Important:** The user must ALREADY be a member of the org (step 2) before you assign a role. Membership and roles are separate. A user can be a member without any role, but should not have a role without being a member.
-
-**File:** `KeycloakGroupService.java` → `assignOrgRole()`
+A person is given a role through Echno's role assignments (`AccessRoleAssignments`, behind the Roles
+and Permissions screen), not through Keycloak. Only a machine login is placed in a role subgroup, by
+an operator, together with the organization's own group: a role held without membership resolves no
+tenant.
 
 ---
 
@@ -299,24 +312,16 @@ This is the service that makes API calls to Keycloak to manage groups and subgro
 | `deleteOrganizationGroup(orgId)` | Deletes the org group and all subgroups |
 | `getUserOrganizations(userId)` | Lists all orgs a user belongs to |
 
-**New:**
+**Role subgroup reads:**
 | Method | What it does |
 |--------|-------------|
-| `assignOrgRole(userId, orgId, role)` | Gives a user a role in a specific org |
-| `removeOrgRole(userId, orgId, role)` | Takes away a role from a user in an org |
-| `getUserOrgRoles(userId, orgId)` | Lists all roles a user has in a specific org |
+| `roleSubgroupMembers(orgId)` | Who is in each role subgroup, for the one-time role import |
+| `organizationGroupMembers(orgId)` | Who is in the organization's own group |
 
-`assignOrgRole` creates the subgroup if the organization does not have one, through the private
-`ensureRoleSubgroup`. That is what makes adding a role to the enum a non-event: an organization
-created before the role existed has no subgroup for it, and rather than refuse the assignment and
-leave someone clicking through the Keycloak console once per tenant, the first assignment creates it.
-The name always comes from the enum, so this cannot invent an authority. Two assignments of the same
-new role can race, and the loser's create fails with the group already existing; that is handled
-inside `ensureRoleSubgroup`, which reads the subgroup back and lets the assignment go through, so
-both callers succeed.
+There is no method that writes a role subgroup. A person's roles are in Echno's role assignments.
 
 **When would you change this file?**
-- When you need new ways to manage roles (e.g., bulk role assignment)
+- When the organization group or membership handling changes
 
 ---
 
@@ -340,36 +345,11 @@ This is what you use in `@PreAuthorize` annotations. It checks if the currently 
 
 ## Common Scenarios (Copy-Paste Reference)
 
-### Scenario 1: Assign a role when a user creates an organization
+### Scenarios 1 to 4: Give, remove or list a person's roles
 
-In your service layer, after creating the org and adding the user as a member:
-
-```java
-// User creates org → automatically becomes system-admin of that org
-keycloakGroupService.addUserToOrganization(user.getKeycloakId(), orgId);
-keycloakGroupService.assignOrgRole(user.getKeycloakId(), orgId, OrgRole.SYSTEM_ADMIN);
-```
-
-### Scenario 2: An admin assigns a role to another user
-
-```java
-// Make user an HR admin for org 5
-keycloakGroupService.assignOrgRole(targetUser.getKeycloakId(), "5", OrgRole.HR_ADMIN);
-```
-
-### Scenario 3: Remove a role from a user
-
-```java
-// Remove HR admin role (user stays a member of the org)
-keycloakGroupService.removeOrgRole(targetUser.getKeycloakId(), "5", OrgRole.HR_ADMIN);
-```
-
-### Scenario 4: Check what roles a user has
-
-```java
-List<String> roles = keycloakGroupService.getUserOrgRoles(user.getKeycloakId(), "5");
-// Returns: ["system-admin", "hr-admin"]
-```
+All of these go through Echno's role assignments (`AccessRoleAssignments`, `AccessRoleHolders`), never
+through Keycloak. The first-organization bootstrap calls `EmployeeService.assignOrgRoleAsSystem` to
+make the creator its System Admin.
 
 ### Scenario 5: Protect an endpoint — only system-admin of THIS org
 
@@ -407,8 +387,9 @@ public ResponseEntity<?> approveLeave(@PathVariable Long orgId) { ... }
 
 2. For **new** organizations, the subgroup will be created automatically when the org is created.
 
-3. For **existing** organizations, nothing to do. `assignOrgRole` creates the subgroup the first time
-   somebody is given the role, so there is no backfill and no console work.
+3. For **existing** organizations, nothing to do for people: their roles live in Echno's role
+   assignments. Only a machine login placed in the new role needs its subgroup, which an operator adds
+   under that organization's group when placing the account.
 
 4. Use it in controllers:
    ```java
@@ -562,8 +543,8 @@ All of these are available in `@PreAuthorize` for checking.
 
 2. **Deleting an org deletes all role subgroups.** When `deleteOrganizationGroup()` is called, Keycloak automatically removes all child subgroups. You don't need to clean them up manually.
 
-3. **Membership and roles are independent.** `addUserToOrganization` adds membership. `assignOrgRole` adds a role. They're separate API calls. Removing a role does NOT remove membership, and removing membership does NOT remove roles (though the roles become meaningless without membership).
+3. **Removing membership clears the role subgroups.** `removeUserFromOrganization` takes the account out of the organization's group and every role subgroup beneath it, so a machine login or legacy account is never left holding a role without membership.
 
 4. **The `OrgRole` enum is for type safety only.** It doesn't enforce anything in Keycloak. You could technically create a subgroup with any name in the Keycloak admin console and it would work. The enum just prevents typos in your Java code.
 
-5. **A missing subgroup repairs itself.** An organization created before a role was added to the enum has no subgroup for it. The first assignment of that role creates it, so an organization does not need recreating and nobody has to add subgroups by hand in the Keycloak console.
+5. **An older organization may lack a newer role's subgroup.** Nothing creates it after the organization exists, and nothing needs to for a person. Recreating the organization is never the answer; an operator placing a machine login adds the one subgroup it needs.

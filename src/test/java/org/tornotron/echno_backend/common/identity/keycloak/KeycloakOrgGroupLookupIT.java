@@ -106,16 +106,8 @@ class KeycloakOrgGroupLookupIT {
     }
 
     @Test
-    void assigningARoleIsRefusedAndTheOtherGroupGainsNobody() {
-        assertThatThrownBy(() -> groupService.assignOrgRole(userId, MISSING_ORG, OrgRole.SYSTEM_ADMIN))
-                .hasMessageContaining("org-5");
-
-        assertThat(groupPaths()).isEmpty();
-    }
-
-    @Test
     void removingAMemberLeavesTheirMembershipOfTheOtherOrganization() {
-        groupService.assignOrgRole(userId, OTHER_ORG, OrgRole.SYSTEM_ADMIN);
+        placeInRoleSubgroup(OTHER_ORG, OrgRole.SYSTEM_ADMIN);
 
         groupService.removeUserFromOrganization(userId, MISSING_ORG);
 
@@ -123,18 +115,8 @@ class KeycloakOrgGroupLookupIT {
     }
 
     @Test
-    void removingARoleIsRefusedAndLeavesTheOtherOrganizationsRole() {
-        groupService.assignOrgRole(userId, OTHER_ORG, OrgRole.SYSTEM_ADMIN);
-
-        assertThatThrownBy(() -> groupService.removeOrgRole(userId, MISSING_ORG, OrgRole.SYSTEM_ADMIN))
-                .hasMessageContaining("org-5");
-
-        assertThat(groupPaths()).contains(OTHER_GROUP, OTHER_GROUP + "/system-admin");
-    }
-
-    @Test
     void readingTheMissingOrganizationsRoleMembersFindsNobody() {
-        groupService.assignOrgRole(userId, OTHER_ORG, OrgRole.SYSTEM_ADMIN);
+        placeInRoleSubgroup(OTHER_ORG, OrgRole.SYSTEM_ADMIN);
 
         assertThat(groupService.roleSubgroupMembers(MISSING_ORG)).isEmpty();
         assertThat(groupService.organizationGroupMembers(MISSING_ORG)).isEmpty();
@@ -179,6 +161,18 @@ class KeycloakOrgGroupLookupIT {
                 .hasMessageContaining("org-5");
 
         assertThat(groupPaths()).isEmpty();
+    }
+
+    /**
+     * Puts the user in the organization's group and one of its role subgroups, the way an operator places
+     * a machine login. Nothing in the application writes a role subgroup any more.
+     */
+    private void placeInRoleSubgroup(String organizationId, OrgRole role) {
+        String orgPath = "/org-" + organizationId;
+        String orgGroup = master.realm(REALM).getGroupByPath(orgPath).getId();
+        String roleGroup = master.realm(REALM).getGroupByPath(orgPath + "/" + role.getGroupName()).getId();
+        master.realm(REALM).users().get(userId).joinGroup(orgGroup);
+        master.realm(REALM).users().get(userId).joinGroup(roleGroup);
     }
 
     private List<String> groupPaths() {

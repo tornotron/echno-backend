@@ -10,6 +10,9 @@ import org.keycloak.OAuth2Constants;
 import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
+import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.admin.client.resource.UserResource;
+import org.keycloak.admin.client.resource.UsersResource;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
@@ -21,7 +24,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.utility.DockerImageName;
-import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.identity.AdminSecondFactor;
 import org.tornotron.echno_backend.common.identity.EchnoOrgId;
@@ -32,7 +34,6 @@ import org.tornotron.echno_backend.common.identity.IdentityProviderContract;
 import org.tornotron.echno_backend.common.identity.IdentityTokenMapper;
 import org.tornotron.echno_backend.common.identity.InvitationState;
 import org.tornotron.echno_backend.common.identity.InvitationStatus;
-import org.tornotron.echno_backend.common.identity.OrgRoleGroups;
 import org.tornotron.echno_backend.common.identity.SelfRegistration;
 import org.tornotron.echno_backend.common.identity.SignInMethod;
 
@@ -51,6 +52,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 
 /**
  * The port's contract against a real Keycloak and a real mail catcher.
@@ -90,6 +96,7 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
 
     private static Keycloak master;
     private static KeycloakIdentityProvider provider;
+    private static KeycloakUserProvisioningService provisioning;
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -119,13 +126,9 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
         createBackendServiceAccount();
         createLoginClient();
 
-        KeycloakGroupService groups = new KeycloakGroupService();
-        ReflectionTestUtils.setField(groups, "authServerUrl", KEYCLOAK.getAuthServerUrl());
-        ReflectionTestUtils.setField(groups, "realm", REALM);
-        ReflectionTestUtils.setField(groups, "clientId", BACKEND_CLIENT_ID);
-        ReflectionTestUtils.setField(groups, "clientSecret", BACKEND_CLIENT_SECRET);
+        KeycloakGroupService groups = asTheBackend(new KeycloakGroupService());
 
-        KeycloakUserProvisioningService provisioning = new KeycloakUserProvisioningService(master);
+        provisioning = new KeycloakUserProvisioningService(master);
         ReflectionTestUtils.setField(provisioning, "realm", REALM);
 
         provider = new KeycloakIdentityProvider(groups, provisioning, new KeycloakInvitations(groups));
@@ -376,31 +379,25 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
     }
 
     @Test
-    void roleSubgroupsFollowTheExtra() {
-        OrgRoleGroups roleGroups = provider.capabilities().orgRoleGroups().orElseThrow();
-        EchnoOrgId organization = new EchnoOrgId(900_000_000L + System.nanoTime() % 1_000_000);
-        provider.createOrganization(organization, "Roles");
-        ExternalUserId user = existingUser("roles-" + UUID.randomUUID() + "@example.test", true, "A Person");
-        String path = "/org-" + organization.value();
+    void anEmailChangeKeepsASecondFactorAskedForAtTheSameMoment() {
+        String before = "mover-" + UUID.randomUUID() + "@example.test";
+        ExternalUserId account = existingUser(before, true, "A Mover");
+        AdminSecondFactor secondFactor = provider.capabilities().adminSecondFactor().orElseThrow();
+        String after = "moved-" + UUID.randomUUID() + "@example.test";
 
-        roleGroups.assign(user, organization, OrgRole.SYSTEM_ADMIN);
-        assertThat(groupPaths(user)).contains(path, path + "/system-admin");
+        // The person is made a System Admin while their address change is on its way to Keycloak.
+        providerRacing(account, () -> secondFactor.requireEnrolment(account)).changeEmail(account, after);
 
-        roleGroups.remove(user, organization, OrgRole.SYSTEM_ADMIN);
-        assertThat(groupPaths(user)).contains(path).doesNotContain(path + "/system-admin");
-    }
-
-    @Test
-    void removingAMemberAlsoRemovesTheirRoleSubgroups() {
-        OrgRoleGroups roleGroups = provider.capabilities().orgRoleGroups().orElseThrow();
-        EchnoOrgId organization = new EchnoOrgId(900_000_000L + System.nanoTime() % 1_000_000);
-        provider.createOrganization(organization, "Offboarding");
-        ExternalUserId user = existingUser("leaver-" + UUID.randomUUID() + "@example.test", true, "A Person");
-        roleGroups.assign(user, organization, OrgRole.PROJECT_MANAGER);
-
-        provider.removeMember(user, organization);
-
-        assertThat(groupPaths(user)).noneMatch(group -> group.startsWith("/org-" + organization.value()));
+        UserRepresentation changed = master.realm(REALM).users().get(account.value()).toRepresentation();
+        assertThat(changed.getRequiredActions()).containsExactly(KeycloakAdminSecondFactor.CONFIGURE_TOTP);
+        assertThat(changed.getEmail()).isEqualTo(after);
+        assertThat(changed.isEmailVerified()).isTrue();
+        // The realm neither uses the email as the username nor lets it be edited, so the username stays
+        // and sign-in by email follows the new address.
+        assertThat(changed.getUsername()).isEqualTo(before);
+        assertThat(changed.isEnabled()).isTrue();
+        assertThat(changed.getFirstName()).isEqualTo("A");
+        assertThat(changed.getLastName()).isEqualTo("Mover");
     }
 
     @Test
@@ -434,6 +431,50 @@ class KeycloakIdentityProviderContractIT extends IdentityProviderContract {
         } catch (Exception e) {
             throw new IllegalStateException("Could not read the mail catcher", e);
         }
+    }
+
+    /** Points the group service at this class's realm, signed in as the backend's service account. */
+    private static KeycloakGroupService asTheBackend(KeycloakGroupService groups) {
+        ReflectionTestUtils.setField(groups, "authServerUrl", KEYCLOAK.getAuthServerUrl());
+        ReflectionTestUtils.setField(groups, "realm", REALM);
+        ReflectionTestUtils.setField(groups, "clientId", BACKEND_CLIENT_ID);
+        ReflectionTestUtils.setField(groups, "clientSecret", BACKEND_CLIENT_SECRET);
+        return groups;
+    }
+
+    /**
+     * A provider whose writes to one account run {@code concurrently} just before they reach Keycloak,
+     * after anything the call read. Everything else goes to the real server untouched.
+     */
+    private static KeycloakIdentityProvider providerRacing(ExternalUserId account, Runnable concurrently) {
+        KeycloakGroupService racing = asTheBackend(new KeycloakGroupService() {
+            @Override
+            Keycloak adminClient() {
+                Keycloak real = super.adminClient();
+                RealmResource realRealm = real.realm(REALM);
+                UsersResource realUsers = realRealm.users();
+                UserResource realAccount = realUsers.get(account.value());
+
+                UserResource racedAccount = mock(UserResource.class, delegatesTo(realAccount));
+                doAnswer(call -> {
+                    concurrently.run();
+                    realAccount.update(call.getArgument(0));
+                    return null;
+                }).when(racedAccount).update(any());
+                UsersResource users = mock(UsersResource.class, delegatesTo(realUsers));
+                doReturn(racedAccount).when(users).get(account.value());
+                RealmResource realm = mock(RealmResource.class, delegatesTo(realRealm));
+                doReturn(users).when(realm).users();
+                Keycloak client = mock(Keycloak.class);
+                doReturn(realm).when(client).realm(REALM);
+                doAnswer(call -> {
+                    real.close();
+                    return null;
+                }).when(client).close();
+                return client;
+            }
+        });
+        return new KeycloakIdentityProvider(racing, provisioning, new KeycloakInvitations(racing));
     }
 
     private static void createBackendServiceAccount() {

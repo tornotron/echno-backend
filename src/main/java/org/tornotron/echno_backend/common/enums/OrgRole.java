@@ -6,20 +6,20 @@ import java.util.Set;
 /**
  * Defines the roles that can be assigned to users within a specific organization.
  *
- * These roles are implemented as Keycloak subgroups under each organization's group.
- * For example, if organization 5 exists with group "org-5", assigning SYSTEM_ADMIN
- * to a user puts them in the "org-5/system-admin" subgroup.
+ * A person holds these through Echno's role assignments. Under Keycloak each also has
+ * a subgroup beneath the organization's group, which is where a machine login is
+ * placed: for organization 5, "org-5/system-admin".
  *
- * When the JWT is parsed, the group path "/org-5/system-admin" becomes the
- * Spring Security authority "ORG_5_ROLE_system-admin", which can be checked via:
+ * Either way the holder gets the Spring Security authority "ORG_5_ROLE_system-admin",
+ * which can be checked via:
  *   @PreAuthorize("@orgSecurity.hasOrgRole(#orgId, 'system-admin')")
  *
  * The groupName field is the actual Keycloak subgroup name (kebab-case).
  *
  * <p>Adding a constant here adds the subgroup to every organization created from
- * then on. Organizations that already exist get theirs the first time the role is
- * assigned: {@code KeycloakGroupService.assignOrgRole} creates a missing subgroup
- * rather than refusing, so no backfill over existing tenants is needed.
+ * then on. Nothing creates it in an organization that already exists, and nothing
+ * needs to for a person, whose roles live in Echno's role assignments. Only a
+ * machine login placed in a subgroup by an operator needs the group to be there.
  */
 public enum OrgRole {
     SYSTEM_ADMIN("system-admin"),

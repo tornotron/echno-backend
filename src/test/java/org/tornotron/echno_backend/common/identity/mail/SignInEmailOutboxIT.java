@@ -57,7 +57,7 @@ class SignInEmailOutboxIT extends AbstractIntegrationTest {
     void anEmptyOutbox() {
         clean();
         when(identity.capabilities()).thenReturn(
-                new IdentityCapabilities(Optional.empty(), Optional.empty(), Optional.of(feed)));
+                new IdentityCapabilities(Optional.empty(), Optional.of(feed)));
         when(mapper.provider()).thenReturn("workos");
         when(mapper.issuer()).thenReturn("https://issuer.example.test");
         outbox = outbox();

@@ -33,8 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * before the fix in {@code KeycloakGroupService}, {@code EmployeeService.deleteAnEmployee} left the
  * parent group and stopped, and Keycloak keeps the two memberships as independent rows, so a
  * removed employee kept {@code ORG_5_ROLE_system-admin} and lost only {@code ORG_MEMBER_5}. The
- * provisioning case is not reachable through the application at all, because {@code assignOrgRole}
- * resolves the employee against the tenant first and {@code joinOrganization} writes the employee
+ * provisioning case is not reachable through the application at all, because nothing in it writes a
+ * role subgroup any more and {@code joinOrganization} writes the employee
  * row and the group membership in one transaction. So a reconcile that adds membership would have
  * handed every offboarded administrator their organization back, silently, on the next startup.
  *
