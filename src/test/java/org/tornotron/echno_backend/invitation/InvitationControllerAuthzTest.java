@@ -19,6 +19,9 @@ import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -61,6 +64,7 @@ class InvitationControllerAuthzTest {
         mockMvc.perform(post("/api/v1/invitations/web").contentType(MediaType.APPLICATION_JSON).content(BODY).with(jwt()))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/invitations/web").with(jwt())).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/invitations/web/assignable-roles").with(jwt())).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/invitations/web/" + id).with(jwt())).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/invitations/web/" + id + "/resend").with(jwt())).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/invitations/web/" + id + "/revoke").with(jwt())).andExpect(status().isForbidden());
@@ -74,6 +78,17 @@ class InvitationControllerAuthzTest {
         mockMvc.perform(post("/api/v1/invitations/web").contentType(MediaType.APPLICATION_JSON).content(BODY).with(jwt()))
                 .andExpect(status().isCreated());
         mockMvc.perform(get("/api/v1/invitations/web").with(jwt())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/invitations/web/assignable-roles").with(jwt())).andExpect(status().isOk());
+    }
+
+    @Test
+    void theAssignableRolesAskOnlyForTheInvitePermission() throws Exception {
+        when(access.can("team", "invite")).thenReturn(true);
+        when(teamAccess.acrossOrganization("invite")).thenReturn(true);
+
+        mockMvc.perform(get("/api/v1/invitations/web/assignable-roles").with(jwt())).andExpect(status().isOk());
+        verify(access, never()).can("access", "read");
+        verify(invitations).assignableRoles(any());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.access.api;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 import org.tornotron.echno_backend.common.enums.OrgRole;
@@ -42,6 +43,23 @@ public interface AccessRoleAssignments {
      * employee record yet: an invitation is checked when it is sent, by the rules of its sender.
      */
     void checkAssignable(UUID roleId, @Nullable Long projectId);
+
+    /**
+     * The roles of the current organization the caller may give, decided by the same rule
+     * {@link #checkAssignable} applies, so a form offers exactly what the write accepts. The baseline
+     * role is left out: every active employee holds it without being given it. Sorted by name.
+     */
+    List<AssignableRole> assignableRoles();
+
+    /**
+     * A role the caller may give, as a form offers it.
+     *
+     * @param organizationWideOnly the role stands in for an old role and so holds across the
+     *                             organization only: {@link #checkAssignable} refuses it on a project
+     */
+    record AssignableRole(UUID id, String slug, String name, @Nullable String subtitle,
+                          @Nullable String description, boolean organizationWideOnly) {
+    }
 
     /**
      * Refuses when the person is the organization's last active administrator, for a change that takes

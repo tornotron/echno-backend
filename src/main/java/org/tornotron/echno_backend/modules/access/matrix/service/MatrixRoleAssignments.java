@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.modules.access.matrix.service;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -110,6 +111,36 @@ public class MatrixRoleAssignments implements AccessRoleAssignments {
     public void checkAssignable(UUID roleId, @Nullable Long projectId) {
         Long organization = prepare();
         checkTheGrant(organization, null, role(organization, roleId), projectId, caller());
+    }
+
+    /**
+     * Reconciles the organization as a change does, without the administrator lock a read has no need
+     * of, then keeps each role {@link #mayAssign} allows. That is the check {@link #checkTheGrant} makes
+     * of a caller, so this list and {@link #checkAssignable} cannot disagree.
+     */
+    @Override
+    @Transactional
+    public List<AssignableRole> assignableRoles() {
+        Long organization = TenantContext.getCurrentOrgId();
+        if (organization == null) {
+            throw new InvalidRequestException("Assignable roles need an organization");
+        }
+        reconciler.reconcile(organization);
+        Actor actor = caller();
+        Map<Role, AssignableRole> candidates = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT id, slug, legacy_org_role, name, subtitle, description FROM access_role
+                WHERE organization_id = ? AND NOT is_baseline
+                ORDER BY lower(name), id
+                """, row -> {
+            Role role = new Role(row.getObject(1, UUID.class), row.getString(2), row.getString(3));
+            candidates.put(role, new AssignableRole(role.id(), role.slug(), row.getString(4), row.getString(5),
+                    row.getString(6), role.legacyOrgRole() != null));
+        }, organization);
+        return candidates.entrySet().stream()
+                .filter(candidate -> mayAssign(organization, actor, candidate.getKey()))
+                .map(Map.Entry::getValue)
+                .toList();
     }
 
     @Override
