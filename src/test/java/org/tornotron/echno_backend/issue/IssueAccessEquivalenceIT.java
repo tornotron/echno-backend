@@ -42,6 +42,7 @@ class IssueAccessEquivalenceIT extends RoleAssignmentITSupport {
     /** Each handler's guard before the move, by controller and handler. */
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("IssueController#readAnIssue", MEMBERS),
+            entry("IssueController#readIssueStats", MEMBERS),
             entry("IssueController#createIssue", ADMIN_OR_PM),
             entry("IssueController#partialUpdateAnIssue", ADMIN_OR_PM),
             entry("IssueController#deleteAnIssue", ADMIN_OR_PM),

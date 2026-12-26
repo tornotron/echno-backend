@@ -50,6 +50,7 @@ class ProjectAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("ProjectControllerWeb#readAllProjects", ANY_MEMBER),
             entry("ProjectControllerWeb#readAllProjectsPaginated", ANY_MEMBER),
             entry("ProjectControllerWeb#readAllProjectSummaries", ANY_MEMBER),
+            entry("ProjectControllerWeb#readProjectStats", ANY_MEMBER),
             entry("ProjectControllerWeb#readAProject", ANY_MEMBER),
             entry("ProjectControllerWeb#readStatusHistory", ANY_MEMBER),
             entry("ProjectControllerWeb#partialUpdateAProject", ADMIN_OR_PM),
