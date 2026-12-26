@@ -196,8 +196,12 @@ public class EntitlementProjection {
         if (before != SubscriptionStatus.INCOMPLETE && before != SubscriptionStatus.TRIALING) {
             return target;
         }
+        // The checkout writes the trial it asked the provider for onto the INCOMPLETE row as a
+        // planned trial end; a row without one (written by the webhook, or before that was kept)
+        // falls back to the organization's history.
         boolean trialPlan = row.getPlan() != null && Optional.ofNullable(row.getPlan().getTrialDays()).orElse(0) > 0
-                && !subscriptions.trialAlreadyUsed(row.getOrganizationId(), row.getExternalSubscriptionId());
+                && (row.getTrialEnd() != null
+                    || !subscriptions.trialAlreadyUsed(row.getOrganizationId(), row.getExternalSubscriptionId()));
         if (!trialPlan && before != SubscriptionStatus.TRIALING) {
             return target;
         }

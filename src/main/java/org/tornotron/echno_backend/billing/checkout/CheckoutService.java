@@ -186,7 +186,7 @@ public class CheckoutService {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(checkoutWindowMinutes(), ChronoUnit.MINUTES);
         NotifyInfo notify = new NotifyInfo(organization.getOrganizationEmail(), organization.getOrganizationPhone());
-        int trialDays = grantedTrialDays(organizationId, plan, null);
+        int trialDays = prepared.trialDays();
         CreateSubscriptionCommand command = new CreateSubscriptionCommand(
                 organizationId, plan.getCode(), period, 1, trialDays, null, notify, request.isAcceptPerChargeAfa(),
                 expiresAt.plus(PROVIDER_EXPIRY_MARGIN_MINUTES, ChronoUnit.MINUTES));
@@ -222,7 +222,7 @@ public class CheckoutService {
     }
 
     /** What the read pre-check found, for the steps after it. */
-    private record Prepared(Plan plan, BillingPeriod period, long cycleAmount, String currency,
+    private record Prepared(Plan plan, BillingPeriod period, long cycleAmount, String currency, int trialDays,
                             Organization organization, CheckoutSession open, CheckoutSession reservation) {
         boolean free() {
             return cycleAmount <= 0;
@@ -236,7 +236,7 @@ public class CheckoutService {
         long cycleAmount = MandatePolicy.cycleAmountPaise(plan, period);
         String currency = Optional.ofNullable(plan.getCurrency()).orElse(properties.getCurrency());
         if (cycleAmount <= 0) {
-            return new Prepared(plan, period, cycleAmount, currency, null, null, null);
+            return new Prepared(plan, period, cycleAmount, currency, 0, null, null, null);
         }
         if (!checkoutReady()) {
             throw new BillingNotConfiguredException();
@@ -264,10 +264,13 @@ public class CheckoutService {
                         organizationId, plan.getCode(), period, CheckoutSessionStatus.OPEN, Instant.now())
                 .orElse(null);
         if (open != null) {
-            return new Prepared(plan, period, cycleAmount, currency, organization, open, null);
+            return new Prepared(plan, period, cycleAmount, currency, 0, organization, open, null);
         }
+        // Decided here, in the transaction that takes the reservation, so a failed lookup leaves
+        // no reservation behind to block a retry.
+        int trialDays = grantedTrialDays(organizationId, plan, null);
         CheckoutSession reservation = reserve(organizationId, userId, organization, plan, period, cycleAmount, currency);
-        return new Prepared(plan, period, cycleAmount, currency, organization, null, reservation);
+        return new Prepared(plan, period, cycleAmount, currency, trialDays, organization, null, reservation);
     }
 
     /**
@@ -340,6 +343,10 @@ public class CheckoutService {
                         .status(SubscriptionStatus.INCOMPLETE)
                         .currentPeriodStart(now)
                         .currentPeriodEnd(now.plus(periodDays(period), ChronoUnit.DAYS))
+                        // The trial the provider was asked for, kept on the row so activation
+                        // follows that grant even if the organization's history changes before it.
+                        // No trial start yet: the trial is used only once the row activates.
+                        .trialEnd(prepared.trialDays() > 0 ? now.plus(prepared.trialDays(), ChronoUnit.DAYS) : null)
                         .build()));
         // The reservation row becomes the OPEN session; a reservation that is gone (swept
         // or reclaimed while the provider was slow) is written afresh.
@@ -436,7 +443,9 @@ public class CheckoutService {
             // above, still INCOMPLETE, so that instance is dropped before the row is read again.
             existing.filter(entityManager::contains).ifPresent(entityManager::detach);
             try {
-                int trialDays = grantedTrialDays(organizationId, plan, session.getProviderSubscriptionId());
+                int trialDays = existing.filter(row -> row.getTrialEnd() != null).isPresent()
+                        ? Optional.ofNullable(plan.getTrialDays()).orElse(0)
+                        : grantedTrialDays(organizationId, plan, session.getProviderSubscriptionId());
                 String outcome = projection.apply(organizationId, activation(provider, session, trialDays));
                 log.info("Checkout session {} verified: {}", session.getId(), outcome);
             } catch (DataIntegrityViolationException e) {
@@ -547,6 +556,11 @@ public class CheckoutService {
      * subscription, and checks out again (for example after cancelling before the first
      * charge) is charged from the start. {@code currentProviderSubscriptionId} is the
      * checkout's own provider subscription, left out of the history once it exists.
+     *
+     * <p>Decided once, when the provider subscription is created, and kept on its INCOMPLETE row
+     * as a planned {@code trialEnd}. Verify and the webhook follow that grant, so two checkouts
+     * opened side by side before either activated both project the trial their provider
+     * subscription carries.
      */
     private int grantedTrialDays(Long organizationId, Plan plan, String currentProviderSubscriptionId) {
         int planTrial = Optional.ofNullable(plan.getTrialDays()).orElse(0);

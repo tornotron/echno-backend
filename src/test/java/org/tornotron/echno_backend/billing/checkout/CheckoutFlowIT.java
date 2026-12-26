@@ -398,6 +398,19 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
     }
 
+    @Test
+    void aTrialGrantedAtCheckoutIsKeptWhenAnotherCheckoutUsesTheTrialFirst() {
+        assertThat(trialDaysSentForTrialPlanCheckout()).isEqualTo(14);
+        assertThat(projected().getTrialEnd()).as("the planned trial is kept on the INCOMPLETE row").isNotNull();
+        assertThat(projected().getTrialStart()).isNull();
+        // A second checkout, opened side by side, activated its own trial in the meantime.
+        earlierSubscription("sub_checkout_it_side_by_side", SubscriptionStatus.TRIALING, true);
+
+        assertThat(checkout.verify(orgA, verifyDto()).getStatus())
+                .as("the provider subscription carries a trial, so the row follows it")
+                .isEqualTo(SubscriptionStatus.TRIALING);
+    }
+
     /** A row of orgA's history on the trial plan, ended, with or without a trial stamped on it. */
     private void earlierSubscription(String externalId, SubscriptionStatus status, boolean hadTrial) {
         Instant start = Instant.now().minus(40, ChronoUnit.DAYS);
