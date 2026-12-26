@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.billing.gateway.BillingEventStatus;
 import org.tornotron.echno_backend.billing.webhook.BillingEventAdminService;
 import org.tornotron.echno_backend.billing.webhook.BillingEventDto;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 
 import java.util.List;
 
@@ -43,7 +43,7 @@ public class BillingEventAdminController {
             description = "Newest first. Without a status filter, shows FAILED and SKIPPED rows: the dead letters.")
     @PreAuthorize("hasRole('platform-admin')")
     @GetMapping
-    public ResponseEntity<Page<BillingEventDto>> list(
+    public ResponseEntity<PageResponse<BillingEventDto>> list(
             @Parameter(description = "Narrow to one organization") @RequestParam(required = false) Long organizationId,
             @Parameter(description = "Narrow to one provider event type, such as subscription.charged")
             @RequestParam(required = false) String eventType,
@@ -53,7 +53,7 @@ public class BillingEventAdminController {
             @RequestParam(defaultValue = "50") int size) {
         PageRequest pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "receivedAt"));
-        return ResponseEntity.ok(service.list(organizationId, eventType, status, pageable));
+        return ResponseEntity.ok(PageResponse.of(service.list(organizationId, eventType, status, pageable)));
     }
 
     @Operation(summary = "Retry one inbox row",

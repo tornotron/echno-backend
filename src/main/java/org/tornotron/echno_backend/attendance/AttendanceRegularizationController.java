@@ -19,9 +19,9 @@ import org.tornotron.echno_backend.attendance.service.AttendanceRegularizationSe
 import org.tornotron.echno_backend.attendance.service.RegularizationCalendarService;
 
 import java.util.List;
-import org.springframework.data.domain.Page;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 
 @RestController
 @RequestMapping("/api/v1/attendance-regularizations")
@@ -152,10 +152,10 @@ public class AttendanceRegularizationController {
             @ApiResponse(responseCode = "200", description = "Pending regularization requests returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read every employee's regularization requests")
     })
-    public ResponseEntity<Page<AttendanceRegularizationDto>> getPending(
+    public ResponseEntity<PageResponse<AttendanceRegularizationDto>> getPending(
             @Valid @ParameterObject PageQuery pageQuery) {
-        return ResponseEntity.ok(regularizationService.getPendingRegularizations(
-                pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(regularizationService.getPendingRegularizations(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/{id}")

@@ -3,12 +3,12 @@ package org.tornotron.echno_backend.leave;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.leave.dto.NotificationDto;
 
@@ -70,8 +70,8 @@ public class NotificationControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of notifications returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant, or has no employee record in it, so there is no inbox to serve")
     })
-    public ResponseEntity<Page<NotificationDto>> getNotifications(Pageable pageable) {
-        return ResponseEntity.ok(notificationService.getMyNotifications(pageable));
+    public ResponseEntity<PageResponse<NotificationDto>> getNotifications(Pageable pageable) {
+        return ResponseEntity.ok(PageResponse.of(notificationService.getMyNotifications(pageable)));
     }
 
     @GetMapping("/unread")

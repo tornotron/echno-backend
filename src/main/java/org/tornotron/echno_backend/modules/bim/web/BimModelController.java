@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.bim.BimModule;
 import org.tornotron.echno_backend.modules.bim.dto.BimElementDto;
-import org.tornotron.echno_backend.modules.bim.dto.BimElementPageDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimImportJobDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimModelDto;
 import org.tornotron.echno_backend.modules.bim.dto.BimModelVersionDto;
@@ -163,7 +163,7 @@ public class BimModelController {
             @ApiResponse(responseCode = "200", description = "A page of elements"),
             @ApiResponse(responseCode = "404", description = "No such model in the current tenant")
     })
-    public BimElementPageDto listElements(@PathVariable UUID modelId,
+    public PageResponse<BimElementDto> listElements(@PathVariable UUID modelId,
                                           @RequestParam(required = false) String storeyGlobalId,
                                           @RequestParam(defaultValue = "false") boolean includeRetired,
                                           @RequestParam(defaultValue = "0") int page,

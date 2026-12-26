@@ -51,6 +51,9 @@ public class PageSizeSchemaCustomizer implements OperationCustomizer {
     /** The query parameter this class exists to describe. */
     private static final String PAGE_SIZE = "pageSize";
 
+    /** The alias {@link PageQuery} accepts for {@code pageSize}; it serves the same default. */
+    private static final String SIZE = "size";
+
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
         Integer servedDefault = servedDefault(handlerMethod);
@@ -62,14 +65,14 @@ public class PageSizeSchemaCustomizer implements OperationCustomizer {
             return operation;
         }
         for (Parameter parameter : parameters) {
-            if (!PAGE_SIZE.equals(parameter.getName())) {
+            if (!PAGE_SIZE.equals(parameter.getName()) && !SIZE.equals(parameter.getName())) {
                 continue;
             }
             Schema<?> schema = parameter.getSchema();
             if (schema == null) {
                 // Nothing to describe the default on. Worth knowing about rather than silently
                 // skipping, since it would mean the parameter object stopped being expanded.
-                log.warn("pageSize on {} has no schema to carry its default of {}",
+                log.warn("{} on {} has no schema to carry its default of {}", parameter.getName(),
                         handlerMethod.getShortLogMessage(), servedDefault);
                 continue;
             }

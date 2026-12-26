@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -24,6 +23,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.ObservationReviewStatus;
 import org.tornotron.echno_backend.modules.inspections.api.ObservationSource;
@@ -104,7 +104,7 @@ public class ObservationControllerWeb {
             @ApiResponse(responseCode = "200", description = "Page of observations returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
     })
-    public Page<ObservationDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<ObservationDto> list(@RequestParam(required = false) Long projectId,
                                      @RequestParam(required = false) ObservationReviewStatus reviewStatus,
                                      @RequestParam(required = false) ObservationSource source,
                                      @RequestParam(required = false) UUID inspectionId,
@@ -121,9 +121,9 @@ public class ObservationControllerWeb {
                                      @RequestParam(required = false) Boolean hasRegions,
                                      @RequestParam(required = false) Long attachmentId,
                                      Pageable pageable) {
-        return service.findAll(new ObservationListFilter(projectId, reviewStatus, source, inspectionId, spatialNodeId,
+        return PageResponse.of(service.findAll(new ObservationListFilter(projectId, reviewStatus, source, inspectionId, spatialNodeId,
                 from, to, detectionVisibility.callerMaySeeDetections(), modelName, modelVersion, category, minConfidence,
-                maxConfidence, hasRegions, attachmentId), pageable);
+                maxConfidence, hasRegions, attachmentId), pageable));
     }
 
     @PostMapping("/{id}/review")

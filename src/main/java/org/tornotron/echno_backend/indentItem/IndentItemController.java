@@ -13,6 +13,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemCreationDto;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemDto;
@@ -107,9 +108,9 @@ public class IndentItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of indent items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentItemDto>> getIndentItemsPaginated(
+    public ResponseEntity<PageResponse<IndentItemDto>> getIndentItemsPaginated(
             @Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(indentItemService.getIndentItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(indentItemService.getIndentItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/indent/{indentId}")
@@ -122,12 +123,12 @@ public class IndentItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Indent items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentItemDto>> getIndentItemsByIndentId(
+    public ResponseEntity<PageResponse<IndentItemDto>> getIndentItemsByIndentId(
             @PathVariable Long indentId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<IndentItemDto> indentItems = indentItemService.getIndentItemsByIndentId(
                 indentId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(indentItems);
+        return ResponseEntity.ok(PageResponse.of(indentItems));
     }
 
     @GetMapping("/material/{materialId}")
@@ -140,12 +141,12 @@ public class IndentItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Indent items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentItemDto>> getIndentItemsByMaterialId(
+    public ResponseEntity<PageResponse<IndentItemDto>> getIndentItemsByMaterialId(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<IndentItemDto> indentItems = indentItemService.getIndentItemsByMaterialId(
                 materialId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(indentItems);
+        return ResponseEntity.ok(PageResponse.of(indentItems));
     }
 
     @GetMapping("/conversion-status")
@@ -159,12 +160,12 @@ public class IndentItemController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Indent items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentItemDto>> getIndentItemsByConversionStatus(
+    public ResponseEntity<PageResponse<IndentItemDto>> getIndentItemsByConversionStatus(
             @RequestParam Boolean converted,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<IndentItemDto> indentItems = indentItemService.getIndentItemsByConversionStatus(
                 converted, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(indentItems);
+        return ResponseEntity.ok(PageResponse.of(indentItems));
     }
 
     @PutMapping("/{id}")

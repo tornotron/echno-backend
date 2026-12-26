@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.vendor.dto.*;
 
@@ -98,11 +99,11 @@ public class VendorController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of vendors returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors")
     })
-    public ResponseEntity<Page<VendorDto>> getAllVendorsPaginated(
+    public ResponseEntity<PageResponse<VendorDto>> getAllVendorsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<VendorDto> vendors = vendorService.getAllVendors(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(vendors);
+        return ResponseEntity.ok(PageResponse.of(vendors));
     }
 
     @GetMapping("/search")
@@ -115,12 +116,12 @@ public class VendorController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Matching vendors returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors")
     })
-    public ResponseEntity<Page<VendorDto>> searchVendors(
+    public ResponseEntity<PageResponse<VendorDto>> searchVendors(
             @RequestParam String name,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<VendorDto> vendors = vendorService.searchVendorsByName(
                 name, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(vendors);
+        return ResponseEntity.ok(PageResponse.of(vendors));
     }
 
     @PatchMapping("/{id}")

@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.dto.DownloadUrlDto;
 import org.tornotron.echno_backend.modules.documentingestion.dto.DrawingEntryDto;
@@ -46,11 +46,11 @@ public class DocumentIngestionDrawingController {
             @ApiResponse(responseCode = "200", description = "A page of drawings, by number"),
             @ApiResponse(responseCode = "404", description = "No such package in the current tenant")
     })
-    public Page<DrawingEntryDto> listDrawings(@PathVariable UUID packageId,
+    public PageResponse<DrawingEntryDto> listDrawings(@PathVariable UUID packageId,
                                               @RequestParam(defaultValue = "false") boolean currentOnly,
                                               @RequestParam(defaultValue = "0") int page,
                                               @RequestParam(defaultValue = "50") int size) {
-        return register.list(packageId, currentOnly, page, size);
+        return PageResponse.of(register.list(packageId, currentOnly, page, size));
     }
 
     @GetMapping("/drawings/{drawingId}/revisions")

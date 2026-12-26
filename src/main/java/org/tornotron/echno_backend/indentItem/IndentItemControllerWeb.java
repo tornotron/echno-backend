@@ -7,11 +7,11 @@ import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemCreationDto;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemDto;
@@ -105,9 +105,9 @@ public class IndentItemControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of indent items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
     })
-    public ResponseEntity<Page<IndentItemDto>> getIndentItemsPaginated(
+    public ResponseEntity<PageResponse<IndentItemDto>> getIndentItemsPaginated(
             @Valid @ParameterObject PageQuery20 pageQuery) {
-        return ResponseEntity.ok(indentItemService.getIndentItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize()));
+        return ResponseEntity.ok(PageResponse.of(indentItemService.getIndentItemsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/indent/{indentId}")

@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ChecklistCopier;
 import org.tornotron.echno_backend.modules.documentingestion.dto.CopyToTemplateRequest;
@@ -53,10 +53,10 @@ public class DocumentIngestionQualityController {
             @ApiResponse(responseCode = "200", description = "A page of rows, by trade and activity"),
             @ApiResponse(responseCode = "404", description = "No such package in the current tenant")
     })
-    public Page<QualityRequirementEntryDto> listForPackage(@PathVariable UUID packageId,
+    public PageResponse<QualityRequirementEntryDto> listForPackage(@PathVariable UUID packageId,
                                                            @RequestParam(defaultValue = "0") int page,
                                                            @RequestParam(defaultValue = "50") int size) {
-        return registers.forPackage(packageId, page, size);
+        return PageResponse.of(registers.forPackage(packageId, page, size));
     }
 
     @GetMapping("/projects/{projectId}/quality-requirements")
@@ -67,10 +67,10 @@ public class DocumentIngestionQualityController {
             @ApiResponse(responseCode = "200", description = "A page of rows, by trade and activity"),
             @ApiResponse(responseCode = "404", description = "No such project in the current tenant")
     })
-    public Page<QualityRequirementEntryDto> listForProject(@PathVariable Long projectId,
+    public PageResponse<QualityRequirementEntryDto> listForProject(@PathVariable Long projectId,
                                                            @RequestParam(defaultValue = "0") int page,
                                                            @RequestParam(defaultValue = "50") int size) {
-        return registers.forProject(projectId, page, size);
+        return PageResponse.of(registers.forProject(projectId, page, size));
     }
 
     @PostMapping("/quality-requirements/copy-to-template")

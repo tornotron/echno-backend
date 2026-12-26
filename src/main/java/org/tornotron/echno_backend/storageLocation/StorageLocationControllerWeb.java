@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationCreationDto;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationDto;
@@ -105,10 +106,10 @@ public class StorageLocationControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of storage locations returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<Page<StorageLocationDto>> getAllStorageLocationsPaginated(
+    public ResponseEntity<PageResponse<StorageLocationDto>> getAllStorageLocationsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<StorageLocationDto> storageLocations = storageLocationService.getAllStorageLocations(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(storageLocations);
+        return ResponseEntity.ok(PageResponse.of(storageLocations));
     }
 
     @GetMapping("/project/{projectId}")

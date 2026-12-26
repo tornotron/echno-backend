@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryMaterialStockDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryTransactionDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.MaterialLocationStockDto;
@@ -94,11 +95,11 @@ public class InventoryTransactionControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<Page<InventoryTransactionDto>> getAllTransactionsPaginated(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getAllTransactionsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<InventoryTransactionDto> transactions = inventoryTransactionService.getAllTransactions(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(transactions));
     }
 
     @GetMapping("/material/{materialId}")
@@ -130,12 +131,12 @@ public class InventoryTransactionControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of movement-history entries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<Page<MaterialMovementHistoryDto>> getMaterialMovementHistory(
+    public ResponseEntity<PageResponse<MaterialMovementHistoryDto>> getMaterialMovementHistory(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<MaterialMovementHistoryDto> history = inventoryTransactionService.getMaterialMovementHistory(materialId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(history);
+        return ResponseEntity.ok(PageResponse.of(history));
     }
 
     @GetMapping("/project/{projectId}")

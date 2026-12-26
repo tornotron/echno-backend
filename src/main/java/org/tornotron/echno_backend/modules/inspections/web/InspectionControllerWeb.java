@@ -8,8 +8,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -116,7 +116,7 @@ public class InspectionControllerWeb {
             @ApiResponse(responseCode = "400", description = "from is after to"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
     })
-    public Page<InspectionDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<InspectionDto> list(@RequestParam(required = false) Long projectId,
                                     @RequestParam(required = false) InspectionStatus status,
                                     @RequestParam(required = false) InspectionType type,
                                     @RequestParam(required = false) InspectionCategory category,
@@ -134,8 +134,8 @@ public class InspectionControllerWeb {
                                     @Parameter(description = "Employee id of the inspector.")
                                     @RequestParam(required = false) Long inspectorId,
                                     Pageable pageable) {
-        return service.findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId,
-                result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable);
+        return PageResponse.of(service.findAll(new InspectionListFilter(projectId, status, type, category, trade, tradeId,
+                result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable));
     }
 
     @GetMapping("/summary")
@@ -152,7 +152,7 @@ public class InspectionControllerWeb {
             @ApiResponse(responseCode = "400", description = "from is after to"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections")
     })
-    public Page<InspectionSummaryDto> listSummaries(@RequestParam(required = false) Long projectId,
+    public PageResponse<InspectionSummaryDto> listSummaries(@RequestParam(required = false) Long projectId,
                                                     @RequestParam(required = false) InspectionStatus status,
                                                     @RequestParam(required = false) InspectionType type,
                                                     @RequestParam(required = false) InspectionCategory category,
@@ -170,8 +170,8 @@ public class InspectionControllerWeb {
                                                     @Parameter(description = "Employee id of the inspector.")
                                                     @RequestParam(required = false) Long inspectorId,
                                                     Pageable pageable) {
-        return service.findSummaries(new InspectionListFilter(projectId, status, type, category, trade,
-                tradeId, result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable);
+        return PageResponse.of(service.findSummaries(new InspectionListFilter(projectId, status, type, category, trade,
+                tradeId, result, spatialNodeId, search, from, to, inspectorId), reads.inspectionsReached(), pageable));
     }
 
     @PutMapping("/{id}")
@@ -351,8 +351,8 @@ public class InspectionControllerWeb {
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections"),
             @ApiResponse(responseCode = "404", description = "No inspection with the given id in the current tenant")
     })
-    public Page<DefectPhotoAnnotationDto> listAnnotations(@PathVariable UUID id, Pageable pageable) {
-        return annotationService.findByInspection(id, pageable);
+    public PageResponse<DefectPhotoAnnotationDto> listAnnotations(@PathVariable UUID id, Pageable pageable) {
+        return PageResponse.of(annotationService.findByInspection(id, pageable));
     }
 
     @PutMapping("/{id}/annotations")

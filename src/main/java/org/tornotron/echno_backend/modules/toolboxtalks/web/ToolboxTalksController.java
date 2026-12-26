@@ -10,7 +10,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -32,6 +31,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.toolboxtalks.ToolboxTalksModule;
 import org.tornotron.echno_backend.modules.toolboxtalks.domain.ToolboxTalkStatus;
 import org.tornotron.echno_backend.modules.toolboxtalks.dto.CreateToolboxTalkRequest;
@@ -63,12 +63,12 @@ public class ToolboxTalksController {
     @Operation(summary = "List toolbox talks, newest first",
             description = "Filter by project, by talk date range and by status; every filter is optional.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of talks"))
-    public Page<ToolboxTalkDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<ToolboxTalkDto> list(@RequestParam(required = false) Long projectId,
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                      @RequestParam(required = false) ToolboxTalkStatus status,
                                      @Valid PageQuery page) {
-        return service.list(projectId, from, to, status, page.getPageNo(), page.getPageSize());
+        return PageResponse.of(service.list(projectId, from, to, status, page.getPageNo(), page.getPageSize()));
     }
 
     @GetMapping("/{id}")

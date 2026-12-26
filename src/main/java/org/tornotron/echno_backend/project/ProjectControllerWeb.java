@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -13,7 +14,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -180,10 +180,10 @@ public class ProjectControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of projects returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
     })
-    public ResponseEntity<Page<ProjectDto>> readAllProjectsPaginated(
+    public ResponseEntity<PageResponse<ProjectDto>> readAllProjectsPaginated(
             @Valid @ParameterObject PageQuery20 pageQuery,
             @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(service.getProjectsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search));
+        return ResponseEntity.ok(PageResponse.of(service.getProjectsPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search)));
     }
 
     /**
@@ -216,11 +216,11 @@ public class ProjectControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of project summaries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
     })
-    public ResponseEntity<Page<ProjectSummaryDto>> readAllProjectSummaries(
+    public ResponseEntity<PageResponse<ProjectSummaryDto>> readAllProjectSummaries(
             @Valid @ParameterObject PageQuery20 pageQuery,
             @RequestParam(required = false) String search) {
         return ResponseEntity.ok(
-                service.getProjectsSummaryPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search));
+                PageResponse.of(service.getProjectsSummaryPaginated(pageQuery.getPageNo(), pageQuery.getPageSize(), search)));
     }
 
     /**
@@ -271,11 +271,11 @@ public class ProjectControllerWeb {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id")
     })
-    public ResponseEntity<Page<StatusTransitionDto>> readStatusHistory(
+    public ResponseEntity<PageResponse<StatusTransitionDto>> readStatusHistory(
             @PathVariable Long id,
             @Valid @ParameterObject PageQuery20 pageQuery) {
         return new ResponseEntity<>(
-                service.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize()),
+                PageResponse.of(service.getStatusHistory(id, pageQuery.getPageNo(), pageQuery.getPageSize())),
                 HttpStatus.OK);
     }
 

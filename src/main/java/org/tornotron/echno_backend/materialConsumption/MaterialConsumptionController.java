@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionCreationDto;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionDto;
 import org.tornotron.echno_backend.materialConsumption.enums.MaterialConsumptionType;
@@ -106,11 +107,11 @@ public class MaterialConsumptionController {
             @ApiResponse(responseCode = "200", description = "Page of consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getAllMaterialConsumptionsPaginated(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getAllMaterialConsumptionsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getAllMaterialConsumptions(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 
     @GetMapping("/material/{materialId}")
@@ -125,12 +126,12 @@ public class MaterialConsumptionController {
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption"),
             @ApiResponse(responseCode = "404", description = "No material with the given id")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getConsumptionsByMaterial(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByMaterial(
             @PathVariable Long materialId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByMaterial(
                 materialId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 
     @GetMapping("/type/{consumptionType}")
@@ -144,12 +145,12 @@ public class MaterialConsumptionController {
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getConsumptionsByType(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByType(
             @PathVariable MaterialConsumptionType consumptionType,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByType(
                 consumptionType, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 
     @GetMapping("/date-range")
@@ -164,13 +165,13 @@ public class MaterialConsumptionController {
             @ApiResponse(responseCode = "400", description = "startDate or endDate is missing or not a valid ISO date-time"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getConsumptionsByDateRange(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByDateRange(
                 startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 
     @GetMapping("/task/{taskId}")
@@ -184,11 +185,11 @@ public class MaterialConsumptionController {
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption"),
             @ApiResponse(responseCode = "404", description = "No task with the given id")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getConsumptionsByTask(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByTask(
             @PathVariable Long taskId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByTask(
                 taskId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 }

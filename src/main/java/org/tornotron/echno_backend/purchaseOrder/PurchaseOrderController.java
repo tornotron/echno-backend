@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderCreationDto;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderDto;
@@ -102,11 +103,11 @@ public class PurchaseOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of purchase orders returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderDto>> getAllPurchaseOrdersPaginated(
+    public ResponseEntity<PageResponse<PurchaseOrderDto>> getAllPurchaseOrdersPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<PurchaseOrderDto> purchaseOrders = purchaseOrderService.getAllPurchaseOrders(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(purchaseOrders);
+        return ResponseEntity.ok(PageResponse.of(purchaseOrders));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'read')")
@@ -120,12 +121,12 @@ public class PurchaseOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Purchase orders returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderDto>> getPurchaseOrdersByVendor(
+    public ResponseEntity<PageResponse<PurchaseOrderDto>> getPurchaseOrdersByVendor(
             @PathVariable Long vendorId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<PurchaseOrderDto> purchaseOrders = purchaseOrderService.getPurchaseOrdersByVendor(
                 vendorId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(purchaseOrders);
+        return ResponseEntity.ok(PageResponse.of(purchaseOrders));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'read')")
@@ -138,12 +139,12 @@ public class PurchaseOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Purchase orders returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderDto>> getPurchaseOrdersByIndent(
+    public ResponseEntity<PageResponse<PurchaseOrderDto>> getPurchaseOrdersByIndent(
             @PathVariable Long indentId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<PurchaseOrderDto> purchaseOrders = purchaseOrderService.getPurchaseOrdersByIndent(
                 indentId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(purchaseOrders);
+        return ResponseEntity.ok(PageResponse.of(purchaseOrders));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'read')")
@@ -158,12 +159,12 @@ public class PurchaseOrderController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "status is not a recognised purchase order status"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<Page<PurchaseOrderDto>> getPurchaseOrdersByStatus(
+    public ResponseEntity<PageResponse<PurchaseOrderDto>> getPurchaseOrdersByStatus(
             @PathVariable PurchaseOrderStatus status,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<PurchaseOrderDto> purchaseOrders = purchaseOrderService.getPurchaseOrdersByStatus(
                 status, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(purchaseOrders);
+        return ResponseEntity.ok(PageResponse.of(purchaseOrders));
     }
 
     @PreAuthorize("@access.can('purchase-orders', 'edit')")

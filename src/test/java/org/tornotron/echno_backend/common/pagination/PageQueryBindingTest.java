@@ -176,4 +176,55 @@ class PageQueryBindingTest {
 
         verify(assetService).getMovements(7L, 2, 5);
     }
+    @Test
+    void acceptsPageAndSizeAsTheSamePair() throws Exception {
+        mockMvc.perform(get(PAGINATED).param("page", "3").param("size", "25"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.number").value(0));
+
+        verify(assetService).getAllAssets(3, 25);
+    }
+
+    @Test
+    void sizeAloneKeepsTheEndpointsOwnDefaultPageIndex() throws Exception {
+        mockMvc.perform(get(MOVEMENTS).param("size", "5")).andExpect(status().isOk());
+
+        verify(assetService).getMovements(7L, 0, 5);
+    }
+
+    /** A caller that sends both spellings gets the newer one; the two are never added or mixed. */
+    @Test
+    void pageAndSizeWinOverPageNoAndPageSize() throws Exception {
+        mockMvc.perform(get(PAGINATED)
+                        .param("pageNo", "1").param("pageSize", "10")
+                        .param("page", "4").param("size", "15"))
+                .andExpect(status().isOk());
+
+        verify(assetService).getAllAssets(4, 15);
+    }
+
+    @Test
+    void boundsSizeOnTheSameCeiling() throws Exception {
+        mockMvc.perform(get(PAGINATED)
+                        .param("size", Integer.toString(UnpagedResultCap.MAX_ROWS + 1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.size").exists());
+
+        verify(assetService, never()).getAllAssets(anyInt(), anyInt());
+    }
+
+    @Test
+    void refusesANegativePage() throws Exception {
+        mockMvc.perform(get(PAGINATED).param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists());
+    }
+
+    @Test
+    void refusesASizeOfZero() throws Exception {
+        mockMvc.perform(get(PAGINATED).param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.size").exists());
+    }
 }

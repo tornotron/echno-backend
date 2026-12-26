@@ -8,8 +8,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -108,7 +108,7 @@ public class NcrControllerWeb {
             @ApiResponse(responseCode = "200", description = "Page of matching NCRs"),
             @ApiResponse(responseCode = "403", description = "Caller may not read NCRs")
     })
-    public Page<NcrDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<NcrDto> list(@RequestParam(required = false) Long projectId,
                              @RequestParam(required = false) UUID inspectionId,
                              @RequestParam(required = false) NcrType type,
                              @RequestParam(required = false) NcrStatus status,
@@ -120,8 +120,8 @@ public class NcrControllerWeb {
                              @Parameter(description = "Case-insensitive match on the NCR number or title.")
                              @RequestParam(required = false) String search,
                              Pageable pageable) {
-        return service.findAll(projectId, inspectionId, type, status, siteEngineerId,
-                raisedById, verifiedById, closedById, open, search, reads.ncrsReached(), pageable);
+        return PageResponse.of(service.findAll(projectId, inspectionId, type, status, siteEngineerId,
+                raisedById, verifiedById, closedById, open, search, reads.ncrsReached(), pageable));
     }
 
     @PostMapping("/{id}/assign")

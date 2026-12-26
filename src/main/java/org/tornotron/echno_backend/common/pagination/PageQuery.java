@@ -32,6 +32,12 @@ import org.springdoc.core.annotations.ParameterObject;
  * {@link PageSizeSchemaCustomizer} reads it back off the declared type when the document is
  * assembled, so what the contract publishes is the value the handler will actually be given
  * rather than a second copy of it written by hand.
+ *
+ * <p>{@code page} and {@code size} are accepted as well, with the same meaning and the same
+ * bounds. They are the names the newer endpoints take through Spring's {@code Pageable} and the
+ * names the shared page envelope ({@link PageResponse}) answers with, so a client can use one pair
+ * of names against every paged endpoint. When a caller sends both spellings of the same value,
+ * {@code page} and {@code size} win. Nothing about {@code pageNo} and {@code pageSize} changes.
  */
 @ParameterObject
 public class PageQuery {
@@ -63,6 +69,23 @@ public class PageQuery {
             maximum = "" + UnpagedResultCap.MAX_ROWS)
     private int pageSize;
 
+    @Min(value = 0, message = "page must be zero or greater")
+    @Schema(description = "Zero-based page index. Same as pageNo, and takes precedence over it "
+            + "when both are sent.",
+            minimum = "0")
+    private Integer page;
+
+    // Like pageSize, no defaultValue here: PageSizeSchemaCustomizer writes this endpoint's own
+    // default onto both names.
+    @Min(value = 1, message = "size must be at least 1")
+    @Max(value = UnpagedResultCap.MAX_ROWS,
+            message = "size must not exceed " + UnpagedResultCap.MAX_ROWS)
+    @Schema(description = "Rows per page. Same as pageSize, and takes precedence over it when "
+            + "both are sent.",
+            minimum = "1",
+            maximum = "" + UnpagedResultCap.MAX_ROWS)
+    private Integer size;
+
     /**
      * Takes the shared default of {@link #DEFAULT_PAGE_SIZE} rows.
      *
@@ -89,7 +112,7 @@ public class PageQuery {
      * @return A page index of zero or more.
      */
     public int getPageNo() {
-        return pageNo;
+        return page != null ? page : pageNo;
     }
 
     public void setPageNo(int pageNo) {
@@ -102,10 +125,38 @@ public class PageQuery {
      * @return A page size between one and {@link UnpagedResultCap#MAX_ROWS}.
      */
     public int getPageSize() {
-        return pageSize;
+        return size != null ? size : pageSize;
     }
 
     public void setPageSize(int pageSize) {
         this.pageSize = pageSize;
+    }
+
+    /**
+     * The page index as sent under the name {@code page}, before it is reconciled with
+     * {@code pageNo}. Handlers read {@link #getPageNo()}.
+     *
+     * @return The value sent, or {@code null} when the caller used {@code pageNo} or neither.
+     */
+    public Integer getPage() {
+        return page;
+    }
+
+    public void setPage(Integer page) {
+        this.page = page;
+    }
+
+    /**
+     * The page size as sent under the name {@code size}, before it is reconciled with
+     * {@code pageSize}. Handlers read {@link #getPageSize()}.
+     *
+     * @return The value sent, or {@code null} when the caller used {@code pageSize} or neither.
+     */
+    public Integer getSize() {
+        return size;
+    }
+
+    public void setSize(Integer size) {
+        this.size = size;
     }
 }

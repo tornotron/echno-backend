@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +21,7 @@ import org.tornotron.echno_backend.chat.dto.EditMessageDto;
 import org.tornotron.echno_backend.chat.dto.ReactionRequestDto;
 import org.tornotron.echno_backend.chat.dto.SendMessageDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery30;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 
 import java.util.List;
 
@@ -93,7 +93,7 @@ public class ChatController {
     @PreAuthorize("@access.can('chat', 'read')")
     @Operation(summary = "List a room's messages, paginated",
             description = "Same as GET /api/v1/chat/rooms/web/{roomId}/messages.")
-    public ResponseEntity<Page<ChatMessageDto>> readMessages(
+    public ResponseEntity<PageResponse<ChatMessageDto>> readMessages(
             @PathVariable Long roomId,
             @Valid @ParameterObject PageQuery30 pageQuery) {
         return web.readMessages(roomId, pageQuery);

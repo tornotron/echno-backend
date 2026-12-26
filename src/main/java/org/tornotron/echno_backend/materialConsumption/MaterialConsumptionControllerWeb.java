@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionCreationDto;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionDto;
 import org.tornotron.echno_backend.materialConsumption.enums.MaterialConsumptionType;
@@ -107,11 +108,11 @@ public class MaterialConsumptionControllerWeb {
             @ApiResponse(responseCode = "200", description = "Page of consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<Page<MaterialConsumptionDto>> getAllMaterialConsumptionsPaginated(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getAllMaterialConsumptionsPaginated(
             @Valid @ParameterObject PageQuery pageQuery
     ) {
         Page<MaterialConsumptionDto> consumptions = materialConsumptionService.getAllMaterialConsumptions(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(consumptions);
+        return ResponseEntity.ok(PageResponse.of(consumptions));
     }
 
     @GetMapping("/material/{materialId}")

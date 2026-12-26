@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,6 +24,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.workprogress.WorkProgressModule;
 import org.tornotron.echno_backend.modules.workprogress.dto.ProgressInspectionDto;
 import org.tornotron.echno_backend.modules.workprogress.dto.RecordProgressInspectionRequest;
@@ -48,10 +48,10 @@ public class ProgressInspectionController {
     @Operation(summary = "List progress inspections, newest first",
             description = "Filter by project and by activity; both are optional.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "A page of progress inspections"))
-    public Page<ProgressInspectionDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<ProgressInspectionDto> list(@RequestParam(required = false) Long projectId,
                                             @RequestParam(required = false) Long wbsElementId,
                                             @Valid PageQuery page) {
-        return service.list(projectId, wbsElementId, page.getPageNo(), page.getPageSize());
+        return PageResponse.of(service.list(projectId, wbsElementId, page.getPageNo(), page.getPageSize()));
     }
 
     @GetMapping("/{id}")

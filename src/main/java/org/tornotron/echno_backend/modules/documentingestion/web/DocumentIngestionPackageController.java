@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.dto.CreatePackageRequest;
 import org.tornotron.echno_backend.modules.documentingestion.dto.DocumentDto;
@@ -61,10 +61,10 @@ public class DocumentIngestionPackageController {
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List the organization's packages, newest first",
             description = "With projectId, only the packages tied to that project.")
-    public Page<PackageDto> listPackages(@RequestParam(required = false) Long projectId,
+    public PageResponse<PackageDto> listPackages(@RequestParam(required = false) Long projectId,
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "20") int size) {
-        return packageService.list(projectId, page, size);
+        return PageResponse.of(packageService.list(projectId, page, size));
     }
 
     @GetMapping("/packages/{packageId}")
@@ -100,10 +100,10 @@ public class DocumentIngestionPackageController {
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List the files of a package in upload order, each with its latest reading job",
             description = "Returns a page of the package's files.")
-    public Page<DocumentDto> listDocuments(@PathVariable UUID packageId,
+    public PageResponse<DocumentDto> listDocuments(@PathVariable UUID packageId,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "50") int size) {
-        return documentService.list(packageId, page, size);
+        return PageResponse.of(documentService.list(packageId, page, size));
     }
 
     @PostMapping("/packages/{packageId}/documents/presign")

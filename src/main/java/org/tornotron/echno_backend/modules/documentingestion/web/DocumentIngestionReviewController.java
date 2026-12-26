@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.documentingestion.DocumentIngestionModule;
 import org.tornotron.echno_backend.modules.documentingestion.apply.ApplyService;
 import org.tornotron.echno_backend.modules.documentingestion.domain.CandidateKind;
@@ -51,13 +51,13 @@ public class DocumentIngestionReviewController {
     @PreAuthorize("@access.can('document-ingestion', 'read')")
     @Operation(summary = "List a package's candidate values with their sources, filtered by kind, status and segment",
             description = "Returns a page of values read from the documents, awaiting or past review.")
-    public Page<CandidateDto> listCandidates(@PathVariable UUID packageId,
+    public PageResponse<CandidateDto> listCandidates(@PathVariable UUID packageId,
                                              @RequestParam(required = false) CandidateKind kind,
                                              @RequestParam(required = false) CandidateStatus status,
                                              @RequestParam(required = false) UUID segmentId,
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "50") int size) {
-        return reviewService.list(packageId, kind, status, segmentId, page, size);
+        return PageResponse.of(reviewService.list(packageId, kind, status, segmentId, page, size));
     }
 
     @PostMapping("/packages/{packageId}/candidates/decisions")

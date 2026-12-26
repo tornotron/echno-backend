@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.IssueComment.dto.IssueCommentCreationDto;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentDto;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentSimpleDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -66,10 +67,10 @@ public class IssueCommentController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of comments returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not a member of the current tenant")
     })
-    public ResponseEntity<Page<IssueCommentDto>> readAllIssueComments(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<IssueCommentDto>> readAllIssueComments(@Valid @ParameterObject PageQuery pageQuery) {
         Page<IssueCommentDto> issueComments = issueCommentService.getAllIssueComments(
                 pageQuery.getPageNo(),pageQuery.getPageSize());
-        return ResponseEntity.status(HttpStatus.OK).body(issueComments);
+        return ResponseEntity.status(HttpStatus.OK).body(PageResponse.of(issueComments));
     }
 
     @DeleteMapping("{id}")

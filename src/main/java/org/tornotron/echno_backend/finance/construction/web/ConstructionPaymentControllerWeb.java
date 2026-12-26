@@ -6,12 +6,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.construction.ConstructionPayeeType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentVoucherStatus;
@@ -90,7 +90,7 @@ public class ConstructionPaymentControllerWeb {
             @ApiResponse(responseCode = "400", description = "pageNo or pageSize is out of range"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public Page<ConstructionPaymentDto> list(@RequestParam(required = false) Long projectId,
+    public PageResponse<ConstructionPaymentDto> list(@RequestParam(required = false) Long projectId,
                                              @RequestParam(required = false) Long vendorId,
                                              @RequestParam(required = false) ConstructionPaymentVoucherStatus status,
                                              @RequestParam(required = false) ConstructionPaymentType type,
@@ -99,9 +99,9 @@ public class ConstructionPaymentControllerWeb {
                                              @RequestParam(required = false) Long verifiedBy,
                                              @RequestParam(required = false) Long raisedBy,
                                              PageQuery20 pageQuery) {
-        return service.findAll(projectId, vendorId, status, type, payeeType,
+        return PageResponse.of(service.findAll(projectId, vendorId, status, type, payeeType,
                 employeeId, verifiedBy, raisedBy,
-                pageQuery.getPageNo(), pageQuery.getPageSize());
+                pageQuery.getPageNo(), pageQuery.getPageSize()));
     }
 
     @PutMapping("/{id}")

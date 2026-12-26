@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.task.dto.TaskDto;
 
@@ -153,11 +154,12 @@ class TaskControllerWebListingTest {
         Page<TaskDto> page = new PageImpl<>(tasks(20), PageRequest.of(1, 20), 137);
         when(service.getTasksPaginated(eq(1), eq(20), isNull(), isNull())).thenReturn(page);
 
-        ResponseEntity<Page<TaskDto>> response = controller.readAllTasksPaginated(page(1, 20), null, null);
+        ResponseEntity<PageResponse<TaskDto>> response = controller.readAllTasksPaginated(page(1, 20), null, null);
 
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().getTotalElements()).isEqualTo(137);
-        assertThat(response.getBody().getNumber()).isEqualTo(1);
+        assertThat(response.getBody().totalElements()).isEqualTo(137);
+        assertThat(response.getBody().page()).isEqualTo(1);
+        assertThat(response.getBody().totalPages()).isEqualTo(7);
     }
 
     @Test

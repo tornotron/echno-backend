@@ -8,7 +8,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.SubscriptionErrorResponse;
 import org.tornotron.echno_backend.modules.assistant.AssistantModule;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
@@ -70,8 +70,8 @@ public class AssistantControllerWeb {
                     content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:ask in the current tenant")
     })
-    public Page<QueryLogDto> queries(@Valid PageQuery20 page) {
-        return service.history(page.getPageNo(), page.getPageSize());
+    public PageResponse<QueryLogDto> queries(@Valid PageQuery20 page) {
+        return PageResponse.of(service.history(page.getPageNo(), page.getPageSize()));
     }
 
     @GetMapping("/audit")
@@ -85,7 +85,7 @@ public class AssistantControllerWeb {
                     content = @Content(schema = @Schema(implementation = SubscriptionErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Caller does not hold assistant:admin in the current tenant")
     })
-    public Page<QueryLogDto> audit(@Valid PageQuery20 page) {
-        return service.audit(page.getPageNo(), page.getPageSize());
+    public PageResponse<QueryLogDto> audit(@Valid PageQuery20 page) {
+        return PageResponse.of(service.audit(page.getPageNo(), page.getPageSize()));
     }
 }

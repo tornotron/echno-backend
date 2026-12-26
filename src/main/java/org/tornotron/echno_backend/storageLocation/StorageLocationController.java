@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationCreationDto;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationDto;
 import org.tornotron.echno_backend.storageLocation.enums.StorageLocationType;
@@ -102,10 +103,10 @@ public class StorageLocationController {
             @ApiResponse(responseCode = "200", description = "Page of storage locations returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<Page<StorageLocationDto>> getAllStorageLocationsPaginated(
+    public ResponseEntity<PageResponse<StorageLocationDto>> getAllStorageLocationsPaginated(
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<StorageLocationDto> storageLocations = storageLocationService.getAllStorageLocations(pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(storageLocations);
+        return ResponseEntity.ok(PageResponse.of(storageLocations));
     }
 
     @GetMapping("/project/{projectId}")
@@ -119,12 +120,12 @@ public class StorageLocationController {
             @ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<Page<StorageLocationDto>> getStorageLocationsByProject(
+    public ResponseEntity<PageResponse<StorageLocationDto>> getStorageLocationsByProject(
             @PathVariable Long projectId,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<StorageLocationDto> storageLocations = storageLocationService.getStorageLocationsByProject(
                 projectId, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(storageLocations);
+        return ResponseEntity.ok(PageResponse.of(storageLocations));
     }
 
     @GetMapping("/type/{locationType}")
@@ -139,11 +140,11 @@ public class StorageLocationController {
             @ApiResponse(responseCode = "400", description = "locationType is not a recognized storage location type"),
             @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<Page<StorageLocationDto>> getStorageLocationsByType(
+    public ResponseEntity<PageResponse<StorageLocationDto>> getStorageLocationsByType(
             @PathVariable StorageLocationType locationType,
             @Valid @ParameterObject PageQuery pageQuery) {
         Page<StorageLocationDto> storageLocations = storageLocationService.getStorageLocationsByType(
                 locationType, pageQuery.getPageNo(), pageQuery.getPageSize());
-        return ResponseEntity.ok(storageLocations);
+        return ResponseEntity.ok(PageResponse.of(storageLocations));
     }
 }

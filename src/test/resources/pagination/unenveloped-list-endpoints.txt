@@ -1,0 +1,371 @@
+# GET endpoints that still answer with a bare JSON array or a Spring Data Page instead of
+# the shared PageResponse envelope (echno-backend #918). ListEnvelopeRatchetTest keeps this
+# file equal to what the code does: a new endpoint of either kind fails the build, and an
+# endpoint moved onto PageResponse fails it until its line is deleted here. The count can
+# only go down.
+#
+# 250 endpoints, grouped by the first path segment after /api/v1.
+
+# access (2)
+GET /api/v1/access/web/roles
+GET /api/v1/access/web/users
+
+# assets (8)
+GET /api/v1/assets
+GET /api/v1/assets/documents/expiring
+GET /api/v1/assets/web
+GET /api/v1/assets/web/documents/expiring
+GET /api/v1/assets/web/{id}/documents
+GET /api/v1/assets/web/{id}/placement-history
+GET /api/v1/assets/{id}/documents
+GET /api/v1/assets/{id}/placement-history
+
+# attachment (4)
+GET /api/v1/attachment/entity-id/{entityId}/entity-type/{entityType}
+GET /api/v1/attachment/entityId/{entityId}/entityType/{entityType}
+GET /api/v1/attachment/web/entity-id/{entityId}/entity-type/{entityType}
+GET /api/v1/attachment/web/entityId/{entityId}/entityType/{entityType}
+
+# attendance-regularizations (3)
+GET /api/v1/attendance-regularizations/calendar
+GET /api/v1/attendance-regularizations/web/calendar
+GET /api/v1/attendance-regularizations/web/pending
+
+# attendance-settings (2)
+GET /api/v1/attendance-settings
+GET /api/v1/attendance-settings/web
+
+# attendance (3)
+GET /api/v1/attendance/web/employee/{employeeId}
+GET /api/v1/attendance/web/pending-approvals
+GET /api/v1/attendance/web/project/{projectId}
+
+# billing (7)
+GET /api/v1/billing/events/web
+GET /api/v1/billing/features/web
+GET /api/v1/billing/features/web/all
+GET /api/v1/billing/plans/web
+GET /api/v1/billing/plans/web/public
+GET /api/v1/billing/subscriptions/web/history
+GET /api/v1/billing/subscriptions/web/organization/{organizationId}/history
+
+# bim (2)
+GET /api/v1/bim/models/{modelId}/versions/{versionId}/jobs
+GET /api/v1/bim/projects/{projectId}/models
+
+# category (2)
+GET /api/v1/category/web
+GET /api/v1/category/web/{id}/subcategories
+
+# chat (2)
+GET /api/v1/chat/rooms
+GET /api/v1/chat/rooms/web
+
+# checklist-templates (4)
+GET /api/v1/checklist-templates/applicable
+GET /api/v1/checklist-templates/starters
+GET /api/v1/checklist-templates/web/applicable
+GET /api/v1/checklist-templates/web/starters
+
+# contract-billing (12)
+GET /api/v1/contract-billing/activity
+GET /api/v1/contract-billing/bills/{id}/documents
+GET /api/v1/contract-billing/bills/{id}/events
+GET /api/v1/contract-billing/contracts/{subContractId}/boq-items
+GET /api/v1/contract-billing/contracts/{subContractId}/deduction-rules
+GET /api/v1/contract-billing/contracts/{subContractId}/milestones/{milestoneId}/requirements
+GET /api/v1/contract-billing/web/activity
+GET /api/v1/contract-billing/web/bills/{id}/documents
+GET /api/v1/contract-billing/web/bills/{id}/events
+GET /api/v1/contract-billing/web/contracts/{subContractId}/boq-items
+GET /api/v1/contract-billing/web/contracts/{subContractId}/deduction-rules
+GET /api/v1/contract-billing/web/contracts/{subContractId}/milestones/{milestoneId}/requirements
+
+# document-ingestion (5)
+GET /api/v1/document-ingestion/documents/{documentId}/boq/sheets
+GET /api/v1/document-ingestion/drawings/{drawingId}/revisions
+GET /api/v1/document-ingestion/packages/{packageId}/contract-terms
+GET /api/v1/document-ingestion/packages/{packageId}/qualification-requirements
+GET /api/v1/document-ingestion/provenance
+
+# document-reversals (2)
+GET /api/v1/document-reversals/by-document
+GET /api/v1/document-reversals/web/by-document
+
+# email-change-requests (2)
+GET /api/v1/email-change-requests/web
+GET /api/v1/email-change-requests/web/mine
+
+# employee (8)
+GET /api/v1/employee/lookup
+GET /api/v1/employee/web
+GET /api/v1/employee/web/lookup
+GET /api/v1/employee/web/manager-id/{managerId}/subordinates
+GET /api/v1/employee/web/managerId/{managerId}/subordinates
+GET /api/v1/employee/web/managers
+GET /api/v1/employee/web/managers/organization-id/{organizationId}
+GET /api/v1/employee/web/{employeeId}/roles
+
+# expenses (2)
+GET /api/v1/expenses
+GET /api/v1/expenses/web
+
+# finance (8)
+GET /api/v1/finance/accounts/web
+GET /api/v1/finance/accounts/web/tree
+GET /api/v1/finance/company-bank-accounts/web
+GET /api/v1/finance/cost-categories/web
+GET /api/v1/finance/customers/web/all
+GET /api/v1/finance/journal-entries/web/all
+GET /api/v1/finance/posting-accounts/web
+GET /api/v1/finance/projects/{projectId}/budget/web
+
+# grns (4)
+GET /api/v1/grns
+GET /api/v1/grns/web
+GET /api/v1/grns/web/date-range
+GET /api/v1/grns/web/vendor/{vendorId}
+
+# holidays (2)
+GET /api/v1/holidays/web
+GET /api/v1/holidays/year/{year}
+
+# indent-items (5)
+GET /api/v1/indent-items
+GET /api/v1/indent-items/web
+GET /api/v1/indent-items/web/conversion-status
+GET /api/v1/indent-items/web/indent/{indentId}
+GET /api/v1/indent-items/web/material/{materialId}
+
+# indents (5)
+GET /api/v1/indents
+GET /api/v1/indents/web
+GET /api/v1/indents/web/all
+GET /api/v1/indents/web/{indentId}/items
+GET /api/v1/indents/{indentId}/items
+
+# inspections (13)
+GET /api/v1/inspections/element-types
+GET /api/v1/inspections/element-types/catalogue
+GET /api/v1/inspections/observations/{id}/evidence
+GET /api/v1/inspections/trades
+GET /api/v1/inspections/trades/catalogue
+GET /api/v1/inspections/web/dataset-export/runs
+GET /api/v1/inspections/web/element-types
+GET /api/v1/inspections/web/element-types/catalogue
+GET /api/v1/inspections/web/observations/{id}/evidence
+GET /api/v1/inspections/web/trades
+GET /api/v1/inspections/web/trades/catalogue
+GET /api/v1/inspections/web/{id}/evidence
+GET /api/v1/inspections/{id}/evidence
+
+# inventory-transactions (11)
+GET /api/v1/inventory-transactions
+GET /api/v1/inventory-transactions/project/{projectId}/task-summary
+GET /api/v1/inventory-transactions/web
+GET /api/v1/inventory-transactions/web/date-range
+GET /api/v1/inventory-transactions/web/material/{materialId}
+GET /api/v1/inventory-transactions/web/project/{projectId}
+GET /api/v1/inventory-transactions/web/project/{projectId}/task-summary
+GET /api/v1/inventory-transactions/web/storage-location/{storageLocationId}
+GET /api/v1/inventory-transactions/web/storage-location/{storageLocationId}/material/{materialId}/project/{projectId}
+GET /api/v1/inventory-transactions/web/task/{taskId}
+GET /api/v1/inventory-transactions/web/type/{transactionType}
+
+# invitations (1)
+GET /api/v1/invitations/web
+
+# issues (7)
+GET /api/v1/issues/comments/web
+GET /api/v1/issues/comments/web/issue-id/{issueId}
+GET /api/v1/issues/comments/web/issueId/{issueId}
+GET /api/v1/issues/web
+GET /api/v1/issues/web/project/{projectId}
+GET /api/v1/issues/web/task-id/{taskId}
+GET /api/v1/issues/web/taskId/{taskId}
+
+# labour (2)
+GET /api/v1/labour
+GET /api/v1/labour/web
+
+# leave-approvals (4)
+GET /api/v1/leave-approvals/requests/{requestId}/chain
+GET /api/v1/leave-approvals/requests/{requestId}/history
+GET /api/v1/leave-approvals/web/chain
+GET /api/v1/leave-approvals/web/history
+
+# leave-balances (6)
+GET /api/v1/leave-balances/employee/{employeeId}
+GET /api/v1/leave-balances/employee/{employeeId}/transactions
+GET /api/v1/leave-balances/web
+GET /api/v1/leave-balances/web/transactions
+GET /api/v1/leave-balances/web/transactions-by-balance
+GET /api/v1/leave-balances/{balanceId}/transactions
+
+# leave-calendar (8)
+GET /api/v1/leave-calendar/department
+GET /api/v1/leave-calendar/employee/{employeeId}
+GET /api/v1/leave-calendar/organization
+GET /api/v1/leave-calendar/team
+GET /api/v1/leave-calendar/web/department
+GET /api/v1/leave-calendar/web/employee
+GET /api/v1/leave-calendar/web/organization
+GET /api/v1/leave-calendar/web/team
+
+# leave-policies (5)
+GET /api/v1/leave-policies
+GET /api/v1/leave-policies/employee/{employeeId}
+GET /api/v1/leave-policies/organization/{organizationId}
+GET /api/v1/leave-policies/web
+GET /api/v1/leave-policies/web/employee
+
+# leave-requests (7)
+GET /api/v1/leave-requests/conflicts
+GET /api/v1/leave-requests/web/approver
+GET /api/v1/leave-requests/web/conflicts
+GET /api/v1/leave-requests/web/employee
+GET /api/v1/leave-requests/web/employee-by-status
+GET /api/v1/leave-requests/web/organization
+GET /api/v1/leave-requests/web/pending-approvals
+
+# material-consumptions (6)
+GET /api/v1/material-consumptions
+GET /api/v1/material-consumptions/web
+GET /api/v1/material-consumptions/web/date-range
+GET /api/v1/material-consumptions/web/material/{materialId}
+GET /api/v1/material-consumptions/web/task/{taskId}
+GET /api/v1/material-consumptions/web/type/{consumptionType}
+
+# materials (5)
+GET /api/v1/materials
+GET /api/v1/materials/web
+GET /api/v1/materials/web/search
+GET /api/v1/materials/web/{materialId}/location-thresholds
+GET /api/v1/materials/{materialId}/location-thresholds
+
+# modules (2)
+GET /api/v1/modules/web
+GET /api/v1/modules/web/enabled
+
+# movement-records (2)
+GET /api/v1/movement-records/attendance/{attendanceId}
+GET /api/v1/movement-records/web/attendance/{attendanceId}
+
+# ncrs (2)
+GET /api/v1/ncrs/web/{ncrId}/reinspections
+GET /api/v1/ncrs/{ncrId}/reinspections
+
+# notifications (1)
+GET /api/v1/notifications/web/unread
+
+# organization (3)
+GET /api/v1/organization/creator/{creatorId}
+GET /api/v1/organization/web
+GET /api/v1/organization/web/summary
+
+# payables (4)
+GET /api/v1/payables
+GET /api/v1/payables/web
+GET /api/v1/payables/web/outstanding
+GET /api/v1/payables/web/vendor/{vendorId}
+
+# progress-inspections (2)
+GET /api/v1/progress-inspections/web/{id}/evidence
+GET /api/v1/progress-inspections/{id}/evidence
+
+# project (12)
+GET /api/v1/project/web
+GET /api/v1/project/web/employees/{employeeId}
+GET /api/v1/project/web/{projectId}/employees
+GET /api/v1/project/{projectId}/risks
+GET /api/v1/project/{projectId}/risks/web
+GET /api/v1/project/{projectId}/spatial
+GET /api/v1/project/{projectId}/wbs
+GET /api/v1/project/{projectId}/wbs/leaves
+GET /api/v1/project/{projectId}/wbs/tree
+GET /api/v1/project/{projectId}/wbs/web
+GET /api/v1/project/{projectId}/wbs/web/leaves
+GET /api/v1/project/{projectId}/wbs/web/tree
+
+# purchase-order-items (6)
+GET /api/v1/purchase-order-items
+GET /api/v1/purchase-order-items/material/{materialId}
+GET /api/v1/purchase-order-items/purchase-order/{purchaseOrderId}
+GET /api/v1/purchase-order-items/web
+GET /api/v1/purchase-order-items/web/material/{materialId}
+GET /api/v1/purchase-order-items/web/purchase-order/{purchaseOrderId}
+
+# purchase-orders (5)
+GET /api/v1/purchase-orders
+GET /api/v1/purchase-orders/web
+GET /api/v1/purchase-orders/web/indent/{indentId}
+GET /api/v1/purchase-orders/web/status/{status}
+GET /api/v1/purchase-orders/web/vendor/{vendorId}
+
+# receipts (2)
+GET /api/v1/receipts
+GET /api/v1/receipts/web
+
+# search (2)
+GET /api/v1/search
+GET /api/v1/search/web
+
+# shift-timings (2)
+GET /api/v1/shift-timings
+GET /api/v1/shift-timings/web
+
+# site-transfers (6)
+GET /api/v1/site-transfers
+GET /api/v1/site-transfers/web
+GET /api/v1/site-transfers/web/receiving-project/{projectId}
+GET /api/v1/site-transfers/web/sendable-assets
+GET /api/v1/site-transfers/web/sending-project/{projectId}
+GET /api/v1/site-transfers/web/status/{status}
+
+# stock-adjustments (4)
+GET /api/v1/stock-adjustments
+GET /api/v1/stock-adjustments/by-source-document
+GET /api/v1/stock-adjustments/web
+GET /api/v1/stock-adjustments/web/by-source-document
+
+# storage-locations (4)
+GET /api/v1/storage-locations
+GET /api/v1/storage-locations/web
+GET /api/v1/storage-locations/web/project/{projectId}
+GET /api/v1/storage-locations/web/type/{locationType}
+
+# sub-contracts (2)
+GET /api/v1/sub-contracts
+GET /api/v1/sub-contracts/web
+
+# tasks (3)
+GET /api/v1/tasks/web
+GET /api/v1/tasks/web/project-id/{projectId}
+GET /api/v1/tasks/web/projectId/{projectId}
+
+# toolbox-talks (2)
+GET /api/v1/toolbox-talks/web/{id}/photos
+GET /api/v1/toolbox-talks/{id}/photos
+
+# user (4)
+GET /api/v1/user/web/all
+GET /api/v1/user/web/employees
+GET /api/v1/user/web/{userId}/organizations
+GET /api/v1/user/{userId}/organizations
+
+# vendors (9)
+GET /api/v1/vendors
+GET /api/v1/vendors/web
+GET /api/v1/vendors/web/search
+GET /api/v1/vendors/web/{vendorId}/bank-accounts
+GET /api/v1/vendors/web/{vendorId}/contacts
+GET /api/v1/vendors/web/{vendorId}/tax-identifiers
+GET /api/v1/vendors/{vendorId}/bank-accounts
+GET /api/v1/vendors/{vendorId}/contacts
+GET /api/v1/vendors/{vendorId}/tax-identifiers
+
+# vision (1)
+GET /api/v1/vision/models
+
+# work-categories (1)
+GET /api/v1/work-categories/{id}/subcategories
