@@ -12,6 +12,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.billing.dto.*;
 import org.tornotron.echno_backend.billing.services.PlanService;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -67,14 +69,15 @@ public class PlanController {
     @GetMapping("/public")
     @Operation(
             summary = "List public plans",
-            description = "Returns the plans that are both public and active, for display on a pricing page."
+            description = "Returns the plans that are both public and active, for display on a pricing page, one "
+                    + "page at a time. With no page size named, a page holds up to 500 plans."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "List of public plans"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not authenticated")
     })
-    public ResponseEntity<List<PlanDto>> getPublicPlans() {
-        return ResponseEntity.ok(planService.getAllPublicPlans());
+    public ResponseEntity<PageResponse<PlanDto>> getPublicPlans(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(planService.getAllPublicPlans(), page));
     }
 
     /**
@@ -87,14 +90,15 @@ public class PlanController {
     @GetMapping
     @Operation(
             summary = "List all plans",
-            description = "Returns every plan, including private and inactive ones, for administration."
+            description = "Returns every plan, including private and inactive ones, for administration, one page at "
+                    + "a time. With no page size named, a page holds up to 500 plans."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "List of all plans"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the platform-admin role")
     })
-    public ResponseEntity<List<PlanDto>> getAllPlans() {
-        return ResponseEntity.ok(planService.getAllPlans());
+    public ResponseEntity<PageResponse<PlanDto>> getAllPlans(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(planService.getAllPlans(), page));
     }
 
     /**

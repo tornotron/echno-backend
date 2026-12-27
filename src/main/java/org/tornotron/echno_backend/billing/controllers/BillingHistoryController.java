@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.billing.checkout.CheckoutService;
 import org.tornotron.echno_backend.billing.dto.BillingEventSummaryDto;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 
 import java.util.List;
 
@@ -38,13 +41,14 @@ public class BillingHistoryController {
     @Operation(
             summary = "List the organization's billing events",
             description = "Returns the caller's organization's billing events, newest first, with the amount and "
-                    + "provider reference each carries."
+                    + "provider reference each carries, one page at a time. With no page size named, a page holds up to "
+                    + "500 events."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Billing events returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the organization's administration")
     })
-    public ResponseEntity<List<BillingEventSummaryDto>> listEvents() {
-        return ResponseEntity.ok(checkoutService.listEvents(TenantContext.getCurrentOrgId()));
+    public ResponseEntity<PageResponse<BillingEventSummaryDto>> listEvents(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(checkoutService.listEvents(TenantContext.getCurrentOrgId()), page));
     }
 }
