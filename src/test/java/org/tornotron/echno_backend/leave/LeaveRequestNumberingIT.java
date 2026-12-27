@@ -56,7 +56,7 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({LeaveRequestService.class, DocumentNumberAllocator.class, TransactionRetryTemplate.class,
+@Import({LeaveRequestService.class, LeaveCarryService.class, DocumentNumberAllocator.class, TransactionRetryTemplate.class,
         TransactionalWorkRunner.class, SimpleMeterRegistry.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class LeaveRequestNumberingIT extends AbstractIntegrationTest {
