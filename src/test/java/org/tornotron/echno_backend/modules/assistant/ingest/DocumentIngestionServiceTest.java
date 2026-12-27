@@ -10,17 +10,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
+import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
+import org.tornotron.echno_backend.modules.assistant.dto.IngestStatusDto;
+import org.tornotron.echno_backend.modules.assistant.ingest.DocumentIngestionJob.AttachmentMeta;
 import org.tornotron.echno_backend.modules.assistant.llm.FakeLlmClient;
 import org.tornotron.echno_backend.modules.assistant.llm.LlmUnavailableException;
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository;
+import org.tornotron.echno_backend.modules.assistant.service.QueryLogService;
 import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.project.dto.ProjectDto;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -44,15 +50,19 @@ class DocumentIngestionServiceTest {
     private AssistantDocumentUnitRepository unitRepository;
     @Mock
     private DocumentIngestionJob ingestionJob;
+    @Mock
+    private QueryLogService queryLogService;
 
     private FakeLlmClient llmClient;
+    private AssistantProperties props;
     private DocumentIngestionService service;
 
     @BeforeEach
     void setUp() {
         TenantContext.setCurrentOrgId(1L);
         llmClient = new FakeLlmClient();
-        AssistantProperties props = new AssistantProperties();
+        props = new AssistantProperties();
+        props.getEmbeddings().setModel("bge-m3");
         service = new DocumentIngestionService(
                 attachmentService,
                 projectService,
@@ -62,6 +72,7 @@ class DocumentIngestionServiceTest {
                 llmClient,
                 unitRepository,
                 ingestionJob,
+                queryLogService,
                 props);
     }
 
@@ -71,10 +82,36 @@ class DocumentIngestionServiceTest {
     }
 
     @Test
+    void refusesNullProjectId() {
+        assertThatThrownBy(() -> service.ingest(10L, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("projectId is required");
+
+        verify(attachmentService, never()).getAttachments(any());
+        verify(fileStorageService, never()).readObject(anyString(), anyLong());
+    }
+
+    @Test
+    void failsIngestWhenStorageKeyIsMissingWithoutFallingBackToFileName() {
+        AttachmentDto dto = attachmentDto(10L, "secret.txt");
+        AttachmentMeta meta = new AttachmentMeta(10L, "", "text/plain", "secret.txt", "PROJECT", 42L, 42L);
+        ProjectDto project = projectDto(42L, List.of(dto));
+
+        when(attachmentService.getAttachments(List.of(10L))).thenReturn(List.of(dto));
+        when(ingestionJob.loadAttachment(1L, 10L)).thenReturn(Optional.of(meta));
+        when(projectService.getAProject(42L)).thenReturn(project);
+
+        assertThatThrownBy(() -> service.ingest(10L, 42L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no server-set storage key");
+
+        verify(fileStorageService, never()).readObject(anyString(), anyLong());
+    }
+
+    @Test
     void failsIngestWhenEmbeddingsReturnsFewerVectorsThanChunks() {
         stubValidAttachmentAndProject(10L, 42L, "First paragraph of project spec.\n\nSecond paragraph.");
         when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
-        // Force a short response (0 vectors for >=1 chunks).
         llmClient.whenEmbeddingBatch(List.of());
 
         assertThatThrownBy(() -> service.ingest(10L, 42L))
@@ -86,10 +123,8 @@ class DocumentIngestionServiceTest {
 
     @Test
     void failsIngestWhenEmbeddingHasWrongDimension() {
-        String text = "Only one paragraph of project spec.";
-        stubValidAttachmentAndProject(10L, 42L, text);
+        stubValidAttachmentAndProject(10L, 42L, "Only one paragraph of project spec.");
         when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
-        // Return a 3-element vector instead of EMBEDDING_DIMENSION (1024).
         llmClient.whenEmbeddingBatch(List.of(new float[]{1.0f, 2.0f, 3.0f}));
 
         assertThatThrownBy(() -> service.ingest(10L, 42L))
@@ -101,19 +136,13 @@ class DocumentIngestionServiceTest {
 
     @Test
     void rejectsAttachmentThatDoesNotBelongToGivenProject() {
-        AttachmentDto attachment = new AttachmentDto();
-        attachment.setId(99L);
-        attachment.setFileName("employee-id.pdf");
-        attachment.setContentType("text/plain");
-        attachment.setUrl("https://cdn.echno.internal/org-1/employee/id.txt");
+        AttachmentDto dto = attachmentDto(99L, "employee-id.txt");
+        AttachmentMeta meta = new AttachmentMeta(99L, "org-1/user/id.txt", "text/plain", "employee-id.txt", "USER", 5L, null);
+        ProjectDto project = projectDto(42L, List.of());
 
-        ProjectDto project = new ProjectDto();
-        project.setId(42L);
-        project.setAttachments(List.of());
-
-        when(attachmentService.getAttachments(List.of(99L))).thenReturn(List.of(attachment));
+        when(attachmentService.getAttachments(List.of(99L))).thenReturn(List.of(dto));
+        when(ingestionJob.loadAttachment(1L, 99L)).thenReturn(Optional.of(meta));
         when(projectService.getAProject(42L)).thenReturn(project);
-        when(attachmentService.getAttachments("PROJECT", 42L)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.ingest(99L, 42L))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -123,22 +152,105 @@ class DocumentIngestionServiceTest {
         verify(ingestionJob, never()).replaceUnits(anyLong(), anyLong(), any(), any(), anyMap(), anyString(), anyInt());
     }
 
+    @Test
+    void embedsOutsideAnyDatabaseTransactionAndRecordsTokenUsage() {
+        stubValidAttachmentAndProject(10L, 42L, "Concrete grade M35 is specified for pile foundations.");
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(queryLogService.tokensUsedToday()).thenReturn(0L);
+        when(ingestionJob.replaceUnits(anyLong(), anyLong(), anyLong(), any(), anyMap(), anyString(), anyInt()))
+                .thenReturn(new IngestStatusDto(10L, "COMPLETED", 1, "ok"));
+
+        llmClient.beforeEmbed(() ->
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse());
+
+        IngestStatusDto res = service.ingest(10L, 42L);
+        assertThat(res.status()).isEqualTo("COMPLETED");
+        assertThat(llmClient.embedCallCount()).isEqualTo(1);
+        verify(queryLogService).record(any(QueryLogService.Entry.class));
+    }
+
+    @Test
+    void skipsEmbedCallWhenAllChunkHashesAlreadyExist() {
+        String content = "Unchanged project specification text.";
+        stubValidAttachmentAndProject(10L, 42L, content);
+        List<DocChunk> expected = new Chunker(props).chunk(new DocumentExtractor()
+                .extract(content.getBytes(StandardCharsets.UTF_8), "text/plain", "spec.txt"));
+        float[] cached = FakeLlmClient.deterministicVector(expected.get(0).content(), 1024);
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of(expected.get(0).contentHash(), cached));
+        when(ingestionJob.replaceUnits(anyLong(), anyLong(), anyLong(), any(), anyMap(), anyString(), anyInt()))
+                .thenReturn(new IngestStatusDto(10L, "COMPLETED", 1, "ok"));
+
+        service.ingest(10L, 42L);
+        assertThat(llmClient.embedCallCount()).isEqualTo(0);
+    }
+
+    @Test
+    void stopsBeforeEmbeddingBatchWhenOrgDailyTokenCapIsReached() {
+        props.getLimits().setOrgDailyTokenCap(100L);
+        stubValidAttachmentAndProject(10L, 42L, "Concrete grade M35 is specified.");
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(queryLogService.tokensUsedToday()).thenReturn(100L);
+
+        assertThatThrownBy(() -> service.ingest(10L, 42L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("token limit reached");
+
+        assertThat(llmClient.embedCallCount()).isEqualTo(0);
+        verify(ingestionJob, never()).replaceUnits(anyLong(), anyLong(), any(), any(), anyMap(), anyString(), anyInt());
+    }
+
+    @Test
+    void rejectsDocumentExceedingMaxChunksPerDocument() {
+        props.getIngest().setTargetChunkSize(20);
+        props.getIngest().setChunkOverlap(0);
+        StringBuilder huge = new StringBuilder();
+        for (int i = 0; i < DocumentIngestionService.MAX_CHUNKS_PER_DOCUMENT + 20; i++) {
+            huge.append("Paragraph ").append(i).append(" text.\n\n");
+        }
+        stubValidAttachmentAndProject(10L, 42L, huge.toString());
+
+        assertThatThrownBy(() -> service.ingest(10L, 42L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maximum allowed chunks");
+
+        assertThat(llmClient.embedCallCount()).isEqualTo(0);
+    }
+
+    @Test
+    void statusThrowsNotFoundWhenAttachmentIsMissingOrInaccessible() {
+        when(attachmentService.getAttachments(List.of(404L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.status(404L))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(unitRepository, never()).countByAttachmentId(anyLong());
+    }
+
     private void stubValidAttachmentAndProject(Long attachmentId, Long projectId, String content) {
-        AttachmentDto attachment = new AttachmentDto();
-        attachment.setId(attachmentId);
-        attachment.setUrl("https://cdn.echno.internal/org-1/docs/spec.txt");
-        attachment.setFileName("spec.txt");
-        attachment.setContentType("text/plain");
+        AttachmentDto dto = attachmentDto(attachmentId, "spec.txt");
+        AttachmentMeta meta = new AttachmentMeta(attachmentId, "org-1/docs/spec.txt", "text/plain", "spec.txt", "PROJECT", projectId, projectId);
+        ProjectDto project = projectDto(projectId, List.of(dto));
 
-        ProjectDto project = new ProjectDto();
-        project.setId(projectId);
-        project.setAttachments(List.of(attachment));
-
-        when(attachmentService.getAttachments(List.of(attachmentId))).thenReturn(List.of(attachment));
+        when(attachmentService.getAttachments(List.of(attachmentId))).thenReturn(List.of(dto));
+        when(ingestionJob.loadAttachment(1L, attachmentId)).thenReturn(Optional.of(meta));
         when(projectService.getAProject(projectId)).thenReturn(project);
-        when(fileStorageService.keyForStoredReference(anyString())).thenReturn(Optional.of("org-1/docs/spec.txt"));
         when(fileStorageService.readObject("org-1/docs/spec.txt", 50_000_000L))
                 .thenReturn(Optional.of(new FileStorageService.StoredObject(
                         "org-1/docs/spec.txt", "text/plain", content.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    private static AttachmentDto attachmentDto(Long id, String fileName) {
+        AttachmentDto dto = new AttachmentDto();
+        dto.setId(id);
+        dto.setUrl("https://cdn.echno.internal/org-1/docs/" + fileName);
+        dto.setFileName(fileName);
+        dto.setContentType("text/plain");
+        return dto;
+    }
+
+    private static ProjectDto projectDto(Long id, List<AttachmentDto> attachments) {
+        ProjectDto dto = new ProjectDto();
+        dto.setId(id);
+        dto.setAttachments(attachments);
+        return dto;
     }
 }
