@@ -86,7 +86,7 @@ class ContractMilestoneScheduleLinkTest {
 
         SubContractDto created = service.create(contract(PROJECT, 118L));
 
-        assertThat(created.getMilestones()).singleElement()
+        assertThat(created.milestones()).singleElement()
                 .extracting(ContractMilestoneDto::getWbsElementId).isEqualTo(118L);
     }
 
@@ -120,7 +120,7 @@ class ContractMilestoneScheduleLinkTest {
     void noLinkNeedsNoLookup() {
         SubContractDto created = service.create(contract(PROJECT, null));
 
-        assertThat(created.getMilestones()).singleElement()
+        assertThat(created.milestones()).singleElement()
                 .extracting(ContractMilestoneDto::getWbsElementId).isNull();
         verify(wbsElements, never()).findByIdAndOrganization_Id(any(), any());
     }

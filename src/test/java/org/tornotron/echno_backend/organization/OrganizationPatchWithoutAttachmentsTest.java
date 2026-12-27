@@ -84,7 +84,7 @@ class OrganizationPatchWithoutAttachmentsTest {
         Organization stored = organization();
         when(repository.findById(ORG_ID)).thenReturn(Optional.of(stored));
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto());
+        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         assertThatCode(() -> service().partialUpdateAnOrganization(
                 Map.of("organizationName", "Riverside Builders Kerala"),

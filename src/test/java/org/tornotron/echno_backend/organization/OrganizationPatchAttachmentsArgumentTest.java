@@ -94,7 +94,7 @@ class OrganizationPatchAttachmentsArgumentTest {
     @Test
     void anEditWithNoLogo_reachesTheServiceWithANullAttachmentsList() throws Exception {
         when(organizationService.partialUpdateAnOrganization(any(), anyLong(), any(), anyString()))
-                .thenReturn(new OrganizationSimpleDto());
+                .thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         MockMultipartFile data = new MockMultipartFile(
                 "data", "", MediaType.APPLICATION_JSON_VALUE,

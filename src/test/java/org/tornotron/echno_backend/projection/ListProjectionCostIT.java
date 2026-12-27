@@ -403,10 +403,10 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
             Organization row = em.find(Organization.class, organizationId);
             OrganizationSummaryLookup totals = organizationTotalsFor(List.of(row));
             OrganizationSimpleDto dto = organizationMapper.toSummaryDto(row, totals);
-            assertThat(dto.getOrganizationName()).isNotNull();
-            assertThat(dto.getProjectCount()).isEqualTo(4);
-            assertThat(dto.getEmployeeCount()).isEqualTo(1);
-            assertThat(dto.getLogoUrl()).isEqualTo("signed:logos/current.png");
+            assertThat(dto.organizationName()).isNotNull();
+            assertThat(dto.projectCount()).isEqualTo(4);
+            assertThat(dto.employeeCount()).isEqualTo(1);
+            assertThat(dto.logoUrl()).isEqualTo("signed:logos/current.png");
         });
 
         System.out.printf("organization with 4 projects of 4 tasks and 2 issues each%n"
@@ -487,8 +487,8 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
                     .toList();
             assertThat(dtos).hasSize(PAGE);
             assertThat(dtos).allSatisfy(dto -> {
-                assertThat(dto.getItemCount()).isEqualTo(10);
-                assertThat(dto.getConvertedItemCount()).isEqualTo(3);
+                assertThat(dto.itemCount()).isEqualTo(10);
+                assertThat(dto.convertedItemCount()).isEqualTo(3);
             });
         });
 
@@ -528,20 +528,20 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
             IndentDto full = indentMapper.toDto(indent, MaterialStockLookup.none());
             IndentSummaryDto summary = indentMapper.toSummaryDto(indent, counts);
 
-            assertThat(summary.getItemCount())
+            assertThat(summary.itemCount())
                     .as("indent %d must count the lines the full view lists", indent.getId())
                     .isEqualTo(full.getItems().size());
-            assertThat(summary.getConvertedItemCount())
+            assertThat(summary.convertedItemCount())
                     .as("indent %d must count the converted lines the full view flags", indent.getId())
                     .isEqualTo(full.getItems().stream()
-                            .filter(item -> Boolean.TRUE.equals(item.getConvertedToPurchaseOrder()))
+                            .filter(item -> Boolean.TRUE.equals(item.convertedToPurchaseOrder()))
                             .count());
-            assertThat(summary.getIndentNumber()).isEqualTo(full.getIndentNumber());
-            assertThat(summary.getProjectId()).isEqualTo(full.getProjectId());
-            assertThat(summary.getProjectName()).isEqualTo(full.getProjectName());
-            assertThat(summary.getStatus()).isEqualTo(full.getStatus());
-            assertThat(summary.getCreatedById()).isEqualTo(full.getCreatedBy().getId());
-            assertThat(summary.getCreatedByName()).isEqualTo(full.getCreatedBy().getEmployeeName());
+            assertThat(summary.indentNumber()).isEqualTo(full.getIndentNumber());
+            assertThat(summary.projectId()).isEqualTo(full.getProjectId());
+            assertThat(summary.projectName()).isEqualTo(full.getProjectName());
+            assertThat(summary.status()).isEqualTo(full.getStatus());
+            assertThat(summary.createdById()).isEqualTo(full.getCreatedBy().getId());
+            assertThat(summary.createdByName()).isEqualTo(full.getCreatedBy().getEmployeeName());
         }
 
         assertThat(counts.itemCountOf(empty.getId()))

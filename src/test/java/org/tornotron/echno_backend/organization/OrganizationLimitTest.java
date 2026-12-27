@@ -119,7 +119,7 @@ class OrganizationLimitTest {
         EmployeeDto employee = new EmployeeDto();
         employee.setId(5L);
         when(employeeService.joinOrganization(eq(CREATOR_USER_ID), eq(NEW_ORG_ID), any())).thenReturn(employee);
-        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto());
+        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     private void owns(long organizations) {

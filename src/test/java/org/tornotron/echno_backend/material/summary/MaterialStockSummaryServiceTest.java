@@ -71,11 +71,11 @@ class MaterialStockSummaryServiceTest {
 
         MaterialStockSummaryDto summary = service.summarize(null);
 
-        assertThat(summary.getProjectId()).isNull();
-        assertThat(summary.getMaterialCount()).isEqualTo(743);
-        assertThat(summary.getDistinctUnits()).isEqualTo(9);
-        assertThat(summary.getTotalStockValue()).isEqualByComparingTo("50148300.00");
-        assertThat(summary.getUnvaluedHoldingCount()).isZero();
+        assertThat(summary.projectId()).isNull();
+        assertThat(summary.materialCount()).isEqualTo(743);
+        assertThat(summary.distinctUnits()).isEqualTo(9);
+        assertThat(summary.totalStockValue()).isEqualByComparingTo("50148300.00");
+        assertThat(summary.unvaluedHoldingCount()).isZero();
         verifyNoInteractions(projectRepository);
     }
 
@@ -91,11 +91,11 @@ class MaterialStockSummaryServiceTest {
 
         MaterialStockSummaryDto summary = service.summarize(PROJECT_ID);
 
-        assertThat(summary.getProjectId()).isEqualTo(PROJECT_ID);
-        assertThat(summary.getMaterialCount()).isEqualTo(12);
-        assertThat(summary.getDistinctUnits()).isEqualTo(4);
-        assertThat(summary.getTotalStockValue()).isEqualByComparingTo("620000.00");
-        assertThat(summary.getUnvaluedHoldingCount()).isEqualTo(2);
+        assertThat(summary.projectId()).isEqualTo(PROJECT_ID);
+        assertThat(summary.materialCount()).isEqualTo(12);
+        assertThat(summary.distinctUnits()).isEqualTo(4);
+        assertThat(summary.totalStockValue()).isEqualByComparingTo("620000.00");
+        assertThat(summary.unvaluedHoldingCount()).isEqualTo(2);
         // The catalogue counts describe the organization. On a project view they would say the
         // site carries every material the company has ever listed.
         verify(materialRepository, never()).countForOrganization(ORG_ID);

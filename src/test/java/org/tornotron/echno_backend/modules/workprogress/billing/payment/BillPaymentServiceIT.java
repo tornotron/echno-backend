@@ -182,7 +182,7 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         assertThat(recorded.amountDue()).isEqualByComparingTo("600.00");
         assertThat(recorded.paymentState()).isEqualTo(BillPaymentState.PART_PAID);
         assertThat(recorded.inFlight()).isFalse();
-        assertThat(payables.getPayableById(bill.payableId()).getAmountPaid()).isEqualByComparingTo("400.00");
+        assertThat(payables.getPayableById(bill.payableId()).amountPaid()).isEqualByComparingTo("400.00");
         assertThat(bills.events(bill.id())).extracting(e -> e.type())
                 .startsWith(BillEventType.PAYMENT_SETTLED, BillEventType.PAYMENT_AUTHORIZED, BillEventType.PAYMENT_REQUESTED);
     }

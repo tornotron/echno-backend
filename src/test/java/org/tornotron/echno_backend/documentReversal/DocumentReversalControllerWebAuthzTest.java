@@ -100,7 +100,7 @@ class DocumentReversalControllerWebAuthzTest {
     @Test
     void request_isCreated_forAMember() throws Exception {
         holds(MEMBER);
-        when(reversalService.request(any(DocumentReversalRequestDto.class))).thenReturn(new DocumentReversalDto());
+        when(reversalService.request(any(DocumentReversalRequestDto.class))).thenReturn(new DocumentReversalDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(post(BASE).with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -121,7 +121,7 @@ class DocumentReversalControllerWebAuthzTest {
     @Test
     void approve_isOk_forAnElevatedRoleHolder() throws Exception {
         holds(PAIR);
-        when(reversalService.approve(anyLong())).thenReturn(new DocumentReversalDto());
+        when(reversalService.approve(anyLong())).thenReturn(new DocumentReversalDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(post(BASE + "/1/approve").with(jwt()).with(csrf())).andExpect(status().isOk());
     }
@@ -136,7 +136,7 @@ class DocumentReversalControllerWebAuthzTest {
     @Test
     void reject_isOk_forAnElevatedRoleHolder() throws Exception {
         holds(PAIR);
-        when(reversalService.reject(anyLong(), anyString())).thenReturn(new DocumentReversalDto());
+        when(reversalService.reject(anyLong(), anyString())).thenReturn(new DocumentReversalDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(post(BASE + "/1/reject").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -157,7 +157,7 @@ class DocumentReversalControllerWebAuthzTest {
     @Test
     void cancel_isOk_forAMember() throws Exception {
         holds(MEMBER);
-        when(reversalService.cancel(anyLong())).thenReturn(new DocumentReversalDto());
+        when(reversalService.cancel(anyLong())).thenReturn(new DocumentReversalDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(post(BASE + "/1/cancel").with(jwt()).with(csrf())).andExpect(status().isOk());
     }
