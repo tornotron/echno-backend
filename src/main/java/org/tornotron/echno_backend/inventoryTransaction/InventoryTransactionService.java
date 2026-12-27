@@ -69,15 +69,8 @@ public class InventoryTransactionService {
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction));
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByMaterial(Long materialId) {
-        return inventoryTransactionRepository.findByMaterialId(materialId).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -113,15 +106,8 @@ public class InventoryTransactionService {
                 .map(inventoryTransactionMapper::toMovementHistoryDto);
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByProject(Long projectId) {
-        return inventoryTransactionRepository.findByProjectId(projectId).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -135,15 +121,8 @@ public class InventoryTransactionService {
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction));
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByType(InventoryTransactionType transactionType) {
-        return inventoryTransactionRepository.findByTransactionType(transactionType).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -157,15 +136,8 @@ public class InventoryTransactionService {
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction));
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
-        return inventoryTransactionRepository.findByTransactionDateBetween(startDate, endDate).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -179,15 +151,8 @@ public class InventoryTransactionService {
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction));
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByStorageLocation(Long storageLocationId) {
-        return inventoryTransactionRepository.findByStorageLocationId(storageLocationId).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -216,15 +181,8 @@ public class InventoryTransactionService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
-    public List<InventoryTransactionDto> getTransactionsByTask(Long taskId) {
-        return inventoryTransactionRepository.findByTaskId(taskId).stream()
-                .map(transaction -> inventoryTransactionMapper.toDto(transaction))
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, latest movement first, with the id as tie-break.
+     * One page of the matching transactions, latest movement first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.

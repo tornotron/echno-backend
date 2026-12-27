@@ -4,7 +4,7 @@
 # endpoint moved onto PageResponse fails it until its line is deleted here. The count can
 # only go down.
 #
-# 250 endpoints, grouped by the first path segment after /api/v1.
+# 227 endpoints, grouped by the first path segment after /api/v1.
 
 # access (2)
 GET /api/v1/access/web/roles
@@ -66,20 +66,6 @@ GET /api/v1/checklist-templates/applicable
 GET /api/v1/checklist-templates/starters
 GET /api/v1/checklist-templates/web/applicable
 GET /api/v1/checklist-templates/web/starters
-
-# contract-billing (12)
-GET /api/v1/contract-billing/activity
-GET /api/v1/contract-billing/bills/{id}/documents
-GET /api/v1/contract-billing/bills/{id}/events
-GET /api/v1/contract-billing/contracts/{subContractId}/boq-items
-GET /api/v1/contract-billing/contracts/{subContractId}/deduction-rules
-GET /api/v1/contract-billing/contracts/{subContractId}/milestones/{milestoneId}/requirements
-GET /api/v1/contract-billing/web/activity
-GET /api/v1/contract-billing/web/bills/{id}/documents
-GET /api/v1/contract-billing/web/bills/{id}/events
-GET /api/v1/contract-billing/web/contracts/{subContractId}/boq-items
-GET /api/v1/contract-billing/web/contracts/{subContractId}/deduction-rules
-GET /api/v1/contract-billing/web/contracts/{subContractId}/milestones/{milestoneId}/requirements
 
 # document-ingestion (5)
 GET /api/v1/document-ingestion/documents/{documentId}/boq/sheets
@@ -158,19 +144,6 @@ GET /api/v1/inspections/web/trades
 GET /api/v1/inspections/web/trades/catalogue
 GET /api/v1/inspections/web/{id}/evidence
 GET /api/v1/inspections/{id}/evidence
-
-# inventory-transactions (11)
-GET /api/v1/inventory-transactions
-GET /api/v1/inventory-transactions/project/{projectId}/task-summary
-GET /api/v1/inventory-transactions/web
-GET /api/v1/inventory-transactions/web/date-range
-GET /api/v1/inventory-transactions/web/material/{materialId}
-GET /api/v1/inventory-transactions/web/project/{projectId}
-GET /api/v1/inventory-transactions/web/project/{projectId}/task-summary
-GET /api/v1/inventory-transactions/web/storage-location/{storageLocationId}
-GET /api/v1/inventory-transactions/web/storage-location/{storageLocationId}/material/{materialId}/project/{projectId}
-GET /api/v1/inventory-transactions/web/task/{taskId}
-GET /api/v1/inventory-transactions/web/type/{transactionType}
 
 # invitations (1)
 GET /api/v1/invitations/web

@@ -16,8 +16,6 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
 
     Optional<InventoryTransaction> findByIdAndOrganization_Id(Long id, Long organizationId);
 
-    List<InventoryTransaction> findByMaterialId(Long materialId);
-
     Page<InventoryTransaction> findByMaterialId(Long materialId, Pageable pageable);
 
     /**
@@ -45,8 +43,6 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
            countQuery = "SELECT COUNT(it) FROM InventoryTransaction it WHERE it.material.id = :materialId")
     Page<InventoryTransaction> findMovementHistoryByMaterial(@Param("materialId") Long materialId, Pageable pageable);
 
-    List<InventoryTransaction> findByTransactionType(InventoryTransactionType transactionType);
-
     Page<InventoryTransaction> findByTransactionType(InventoryTransactionType transactionType, Pageable pageable);
 
     /**
@@ -57,11 +53,7 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
     List<InventoryTransaction> findByReferenceNumberAndOrganization_IdOrderByIdAsc(
             String referenceNumber, Long organizationId);
 
-    List<InventoryTransaction> findByTransactionDateBetween(LocalDateTime startDate, LocalDateTime endDate);
-
     Page<InventoryTransaction> findByTransactionDateBetween(LocalDateTime startDate, LocalDateTime endDate, Pageable pageable);
-
-    List<InventoryTransaction> findByProjectId(Long projectId);
 
     Page<InventoryTransaction> findByProjectId(Long projectId, Pageable pageable);
 
@@ -75,13 +67,9 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
            "WHERE it.material.id = :materialId")
     Double sumQuantityChangedByMaterial(@Param("materialId") Long materialId);
 
-    List<InventoryTransaction> findByStorageLocationId(Long storageLocationId);
-
     Page<InventoryTransaction> findByStorageLocationId(Long storageLocationId, Pageable pageable);
 
     List<InventoryTransaction> findByStorageLocationIdAndMaterialIdAndProjectId(Long storageLocationId, Long materialId,Long projectId);
-
-    List<InventoryTransaction> findByTaskId(Long taskId);
 
     Page<InventoryTransaction> findByTaskId(Long taskId, Pageable pageable);
 

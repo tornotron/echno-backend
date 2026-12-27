@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryMaterialStockDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryTransactionDto;
@@ -20,8 +21,6 @@ import org.tornotron.echno_backend.inventoryTransaction.dto.TaskMaterialUsageDto
 import org.tornotron.echno_backend.inventoryTransaction.enums.InventoryTransactionType;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 @RestController
 @RequestMapping("/api/v1/inventory-transactions/web")
@@ -74,15 +73,16 @@ public class InventoryTransactionControllerWeb {
     @PreAuthorize("@access.can('inventory', 'read-ledger')")
     @Operation(
             summary = "List inventory transactions",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the organization's inventory transactions one page at a time, latest movement first. With no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getAllTransactions() {
-        return UnpagedResultCap.respond(
-                inventoryTransactionService.getAllTransactions(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getAllTransactions(
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getAllTransactions(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/all")
@@ -106,15 +106,17 @@ public class InventoryTransactionControllerWeb {
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "List inventory transactions for a material",
-            description = "Returns the inventory transactions recorded for the given material."
+            description = "Returns the inventory transactions recorded for the given material. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByMaterial(@PathVariable Long materialId) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByMaterial(materialId);
-        return ResponseEntity.ok(transactions);
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByMaterial(
+            @PathVariable Long materialId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByMaterial(
+                materialId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/material/{materialId}/history")
@@ -143,85 +145,93 @@ public class InventoryTransactionControllerWeb {
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "List inventory transactions for a project",
-            description = "Returns the inventory transactions recorded for the given project."
+            description = "Returns the inventory transactions recorded for the given project. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByProject(@PathVariable Long projectId) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByProject(projectId);
-        return ResponseEntity.ok(transactions);
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByProject(
+            @PathVariable Long projectId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByProject(
+                projectId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/type/{transactionType}")
     @PreAuthorize("@access.can('inventory', 'read-ledger')")
     @Operation(
             summary = "List inventory transactions by type",
-            description = "Returns the inventory transactions of the given transaction type."
+            description = "Returns the inventory transactions of the given transaction type. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The transaction type is not a recognized value"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByType(@PathVariable InventoryTransactionType transactionType) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByType(transactionType);
-        return ResponseEntity.ok(transactions);
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByType(
+            @PathVariable InventoryTransactionType transactionType,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByType(
+                transactionType, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/date-range")
     @PreAuthorize("@access.can('inventory', 'read-ledger')")
     @Operation(
             summary = "List inventory transactions by date range",
-            description = "Returns the inventory transactions recorded between the given start and end date-times."
+            description = "Returns the inventory transactions recorded between the given start and end date-times. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A date parameter is missing or malformed"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByDateRange(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @Valid @ParameterObject PageQueryLookup pageQuery
     ) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByDateRange(startDate, endDate);
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByDateRange(
+                startDate, endDate, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/storage-location/{storageLocationId}")
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "List inventory transactions for a storage location",
-            description = "Returns the inventory transactions recorded at the given storage location."
+            description = "Returns the inventory transactions recorded at the given storage location. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByStorageLocation(
-            @PathVariable Long storageLocationId) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByStorageLocation(storageLocationId);
-        return ResponseEntity.ok(transactions);
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByStorageLocation(
+            @PathVariable Long storageLocationId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByStorageLocation(
+                storageLocationId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/storage-location/{storageLocationId}/material/{materialId}/project/{projectId}")
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "List inventory transactions for a location, material and project",
-            description = "Returns the inventory transactions matching the given storage location, material and project."
+            description = "Returns the inventory transactions matching the given storage location, material and project, one page at a time. With no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByStorageLocationMaterialAndProject(
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByStorageLocationMaterialAndProject(
             @PathVariable Long storageLocationId,
             @PathVariable Long materialId,
-            @PathVariable Long projectId
+            @PathVariable Long projectId,
+            @Valid @ParameterObject PageQueryLookup pageQuery
     ) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByStorageLocationMaterialAndProject(storageLocationId,materialId,projectId);
-        return ResponseEntity.ok(transactions);
+        return ResponseEntity.ok(PageResponse.ofList(inventoryTransactionService
+                .getTransactionsByStorageLocationMaterialAndProject(storageLocationId, materialId, projectId),
+                pageQuery));
     }
 
     @GetMapping("/storage-location/{storageLocationId}/stock")
@@ -260,30 +270,34 @@ public class InventoryTransactionControllerWeb {
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "List inventory transactions for a task",
-            description = "Returns the inventory transactions recorded for the given task."
+            description = "Returns the inventory transactions recorded for the given task. One page at a time, latest movement first; with no page size named, up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Inventory transactions returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getTransactionsByTask(@PathVariable Long taskId) {
-        List<InventoryTransactionDto> transactions = inventoryTransactionService.getTransactionsByTask(taskId);
-        return ResponseEntity.ok(transactions);
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getTransactionsByTask(
+            @PathVariable Long taskId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getTransactionsByTask(
+                taskId, pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/project/{projectId}/task-summary")
     @PreAuthorize("@access.can('inventory', 'read')")
     @Operation(
             summary = "Get task material usage summary for a project",
-            description = "Returns a per-task summary of material usage for the given project."
+            description = "Returns a per-task summary of material usage for the given project, one page of tasks at a time. With no page size named, a page holds up to 500 tasks."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Task material usage summary returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<TaskMaterialUsageDto>> getTaskMaterialUsageSummary(@PathVariable Long projectId) {
-        List<TaskMaterialUsageDto> summary = inventoryTransactionService.getTaskMaterialUsageSummary(projectId);
-        return ResponseEntity.ok(summary);
+    public ResponseEntity<PageResponse<TaskMaterialUsageDto>> getTaskMaterialUsageSummary(
+            @PathVariable Long projectId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.ofList(
+                inventoryTransactionService.getTaskMaterialUsageSummary(projectId), pageQuery));
     }
 
 }
