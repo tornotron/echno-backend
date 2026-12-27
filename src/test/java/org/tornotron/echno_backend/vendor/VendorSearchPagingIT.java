@@ -78,9 +78,26 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
         VendorMapper mapper = mock(VendorMapper.class);
         when(mapper.toDto(any(Vendor.class))).thenAnswer(call -> {
             Vendor vendor = call.getArgument(0);
-            VendorDto dto = new VendorDto();
-            dto.setId(vendor.getId());
-            dto.setVendorName(vendor.getVendorName());
+            VendorDto dto = new VendorDto(
+                    vendor.getId(),
+                    vendor.getVendorName(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
             return dto;
         });
         service = new VendorService(vendorRepository, null, mapper, null);
@@ -113,7 +130,7 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
     void theFirstPageCarriesTheTotalsAndSaysMoreFollow() {
         Page<VendorDto> first = service.searchVendorsByName("cement", 0, 3);
 
-        assertThat(first.getContent()).extracting(VendorDto::getId).containsExactlyElementsOf(expectedOrder.subList(0, 3));
+        assertThat(first.getContent()).extracting(VendorDto::id).containsExactlyElementsOf(expectedOrder.subList(0, 3));
         assertThat(first.getNumber()).isZero();
         assertThat(first.getTotalElements()).isEqualTo(7);
         assertThat(first.getTotalPages()).isEqualTo(3);
@@ -124,7 +141,7 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
     void aMiddlePageIsNeitherFirstNorLast() {
         Page<VendorDto> middle = service.searchVendorsByName("cement", 1, 3);
 
-        assertThat(middle.getContent()).extracting(VendorDto::getId).containsExactlyElementsOf(expectedOrder.subList(3, 6));
+        assertThat(middle.getContent()).extracting(VendorDto::id).containsExactlyElementsOf(expectedOrder.subList(3, 6));
         assertThat(middle.getNumber()).isEqualTo(1);
         assertThat(middle.isFirst()).isFalse();
         assertThat(middle.isLast()).isFalse();
@@ -134,7 +151,7 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
     void theLastPageHoldsTheRemainderAndSaysSo() {
         Page<VendorDto> last = service.searchVendorsByName("cement", 2, 3);
 
-        assertThat(last.getContent()).extracting(VendorDto::getId).containsExactly(expectedOrder.get(6));
+        assertThat(last.getContent()).extracting(VendorDto::id).containsExactly(expectedOrder.get(6));
         assertThat(last.getNumber()).isEqualTo(2);
         assertThat(last.getTotalElements()).isEqualTo(7);
         assertThat(last.isLast()).isTrue();
@@ -147,7 +164,7 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
         Page<VendorDto> page;
         do {
             page = service.searchVendorsByName("cement", pageNo++, 2);
-            page.getContent().forEach(dto -> seen.add(dto.getId()));
+            page.getContent().forEach(dto -> seen.add(dto.id()));
         } while (!page.isLast());
 
         assertThat(seen)
@@ -160,7 +177,7 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
         Page<VendorDto> once = service.searchVendorsByName("cement", 1, 2);
         Page<VendorDto> again = service.searchVendorsByName("cement", 1, 2);
 
-        assertThat(again.getContent()).extracting(VendorDto::getId)
-                .containsExactlyElementsOf(once.getContent().stream().map(VendorDto::getId).toList());
+        assertThat(again.getContent()).extracting(VendorDto::id)
+                .containsExactlyElementsOf(once.getContent().stream().map(VendorDto::id).toList());
     }
 }

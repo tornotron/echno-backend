@@ -905,7 +905,7 @@ public class ProjectService {
     @Transactional
     public void batchUpdateProjects(List<ProjectPatchDto> updates) {
         Long orgId = TenantContext.getCurrentOrgId();
-        List<Long> projectIds = updates.stream().map(ProjectPatchDto::getId).collect(Collectors.toList());
+        List<Long> projectIds = updates.stream().map(ProjectPatchDto::id).collect(Collectors.toList());
         List<Project> projects = repository.findAllById(projectIds);
         // The guard asks only about the area, which a manager limited to some projects also holds.
         projects.forEach(project -> projectAccess.require(AccessPermission.EDIT, ProjectAccess.facts(orgId, project)));
@@ -913,9 +913,9 @@ public class ProjectService {
         Map<Long, Project> projectMap = projects.stream().collect(Collectors.toMap(Project::getId, project -> project));
 
         updates.forEach(update -> {
-            Project project = projectMap.get(update.getId());
+            Project project = projectMap.get(update.id());
             if (project != null) {
-                partialUpdateAProject(update.getUpdates(), project);
+                partialUpdateAProject(update.updates(), project);
             }
         });
 

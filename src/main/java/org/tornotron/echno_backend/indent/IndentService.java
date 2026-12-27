@@ -106,37 +106,37 @@ public class IndentService {
     public IndentDto updateIndent(Long id, IndentUpdateDto indentDto) {
         Indent indent = requireIndent(id, AccessPermission.EDIT);
 
-        if(indentDto.getIndentNumber() != null) {
-            if(!indentDto.getIndentNumber().equals(indent.getIndentNumber()) &&
-            indentRepository.existsByIndentNumberAndOrganization_Id(indentDto.getIndentNumber(), TenantContext.getCurrentOrgId())) {
+        if(indentDto.indentNumber() != null) {
+            if(!indentDto.indentNumber().equals(indent.getIndentNumber()) &&
+            indentRepository.existsByIndentNumberAndOrganization_Id(indentDto.indentNumber(), TenantContext.getCurrentOrgId())) {
                 throw new DuplicateResourceException(
-                        "Indent number '" + indentDto.getIndentNumber() + "' is already in use in this organization");
+                        "Indent number '" + indentDto.indentNumber() + "' is already in use in this organization");
             }
-            indent.setIndentNumber(indentDto.getIndentNumber());
+            indent.setIndentNumber(indentDto.indentNumber());
         }
 
-        if(indentDto.getCreatedByEmployeeId() != null) {
-            Employee employee = employeeRepository.findByIdAndOrganizationId(indentDto.getCreatedByEmployeeId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + indentDto.getCreatedByEmployeeId() + " was not found in this organization"));
+        if(indentDto.createdByEmployeeId() != null) {
+            Employee employee = employeeRepository.findByIdAndOrganizationId(indentDto.createdByEmployeeId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + indentDto.createdByEmployeeId() + " was not found in this organization"));
             indent.setCreatedBy(employee);
         }
 
-        if(indentDto.getProjectId() != null) {
-            Project project = projectRepository.findByIdAndOrganization_Id(indentDto.getProjectId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + indentDto.getProjectId() + " was not found in this organization"));
+        if(indentDto.projectId() != null) {
+            Project project = projectRepository.findByIdAndOrganization_Id(indentDto.projectId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + indentDto.projectId() + " was not found in this organization"));
             indent.setProject(project);
         }
 
-        if(indentDto.getStatus() != null) {
-            indent.setStatus(IndentStatus.valueOf(indentDto.getStatus()));
+        if(indentDto.status() != null) {
+            indent.setStatus(IndentStatus.valueOf(indentDto.status()));
         }
 
-        if(indentDto.getExpectedOn() != null) {
-            indent.setExpectedOn(indentDto.getExpectedOn());
+        if(indentDto.expectedOn() != null) {
+            indent.setExpectedOn(indentDto.expectedOn());
         }
 
-        if(indentDto.getRemarks() != null) {
-            indent.setRemarks(indentDto.getRemarks());
+        if(indentDto.remarks() != null) {
+            indent.setRemarks(indentDto.remarks());
         }
         // An edit can move the indent to another project or another raiser, and must not move it out
         // of what the caller may edit.
@@ -170,24 +170,24 @@ public class IndentService {
 
     private IndentDto addIndentInTransaction(IndentCreationDto indentCreationDto) {
         Indent indent = new Indent();
-        Employee employee = employeeRepository.findByIdAndOrganizationId(indentCreationDto.getCreatedByEmployeeId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + indentCreationDto.getCreatedByEmployeeId() + " was not found in this organization"));
+        Employee employee = employeeRepository.findByIdAndOrganizationId(indentCreationDto.createdByEmployeeId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + indentCreationDto.createdByEmployeeId() + " was not found in this organization"));
 
-        Project project = projectRepository.findByIdAndOrganization_Id(indentCreationDto.getProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + indentCreationDto.getProjectId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(indentCreationDto.projectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + indentCreationDto.projectId() + " was not found in this organization"));
 
         indent.setCreatedBy(employee);
         indent.setProject(project);
         indent.setIndentNumber(
                 documentNumberAllocator.allocate(DocumentNumberType.INDENT, TenantContext.getCurrentOrgId()));
-        indent.setStatus(IndentStatus.valueOf(indentCreationDto.getStatus()));
-        indent.setExpectedOn(indentCreationDto.getExpectedOn());
-        indent.setRemarks(indentCreationDto.getRemarks());
+        indent.setStatus(IndentStatus.valueOf(indentCreationDto.status()));
+        indent.setExpectedOn(indentCreationDto.expectedOn());
+        indent.setRemarks(indentCreationDto.remarks());
         indent.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
         // Add nested indent items if provided
-        if (indentCreationDto.getItems() != null) {
-            for (IndentItemCreationDto itemDto : indentCreationDto.getItems()) {
+        if (indentCreationDto.items() != null) {
+            for (IndentItemCreationDto itemDto : indentCreationDto.items()) {
                 IndentItem item = mapToIndentItemEntity(itemDto);
                 item.setOrganization(indent.getOrganization());
                 indent.addItem(item);
@@ -460,15 +460,15 @@ public class IndentService {
     }
 
     private IndentItem mapToIndentItemEntity(IndentItemCreationDto dto) {
-        Material material = materialRepository.findByIdAndOrganization_Id(dto.getMaterialId(),TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material not found with id: " + dto.getMaterialId()));
+        Material material = materialRepository.findByIdAndOrganization_Id(dto.materialId(),TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material not found with id: " + dto.materialId()));
 
         IndentItem item = new IndentItem();
         item.setMaterial(material);
-        item.setAdditionalSpecifications(dto.getAdditionalSpecifications());
-        item.setRequestedQuantity(dto.getRequestedQuantity());
-        item.setOrderedQuantity(dto.getOrderedQuantity());
-        item.setRemarks(dto.getRemarks());
+        item.setAdditionalSpecifications(dto.additionalSpecifications());
+        item.setRequestedQuantity(dto.requestedQuantity());
+        item.setOrderedQuantity(dto.orderedQuantity());
+        item.setRemarks(dto.remarks());
         item.setConvertedToPurchaseOrder(false);
         return item;
     }

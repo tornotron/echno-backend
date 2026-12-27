@@ -56,9 +56,9 @@ class OrganizationServiceBatchAuthzTest {
     }
 
     private OrganizationPatchDto patch(long id) {
-        OrganizationPatchDto dto = new OrganizationPatchDto();
-        dto.setId(id);
-        dto.setUpdates(Map.of("name", "Renamed"));
+        OrganizationPatchDto dto = new OrganizationPatchDto(
+                id,
+                Map.of("name", "Renamed"));
         return dto;
     }
 

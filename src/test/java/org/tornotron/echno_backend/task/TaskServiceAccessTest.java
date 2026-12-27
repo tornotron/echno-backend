@@ -223,9 +223,9 @@ class TaskServiceAccessTest {
     }
 
     private static TaskPatchDto patch(Long id) {
-        TaskPatchDto patch = new TaskPatchDto();
-        patch.setId(id);
-        patch.setUpdates(Map.of("title", "Renamed"));
+        TaskPatchDto patch = new TaskPatchDto(
+                id,
+                Map.of("title", "Renamed"));
         return patch;
     }
 

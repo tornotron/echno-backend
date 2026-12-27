@@ -111,8 +111,8 @@ public class ConstructionInvoicePdfService {
         }
         try {
             VendorDto vendor = vendorService.getVendorById(vendorId);
-            if (vendor != null && vendor.getVendorName() != null && !vendor.getVendorName().isBlank()) {
-                return vendor.getVendorName();
+            if (vendor != null && vendor.vendorName() != null && !vendor.vendorName().isBlank()) {
+                return vendor.vendorName();
             }
         } catch (RuntimeException ignored) {
             // Fall through to a stable placeholder if the vendor cannot be resolved.

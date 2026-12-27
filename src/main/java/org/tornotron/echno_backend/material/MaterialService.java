@@ -86,52 +86,52 @@ public class MaterialService {
      */
     @Transactional
     public MaterialDto createMaterial(MaterialCreationDto creationDto) {
-        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.getCreatedBy(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.getCreatedBy() + " was not found in this organization"));
+        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.createdBy(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.createdBy() + " was not found in this organization"));
         // Check for duplicate SKU if provided
-        if (creationDto.getSku() != null && materialRepository.existsBySkuAndOrganization_Id(creationDto.getSku(),TenantContext.getCurrentOrgId())) {
-            throw new DuplicateResourceException("Material with SKU " + creationDto.getSku() + " already exists");
+        if (creationDto.sku() != null && materialRepository.existsBySkuAndOrganization_Id(creationDto.sku(),TenantContext.getCurrentOrgId())) {
+            throw new DuplicateResourceException("Material with SKU " + creationDto.sku() + " already exists");
         }
 
         Material material = new Material();
-        material.setSku(creationDto.getSku());
-        material.setMaterialName(creationDto.getMaterialName());
-        material.setUnit(creationDto.getUnit());
+        material.setSku(creationDto.sku());
+        material.setMaterialName(creationDto.materialName());
+        material.setUnit(creationDto.unit());
         material.setCreatedBy(createdBy);
         material.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
-        material.setDescription(creationDto.getDescription());
-        material.setHsn(creationDto.getHsn());
-        material.setGstRate(creationDto.getGstRate());
-        material.setMoq(creationDto.getMoq());
-        material.setOpeningStock(creationDto.getOpeningStock());
-        material.setMinStock(creationDto.getMinStock());
-        material.setMaxStock(creationDto.getMaxStock());
-        material.setSafetyStock(creationDto.getSafetyStock());
-        material.setReorderLevel(creationDto.getReorderLevel());
-        material.setLtc(creationDto.getLtc());
+        material.setDescription(creationDto.description());
+        material.setHsn(creationDto.hsn());
+        material.setGstRate(creationDto.gstRate());
+        material.setMoq(creationDto.moq());
+        material.setOpeningStock(creationDto.openingStock());
+        material.setMinStock(creationDto.minStock());
+        material.setMaxStock(creationDto.maxStock());
+        material.setSafetyStock(creationDto.safetyStock());
+        material.setReorderLevel(creationDto.reorderLevel());
+        material.setLtc(creationDto.ltc());
 
         material = materialRepository.save(material);
 
         // Seed CurrentStock and create InventoryTransaction for opening balance
-        if (creationDto.getOpeningStock() != null && creationDto.getOpeningStock() > 0) {
+        if (creationDto.openingStock() != null && creationDto.openingStock() > 0) {
             Project project = projectRepository.findByIdAndOrganization_Id(
-                            creationDto.getProjectId(), TenantContext.getCurrentOrgId())
+                            creationDto.projectId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+                            "Project with ID " + creationDto.projectId() + " was not found in this organization"));
 
             StorageLocation storageLocation = null;
-            if (creationDto.getStorageLocationId() != null) {
+            if (creationDto.storageLocationId() != null) {
                 storageLocation = storageLocationRepository.findByIdAndOrganization_Id(
-                                creationDto.getStorageLocationId(), TenantContext.getCurrentOrgId())
+                                creationDto.storageLocationId(), TenantContext.getCurrentOrgId())
                         .orElseThrow(() -> new ResourceNotFoundException(
-                                "Storage location with ID " + creationDto.getStorageLocationId() + " was not found in this organization"));
+                                "Storage location with ID " + creationDto.storageLocationId() + " was not found in this organization"));
                 // The project and the location were resolved independently, so an opening
                 // balance could be seeded onto a location belonging to another project.
                 StorageLocationScope.requireUsableFromProject(storageLocation, project.getId());
             }
 
-            Double quantity = creationDto.getOpeningStock().doubleValue();
-            BigDecimal unitCost = creationDto.getUnitCost();
+            Double quantity = creationDto.openingStock().doubleValue();
+            BigDecimal unitCost = creationDto.unitCost();
 
             InventoryTransaction transaction = new InventoryTransaction();
             transaction.setTransactionDate(java.time.LocalDateTime.now());
@@ -238,55 +238,55 @@ public class MaterialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + id + " was not found in this organization"));
 
         // Check SKU uniqueness if changed
-        if (updateDto.getSku() != null && !updateDto.getSku().equals(material.getSku())) {
-            if (materialRepository.existsBySkuAndOrganization_Id(updateDto.getSku(),TenantContext.getCurrentOrgId())) {
-                throw new DuplicateResourceException("Material with SKU " + updateDto.getSku() + " already exists");
+        if (updateDto.sku() != null && !updateDto.sku().equals(material.getSku())) {
+            if (materialRepository.existsBySkuAndOrganization_Id(updateDto.sku(),TenantContext.getCurrentOrgId())) {
+                throw new DuplicateResourceException("Material with SKU " + updateDto.sku() + " already exists");
             }
-            material.setSku(updateDto.getSku());
+            material.setSku(updateDto.sku());
         }
 
-        if (updateDto.getMaterialName() != null) {
-            material.setMaterialName(updateDto.getMaterialName());
+        if (updateDto.materialName() != null) {
+            material.setMaterialName(updateDto.materialName());
         }
 
-        if (updateDto.getUnit() != null) {
-            material.setUnit(updateDto.getUnit());
+        if (updateDto.unit() != null) {
+            material.setUnit(updateDto.unit());
         }
 
-        if (updateDto.getDescription() != null) {
-            material.setDescription(updateDto.getDescription());
+        if (updateDto.description() != null) {
+            material.setDescription(updateDto.description());
         }
 
-        if (updateDto.getHsn() != null) {
-            material.setHsn(updateDto.getHsn());
+        if (updateDto.hsn() != null) {
+            material.setHsn(updateDto.hsn());
         }
 
-        if (updateDto.getGstRate() != null) {
-            material.setGstRate(updateDto.getGstRate());
+        if (updateDto.gstRate() != null) {
+            material.setGstRate(updateDto.gstRate());
         }
 
-        if (updateDto.getMoq() != null) {
-            material.setMoq(updateDto.getMoq());
+        if (updateDto.moq() != null) {
+            material.setMoq(updateDto.moq());
         }
 
-        if (updateDto.getMinStock() != null) {
-            material.setMinStock(updateDto.getMinStock());
+        if (updateDto.minStock() != null) {
+            material.setMinStock(updateDto.minStock());
         }
 
-        if (updateDto.getMaxStock() != null) {
-            material.setMaxStock(updateDto.getMaxStock());
+        if (updateDto.maxStock() != null) {
+            material.setMaxStock(updateDto.maxStock());
         }
 
-        if (updateDto.getSafetyStock() != null) {
-            material.setSafetyStock(updateDto.getSafetyStock());
+        if (updateDto.safetyStock() != null) {
+            material.setSafetyStock(updateDto.safetyStock());
         }
 
-        if (updateDto.getReorderLevel() != null) {
-            material.setReorderLevel(updateDto.getReorderLevel());
+        if (updateDto.reorderLevel() != null) {
+            material.setReorderLevel(updateDto.reorderLevel());
         }
 
-        if (updateDto.getLtc() != null) {
-            material.setLtc(updateDto.getLtc());
+        if (updateDto.ltc() != null) {
+            material.setLtc(updateDto.ltc());
         }
 
         material = materialRepository.save(material);

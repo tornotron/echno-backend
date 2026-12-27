@@ -110,7 +110,7 @@ class LeaveApprovalChargeSettlementTest {
         when(approvalRepository.findFirstByLeaveRequestIdAndApprovalLevelAndActionOrderByCreatedAtDesc(
                 any(), any(), any())).thenReturn(Optional.of(pending));
         when(leaveRequestMapper.toDto(any(LeaveRequest.class))).thenReturn(new org.tornotron.echno_backend.leave.dto.LeaveRequestDto());
-        service.approve(99L, new org.tornotron.echno_backend.leave.dto.LeaveApprovalActionDto());
+        service.approve(99L, new org.tornotron.echno_backend.leave.dto.LeaveApprovalActionDto(null, null));
     }
 
     @Test

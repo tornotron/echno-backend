@@ -487,7 +487,7 @@ public class UserService {
             throw new AccessDeniedException("No organization context; cannot batch update users");
         }
 
-        List<Long> userIds = updates.stream().map(UserPatchDto::getId).collect(Collectors.toList());
+        List<Long> userIds = updates.stream().map(UserPatchDto::id).collect(Collectors.toList());
         // Scope the load to the caller's organization (findAllById would load users
         // from any tenant by primary key, which the org filter never covers).
         List<User> users = userRepository.findUsersByOrganizationIdAndIdIn(organizationId, userIds);
@@ -500,15 +500,15 @@ public class UserService {
 
         Map<Long, User> userMap = users.stream().collect(Collectors.toMap(User::getId, user -> user));
         for (UserPatchDto update : updates) {
-            if (update.getUpdates() != null) {
-                refuseSignInChanges(update.getUpdates().keySet());
+            if (update.updates() != null) {
+                refuseSignInChanges(update.updates().keySet());
             }
         }
 
         updates.forEach(update -> {
-            User user = userMap.get(update.getId());
+            User user = userMap.get(update.id());
             if (user != null) {
-                applyUpdates(update.getUpdates(), user);
+                applyUpdates(update.updates(), user);
             }
         });
 

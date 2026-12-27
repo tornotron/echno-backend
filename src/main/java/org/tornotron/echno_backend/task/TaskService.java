@@ -693,7 +693,7 @@ public class TaskService {
      */
     @Transactional
     public void batchUpdateTasks(List<TaskPatchDto> updates) {
-        List<Long> taskIds = updates.stream().map(TaskPatchDto::getId).collect(Collectors.toList());
+        List<Long> taskIds = updates.stream().map(TaskPatchDto::id).collect(Collectors.toList());
         // A task the caller may not read is skipped as a missing one is, and one they may read but
         // not edit refuses the whole batch before anything is changed.
         List<Task> tasks = taskRepository.findAllById(taskIds).stream()
@@ -704,9 +704,9 @@ public class TaskService {
         Map<Long, Task> taskMap = tasks.stream().collect(Collectors.toMap(Task::getId, task -> task));
 
         updates.forEach(update -> {
-            Task task = taskMap.get(update.getId());
+            Task task = taskMap.get(update.id());
             if (task != null) {
-                partialUpdateATask(update.getUpdates(), task);
+                partialUpdateATask(update.updates(), task);
                 taskAccess.require(AccessPermission.EDIT, TaskAccess.facts(task));
             }
         });

@@ -307,11 +307,10 @@ public class LeaveRequestControllerWeb {
                 dto.endDate(),
                 dto.endHalfDayType());
 
-        LeaveDaysCalculationResultDto result = new LeaveDaysCalculationResultDto();
-        result.setTotalDays(charge.chargedDays());
-        result.setCalendarDays(charge.calendarDays());
-        result.setNonWorkingDaysExcluded(charge.nonWorkingDaysExcluded());
-        result.setDeductionRule(charge.rule());
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(new LeaveDaysCalculationResultDto(
+                charge.chargedDays(),
+                charge.calendarDays(),
+                charge.nonWorkingDaysExcluded(),
+                charge.rule()));
     }
 }

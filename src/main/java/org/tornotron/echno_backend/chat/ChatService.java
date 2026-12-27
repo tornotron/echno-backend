@@ -424,13 +424,10 @@ public class ChatService {
     private ChatMessageReplyDto buildReplyPreview(Long replyToId) {
         return messageRepository
                 .findByIdAndOrganization_Id(replyToId, TenantContext.getCurrentOrgId())
-                .map(replied -> {
-                    ChatMessageReplyDto preview = new ChatMessageReplyDto();
-                    preview.setId(replied.getId());
-                    preview.setSenderId(replied.getSenderId());
-                    preview.setContent(snippet(replied.getContent()));
-                    return preview;
-                })
+                .map(replied -> new ChatMessageReplyDto(
+                        replied.getId(),
+                        replied.getSenderId(),
+                        snippet(replied.getContent())))
                 .orElse(null);
     }
 

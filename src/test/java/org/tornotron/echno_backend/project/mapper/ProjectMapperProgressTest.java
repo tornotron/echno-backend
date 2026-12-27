@@ -102,7 +102,7 @@ class ProjectMapperProgressTest {
 
         assertThat(simple.getProgress())
                 .as("the field means one thing across the shapes, whichever endpoint answered")
-                .isEqualTo(summary.getProgress());
+                .isEqualTo(summary.progress());
     }
 
     private Project projectWithTaskProgress(Double... progressValues) {

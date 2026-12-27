@@ -73,7 +73,7 @@ class LeaveApprovalTrailAccessTest {
     @BeforeEach
     void setTenant() {
         TenantContext.setCurrentOrgId(ORG_ID);
-        when(leaveRequestMapper.toApprovalDto(any(LeaveApproval.class))).thenReturn(new LeaveApprovalDto());
+        when(leaveRequestMapper.toApprovalDto(any(LeaveApproval.class))).thenReturn(new LeaveApprovalDto(null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     @AfterEach

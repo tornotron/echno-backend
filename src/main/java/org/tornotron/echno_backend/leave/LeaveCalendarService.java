@@ -158,7 +158,7 @@ public class LeaveCalendarService {
                         TenantContext.getCurrentOrgId(), startDate, endDate)
                 .stream()
                 .map(leaveCalendarMapper::toDto)
-                .collect(Collectors.groupingBy(LeaveCalendarDto::getLeaveDate));
+                .collect(Collectors.groupingBy(LeaveCalendarDto::leaveDate));
     }
 
     /** How many employees in the current tenant are on leave on one date. */

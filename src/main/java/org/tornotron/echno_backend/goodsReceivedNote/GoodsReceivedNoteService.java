@@ -273,35 +273,35 @@ public class GoodsReceivedNoteService {
      */
     @Transactional
     public GoodsReceivedNoteDto updateGoodsReceivedNote(GoodsReceivedNoteUpdateDto updateDto) {
-        GoodsReceivedNote grn = requireGrn(updateDto.getId(), AccessPermission.EDIT);
+        GoodsReceivedNote grn = requireGrn(updateDto.id(), AccessPermission.EDIT);
 
-        if (updateDto.getReceivedOn() != null) {
-            grn.setReceivedOn(updateDto.getReceivedOn());
+        if (updateDto.receivedOn() != null) {
+            grn.setReceivedOn(updateDto.receivedOn());
         }
 
-        if (updateDto.getReceivedByEmployeeId() != null) {
-            Employee receivedBy = employeeRepository.findByIdAndOrganizationId(updateDto.getReceivedByEmployeeId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + updateDto.getReceivedByEmployeeId() + " was not found in this organization"));
+        if (updateDto.receivedByEmployeeId() != null) {
+            Employee receivedBy = employeeRepository.findByIdAndOrganizationId(updateDto.receivedByEmployeeId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + updateDto.receivedByEmployeeId() + " was not found in this organization"));
             grn.setReceivedBy(receivedBy);
         }
 
-        if (updateDto.getDeliveryChallanNumber() != null) {
-            grn.setDeliveryChallanNumber(updateDto.getDeliveryChallanNumber());
+        if (updateDto.deliveryChallanNumber() != null) {
+            grn.setDeliveryChallanNumber(updateDto.deliveryChallanNumber());
         }
 
-        if (updateDto.getInvoiceNumber() != null) {
-            grn.setInvoiceNumber(updateDto.getInvoiceNumber());
+        if (updateDto.invoiceNumber() != null) {
+            grn.setInvoiceNumber(updateDto.invoiceNumber());
         }
 
-        if (updateDto.getInvoiceAmount() != null) {
-            grn.setInvoiceAmount(updateDto.getInvoiceAmount());
+        if (updateDto.invoiceAmount() != null) {
+            grn.setInvoiceAmount(updateDto.invoiceAmount());
         }
 
-        if (updateDto.getStorageLocationId() != null) {
+        if (updateDto.storageLocationId() != null) {
             StorageLocation storageLocation = storageLocationRepository.findByIdAndOrganization_Id(
-                            updateDto.getStorageLocationId(), TenantContext.getCurrentOrgId())
+                            updateDto.storageLocationId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Storage location with ID " + updateDto.getStorageLocationId() + " was not found in this organization"));
+                            "Storage location with ID " + updateDto.storageLocationId() + " was not found in this organization"));
             grn.setStorageLocation(storageLocation);
         }
 

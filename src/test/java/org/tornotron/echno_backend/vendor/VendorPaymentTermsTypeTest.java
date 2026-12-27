@@ -56,8 +56,10 @@ class VendorPaymentTermsTypeTest {
         VendorPaymentTerms existing = new VendorPaymentTerms();
         existing.setPaymentTerms("NET30");
         when(termsRepository.findByVendor_Id(5L)).thenReturn(Optional.of(existing));
-        VendorPaymentTermsCreationDto dto = new VendorPaymentTermsCreationDto();
-        dto.setPaymentTerms("NET45");
+        VendorPaymentTermsCreationDto dto = new VendorPaymentTermsCreationDto(
+                "NET45",
+                null,
+                null);
 
         assertThatThrownBy(() -> service.setPaymentTerms(5L, dto))
                 .isInstanceOf(InvalidRequestException.class);

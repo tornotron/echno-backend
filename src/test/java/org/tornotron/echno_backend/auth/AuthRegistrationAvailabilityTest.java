@@ -64,7 +64,7 @@ class AuthRegistrationAvailabilityTest {
     void withSelfRegistrationItRegisters() throws Exception {
         when(identityProvider.capabilities()).thenReturn(
                 new IdentityCapabilities(Optional.of(mock(SelfRegistration.class)), Optional.empty()));
-        when(userService.registerUser(any())).thenReturn(new UserDto());
+        when(userService.registerUser(any())).thenReturn(new UserDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated());

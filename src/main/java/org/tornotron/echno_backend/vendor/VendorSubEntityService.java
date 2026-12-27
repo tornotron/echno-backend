@@ -134,8 +134,8 @@ public class VendorSubEntityService {
         if (!taxId.getVendor().getId().equals(vendorId)) {
             throw new ResourceNotFoundException("Tax identifier with ID " + taxIdId + " does not belong to vendor with ID " + vendorId);
         }
-        taxId.setType(TaxIdentifierType.valueOf(dto.getType()));
-        taxId.setValue(dto.getValue());
+        taxId.setType(TaxIdentifierType.valueOf(dto.type()));
+        taxId.setValue(dto.value());
         taxId = vendorTaxIdentifierRepository.save(taxId);
         return vendorTaxIdentifierMapper.toDto(taxId);
     }
@@ -225,9 +225,9 @@ public class VendorSubEntityService {
             vendor.setPaymentTerms(terms);
             vendorRepository.save(vendor);
         } else {
-            terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.getPaymentTerms()));
-            terms.setCreditLimit(dto.getCreditLimit());
-            terms.setCreditDays(dto.getCreditDays());
+            terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.paymentTerms()));
+            terms.setCreditLimit(dto.creditLimit());
+            terms.setCreditDays(dto.creditDays());
             vendorPaymentTermsRepository.save(terms);
         }
         return vendorPaymentTermsMapper.toDto(terms);
@@ -261,8 +261,8 @@ public class VendorSubEntityService {
 
     private VendorTaxIdentifier mapToTaxIdentifierEntity(VendorTaxIdentifierCreationDto dto) {
         VendorTaxIdentifier taxId = new VendorTaxIdentifier();
-        taxId.setType(TaxIdentifierType.valueOf(dto.getType()));
-        taxId.setValue(dto.getValue());
+        taxId.setType(TaxIdentifierType.valueOf(dto.type()));
+        taxId.setValue(dto.value());
         return taxId;
     }
 
@@ -279,9 +279,9 @@ public class VendorSubEntityService {
 
     private VendorPaymentTerms mapToPaymentTermsEntity(VendorPaymentTermsCreationDto dto) {
         VendorPaymentTerms terms = new VendorPaymentTerms();
-        terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.getPaymentTerms()));
-        terms.setCreditLimit(dto.getCreditLimit());
-        terms.setCreditDays(dto.getCreditDays());
+        terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.paymentTerms()));
+        terms.setCreditLimit(dto.creditLimit());
+        terms.setCreditDays(dto.creditDays());
         return terms;
     }
 }

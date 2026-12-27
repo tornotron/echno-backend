@@ -230,8 +230,8 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
                     .toList();
             assertThat(dtos).hasSize(PAGE);
             assertThat(dtos).allSatisfy(dto -> {
-                assertThat(dto.getTaskCount()).isEqualTo(6);
-                assertThat(dto.getMemberCount()).isEqualTo(1);
+                assertThat(dto.taskCount()).isEqualTo(6);
+                assertThat(dto.memberCount()).isEqualTo(1);
             });
         });
 
@@ -321,13 +321,13 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
             ProjectDto full = projectMapper.toDto(project);
             ProjectSummaryDto summary = projectMapper.toSummaryDto(project, progress);
 
-            assertThat(summary.getProgress())
+            assertThat(summary.progress())
                     .as("project %d must report the same progress on both views", project.getId())
                     .isEqualTo(full.getProgress());
-            assertThat(summary.getTaskCount())
+            assertThat(summary.taskCount())
                     .as("project %d must count the tasks the full view lists", project.getId())
                     .isEqualTo(full.getTasks().size());
-            assertThat(summary.getMemberCount())
+            assertThat(summary.memberCount())
                     .as("project %d must count the team the full view lists", project.getId())
                     .isEqualTo(full.getEmployees().size());
         }
@@ -355,24 +355,24 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
         ProjectDto full = projectMapper.toDto(project);
         ProjectSummaryDto summary = projectMapper.toSummaryDto(project, totalsFor(List.of(project)));
 
-        assertThat(summary.getId()).isEqualTo(full.getId());
-        assertThat(summary.getProjectName()).isEqualTo(full.getProjectName());
-        assertThat(summary.getProjectAddress()).isEqualTo(full.getProjectAddress());
-        assertThat(summary.getProjectCity()).isEqualTo(full.getProjectCity());
-        assertThat(summary.getProjectState()).isEqualTo(full.getProjectState());
-        assertThat(summary.getProjectPostalCode()).isEqualTo(full.getProjectPostalCode());
-        assertThat(summary.getCreatedAt()).isEqualTo(full.getCreatedAt());
-        assertThat(summary.getCreatedBy()).isEqualTo(full.getCreatedBy());
-        assertThat(summary.getUpdatedAt()).isEqualTo(full.getUpdatedAt());
-        assertThat(summary.getUpdatedBy()).isEqualTo(full.getUpdatedBy());
-        assertThat(summary.getStatus()).isEqualTo(full.getStatus());
-        assertThat(summary.getProjectType()).isEqualTo(full.getProjectType());
-        assertThat(summary.getCustomerId()).isEqualTo(full.getCustomerId());
-        assertThat(summary.getProjectLatitude()).isEqualTo(full.getProjectLatitude());
-        assertThat(summary.getProjectLongitude()).isEqualTo(full.getProjectLongitude());
-        assertThat(summary.getStartDate()).isEqualTo(full.getStartDate());
-        assertThat(summary.getEndDate()).isEqualTo(full.getEndDate());
-        assertThat(summary.getProgress()).isEqualTo(full.getProgress());
+        assertThat(summary.id()).isEqualTo(full.getId());
+        assertThat(summary.projectName()).isEqualTo(full.getProjectName());
+        assertThat(summary.projectAddress()).isEqualTo(full.getProjectAddress());
+        assertThat(summary.projectCity()).isEqualTo(full.getProjectCity());
+        assertThat(summary.projectState()).isEqualTo(full.getProjectState());
+        assertThat(summary.projectPostalCode()).isEqualTo(full.getProjectPostalCode());
+        assertThat(summary.createdAt()).isEqualTo(full.getCreatedAt());
+        assertThat(summary.createdBy()).isEqualTo(full.getCreatedBy());
+        assertThat(summary.updatedAt()).isEqualTo(full.getUpdatedAt());
+        assertThat(summary.updatedBy()).isEqualTo(full.getUpdatedBy());
+        assertThat(summary.status()).isEqualTo(full.getStatus());
+        assertThat(summary.projectType()).isEqualTo(full.getProjectType());
+        assertThat(summary.customerId()).isEqualTo(full.getCustomerId());
+        assertThat(summary.projectLatitude()).isEqualTo(full.getProjectLatitude());
+        assertThat(summary.projectLongitude()).isEqualTo(full.getProjectLongitude());
+        assertThat(summary.startDate()).isEqualTo(full.getStartDate());
+        assertThat(summary.endDate()).isEqualTo(full.getEndDate());
+        assertThat(summary.progress()).isEqualTo(full.getProgress());
     }
 
     // ------------------------------------------------------------------ organizations

@@ -60,9 +60,9 @@ class VendorTaxIdentifierTypeTest {
     }
 
     private static VendorTaxIdentifierCreationDto request(String type) {
-        VendorTaxIdentifierCreationDto dto = new VendorTaxIdentifierCreationDto();
-        dto.setType(type);
-        dto.setValue("VALUE-1");
+        VendorTaxIdentifierCreationDto dto = new VendorTaxIdentifierCreationDto(
+                type,
+                "VALUE-1");
         return dto;
     }
 }

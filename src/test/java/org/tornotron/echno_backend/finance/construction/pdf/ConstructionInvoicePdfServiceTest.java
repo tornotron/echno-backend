@@ -37,9 +37,26 @@ class ConstructionInvoicePdfServiceTest {
 
     @Test
     void render_producesAPdf_forAFullyPopulatedInvoice() throws Exception {
-        VendorDto vendor = new VendorDto();
-        vendor.setId(17L);
-        vendor.setVendorName("Sri Ganesh Traders");
+        VendorDto vendor = new VendorDto(
+                17L,
+                "Sri Ganesh Traders",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         when(vendorService.getVendorById(17L)).thenReturn(vendor);
 
         ProjectDto project = new ProjectDto();

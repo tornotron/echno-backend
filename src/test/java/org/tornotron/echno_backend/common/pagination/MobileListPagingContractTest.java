@@ -200,7 +200,7 @@ class MobileListPagingContractTest {
     @Test
     void theUnreadInboxIsPagedToo() throws Exception {
         when(notificationService.getMyUnreadNotifications(0, 10))
-                .thenReturn(new PageImpl<>(List.of(new NotificationDto()), PageRequest.of(0, 10), 1));
+                .thenReturn(new PageImpl<>(List.of(new NotificationDto(null, null, null, null, null, null, null, null, null, null, null)), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/v1/notifications/unread").with(jwt()))
                 .andExpect(status().isOk())

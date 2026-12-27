@@ -21,8 +21,27 @@ class CurrentUserServiceTest {
     private final CurrentUserService currentUser = new CurrentUserService(identityLinks, userContext, users);
 
     private UserDto user(long id) {
-        UserDto dto = new UserDto();
-        dto.setId(id);
+        UserDto dto = new UserDto(
+                id,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         when(users.getCurrentUserDto(id)).thenReturn(dto);
         return dto;
     }

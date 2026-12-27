@@ -57,9 +57,9 @@ public class HolidayService {
     @Transactional
     public HolidayDto create(HolidayCreationDto dto) {
         Long organizationId = TenantContext.getCurrentOrgId();
-        if (holidayRepository.existsByOrganization_IdAndHolidayDate(organizationId, dto.getHolidayDate())) {
+        if (holidayRepository.existsByOrganization_IdAndHolidayDate(organizationId, dto.holidayDate())) {
             throw new DuplicateResourceException(
-                    "A holiday is already declared on " + dto.getHolidayDate() + " for this organization");
+                    "A holiday is already declared on " + dto.holidayDate() + " for this organization");
         }
         Holiday holiday = new Holiday();
         holiday.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
@@ -80,9 +80,9 @@ public class HolidayService {
     public HolidayDto update(Long holidayId, HolidayCreationDto dto) {
         Holiday holiday = require(holidayId);
         if (holidayRepository.existsByOrganization_IdAndHolidayDateAndIdNot(
-                TenantContext.getCurrentOrgId(), dto.getHolidayDate(), holidayId)) {
+                TenantContext.getCurrentOrgId(), dto.holidayDate(), holidayId)) {
             throw new DuplicateResourceException(
-                    "A holiday is already declared on " + dto.getHolidayDate() + " for this organization");
+                    "A holiday is already declared on " + dto.holidayDate() + " for this organization");
         }
         apply(holiday, dto);
         return holidayMapper.toDto(holidayRepository.save(holiday));
@@ -143,10 +143,7 @@ public class HolidayService {
         Set<DayOfWeek> days = workingWeekRepository.findByOrganization_Id(organizationId)
                 .map(WorkingWeek::workingDaySet)
                 .orElse(WorkingWeek.DEFAULT_WORKING_DAYS);
-        WorkingWeekDto dto = new WorkingWeekDto();
-        dto.setOrganizationId(organizationId);
-        dto.setWorkingDays(days.stream().sorted().toList());
-        return dto;
+        return new WorkingWeekDto(organizationId, days.stream().sorted().toList());
     }
 
     /**
@@ -192,10 +189,8 @@ public class HolidayService {
     }
 
     private WorkingWeekDto toDto(WorkingWeek week) {
-        WorkingWeekDto dto = new WorkingWeekDto();
-        dto.setOrganizationId(TenantContext.getCurrentOrgId());
-        dto.setWorkingDays(week.workingDaySet().stream().sorted().toList());
-        return dto;
+        return new WorkingWeekDto(TenantContext.getCurrentOrgId(),
+                week.workingDaySet().stream().sorted().toList());
     }
 
     private Holiday require(Long holidayId) {
@@ -205,9 +200,9 @@ public class HolidayService {
     }
 
     private static void apply(Holiday holiday, HolidayCreationDto dto) {
-        holiday.setHolidayDate(dto.getHolidayDate());
-        holiday.setName(dto.getName().trim());
-        holiday.setDescription(dto.getDescription() == null || dto.getDescription().isBlank()
-                ? null : dto.getDescription().trim());
+        holiday.setHolidayDate(dto.holidayDate());
+        holiday.setName(dto.name().trim());
+        holiday.setDescription(dto.description() == null || dto.description().isBlank()
+                ? null : dto.description().trim());
     }
 }

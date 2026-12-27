@@ -74,7 +74,7 @@ class LeavePolicyDuplicateAuthzTest {
         when(leaveAccess.acrossOrganization("read")).thenReturn(roleHere);
         when(access.can(eq("leave-policies"), anyString())).thenReturn(roleHere);
         when(access.canIn(eq(TARGET_ORG), eq("leave-policies"), eq("maintain"))).thenReturn(roleThere);
-        when(policyService.duplicatePolicy(anyLong(), anyLong())).thenReturn(new LeavePolicyDto());
+        when(policyService.duplicatePolicy(anyLong(), anyLong())).thenReturn(new LeavePolicyDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     @Test

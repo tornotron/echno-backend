@@ -90,10 +90,13 @@ class IndentServiceTest {
         lenient().when(documentNumberAllocator.allocate(DocumentNumberType.INDENT, ORG))
                 .thenReturn("IND-2026-000042");
 
-        IndentCreationDto dto = new IndentCreationDto();
-        dto.setCreatedByEmployeeId(7L);
-        dto.setProjectId(9L);
-        dto.setStatus(IndentStatus.PENDING.name());
+        IndentCreationDto dto = new IndentCreationDto(
+                9L,
+                7L,
+                IndentStatus.PENDING.name(),
+                null,
+                null,
+                null);
 
         service.addIndent(dto);
 
