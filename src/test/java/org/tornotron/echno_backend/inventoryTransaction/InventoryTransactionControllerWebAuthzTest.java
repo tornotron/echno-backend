@@ -121,7 +121,7 @@ class InventoryTransactionControllerWebAuthzTest {
 
     private void stubReads() {
         when(inventoryTransactionService.getTransactionById(anyLong()))
-                .thenReturn(new InventoryTransactionDto());
+                .thenReturn(new InventoryTransactionDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
         when(inventoryTransactionService.getAllTransactions(anyInt(), anyInt())).thenReturn(Page.empty());
         when(inventoryTransactionService.getTransactionsByMaterial(anyLong(), anyInt(), anyInt()))
                 .thenReturn(Page.empty());
@@ -142,8 +142,8 @@ class InventoryTransactionControllerWebAuthzTest {
                 .thenReturn(Page.empty());
         when(inventoryTransactionService.getTaskMaterialUsageSummary(anyLong())).thenReturn(List.of());
         when(inventoryService.getStockByStorageLocation(anyLong()))
-                .thenReturn(new InventoryMaterialStockDto());
-        when(inventoryService.getStockByMaterial(anyLong())).thenReturn(new MaterialLocationStockDto());
+                .thenReturn(new InventoryMaterialStockDto(null, null, null, null, null, null));
+        when(inventoryService.getStockByMaterial(anyLong())).thenReturn(new MaterialLocationStockDto(null, null, null, null, null));
     }
 
     @ParameterizedTest

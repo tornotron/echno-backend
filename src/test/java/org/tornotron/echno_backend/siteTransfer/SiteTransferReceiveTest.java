@@ -157,11 +157,14 @@ class SiteTransferReceiveTest {
     }
 
     private SiteTransferReceiptDto receipt(Long itemId, int quantity) {
-        SiteTransferReceiptLineDto line = new SiteTransferReceiptLineDto();
-        line.setItemId(itemId);
-        line.setReceivedQuantity(quantity);
-        SiteTransferReceiptDto dto = new SiteTransferReceiptDto();
-        dto.setItems(List.of(line));
+        SiteTransferReceiptLineDto line = new SiteTransferReceiptLineDto(
+                itemId,
+                quantity);
+        SiteTransferReceiptDto dto = new SiteTransferReceiptDto(
+                null,
+                null,
+                null,
+                List.of(line));
         return dto;
     }
 
@@ -320,8 +323,8 @@ class SiteTransferReceiveTest {
         SiteTransferItem line = line(transfer, 84L, 10, null);
         withSession();
 
-        SiteTransferCancellationDto dto = new SiteTransferCancellationDto();
-        dto.setReason("Lorry turned back at the gate");
+        SiteTransferCancellationDto dto = new SiteTransferCancellationDto(
+                "Lorry turned back at the gate");
         service.cancelSiteTransfer(TRANSFER, dto);
 
         assertThat(transfer.getStatus()).isEqualTo(SiteTransferStatus.CANCELLED);
@@ -339,8 +342,8 @@ class SiteTransferReceiveTest {
         line(transfer, 84L, 10, null);
         withSession();
 
-        SiteTransferCancellationDto dto = new SiteTransferCancellationDto();
-        dto.setReason("Lorry turned back at the gate");
+        SiteTransferCancellationDto dto = new SiteTransferCancellationDto(
+                "Lorry turned back at the gate");
         service.cancelSiteTransfer(TRANSFER, dto);
 
         ArgumentCaptor<String> note = ArgumentCaptor.forClass(String.class);
@@ -359,8 +362,8 @@ class SiteTransferReceiveTest {
         SiteTransfer transfer = transfer(SiteTransferStatus.PARTIALLY_TRANSFERRED, RECEIVING_PROJECT);
         line(transfer, 84L, 10, 8);
 
-        SiteTransferCancellationDto dto = new SiteTransferCancellationDto();
-        dto.setReason("Changed our minds");
+        SiteTransferCancellationDto dto = new SiteTransferCancellationDto(
+                "Changed our minds");
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.cancelSiteTransfer(TRANSFER, dto))
@@ -376,8 +379,8 @@ class SiteTransferReceiveTest {
     void refusesToCancelATransferThatNeverLeftOneProject() {
         SiteTransfer transfer = transfer(SiteTransferStatus.COMPLETED, SENDING_PROJECT);
 
-        SiteTransferCancellationDto dto = new SiteTransferCancellationDto();
-        dto.setReason("Changed our minds");
+        SiteTransferCancellationDto dto = new SiteTransferCancellationDto(
+                "Changed our minds");
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.cancelSiteTransfer(TRANSFER, dto));

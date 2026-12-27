@@ -67,32 +67,32 @@ public class LabourService {
     public LabourSimpleDto createLabour(LabourCreationDto labourCreationDto) {
         Organization org = tenantEntityHelper.resolveCurrentOrganization();
         requireContactDetailsFree(org.getId(), NO_EXISTING_WORKER,
-                labourCreationDto.getEmail(),
-                labourCreationDto.getPhoneNumber(),
-                labourCreationDto.getBankAccountNumber());
+                labourCreationDto.email(),
+                labourCreationDto.phoneNumber(),
+                labourCreationDto.bankAccountNumber());
         Labour labour = new Labour();
-        labour.setLabourID(labourCreationDto.getLabourID());
+        labour.setLabourID(labourCreationDto.labourID());
         labour.setOrganization(org);
-        labour.setFullName(labourCreationDto.getFullName());
-        labour.setEmail(labourCreationDto.getEmail());
-        labour.setAddress(labourCreationDto.getAddress());
-        labour.setPhoneNumber(labourCreationDto.getPhoneNumber());
-        labour.setEmergencyContactName(labourCreationDto.getEmergencyContactName());
-        labour.setEmergencyContactNumber(labourCreationDto.getEmergencyContactPhone());
-        labour.setSpecialization(labourCreationDto.getSpecialization());
-        labour.setEmploymentType(EmploymentType.valueOf(labourCreationDto.getEmploymentType()));
-        labour.setSkillLevel(SkillLevel.valueOf(labourCreationDto.getSkillLevel()));
-        labour.setStatus(Status.valueOf(labourCreationDto.getStatus()));
-        labour.setJoiningDate(labourCreationDto.getJoiningDate());
-        labour.setCurrentProject(projectRepository.findByIdAndOrganization_Id(labourCreationDto.getCurrentProjectId(), org.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + labourCreationDto.getCurrentProjectId() + " was not found in this organization")));
+        labour.setFullName(labourCreationDto.fullName());
+        labour.setEmail(labourCreationDto.email());
+        labour.setAddress(labourCreationDto.address());
+        labour.setPhoneNumber(labourCreationDto.phoneNumber());
+        labour.setEmergencyContactName(labourCreationDto.emergencyContactName());
+        labour.setEmergencyContactNumber(labourCreationDto.emergencyContactPhone());
+        labour.setSpecialization(labourCreationDto.specialization());
+        labour.setEmploymentType(EmploymentType.valueOf(labourCreationDto.employmentType()));
+        labour.setSkillLevel(SkillLevel.valueOf(labourCreationDto.skillLevel()));
+        labour.setStatus(Status.valueOf(labourCreationDto.status()));
+        labour.setJoiningDate(labourCreationDto.joiningDate());
+        labour.setCurrentProject(projectRepository.findByIdAndOrganization_Id(labourCreationDto.currentProjectId(), org.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + labourCreationDto.currentProjectId() + " was not found in this organization")));
 
-        labour.setDailyRate(labourCreationDto.getDailyRate());
-        labour.setOverTimeRate(labourCreationDto.getOverTimeRate());
-        labour.setBankAccountNumber(labourCreationDto.getBankAccountNumber());
-        labour.setBankName(labourCreationDto.getBankName());
-        labour.setIfscCode(labourCreationDto.getIfscCode());
-        labour.setAdditionalNotes(labourCreationDto.getAdditionalNotes());
+        labour.setDailyRate(labourCreationDto.dailyRate());
+        labour.setOverTimeRate(labourCreationDto.overTimeRate());
+        labour.setBankAccountNumber(labourCreationDto.bankAccountNumber());
+        labour.setBankName(labourCreationDto.bankName());
+        labour.setIfscCode(labourCreationDto.ifscCode());
+        labour.setAdditionalNotes(labourCreationDto.additionalNotes());
         return labourMapper.toSimpleDto(labourRepository.save(labour));
     }
 
@@ -145,27 +145,27 @@ public class LabourService {
 
     private void applyUpdates(LabourUpdateDto updates, Labour labour, Organization org) {
         requireContactDetailsFree(org.getId(), labour.getId(),
-                updates.getEmail(), updates.getPhoneNumber(), updates.getBankAccountNumber());
-        if (updates.getLabourID() != null) labour.setLabourID(updates.getLabourID());
-        if (updates.getFullName() != null) labour.setFullName(updates.getFullName());
-        if (updates.getEmail() != null) labour.setEmail(updates.getEmail());
-        if (updates.getAddress() != null) labour.setAddress(updates.getAddress());
-        if (updates.getPhoneNumber() != null) labour.setPhoneNumber(updates.getPhoneNumber());
-        if (updates.getEmergencyContactName() != null) labour.setEmergencyContactName(updates.getEmergencyContactName());
-        if (updates.getEmergencyContactPhone() != null) labour.setEmergencyContactNumber(updates.getEmergencyContactPhone());
-        if (updates.getSpecialization() != null) labour.setSpecialization(updates.getSpecialization());
-        if (updates.getEmploymentType() != null) labour.setEmploymentType(updates.getEmploymentType());
-        if (updates.getSkillLevel() != null) labour.setSkillLevel(updates.getSkillLevel());
-        if (updates.getStatus() != null) labour.setStatus(updates.getStatus());
-        if (updates.getJoiningDate() != null) labour.setJoiningDate(updates.getJoiningDate());
-        if (updates.getDailyRate() != null) labour.setDailyRate(updates.getDailyRate());
-        if (updates.getOverTimeRate() != null) labour.setOverTimeRate(updates.getOverTimeRate());
-        if (updates.getBankAccountNumber() != null) labour.setBankAccountNumber(updates.getBankAccountNumber());
-        if (updates.getBankName() != null) labour.setBankName(updates.getBankName());
-        if (updates.getIfscCode() != null) labour.setIfscCode(updates.getIfscCode());
-        if (updates.getAdditionalNotes() != null) labour.setAdditionalNotes(updates.getAdditionalNotes());
-        if (updates.getCurrentProjectId() != null) {
-            Long projectId = updates.getCurrentProjectId();
+                updates.email(), updates.phoneNumber(), updates.bankAccountNumber());
+        if (updates.labourID() != null) labour.setLabourID(updates.labourID());
+        if (updates.fullName() != null) labour.setFullName(updates.fullName());
+        if (updates.email() != null) labour.setEmail(updates.email());
+        if (updates.address() != null) labour.setAddress(updates.address());
+        if (updates.phoneNumber() != null) labour.setPhoneNumber(updates.phoneNumber());
+        if (updates.emergencyContactName() != null) labour.setEmergencyContactName(updates.emergencyContactName());
+        if (updates.emergencyContactPhone() != null) labour.setEmergencyContactNumber(updates.emergencyContactPhone());
+        if (updates.specialization() != null) labour.setSpecialization(updates.specialization());
+        if (updates.employmentType() != null) labour.setEmploymentType(updates.employmentType());
+        if (updates.skillLevel() != null) labour.setSkillLevel(updates.skillLevel());
+        if (updates.status() != null) labour.setStatus(updates.status());
+        if (updates.joiningDate() != null) labour.setJoiningDate(updates.joiningDate());
+        if (updates.dailyRate() != null) labour.setDailyRate(updates.dailyRate());
+        if (updates.overTimeRate() != null) labour.setOverTimeRate(updates.overTimeRate());
+        if (updates.bankAccountNumber() != null) labour.setBankAccountNumber(updates.bankAccountNumber());
+        if (updates.bankName() != null) labour.setBankName(updates.bankName());
+        if (updates.ifscCode() != null) labour.setIfscCode(updates.ifscCode());
+        if (updates.additionalNotes() != null) labour.setAdditionalNotes(updates.additionalNotes());
+        if (updates.currentProjectId() != null) {
+            Long projectId = updates.currentProjectId();
             labour.setCurrentProject(projectRepository.findByIdAndOrganization_Id(projectId, org.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + projectId + " was not found in this organization")));
         }

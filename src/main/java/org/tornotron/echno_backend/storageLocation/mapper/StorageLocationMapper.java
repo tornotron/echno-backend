@@ -31,5 +31,6 @@ public interface StorageLocationMapper {
     @Mapping(source = "storageLocation.project.projectName", target = "projectName")
     @Mapping(target = "storageItemsCount",
             expression = "java(itemCounts.itemCountOf(storageLocation.getId()))")
+    @Mapping(target = "isActive", source = "storageLocation.active")
     StorageLocationDto toDto(StorageLocation storageLocation, @Context StorageLocationItemCounts itemCounts);
 }

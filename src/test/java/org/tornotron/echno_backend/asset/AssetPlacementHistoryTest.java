@@ -100,14 +100,14 @@ class AssetPlacementHistoryTest {
         List<AssetPlacementSpanDto> spans = service.getPlacementHistory(ASSET).getContent();
 
         assertThat(spans).hasSize(3);
-        assertThat(spans).extracting(AssetPlacementSpanDto::getProjectName)
+        assertThat(spans).extracting(AssetPlacementSpanDto::projectName)
                 .containsExactly("Central Yard", "Silver Oak Residences", "Marina Heights Towers");
-        assertThat(spans).extracting(AssetPlacementSpanDto::getDays)
+        assertThat(spans).extracting(AssetPlacementSpanDto::days)
                 .containsExactly(14L, 35L, 10L);
-        assertThat(spans).extracting(AssetPlacementSpanDto::isCurrent)
+        assertThat(spans).extracting(AssetPlacementSpanDto::current)
                 .containsExactly(false, false, true);
-        assertThat(spans.get(0).getTo()).isEqualTo(ledger.get(1).getMovedAt());
-        assertThat(spans.get(2).getTo()).isNull();
+        assertThat(spans.get(0).to()).isEqualTo(ledger.get(1).getMovedAt());
+        assertThat(spans.get(2).to()).isNull();
     }
 
     @Test
@@ -118,9 +118,9 @@ class AssetPlacementHistoryTest {
         List<AssetPlacementSpanDto> spans = service.getPlacementHistory(ASSET).getContent();
 
         assertThat(spans).hasSize(1);
-        assertThat(spans.get(0).getDays()).isEqualTo(21L);
-        assertThat(spans.get(0).isCurrent()).isTrue();
-        assertThat(spans.get(0).getReason()).isEqualTo("Registered");
+        assertThat(spans.get(0).days()).isEqualTo(21L);
+        assertThat(spans.get(0).current()).isTrue();
+        assertThat(spans.get(0).reason()).isEqualTo("Registered");
     }
 
     @Test
@@ -142,9 +142,9 @@ class AssetPlacementHistoryTest {
 
         Page<AssetPlacementSpanDto> history = service.getPlacementHistory(ASSET);
 
-        assertThat(history.getContent()).extracting(AssetPlacementSpanDto::getProjectName)
+        assertThat(history.getContent()).extracting(AssetPlacementSpanDto::projectName)
                 .containsExactly("Silver Oak Residences", "Marina Heights Towers");
-        assertThat(history.getContent().get(1).isCurrent()).isTrue();
+        assertThat(history.getContent().get(1).current()).isTrue();
         assertThat(history.getTotalElements()).isEqualTo(800L);
     }
 

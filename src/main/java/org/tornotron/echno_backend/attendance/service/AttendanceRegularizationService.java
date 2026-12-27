@@ -100,9 +100,9 @@ public class AttendanceRegularizationService {
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
 
-        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.getAttendanceId(),TenantContext.getCurrentOrgId())
+        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.attendanceId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Attendance record with ID " + dto.getAttendanceId() + " was not found"));
+                        "Attendance record with ID " + dto.attendanceId() + " was not found"));
 
         // The attendance record is chosen by the caller, so who it belongs to is settled here
         // against the stored record: its own employee, at own scope, or someone raising
@@ -113,8 +113,8 @@ public class AttendanceRegularizationService {
                 "A regularization can only be raised on your own attendance, unless you may raise "
                         + "them for every employee");
 
-        return fileRequest(attendance, org, requester, dto.getReason(), dto.getMissingEvents(),
-                dto.getCorrectedEvents());
+        return fileRequest(attendance, org, requester, dto.reason(), dto.missingEvents(),
+                dto.correctedEvents());
     }
 
     /**
@@ -247,20 +247,20 @@ public class AttendanceRegularizationService {
         }
 
         Actor approver = actorResolver.resolveCurrentActor();
-        boolean selfApproved = dto.getStatus() == RegularizationStatus.APPROVED
+        boolean selfApproved = dto.status() == RegularizationStatus.APPROVED
                 && selfApprovalPolicy.checkSelfApproval(
                         new ApprovalParty(regularization.getRequestedByUserId(),
                                 regularization.getRequestedById()),
                         approver.party(),
                         "Regularization request with ID " + regularizationId);
 
-        regularization.setStatus(dto.getStatus());
+        regularization.setStatus(dto.status());
         regularization.setApprovedBy(approver.name());
         regularization.setApprovedById(approver.employeeId());
         regularization.setApprovedAt(LocalDateTime.now());
-        regularization.setRejectionReason(dto.getRejectionReason());
+        regularization.setRejectionReason(dto.rejectionReason());
 
-        if (dto.getStatus() == RegularizationStatus.APPROVED) {
+        if (dto.status() == RegularizationStatus.APPROVED) {
             Attendance attendance = regularization.getAttendance();
             // Write the times the employee asked for before recomputing. Approval used to recompute
             // over the events that already existed, which for a day with no clock-in at all meant
@@ -274,7 +274,7 @@ public class AttendanceRegularizationService {
                 calculationService.recalculate(attendance, attendance.getShiftTiming());
             }
             attendanceRepository.save(attendance);
-        } else if (dto.getStatus() == RegularizationStatus.REJECTED) {
+        } else if (dto.status() == RegularizationStatus.REJECTED) {
             settleRejectedPlaceholder(regularization.getAttendance());
         }
 

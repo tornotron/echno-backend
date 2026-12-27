@@ -109,18 +109,18 @@ class AttendanceMapperConversionTest {
     void shiftTiming_mapsEveryField() {
         ShiftTimingDto dto = shiftTimingMapper.toDto(shiftTiming());
 
-        assertThat(dto.getId()).isEqualTo(4L);
-        assertThat(dto.getShiftName()).isEqualTo("General");
-        assertThat(dto.getStartTime()).isEqualTo(LocalTime.of(9, 0));
-        assertThat(dto.getEndTime()).isEqualTo(LocalTime.of(18, 0));
-        assertThat(dto.getLunchBreakStart()).isEqualTo(LocalTime.of(13, 0));
-        assertThat(dto.getLunchBreakEnd()).isEqualTo(LocalTime.of(13, 45));
-        assertThat(dto.getGracePeriodMinutes()).isEqualTo(10);
-        assertThat(dto.getMinimumWorkHours()).isEqualByComparingTo("8.00");
-        assertThat(dto.getHalfDayWorkHours()).isEqualByComparingTo("4.00");
-        assertThat(dto.getOvertimeThreshold()).isEqualByComparingTo("9.00");
-        assertThat(dto.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 8, 0));
-        assertThat(dto.getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 2, 1, 8, 0));
+        assertThat(dto.id()).isEqualTo(4L);
+        assertThat(dto.shiftName()).isEqualTo("General");
+        assertThat(dto.startTime()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(dto.endTime()).isEqualTo(LocalTime.of(18, 0));
+        assertThat(dto.lunchBreakStart()).isEqualTo(LocalTime.of(13, 0));
+        assertThat(dto.lunchBreakEnd()).isEqualTo(LocalTime.of(13, 45));
+        assertThat(dto.gracePeriodMinutes()).isEqualTo(10);
+        assertThat(dto.minimumWorkHours()).isEqualByComparingTo("8.00");
+        assertThat(dto.halfDayWorkHours()).isEqualByComparingTo("4.00");
+        assertThat(dto.overtimeThreshold()).isEqualByComparingTo("9.00");
+        assertThat(dto.createdAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 8, 0));
+        assertThat(dto.updatedAt()).isEqualTo(LocalDateTime.of(2026, 2, 1, 8, 0));
     }
 
     @Test
@@ -134,27 +134,27 @@ class AttendanceMapperConversionTest {
     void settings_mapsEveryFieldAndFlattensTheOrganization() {
         AttendanceSettingsDto dto = attendanceSettingsMapper.toDto(settings());
 
-        assertThat(dto.getId()).isEqualTo(11L);
-        assertThat(dto.getOrganizationId()).isEqualTo(7L);
-        assertThat(dto.getProjectId()).isEqualTo(3L);
-        assertThat(dto.getSettingName()).isEqualTo("Site default");
-        assertThat(dto.getCheckInOutCycles()).isEqualTo(2);
-        assertThat(dto.getPhotoRequiredOnCheckIn()).isTrue();
-        assertThat(dto.getPhotoRequiredOnCheckOut()).isFalse();
-        assertThat(dto.getGeolocationRequired()).isTrue();
-        assertThat(dto.getGeofenceRadiusMeters()).isEqualTo(150);
-        assertThat(dto.getMovementTrackingEnabled()).isTrue();
-        assertThat(dto.getMovementPhotoRequired()).isFalse();
-        assertThat(dto.getMovementGeolocationRequired()).isTrue();
-        assertThat(dto.getAutoMarkAbsentAfterHours()).isEqualTo(5);
-        assertThat(dto.getAllowSelfRegularization()).isTrue();
-        assertThat(dto.getRegularizationApprovalRequired()).isFalse();
-        assertThat(dto.getMaxRegularizationDaysPerMonth()).isEqualTo(4);
-        assertThat(dto.getDefaultShiftTiming()).isNotNull();
-        assertThat(dto.getDefaultShiftTiming().getShiftName()).isEqualTo("General");
-        assertThat(dto.getIsActive()).isTrue();
-        assertThat(dto.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 1, 2, 8, 0));
-        assertThat(dto.getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 2, 2, 8, 0));
+        assertThat(dto.id()).isEqualTo(11L);
+        assertThat(dto.organizationId()).isEqualTo(7L);
+        assertThat(dto.projectId()).isEqualTo(3L);
+        assertThat(dto.settingName()).isEqualTo("Site default");
+        assertThat(dto.checkInOutCycles()).isEqualTo(2);
+        assertThat(dto.photoRequiredOnCheckIn()).isTrue();
+        assertThat(dto.photoRequiredOnCheckOut()).isFalse();
+        assertThat(dto.geolocationRequired()).isTrue();
+        assertThat(dto.geofenceRadiusMeters()).isEqualTo(150);
+        assertThat(dto.movementTrackingEnabled()).isTrue();
+        assertThat(dto.movementPhotoRequired()).isFalse();
+        assertThat(dto.movementGeolocationRequired()).isTrue();
+        assertThat(dto.autoMarkAbsentAfterHours()).isEqualTo(5);
+        assertThat(dto.allowSelfRegularization()).isTrue();
+        assertThat(dto.regularizationApprovalRequired()).isFalse();
+        assertThat(dto.maxRegularizationDaysPerMonth()).isEqualTo(4);
+        assertThat(dto.defaultShiftTiming()).isNotNull();
+        assertThat(dto.defaultShiftTiming().shiftName()).isEqualTo("General");
+        assertThat(dto.isActive()).isTrue();
+        assertThat(dto.createdAt()).isEqualTo(LocalDateTime.of(2026, 1, 2, 8, 0));
+        assertThat(dto.updatedAt()).isEqualTo(LocalDateTime.of(2026, 2, 2, 8, 0));
     }
 
     @Test
@@ -162,7 +162,7 @@ class AttendanceMapperConversionTest {
         AttendanceSettings settings = settings();
         settings.setOrganization(null);
 
-        assertThat(attendanceSettingsMapper.toDto(settings).getOrganizationId()).isNull();
+        assertThat(attendanceSettingsMapper.toDto(settings).organizationId()).isNull();
     }
 
     @Test
@@ -176,33 +176,33 @@ class AttendanceMapperConversionTest {
     void clockEvent_mapsEveryFieldAndSignsItsAttachments() {
         ClockEventDto dto = clockEventMapper.toDto(clockEvent());
 
-        assertThat(dto.getId()).isEqualTo(21L);
-        assertThat(dto.getEventType()).isEqualTo(ClockEventType.MORNING_CLOCK_IN);
-        assertThat(dto.getEventTimestamp()).isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 5));
-        assertThat(dto.getLatitude()).isEqualTo(13.0827);
-        assertThat(dto.getLongitude()).isEqualTo(80.2707);
-        assertThat(dto.getGpsAccuracy()).isEqualTo(6.5);
-        assertThat(dto.getProjectId()).isEqualTo(3L);
-        assertThat(dto.getProjectName()).isEqualTo("Tower B");
-        assertThat(dto.getDevicePlatform()).isEqualTo("android");
-        assertThat(dto.getIsWithinGeofence()).isTrue();
-        assertThat(dto.getDistanceFromProject()).isEqualTo(12.0);
-        assertThat(dto.getRemarks()).isEqualTo("on time");
-        assertThat(dto.getIsRegularized()).isFalse();
-        assertThat(dto.getRegularizationReason()).isNull();
+        assertThat(dto.id()).isEqualTo(21L);
+        assertThat(dto.eventType()).isEqualTo(ClockEventType.MORNING_CLOCK_IN);
+        assertThat(dto.eventTimestamp()).isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 5));
+        assertThat(dto.latitude()).isEqualTo(13.0827);
+        assertThat(dto.longitude()).isEqualTo(80.2707);
+        assertThat(dto.gpsAccuracy()).isEqualTo(6.5);
+        assertThat(dto.projectId()).isEqualTo(3L);
+        assertThat(dto.projectName()).isEqualTo("Tower B");
+        assertThat(dto.devicePlatform()).isEqualTo("android");
+        assertThat(dto.isWithinGeofence()).isTrue();
+        assertThat(dto.distanceFromProject()).isEqualTo(12.0);
+        assertThat(dto.remarks()).isEqualTo("on time");
+        assertThat(dto.isRegularized()).isFalse();
+        assertThat(dto.regularizationReason()).isNull();
 
         // The photos taken with the punch are the attachments; the DTO has no photo URL of its
         // own, and no verification stamp, because nothing ever wrote either (echno-backend#728).
-        assertThat(dto.getAttachments()).hasSize(1);
-        assertThat(dto.getAttachments().get(0).getId()).isEqualTo(88L);
-        assertThat(dto.getAttachments().get(0).getUrl()).isEqualTo(SIGNED_URL);
-        assertThat(dto.getAttachments().get(0).getEntityType()).isEqualTo("CLOCK_EVENT");
-        assertThat(dto.getAttachments().get(0).getContentType()).isEqualTo("image/jpeg");
-        assertThat(dto.getAttachments().get(0).getFileSize()).isEqualTo(2048L);
-        assertThat(dto.getAttachments().get(0).getFileName()).isEqualTo("checkin.jpg");
-        assertThat(dto.getAttachments().get(0).getCreatedAt())
+        assertThat(dto.attachments()).hasSize(1);
+        assertThat(dto.attachments().get(0).getId()).isEqualTo(88L);
+        assertThat(dto.attachments().get(0).getUrl()).isEqualTo(SIGNED_URL);
+        assertThat(dto.attachments().get(0).getEntityType()).isEqualTo("CLOCK_EVENT");
+        assertThat(dto.attachments().get(0).getContentType()).isEqualTo("image/jpeg");
+        assertThat(dto.attachments().get(0).getFileSize()).isEqualTo(2048L);
+        assertThat(dto.attachments().get(0).getFileName()).isEqualTo("checkin.jpg");
+        assertThat(dto.attachments().get(0).getCreatedAt())
                 .isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 5).toString());
-        assertThat(dto.getAttachments().get(0).getUpdatedAt())
+        assertThat(dto.attachments().get(0).getUpdatedAt())
                 .isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 6).toString());
     }
 
@@ -213,11 +213,11 @@ class AttendanceMapperConversionTest {
         // hanging off anything else. Delegating to the shared mapper settles that.
         ClockEventDto dto = clockEventMapper.toDto(clockEvent());
 
-        assertThat(dto.getAttachments().get(0).getDocumentType()).isEqualTo("site-photo");
-        assertThat(dto.getAttachments().get(0).getIssuedOn()).isEqualTo(LocalDate.of(2026, 3, 1));
-        assertThat(dto.getAttachments().get(0).getExpiresOn()).isEqualTo(LocalDate.of(2030, 3, 1));
-        assertThat(dto.getAttachments().get(0).getExpired()).isFalse();
-        assertThat(dto.getAttachments().get(0).getDaysUntilExpiry()).isPositive();
+        assertThat(dto.attachments().get(0).getDocumentType()).isEqualTo("site-photo");
+        assertThat(dto.attachments().get(0).getIssuedOn()).isEqualTo(LocalDate.of(2026, 3, 1));
+        assertThat(dto.attachments().get(0).getExpiresOn()).isEqualTo(LocalDate.of(2030, 3, 1));
+        assertThat(dto.attachments().get(0).getExpired()).isFalse();
+        assertThat(dto.attachments().get(0).getDaysUntilExpiry()).isPositive();
     }
 
     @Test
@@ -231,29 +231,29 @@ class AttendanceMapperConversionTest {
     void movementRecord_mapsEveryFieldAndReadsItsAttachmentsBackOutOfJson() {
         MovementRecordDto dto = movementRecordMapper.toDto(movementRecord());
 
-        assertThat(dto.getId()).isEqualTo(31L);
-        assertThat(dto.getAttendanceId()).isEqualTo(51L);
-        assertThat(dto.getEmployeeId()).isEqualTo(18L);
-        assertThat(dto.getEmployeeName()).isEqualTo("Ramesh Kumar");
-        assertThat(dto.getMovementType()).isEqualTo(MovementType.SITE_TRAVEL);
-        assertThat(dto.getFromLocation()).isEqualTo("Site A");
-        assertThat(dto.getToLocation()).isEqualTo("Site B");
-        assertThat(dto.getStartTime()).isEqualTo(LocalDateTime.of(2026, 3, 4, 11, 0));
-        assertThat(dto.getEndTime()).isEqualTo(LocalDateTime.of(2026, 3, 4, 12, 30));
-        assertThat(dto.getDurationMinutes()).isEqualTo(90);
-        assertThat(dto.getDistanceKm()).isEqualTo(14.2);
-        assertThat(dto.getPurpose()).isEqualTo("material inspection");
-        assertThat(dto.getRemarks()).isEqualTo("took the van");
-        assertThat(dto.getStartLatitude()).isEqualTo(13.01);
-        assertThat(dto.getStartLongitude()).isEqualTo(80.21);
-        assertThat(dto.getEndLatitude()).isEqualTo(13.09);
-        assertThat(dto.getEndLongitude()).isEqualTo(80.29);
-        assertThat(dto.getAttachments()).containsExactly("first.jpg", "second.jpg");
-        assertThat(dto.getVerifiedBy()).isEqualTo("Supervisor");
-        assertThat(dto.getVerifiedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 13, 0));
-        assertThat(dto.getIsVerified()).isTrue();
-        assertThat(dto.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 11, 0));
-        assertThat(dto.getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 13, 0));
+        assertThat(dto.id()).isEqualTo(31L);
+        assertThat(dto.attendanceId()).isEqualTo(51L);
+        assertThat(dto.employeeId()).isEqualTo(18L);
+        assertThat(dto.employeeName()).isEqualTo("Ramesh Kumar");
+        assertThat(dto.movementType()).isEqualTo(MovementType.SITE_TRAVEL);
+        assertThat(dto.fromLocation()).isEqualTo("Site A");
+        assertThat(dto.toLocation()).isEqualTo("Site B");
+        assertThat(dto.startTime()).isEqualTo(LocalDateTime.of(2026, 3, 4, 11, 0));
+        assertThat(dto.endTime()).isEqualTo(LocalDateTime.of(2026, 3, 4, 12, 30));
+        assertThat(dto.durationMinutes()).isEqualTo(90);
+        assertThat(dto.distanceKm()).isEqualTo(14.2);
+        assertThat(dto.purpose()).isEqualTo("material inspection");
+        assertThat(dto.remarks()).isEqualTo("took the van");
+        assertThat(dto.startLatitude()).isEqualTo(13.01);
+        assertThat(dto.startLongitude()).isEqualTo(80.21);
+        assertThat(dto.endLatitude()).isEqualTo(13.09);
+        assertThat(dto.endLongitude()).isEqualTo(80.29);
+        assertThat(dto.attachments()).containsExactly("first.jpg", "second.jpg");
+        assertThat(dto.verifiedBy()).isEqualTo("Supervisor");
+        assertThat(dto.verifiedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 13, 0));
+        assertThat(dto.isVerified()).isTrue();
+        assertThat(dto.createdAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 11, 0));
+        assertThat(dto.updatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 13, 0));
     }
 
     @Test
@@ -263,13 +263,13 @@ class AttendanceMapperConversionTest {
         MovementRecord record = movementRecord();
 
         record.setAttachments(null);
-        assertThat(movementRecordMapper.toDto(record).getAttachments()).isEmpty();
+        assertThat(movementRecordMapper.toDto(record).attachments()).isEmpty();
 
         record.setAttachments("   ");
-        assertThat(movementRecordMapper.toDto(record).getAttachments()).isEmpty();
+        assertThat(movementRecordMapper.toDto(record).attachments()).isEmpty();
 
         record.setAttachments("{not json");
-        assertThat(movementRecordMapper.toDto(record).getAttachments()).isEmpty();
+        assertThat(movementRecordMapper.toDto(record).attachments()).isEmpty();
     }
 
     @Test
@@ -277,7 +277,7 @@ class AttendanceMapperConversionTest {
         MovementRecord record = movementRecord();
         record.setAttendance(null);
 
-        assertThat(movementRecordMapper.toDto(record).getAttendanceId()).isNull();
+        assertThat(movementRecordMapper.toDto(record).attendanceId()).isNull();
     }
 
     @Test
@@ -300,18 +300,18 @@ class AttendanceMapperConversionTest {
     void regularization_mapsEveryFieldAndReadsItsMissingEventsBackOutOfJson() {
         AttendanceRegularizationDto dto = regularizationMapper.toDto(regularization());
 
-        assertThat(dto.getId()).isEqualTo(41L);
-        assertThat(dto.getAttendanceId()).isEqualTo(51L);
-        assertThat(dto.getReason()).isEqualTo("phone battery died");
-        assertThat(dto.getRequestedBy()).isEqualTo("Ramesh Kumar");
-        assertThat(dto.getRequestedById()).isEqualTo(18L);
-        assertThat(dto.getRequestedAt()).isEqualTo(LocalDateTime.of(2026, 3, 5, 9, 0));
-        assertThat(dto.getApprovedBy()).isEqualTo("Supervisor");
-        assertThat(dto.getApprovedById()).isEqualTo(19L);
-        assertThat(dto.getApprovedAt()).isEqualTo(LocalDateTime.of(2026, 3, 5, 10, 0));
-        assertThat(dto.getStatus()).isEqualTo(RegularizationStatus.APPROVED);
-        assertThat(dto.getRejectionReason()).isNull();
-        assertThat(dto.getMissingEvents()).containsExactly("EVENING_CLOCK_OUT");
+        assertThat(dto.id()).isEqualTo(41L);
+        assertThat(dto.attendanceId()).isEqualTo(51L);
+        assertThat(dto.reason()).isEqualTo("phone battery died");
+        assertThat(dto.requestedBy()).isEqualTo("Ramesh Kumar");
+        assertThat(dto.requestedById()).isEqualTo(18L);
+        assertThat(dto.requestedAt()).isEqualTo(LocalDateTime.of(2026, 3, 5, 9, 0));
+        assertThat(dto.approvedBy()).isEqualTo("Supervisor");
+        assertThat(dto.approvedById()).isEqualTo(19L);
+        assertThat(dto.approvedAt()).isEqualTo(LocalDateTime.of(2026, 3, 5, 10, 0));
+        assertThat(dto.status()).isEqualTo(RegularizationStatus.APPROVED);
+        assertThat(dto.rejectionReason()).isNull();
+        assertThat(dto.missingEvents()).containsExactly("EVENING_CLOCK_OUT");
     }
 
     @Test
@@ -319,10 +319,10 @@ class AttendanceMapperConversionTest {
         AttendanceRegularization entity = regularization();
 
         entity.setMissingEvents(null);
-        assertThat(regularizationMapper.toDto(entity).getMissingEvents()).isEmpty();
+        assertThat(regularizationMapper.toDto(entity).missingEvents()).isEmpty();
 
         entity.setMissingEvents("{not json");
-        assertThat(regularizationMapper.toDto(entity).getMissingEvents()).isEmpty();
+        assertThat(regularizationMapper.toDto(entity).missingEvents()).isEmpty();
     }
 
     @Test
@@ -330,7 +330,7 @@ class AttendanceMapperConversionTest {
         AttendanceRegularization entity = regularization();
         entity.setAttendance(null);
 
-        assertThat(regularizationMapper.toDto(entity).getAttendanceId()).isNull();
+        assertThat(regularizationMapper.toDto(entity).attendanceId()).isNull();
     }
 
     @Test
@@ -360,39 +360,39 @@ class AttendanceMapperConversionTest {
     void attendance_mapsEveryFieldAndEveryNestedCollection() {
         AttendanceResponseDto dto = attendanceMapper.toResponseDto(attendance());
 
-        assertThat(dto.getId()).isEqualTo(51L);
-        assertThat(dto.getEmployeeId()).isEqualTo(18L);
-        assertThat(dto.getEmployeeName()).isEqualTo("Ramesh Kumar");
-        assertThat(dto.getAttendanceDate()).isEqualTo(LocalDate.of(2026, 3, 4));
-        assertThat(dto.getProjectId()).isEqualTo(3L);
-        assertThat(dto.getProjectName()).isEqualTo("Tower B");
-        assertThat(dto.getStatus()).isEqualTo(AttendanceStatus.PRESENT);
-        assertThat(dto.getShiftTiming()).isNotNull();
-        assertThat(dto.getShiftTiming().getShiftName()).isEqualTo("General");
-        assertThat(dto.getClockEvents()).hasSize(1);
-        assertThat(dto.getClockEvents().get(0).getId()).isEqualTo(21L);
-        assertThat(dto.getClockEvents().get(0).getAttachments()).hasSize(1);
-        assertThat(dto.getTotalWorkMinutes()).isEqualTo(480);
-        assertThat(dto.getMorningSessionMinutes()).isEqualTo(240);
-        assertThat(dto.getAfternoonSessionMinutes()).isEqualTo(240);
-        assertThat(dto.getOvertimeMinutes()).isEqualTo(30);
-        assertThat(dto.getBreakDurationMinutes()).isEqualTo(45);
-        assertThat(dto.getIsLateArrival()).isFalse();
-        assertThat(dto.getIsEarlyCheckout()).isFalse();
-        assertThat(dto.getIsOvertime()).isTrue();
-        assertThat(dto.getLeaveId()).isEqualTo(61L);
-        assertThat(dto.getLeaveType()).isEqualTo("CASUAL");
-        assertThat(dto.getRegularizations()).hasSize(1);
-        assertThat(dto.getRegularizations().get(0).getId()).isEqualTo(41L);
-        assertThat(dto.getMovements()).hasSize(1);
-        assertThat(dto.getMovements().get(0).getId()).isEqualTo(31L);
-        assertThat(dto.getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
-        assertThat(dto.getApprovedBy()).isEqualTo("Supervisor");
-        assertThat(dto.getApprovedById()).isEqualTo(19L);
-        assertThat(dto.getApprovedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 19, 0));
-        assertThat(dto.getRemarks()).isEqualTo("full day");
-        assertThat(dto.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 0));
-        assertThat(dto.getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 19, 0));
+        assertThat(dto.id()).isEqualTo(51L);
+        assertThat(dto.employeeId()).isEqualTo(18L);
+        assertThat(dto.employeeName()).isEqualTo("Ramesh Kumar");
+        assertThat(dto.attendanceDate()).isEqualTo(LocalDate.of(2026, 3, 4));
+        assertThat(dto.projectId()).isEqualTo(3L);
+        assertThat(dto.projectName()).isEqualTo("Tower B");
+        assertThat(dto.status()).isEqualTo(AttendanceStatus.PRESENT);
+        assertThat(dto.shiftTiming()).isNotNull();
+        assertThat(dto.shiftTiming().shiftName()).isEqualTo("General");
+        assertThat(dto.clockEvents()).hasSize(1);
+        assertThat(dto.clockEvents().get(0).id()).isEqualTo(21L);
+        assertThat(dto.clockEvents().get(0).attachments()).hasSize(1);
+        assertThat(dto.totalWorkMinutes()).isEqualTo(480);
+        assertThat(dto.morningSessionMinutes()).isEqualTo(240);
+        assertThat(dto.afternoonSessionMinutes()).isEqualTo(240);
+        assertThat(dto.overtimeMinutes()).isEqualTo(30);
+        assertThat(dto.breakDurationMinutes()).isEqualTo(45);
+        assertThat(dto.isLateArrival()).isFalse();
+        assertThat(dto.isEarlyCheckout()).isFalse();
+        assertThat(dto.isOvertime()).isTrue();
+        assertThat(dto.leaveId()).isEqualTo(61L);
+        assertThat(dto.leaveType()).isEqualTo("CASUAL");
+        assertThat(dto.regularizations()).hasSize(1);
+        assertThat(dto.regularizations().get(0).id()).isEqualTo(41L);
+        assertThat(dto.movements()).hasSize(1);
+        assertThat(dto.movements().get(0).id()).isEqualTo(31L);
+        assertThat(dto.approvalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        assertThat(dto.approvedBy()).isEqualTo("Supervisor");
+        assertThat(dto.approvedById()).isEqualTo(19L);
+        assertThat(dto.approvedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 19, 0));
+        assertThat(dto.remarks()).isEqualTo("full day");
+        assertThat(dto.createdAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 0));
+        assertThat(dto.updatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 19, 0));
     }
 
     @Test
@@ -406,9 +406,9 @@ class AttendanceMapperConversionTest {
 
         AttendanceResponseDto dto = attendanceMapper.toResponseDto(attendance);
 
-        assertThat(dto.getClockEvents()).isNull();
-        assertThat(dto.getRegularizations()).isNull();
-        assertThat(dto.getMovements()).isNull();
+        assertThat(dto.clockEvents()).isNull();
+        assertThat(dto.regularizations()).isNull();
+        assertThat(dto.movements()).isNull();
     }
 
     @Test

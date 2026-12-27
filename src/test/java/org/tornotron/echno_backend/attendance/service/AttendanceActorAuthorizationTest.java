@@ -284,9 +284,11 @@ class AttendanceActorAuthorizationTest {
         when(organizationRepository.findById(ORG_ID)).thenReturn(Optional.of(organization()));
         when(attendanceRepository.findByIdAndOrganization_Id(ATTENDANCE_ID, ORG_ID))
                 .thenReturn(Optional.of(colleaguesAttendance()));
-        RegularizationRequestDto dto = new RegularizationRequestDto();
-        dto.setAttendanceId(ATTENDANCE_ID);
-        dto.setReason("Forgot to clock out");
+        RegularizationRequestDto dto = new RegularizationRequestDto(
+                ATTENDANCE_ID,
+                "Forgot to clock out",
+                null,
+                null);
 
         assertThatThrownBy(() -> regularizationService.submitRequest(dto))
                 .isInstanceOf(AccessDeniedException.class);

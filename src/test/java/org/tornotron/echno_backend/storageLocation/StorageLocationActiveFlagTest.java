@@ -103,7 +103,7 @@ class StorageLocationActiveFlagTest {
         StorageLocationUpdateDto dto =
                 mapper.readValue("{\"isActive\":false}", StorageLocationUpdateDto.class);
 
-        assertThat(dto.getIsActive()).isFalse();
+        assertThat(dto.isActive()).isFalse();
     }
 
     @Test
@@ -112,7 +112,7 @@ class StorageLocationActiveFlagTest {
         StorageLocationUpdateDto dto =
                 mapper.readValue("{\"active\":false}", StorageLocationUpdateDto.class);
 
-        assertThat(dto.getIsActive()).isNull();
+        assertThat(dto.isActive()).isNull();
     }
 
     @Test
@@ -121,7 +121,7 @@ class StorageLocationActiveFlagTest {
         StorageLocationCreationDto dto =
                 mapper.readValue("{\"isActive\":false}", StorageLocationCreationDto.class);
 
-        assertThat(dto.getIsActive()).isFalse();
+        assertThat(dto.isActive()).isFalse();
     }
 
     @Test
@@ -130,7 +130,7 @@ class StorageLocationActiveFlagTest {
         StorageLocationCreationDto dto =
                 mapper.readValue("{\"active\":false}", StorageLocationCreationDto.class);
 
-        assertThat(dto.getIsActive()).isNull();
+        assertThat(dto.isActive()).isNull();
     }
 
     @Test
@@ -140,7 +140,7 @@ class StorageLocationActiveFlagTest {
                 "{\"locationName\":\"Central Warehouse\",\"locationType\":\"WAREHOUSE\"}",
                 StorageLocationCreationDto.class);
 
-        assertThat(dto.getIsActive()).isNull();
+        assertThat(dto.isActive()).isNull();
     }
 
     @Test

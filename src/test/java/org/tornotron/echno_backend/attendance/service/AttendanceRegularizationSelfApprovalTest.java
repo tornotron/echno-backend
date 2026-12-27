@@ -270,9 +270,11 @@ class AttendanceRegularizationSelfApprovalTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         when(regularizationMapper.toDto(any())).thenReturn(AttendanceRegularizationDto.builder().build());
 
-        RegularizationRequestDto dto = new RegularizationRequestDto();
-        dto.setAttendanceId(ATT_ID);
-        dto.setReason("Forgot to clock out");
+        RegularizationRequestDto dto = new RegularizationRequestDto(
+                ATT_ID,
+                "Forgot to clock out",
+                null,
+                null);
         service.submitRequest(dto);
 
         ArgumentCaptor<AttendanceRegularization> captor =
@@ -338,8 +340,9 @@ class AttendanceRegularizationSelfApprovalTest {
     }
 
     private RegularizationActionDto action(RegularizationStatus status) {
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(status);
+        RegularizationActionDto action = new RegularizationActionDto(
+                status,
+                null);
         return action;
     }
 }

@@ -152,18 +152,42 @@ class ExpenseServiceAccessTest {
     }
 
     private static ExpenseCreationDto record(Long projectId) {
-        ExpenseCreationDto dto = new ExpenseCreationDto();
-        dto.setDescription("Cement");
-        dto.setAmount(new BigDecimal("10.00"));
-        dto.setProjectId(projectId);
+        ExpenseCreationDto dto = new ExpenseCreationDto(
+                null,
+                null,
+                null,
+                "Cement",
+                new BigDecimal("10.00"),
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 
     private static ExpenseUpdateDto change(Long projectId) {
-        ExpenseUpdateDto dto = new ExpenseUpdateDto();
-        dto.setDescription("Cement");
-        dto.setAmount(new BigDecimal("10.00"));
-        dto.setProjectId(projectId);
+        ExpenseUpdateDto dto = new ExpenseUpdateDto(
+                null,
+                null,
+                null,
+                "Cement",
+                new BigDecimal("10.00"),
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 }

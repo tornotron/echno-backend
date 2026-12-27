@@ -83,7 +83,7 @@ class StorageLocationControllerWebAuthzTest {
         when(storageLocationService.getStorageLocationsByProject(anyLong())).thenReturn(List.of());
         when(storageLocationService.getStorageLocationsByType(any(StorageLocationType.class)))
                 .thenReturn(List.of());
-        when(storageLocationService.getStorageLocationById(anyLong())).thenReturn(new StorageLocationDto());
+        when(storageLocationService.getStorageLocationById(anyLong())).thenReturn(new StorageLocationDto(null, null, null, null, null, null, null, false, null, null, null));
     }
 
     @ParameterizedTest

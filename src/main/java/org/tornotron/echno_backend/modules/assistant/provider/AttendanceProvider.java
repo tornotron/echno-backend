@@ -224,17 +224,17 @@ public class AttendanceProvider implements AssistantProvider {
 
         void add(AttendanceResponseDto record) {
             records++;
-            if (record.getStatus() != null) {
-                byStatus.merge(record.getStatus(), 1, Integer::sum);
-                if (ON_SITE_STATUSES.contains(record.getStatus())) {
+            if (record.status() != null) {
+                byStatus.merge(record.status(), 1, Integer::sum);
+                if (ON_SITE_STATUSES.contains(record.status())) {
                     onSite++;
                 }
             }
-            if (record.getTotalWorkMinutes() != null) {
-                workMinutes += record.getTotalWorkMinutes();
+            if (record.totalWorkMinutes() != null) {
+                workMinutes += record.totalWorkMinutes();
             }
-            if (record.getOvertimeMinutes() != null) {
-                overtimeMinutes += record.getOvertimeMinutes();
+            if (record.overtimeMinutes() != null) {
+                overtimeMinutes += record.overtimeMinutes();
             }
         }
     }

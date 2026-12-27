@@ -84,9 +84,10 @@ class AttachmentDocumentMetadataTest {
     }
 
     private AttachmentDocumentMetadataDto metadata(String type, LocalDate expiresOn) {
-        AttachmentDocumentMetadataDto dto = new AttachmentDocumentMetadataDto();
-        dto.setDocumentType(type);
-        dto.setExpiresOn(expiresOn);
+        AttachmentDocumentMetadataDto dto = new AttachmentDocumentMetadataDto(
+                type,
+                null,
+                expiresOn);
         return dto;
     }
 

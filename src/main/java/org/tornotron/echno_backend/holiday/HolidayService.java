@@ -155,11 +155,11 @@ public class HolidayService {
      */
     @Transactional
     public WorkingWeekDto updateWorkingWeek(WorkingWeekUpdateDto dto) {
-        if (dto.getWorkingDays() == null || dto.getWorkingDays().isEmpty()) {
+        if (dto.workingDays() == null || dto.workingDays().isEmpty()) {
             throw new InvalidRequestException("workingDays must name at least one day of the week");
         }
         Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-        days.addAll(dto.getWorkingDays());
+        days.addAll(dto.workingDays());
         WorkingWeek week = getOrCreateWorkingWeek();
         week.setWorkingDaySet(days);
         return toDto(workingWeekRepository.save(week));

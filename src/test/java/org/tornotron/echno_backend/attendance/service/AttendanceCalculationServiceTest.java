@@ -229,31 +229,31 @@ class AttendanceCalculationServiceTest {
 
         AttendanceSummaryDto summary = service.buildMonthlySummary(7L, "Ravi", records, 8, 2026);
 
-        assertThat(summary.getEmployeeId()).isEqualTo(7L);
-        assertThat(summary.getPresentDays()).isEqualTo(2);
-        assertThat(summary.getHalfDays()).isEqualTo(1);
-        assertThat(summary.getAbsentDays()).isEqualTo(1);
-        assertThat(summary.getLeaveDays()).isEqualTo(1);
-        assertThat(summary.getLateDays()).isEqualTo(1);
-        assertThat(summary.getOvertimeDays()).isEqualTo(1);
+        assertThat(summary.employeeId()).isEqualTo(7L);
+        assertThat(summary.presentDays()).isEqualTo(2);
+        assertThat(summary.halfDays()).isEqualTo(1);
+        assertThat(summary.absentDays()).isEqualTo(1);
+        assertThat(summary.leaveDays()).isEqualTo(1);
+        assertThat(summary.lateDays()).isEqualTo(1);
+        assertThat(summary.overtimeDays()).isEqualTo(1);
         // workingDays = present + half + absent + leave + late + overtime = 7 (weekly-off/holiday excluded)
-        assertThat(summary.getTotalWorkingDays()).isEqualTo(7);
+        assertThat(summary.totalWorkingDays()).isEqualTo(7);
         // 480+480+240+0+0+480+540 = 2220 min = 37.0h
-        assertThat(summary.getTotalHoursWorked()).isEqualTo(37.0);
-        assertThat(summary.getTotalOvertimeHours()).isEqualTo(1.0);
+        assertThat(summary.totalHoursWorked()).isEqualTo(37.0);
+        assertThat(summary.totalOvertimeHours()).isEqualTo(1.0);
         // present 2 + half 0.5 + leave 1 + late 0.9 + overtime 1 = 5.4
-        assertThat(summary.getEffectiveWorkDays()).isEqualTo(5.4);
-        assertThat(summary.getAverageWorkHours()).isEqualTo(37.0 / 7);
-        assertThat(summary.getAttendancePercentage()).isEqualTo(5.4 / 7 * 100);
+        assertThat(summary.effectiveWorkDays()).isEqualTo(5.4);
+        assertThat(summary.averageWorkHours()).isEqualTo(37.0 / 7);
+        assertThat(summary.attendancePercentage()).isEqualTo(5.4 / 7 * 100);
     }
 
     @Test
     void monthlySummary_emptyRecords_yieldsZeroesNoDivideByZero() {
         AttendanceSummaryDto summary = service.buildMonthlySummary(7L, "Ravi", List.of(), 8, 2026);
 
-        assertThat(summary.getTotalWorkingDays()).isZero();
-        assertThat(summary.getTotalHoursWorked()).isEqualTo(0.0);
-        assertThat(summary.getAverageWorkHours()).isEqualTo(0.0);
-        assertThat(summary.getAttendancePercentage()).isEqualTo(0.0);
+        assertThat(summary.totalWorkingDays()).isZero();
+        assertThat(summary.totalHoursWorked()).isEqualTo(0.0);
+        assertThat(summary.averageWorkHours()).isEqualTo(0.0);
+        assertThat(summary.attendancePercentage()).isEqualTo(0.0);
     }
 }

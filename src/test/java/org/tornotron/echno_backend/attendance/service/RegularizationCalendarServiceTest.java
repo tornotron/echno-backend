@@ -321,26 +321,26 @@ class RegularizationCalendarServiceTest {
 
         List<RegularizationCalendarDayDto> days = service.calendar(EMP, 2026, 9);
         Map<LocalDate, RegularizationCalendarDayDto> byDate = days.stream()
-                .collect(Collectors.toMap(RegularizationCalendarDayDto::getDate, d -> d));
+                .collect(Collectors.toMap(RegularizationCalendarDayDto::date, d -> d));
 
         assertThat(days).hasSize(30);
-        assertThat(byDate.get(complete).getState()).isEqualTo(RegularizationCalendarState.COMPLETE);
-        assertThat(byDate.get(complete).isActionable()).isFalse();
-        assertThat(byDate.get(incomplete).getState()).isEqualTo(RegularizationCalendarState.INCOMPLETE);
-        assertThat(byDate.get(incomplete).isActionable()).isTrue();
-        assertThat(byDate.get(pending).getState()).isEqualTo(RegularizationCalendarState.PENDING);
-        assertThat(byDate.get(pending).getRegularizationId()).isEqualTo(3L);
-        assertThat(byDate.get(pending).isActionable()).isFalse();
-        assertThat(byDate.get(regularized).getState()).isEqualTo(RegularizationCalendarState.REGULARIZED);
-        assertThat(byDate.get(sunday).getState()).isEqualTo(RegularizationCalendarState.NON_WORKING);
-        assertThat(byDate.get(leaveDay).getState()).isEqualTo(RegularizationCalendarState.LEAVE);
-        assertThat(byDate.get(leaveDay).isActionable()).isFalse();
-        assertThat(byDate.get(pendingLeave).getState()).isEqualTo(RegularizationCalendarState.LEAVE_PENDING);
-        assertThat(byDate.get(missing).getState()).isEqualTo(RegularizationCalendarState.MISSING);
-        assertThat(byDate.get(missing).isActionable()).isTrue();
-        assertThat(byDate.get(TODAY).getState()).isEqualTo(RegularizationCalendarState.MISSING);
-        assertThat(byDate.get(TODAY.plusDays(1)).getState()).isEqualTo(RegularizationCalendarState.FUTURE);
-        assertThat(byDate.get(TODAY.plusDays(1)).isActionable()).isFalse();
+        assertThat(byDate.get(complete).state()).isEqualTo(RegularizationCalendarState.COMPLETE);
+        assertThat(byDate.get(complete).actionable()).isFalse();
+        assertThat(byDate.get(incomplete).state()).isEqualTo(RegularizationCalendarState.INCOMPLETE);
+        assertThat(byDate.get(incomplete).actionable()).isTrue();
+        assertThat(byDate.get(pending).state()).isEqualTo(RegularizationCalendarState.PENDING);
+        assertThat(byDate.get(pending).regularizationId()).isEqualTo(3L);
+        assertThat(byDate.get(pending).actionable()).isFalse();
+        assertThat(byDate.get(regularized).state()).isEqualTo(RegularizationCalendarState.REGULARIZED);
+        assertThat(byDate.get(sunday).state()).isEqualTo(RegularizationCalendarState.NON_WORKING);
+        assertThat(byDate.get(leaveDay).state()).isEqualTo(RegularizationCalendarState.LEAVE);
+        assertThat(byDate.get(leaveDay).actionable()).isFalse();
+        assertThat(byDate.get(pendingLeave).state()).isEqualTo(RegularizationCalendarState.LEAVE_PENDING);
+        assertThat(byDate.get(missing).state()).isEqualTo(RegularizationCalendarState.MISSING);
+        assertThat(byDate.get(missing).actionable()).isTrue();
+        assertThat(byDate.get(TODAY).state()).isEqualTo(RegularizationCalendarState.MISSING);
+        assertThat(byDate.get(TODAY.plusDays(1)).state()).isEqualTo(RegularizationCalendarState.FUTURE);
+        assertThat(byDate.get(TODAY.plusDays(1)).actionable()).isFalse();
     }
 
     @Test
@@ -356,11 +356,11 @@ class RegularizationCalendarServiceTest {
 
         RegularizationCalendarDayDto day = service.calendar(EMP, 2026, 9).get(DAY.getDayOfMonth() - 1);
 
-        assertThat(day.getState()).isEqualTo(RegularizationCalendarState.MISSING);
-        assertThat(day.isActionable()).isTrue();
-        assertThat(day.getAttendanceId()).isEqualTo(rejectedDay.getId());
-        assertThat(day.getRegularizationStatus()).isEqualTo(RegularizationStatus.REJECTED);
-        assertThat(day.getRejectionReason()).isEqualTo("No site register entry");
+        assertThat(day.state()).isEqualTo(RegularizationCalendarState.MISSING);
+        assertThat(day.actionable()).isTrue();
+        assertThat(day.attendanceId()).isEqualTo(rejectedDay.getId());
+        assertThat(day.regularizationStatus()).isEqualTo(RegularizationStatus.REJECTED);
+        assertThat(day.rejectionReason()).isEqualTo("No site register entry");
     }
 
     @Test

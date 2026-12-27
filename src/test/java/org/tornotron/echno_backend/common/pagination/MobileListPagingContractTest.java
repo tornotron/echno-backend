@@ -212,7 +212,7 @@ class MobileListPagingContractTest {
     void theProjectRollTakesThePageNamesEveryOtherListUses() throws Exception {
         when(attendanceService.getAttendancePageByProject(
                 anyLong(), any(), any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(middleOfFive(new AttendanceResponseDto(), new AttendanceResponseDto()));
+                .thenReturn(middleOfFive(new AttendanceResponseDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null), new AttendanceResponseDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
 
         mockMvc.perform(get("/api/v1/attendance/project/8")
                         .param("date", "2026-11-02")
@@ -251,9 +251,9 @@ class MobileListPagingContractTest {
     @Test
     void theOrderItemListsCoreReadsKeepTheirArraysBesideAPagedTwin() throws Exception {
         when(purchaseOrderItemService.getItemsByPurchaseOrderId(4L))
-                .thenReturn(List.of(new PurchaseOrderItemResponseDto()));
+                .thenReturn(List.of(new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null)));
         when(purchaseOrderItemService.getItemsByPurchaseOrderId(4L, 1, 2))
-                .thenReturn(middleOfFive(new PurchaseOrderItemResponseDto(), new PurchaseOrderItemResponseDto()));
+                .thenReturn(middleOfFive(new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null), new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null)));
 
         mockMvc.perform(get("/api/v1/purchase-order-items/purchase-order/4").with(jwt()))
                 .andExpect(status().isOk())

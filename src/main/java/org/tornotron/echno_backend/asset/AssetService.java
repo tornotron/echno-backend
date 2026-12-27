@@ -193,8 +193,8 @@ public class AssetService {
                 ? assetRepository.findAll(pageable)
                 : assetRepository.findAll(AssetAccess.admittedBy(visible), pageable);
         Page<AssetDto> page = assets.map(assetMapper::toDto);
-        markInTransit(page.getContent());
-        return page;
+        List<AssetDto> content = withInTransit(page.getContent());
+        return new PageImpl<>(content, page.getPageable(), page.getTotalElements());
     }
 
     /**
@@ -344,21 +344,21 @@ public class AssetService {
             boolean last = i == movements.size() - 1;
             LocalDateTime end = last ? null : movements.get(i + 1).getMovedAt();
 
-            AssetPlacementSpanDto span = new AssetPlacementSpanDto();
-            span.setMovementId(movement.getId());
-            span.setProjectId(movement.getToProject() != null ? movement.getToProject().getId() : null);
-            span.setProjectName(movement.getToProjectName());
-            span.setLocationId(movement.getToLocation() != null ? movement.getToLocation().getId() : null);
-            span.setLocationName(movement.getToLocationName());
-            span.setAssignedToId(movement.getToAssignedToId());
-            span.setAssignedTo(movement.getToAssignedTo());
-            span.setFrom(movement.getMovedAt());
-            span.setTo(end);
-            span.setCurrent(last);
-            span.setReason(movement.getReason());
-            span.setReferenceNumber(movement.getReferenceNumber());
-            span.setSiteTransferId(movement.getSiteTransferId());
-            span.setDays(Duration.between(movement.getMovedAt(), end != null ? end : now).toDays());
+            AssetPlacementSpanDto span = new AssetPlacementSpanDto(
+                    movement.getId(),
+                    movement.getToProject() != null ? movement.getToProject().getId() : null,
+                    movement.getToProjectName(),
+                    movement.getToLocation() != null ? movement.getToLocation().getId() : null,
+                    movement.getToLocationName(),
+                    movement.getToAssignedToId(),
+                    movement.getToAssignedTo(),
+                    movement.getMovedAt(),
+                    end,
+                    Duration.between(movement.getMovedAt(), end != null ? end : now).toDays(),
+                    last,
+                    movement.getReferenceNumber(),
+                    movement.getSiteTransferId(),
+                    movement.getReason());
             spans.add(span);
         }
         // The total is the whole ledger, not the window, so a capped read says so in its headers
@@ -673,33 +673,30 @@ public class AssetService {
 
     private AssetDto toDto(Asset asset) {
         AssetDto dto = assetMapper.toDto(asset);
-        if (dto != null) {
-            markInTransit(List.of(dto));
-        }
-        return dto;
+        return dto == null ? null : withInTransit(List.of(dto)).get(0);
     }
 
     /**
      * Fills in the transfer each asset is in transit on, in one read for the whole list rather
      * than one per asset.
      */
-    private void markInTransit(List<AssetDto> dtos) {
+    private List<AssetDto> withInTransit(List<AssetDto> dtos) {
         List<AssetDto> present = dtos.stream().filter(Objects::nonNull).toList();
-        List<Long> ids = present.stream().map(AssetDto::getId).filter(Objects::nonNull).toList();
+        List<Long> ids = present.stream().map(AssetDto::id).filter(Objects::nonNull).toList();
         if (ids.isEmpty()) {
-            return;
+            return dtos;
         }
         Map<Long, SiteTransferItem> lines = siteTransferItemRepository
                 .findByAsset_IdInAndAssetInTransitTrueAndOrganization_Id(ids, TenantContext.getCurrentOrgId())
                 .stream()
                 .collect(Collectors.toMap(line -> line.getAsset().getId(), Function.identity(), (a, b) -> a));
-        for (AssetDto dto : present) {
-            SiteTransferItem line = lines.get(dto.getId());
-            if (line != null) {
-                dto.setInTransitSiteTransferId(line.getSiteTransfer().getId());
-                dto.setInTransitSiteTransferNumber(line.getSiteTransfer().getTransferNumber());
-            }
-        }
+        return dtos.stream()
+                .map(dto -> {
+                    SiteTransferItem line = dto == null ? null : lines.get(dto.id());
+                    return line == null ? dto : dto.inTransitOn(
+                            line.getSiteTransfer().getId(), line.getSiteTransfer().getTransferNumber());
+                })
+                .toList();
     }
 
     /** The kind of entry the change amounts to. A correction is always a correction. */
