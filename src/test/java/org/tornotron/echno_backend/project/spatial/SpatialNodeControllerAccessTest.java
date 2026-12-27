@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.project.spatial.dto.MoveSpatialNodeRequest;
@@ -34,7 +35,7 @@ class SpatialNodeControllerAccessTest {
     void aProjectTheCallerMayNotReadHasNoStructureToShow() {
         doThrow(new ResourceNotFoundException("missing")).when(projects).requireAccess(PROJECT, AccessPermission.READ);
 
-        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> controller.getTree(PROJECT, false));
+        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> controller.getTree(PROJECT, false, new PageQueryLookup()));
         assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> controller.getNode(PROJECT, NODE));
         verifyNoInteractions(service);
     }

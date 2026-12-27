@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.payload.JsonPartBinder;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,7 +25,6 @@ import org.tornotron.echno_backend.issue.dto.IssueDto;
 import org.tornotron.echno_backend.issue.dto.IssueSimpleDto;
 import org.tornotron.echno_backend.issue.dto.IssueStatsDto;
 import org.tornotron.echno_backend.common.response.ApiResponse;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 import java.util.List;
 import java.util.Map;
@@ -56,15 +56,15 @@ public class IssueControllerWeb {
     @PreAuthorize("@access.can('issues', 'read')")
     @Operation(
             summary = "List all issues",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the issues one page at a time, paged in the database. With no page size named, a page holds up to 500 rows; read totalPages for the rest. The paginated variant adds filters."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Issues returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issues")
     })
-    public ResponseEntity<List<IssueDto>> readAllIssues() {
-        return UnpagedResultCap.respond(issueService.getAllIssuesPaginated(
-                0, UnpagedResultCap.MAX_ROWS, null, null, null, null, null, null));
+    public ResponseEntity<PageResponse<IssueDto>> readAllIssues(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(issueService.getAllIssuesPaginated(
+                page.getPageNo(), page.getPageSize(), null, null, null, null, null, null)));
     }
 
     @GetMapping("/paginated")
@@ -118,15 +118,18 @@ public class IssueControllerWeb {
     @PreAuthorize("@access.can('issues', 'read')")
     @Operation(
             summary = "List issues for a project",
-            description = "Returns every issue of the given project: the ones linked to it directly and the ones raised on its tasks."
+            description = "Returns the issues of the given project: the ones linked to it directly and the ones raised on its tasks."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Issues returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issues"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id")
     })
-    public ResponseEntity<List<IssueDto>> readAllIssuesOfProject(@PathVariable Long projectId){
-        return ResponseEntity.status(HttpStatus.OK).body(issueService.getAllIssuesByProjectId(projectId));
+    public ResponseEntity<PageResponse<IssueDto>> readAllIssuesOfProject(@PathVariable Long projectId,
+                                                                     @Valid PageQueryLookup page) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(PageResponse.ofList(issueService.getAllIssuesByProjectId(projectId), page));
     }
 
     @GetMapping("{id}")
@@ -198,15 +201,18 @@ public class IssueControllerWeb {
     @PreAuthorize("@access.can('issues', 'read')")
     @Operation(
             summary = "List issues for a task",
-            description = "Returns every issue raised against the given task."
+            description = "Returns the issues raised against the given task."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Issues returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issues"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No task with the given id")
     })
-    public ResponseEntity<List<IssueDto>> readAllIssuesForTask(@PathVariable Long taskId){
-        return ResponseEntity.status(HttpStatus.OK).body(issueService.getAllIssuesByTaskId(taskId));
+    public ResponseEntity<PageResponse<IssueDto>> readAllIssuesForTask(@PathVariable Long taskId,
+                                                                   @Valid PageQueryLookup page) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(PageResponse.ofList(issueService.getAllIssuesByTaskId(taskId), page));
     }
 
     @DeleteMapping("{id}")

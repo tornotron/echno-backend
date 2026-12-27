@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +14,8 @@ import org.tornotron.echno_backend.IssueComment.dto.IssueCommentCreationDto;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentDto;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentSimpleDto;
 import org.tornotron.echno_backend.IssueComment.dto.IssueCommentUpdateDto;
-import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -61,16 +61,16 @@ public class IssueCommentControllerWeb {
     @PreAuthorize("@access.can('issue-comments', 'read')")
     @Operation(
             summary = "List issue comments",
-            description = "Returns a single page of issue comments. The pageNo and pageSize parameters "
-                    + "control paging; only the page content is returned, without paging metadata."
+            description = "Returns the issue comments one page at a time, paged in the database. With "
+                    + "no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of comments returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issue comments")
     })
-    public ResponseEntity<List<IssueCommentDto>> readAllIssueComments(@Valid @ParameterObject PageQuery pageQuery) {
+    public ResponseEntity<PageResponse<IssueCommentDto>> readAllIssueComments(@Valid PageQueryLookup pageQuery) {
         Page<IssueCommentDto> issueComments = issueCommentService.getAllIssueComments(pageQuery.getPageNo(),pageQuery.getPageSize());
-        return ResponseEntity.status(HttpStatus.OK).body(issueComments.getContent());
+        return ResponseEntity.status(HttpStatus.OK).body(PageResponse.of(issueComments));
     }
 
     @GetMapping("{id}")
@@ -92,15 +92,18 @@ public class IssueCommentControllerWeb {
     @PreAuthorize("@access.can('issue-comments', 'read')")
     @Operation(
             summary = "List comments for an issue",
-            description = "Returns every comment left on the given issue."
+            description = "Returns the comments left on the given issue."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Comments returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read issue comments"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No issue with the given id")
     })
-    public ResponseEntity<List<IssueCommentDto>> getAllIssueCommentsByIssueId(@PathVariable Long issueId) {
-        return ResponseEntity.status(HttpStatus.OK).body(issueCommentService.getAllIssueCommentsByIssueId(issueId));
+    public ResponseEntity<PageResponse<IssueCommentDto>> getAllIssueCommentsByIssueId(@PathVariable Long issueId,
+                                                                                   @Valid PageQueryLookup page) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(PageResponse.ofList(issueCommentService.getAllIssueCommentsByIssueId(issueId), page));
     }
 
     /**

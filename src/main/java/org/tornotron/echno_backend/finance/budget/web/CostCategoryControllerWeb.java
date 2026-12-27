@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.budget.dtos.CostCategoryDto;
 import org.tornotron.echno_backend.finance.budget.dtos.CreateCostCategoryRequest;
 import org.tornotron.echno_backend.finance.budget.dtos.UpdateCostCategoryRequest;
@@ -41,13 +43,15 @@ public class CostCategoryControllerWeb {
             summary = "List cost categories",
             description = "Returns the budget heads in the current tenant. By default only active heads are "
                     + "returned; set activeOnly to false to include deactivated ones."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of cost categories"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public List<CostCategoryDto> list(@RequestParam(defaultValue = "true") boolean activeOnly) {
-        return service.findAll(activeOnly);
+    public PageResponse<CostCategoryDto> list(@RequestParam(defaultValue = "true") boolean activeOnly,
+                                              @Valid PageQueryLookup page) {
+        return PageResponse.ofList(service.findAll(activeOnly), page);
     }
 
     @GetMapping("/{id}")

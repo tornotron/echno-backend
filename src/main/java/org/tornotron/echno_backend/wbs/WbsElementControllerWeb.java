@@ -13,6 +13,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.wbs.dto.*;
 
@@ -138,16 +140,17 @@ public class WbsElementControllerWeb {
     @Operation(
             summary = "Get the WBS tree",
             description = "Returns the project's work breakdown structure as a tree, starting from the "
-                    + "root elements with their children nested underneath in sort order."
+                    + "root elements with their children nested underneath in sort order. The root elements are "
+                    + "paged, each with its whole subtree; with no page size named, a page holds up to 500 roots."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "WBS tree returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the WBS and schedule"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id in this organization")
     })
-    public ResponseEntity<List<WbsElementDto>> getWbsTree(@PathVariable Long projectId) {
+    public ResponseEntity<PageResponse<WbsElementDto>> getWbsTree(@PathVariable Long projectId, @Valid PageQueryLookup page) {
         List<WbsElementDto> tree = service.getWbsTree(projectId);
-        return ResponseEntity.ok(tree);
+        return ResponseEntity.ok(PageResponse.ofList(tree, page));
     }
 
     @GetMapping
@@ -156,15 +159,16 @@ public class WbsElementControllerWeb {
             summary = "List WBS elements",
             description = "Returns every WBS element in the project as a flat list ordered by wbsCode, "
                     + "without the parent/child nesting used by the tree endpoint."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "WBS elements returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the WBS and schedule"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id in this organization")
     })
-    public ResponseEntity<List<WbsElementFlatDto>> getWbsFlatList(@PathVariable Long projectId) {
+    public ResponseEntity<PageResponse<WbsElementFlatDto>> getWbsFlatList(@PathVariable Long projectId, @Valid PageQueryLookup page) {
         List<WbsElementFlatDto> elements = service.getWbsFlatList(projectId);
-        return ResponseEntity.ok(elements);
+        return ResponseEntity.ok(PageResponse.ofList(elements, page));
     }
 
     @GetMapping("/{elementId}")
@@ -256,15 +260,16 @@ public class WbsElementControllerWeb {
             summary = "List leaf WBS elements",
             description = "Returns the leaf elements of the project's WBS, the elements with no children, "
                     + "ordered by wbsCode. These are the elements progress can be set on directly."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Leaf WBS elements returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the WBS and schedule"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id in this organization")
     })
-    public ResponseEntity<List<WbsElementFlatDto>> getLeafElements(@PathVariable Long projectId) {
+    public ResponseEntity<PageResponse<WbsElementFlatDto>> getLeafElements(@PathVariable Long projectId, @Valid PageQueryLookup page) {
         List<WbsElementFlatDto> leaves = service.getLeafElements(projectId);
-        return ResponseEntity.ok(leaves);
+        return ResponseEntity.ok(PageResponse.ofList(leaves, page));
     }
 
     @PostMapping("/{elementId}/recalculate")

@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.risk.dto.RiskDto;
 import org.tornotron.echno_backend.risk.dto.RiskImportRequest;
 import org.tornotron.echno_backend.risk.dto.RiskRequest;
@@ -42,14 +44,15 @@ public class ProjectRiskController {
 
     @GetMapping
     @PreAuthorize("@access.can('compliance', 'read')")
-    @Operation(summary = "List a project's risks", description = "Returns the project's whole register in R-number order.")
+    @Operation(summary = "List a project's risks", description = "Returns the project's register in R-number order."
+            + " One page at a time; with no page size named, a page holds up to 500 rows.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Register returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the risk register"),
             @ApiResponse(responseCode = "404", description = "No project with the given id in this organization")
     })
-    public ResponseEntity<List<RiskDto>> readRisks(@PathVariable Long projectId) {
-        return ResponseEntity.ok(service.list(projectId));
+    public ResponseEntity<PageResponse<RiskDto>> readRisks(@PathVariable Long projectId, @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(service.list(projectId), page));
     }
 
     @GetMapping("/{riskId}")

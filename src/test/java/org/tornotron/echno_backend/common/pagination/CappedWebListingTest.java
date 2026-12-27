@@ -180,12 +180,12 @@ class CappedWebListingTest {
     }
 
     @Test
-    void issuesReadTheFirstCappedPageWithNoFilters() {
+    void issuesReadTheFirstFiveHundredRowsWithNoFilters() {
         when(issueService.getAllIssuesPaginated(
                 anyInt(), anyInt(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Page.empty());
 
-        new IssueControllerWeb(issueService, null).readAllIssues();
+        new IssueControllerWeb(issueService, null).readAllIssues(new PageQueryLookup());
 
         verify(issueService).getAllIssuesPaginated(
                 eq(0), eq(UnpagedResultCap.MAX_ROWS),

@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.budget.dtos.BudgetAllocationDto;
 import org.tornotron.echno_backend.finance.budget.dtos.UpsertBudgetAllocationRequest;
 import org.tornotron.echno_backend.finance.budget.service.BudgetAllocationService;
@@ -34,14 +36,15 @@ public class BudgetAllocationControllerWeb {
     @Operation(
             summary = "List a project's budget allocations",
             description = "Returns the set of budget-head allocations that make up the project's budget."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of budget allocations"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records"),
             @ApiResponse(responseCode = "404", description = "No project with the given id in the current tenant")
     })
-    public List<BudgetAllocationDto> list(@PathVariable Long projectId) {
-        return service.findByProject(projectId);
+    public PageResponse<BudgetAllocationDto> list(@PathVariable Long projectId, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(service.findByProject(projectId), page);
     }
 
     @PutMapping("/{costCategoryId}")

@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.posting.PostingRole;
 import org.tornotron.echno_backend.finance.posting.dtos.PostingAccountMappingDto;
 import org.tornotron.echno_backend.finance.posting.dtos.UpsertPostingAccountMappingRequest;
@@ -35,15 +37,15 @@ public class PostingAccountMappingControllerWeb {
             summary = "List effective posting accounts",
             description = "Returns all six posting roles with the account each currently resolves to for "
                     + "the tenant, flagged as coming from an explicit mapping (MAPPED) or the configured "
-                    + "default (DEFAULT)."
+                    + "default (DEFAULT), as one page of the shared envelope."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Effective posting accounts returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records"),
             @ApiResponse(responseCode = "404", description = "A default account is not configured in the tenant's chart")
     })
-    public List<PostingAccountMappingDto> list() {
-        return service.listEffective();
+    public PageResponse<PostingAccountMappingDto> list(@Valid PageQueryLookup page) {
+        return PageResponse.ofList(service.listEffective(), page);
     }
 
     @PutMapping("/{role}")
