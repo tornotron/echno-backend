@@ -9,9 +9,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 import org.tornotron.echno_backend.common.exception.TooManyAttemptsException;
+import org.tornotron.echno_backend.common.mail.LogMailSender;
 import org.tornotron.echno_backend.common.mail.MailMessage;
 import org.tornotron.echno_backend.common.mail.MailSender;
 import org.tornotron.echno_backend.common.ratelimit.AttemptBuckets;
+import org.tornotron.echno_backend.common.ratelimit.InProcessAttemptBuckets;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +32,7 @@ public class EnquiryService {
     private final PublicEnquiryRepository repository;
     private final ObjectProvider<MailSender> mail;
     private final AttemptBuckets buckets;
+    private final AttemptBuckets fallback = new InProcessAttemptBuckets();
     private final String recipient;
     private final BucketConfiguration perClient;
     private final BucketConfiguration overall;
@@ -91,6 +94,10 @@ public class EnquiryService {
             log.warn("Public enquiry {} is stored but NOT emailed: {}", enquiry.getId(), e.getMessage());
             return;
         }
+        // The log sender sends nothing, so the row is not marked as delivered.
+        if (sender instanceof LogMailSender) {
+            return;
+        }
         enquiry.setDeliveredAt(Instant.now());
         repository.save(enquiry);
     }
@@ -124,18 +131,25 @@ public class EnquiryService {
         return value == null ? null : value.replaceAll("\\p{Cntrl}+", " ").strip();
     }
 
-    /** Redis being unreachable leaves the limit unavailable, which lets the request through. */
+    /**
+     * Nobody signs in to reach this, so an unreachable Redis must not lift the limit: the count moves
+     * into this process until Redis answers again.
+     */
     private void spend(String key, BucketConfiguration configuration) {
         ConsumptionProbe probe;
         try {
-            probe = buckets.bucketFor(key, configuration).tryConsumeAndReturnRemaining(1);
+            probe = consume(buckets, key, configuration);
         } catch (RuntimeException e) {
-            log.warn("Enquiry rate limit unavailable: {}", e.getMessage());
-            return;
+            log.warn("Shared enquiry rate limit unavailable, counting in this process: {}", e.getMessage());
+            probe = consume(fallback, key, configuration);
         }
         if (!probe.isConsumed()) {
             throw new TooManyAttemptsException("Too many enquiries. Please try again later.",
                     Duration.ofNanos(probe.getNanosToWaitForRefill()));
         }
+    }
+
+    private static ConsumptionProbe consume(AttemptBuckets from, String key, BucketConfiguration configuration) {
+        return from.bucketFor(key, configuration).tryConsumeAndReturnRemaining(1);
     }
 }
