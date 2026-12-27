@@ -566,6 +566,7 @@ public class LeaveApprovalService {
                 // Automatic approval can see a pending request before its hold is taken.
                 // Keep the locked hold total until transferPendingToUsed releases it.
                 Double pending = balance.getPending();
+                carryService.settleHistoricalPreview(balance, asOf);
                 accrualService.recalculate(balance, startedAt);
                 balance.setPending(pending);
             }
