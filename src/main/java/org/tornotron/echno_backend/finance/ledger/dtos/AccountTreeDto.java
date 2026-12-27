@@ -31,7 +31,7 @@ public record AccountTreeDto(
                 + "are postable.", example = "true")
         boolean postable,
 
-        @Schema(description = "Child accounts nested under this account.")
+        @Schema(description = "Child accounts nested under this account.", type = "array")
         List<AccountTreeDto> children
 ) {
 }

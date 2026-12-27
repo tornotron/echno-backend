@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.project.dto.ProjectDto;
@@ -82,23 +83,23 @@ class ProjectControllerWebListingTest {
     }
 
     @Test
-    void theBareListingDoesNotStopAtTheFirstTenProjects() {
+    void theListingDoesNotStopAtTheFirstTenProjects() {
         serviceHolding(12);
 
-        ResponseEntity<List<ProjectDto>> response = controller.readAllProjects();
+        ResponseEntity<PageResponse<ProjectDto>> response = controller.readAllProjects(new PageQueryLookup());
 
-        assertThat(response.getBody())
+        assertThat(response.getBody().content())
                 .as("a tenant with twelve projects must see twelve, not the first ten")
                 .hasSize(12);
     }
 
     @Test
-    void theBareListingReachesTheProjectsAPickerWouldOtherwiseNeverOffer() {
+    void theListingReachesTheProjectsAPickerWouldOtherwiseNeverOffer() {
         serviceHolding(400);
 
-        ResponseEntity<List<ProjectDto>> response = controller.readAllProjects();
+        ResponseEntity<PageResponse<ProjectDto>> response = controller.readAllProjects(new PageQueryLookup());
 
-        assertThat(response.getBody())
+        assertThat(response.getBody().content())
                 .as("a form's project dropdown has to contain the project the user actually works on")
                 .hasSize(400)
                 .last()
@@ -107,10 +108,10 @@ class ProjectControllerWebListingTest {
     }
 
     @Test
-    void theBareListingAsksForTheResultCapRatherThanAPageOfTen() {
+    void theListingAsksForFiveHundredRowsWhenNoSizeIsNamed() {
         when(service.getAllProjects(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        controller.readAllProjects();
+        controller.readAllProjects(new PageQueryLookup());
 
         ArgumentCaptor<Integer> pageNo = ArgumentCaptor.forClass(Integer.class);
         ArgumentCaptor<Integer> pageSize = ArgumentCaptor.forClass(Integer.class);
@@ -119,33 +120,30 @@ class ProjectControllerWebListingTest {
         assertThat(pageNo.getValue()).isZero();
         assertThat(pageSize.getValue())
                 .as("the ten-row default is what made the truncation silent")
-                .isEqualTo(UnpagedResultCap.MAX_ROWS);
+                .isEqualTo(PageQueryLookup.PAGE_SIZE);
     }
 
     @Test
-    void theBareListingReportsTheTrueTotalOnEveryResponse() {
+    void theListingCarriesTheTrueTotalInTheEnvelope() {
         serviceHolding(12);
 
-        ResponseEntity<List<ProjectDto>> response = controller.readAllProjects();
+        ResponseEntity<PageResponse<ProjectDto>> response = controller.readAllProjects(new PageQueryLookup());
 
-        assertThat(response.getHeaders().getFirst(UnpagedResultCap.TOTAL_HEADER)).isEqualTo("12");
-        assertThat(response.getHeaders().getFirst(UnpagedResultCap.CAPPED_HEADER))
-                .as("a complete result must not claim to be capped")
-                .isNull();
+        assertThat(response.getBody().totalElements()).isEqualTo(12);
+        assertThat(response.getBody().totalPages()).isEqualTo(1);
     }
 
     @Test
-    void theBareListingSaysSoWhenRowsWereLeftOut() {
-        List<ProjectDto> capped = projects(UnpagedResultCap.MAX_ROWS);
-        when(service.getAllProjects(anyInt(), anyInt()))
-                .thenReturn(new PageImpl<>(capped, PageRequest.of(0, UnpagedResultCap.MAX_ROWS), 900));
+    void theListingSaysSoWhenMorePagesFollow() {
+        serviceHolding(UnpagedResultCap.MAX_ROWS + 400);
 
-        ResponseEntity<List<ProjectDto>> response = controller.readAllProjects();
+        ResponseEntity<PageResponse<ProjectDto>> response = controller.readAllProjects(new PageQueryLookup());
 
-        assertThat(response.getHeaders().getFirst(UnpagedResultCap.CAPPED_HEADER))
-                .as("a truncated result must describe itself rather than look complete")
-                .isEqualTo("true");
-        assertThat(response.getHeaders().getFirst(UnpagedResultCap.TOTAL_HEADER)).isEqualTo("900");
+        assertThat(response.getBody().content()).hasSize(UnpagedResultCap.MAX_ROWS);
+        assertThat(response.getBody().totalElements()).isEqualTo(900);
+        assertThat(response.getBody().totalPages())
+                .as("a page that is not the whole list must say more pages follow")
+                .isEqualTo(2);
     }
 
     @Test

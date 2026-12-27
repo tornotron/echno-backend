@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.project;
 
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.project.dto.ProjectActivityDto;
 import org.tornotron.echno_backend.project.enums.ProjectCreationStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -24,7 +25,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.history.dto.StatusTransitionDto;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.project.dto.ProjectCreationDto;
@@ -132,31 +132,28 @@ public class ProjectControllerWeb {
      * could not select their own project unless it happened to hold one of the ten lowest ids, and
      * the dropdown looked complete while doing it.
      *
-     * <p>The parameters are gone rather than re-tuned: keeping them on an endpoint that discards
-     * the page envelope is what made the truncation silent. The read is bounded by
-     * {@link UnpagedResultCap} instead and never silently truncated. Every response carries the
-     * true row count in {@code X-Total-Count}, and one that did not fit also carries
-     * {@code X-Result-Capped}. A caller that needs to walk past the cap has
-     * {@link #readAllProjectsPaginated} for it.
+     * <p>It now answers with the shared page envelope (echno-backend #918), so the totals travel
+     * with the rows and nothing is truncated silently. A caller that names no page size gets up to
+     * {@link PageQueryLookup#PAGE_SIZE} rows and reads {@code totalPages} for the rest.
      *
-     * @return A {@link ResponseEntity} containing the project DTOs and the count headers.
+     * @param page Page index and page size; 500 rows when no size is named.
+     * @return A {@link ResponseEntity} containing one page of project DTOs.
      */
     @GetMapping()
     @PreAuthorize("@access.can('projects', 'read')")
     @Operation(
             summary = "List projects",
-            description = "Returns the current tenant's projects as a bare array, capped at 500 "
-                    + "rows. The response always carries the true total in X-Total-Count, and "
-                    + "carries X-Result-Capped when rows were left out, so a caller can tell a "
-                    + "complete result from a capped one. Use /paginated to page beyond the cap."
+            description = "Returns the current tenant's projects one page at a time, paged in the "
+                    + "database. With no page size named, a page holds up to 500 rows; read "
+                    + "totalPages for the rest."
     )
     @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Projects returned, capped at 500 rows"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Page of projects returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects")
     })
-    public ResponseEntity<List<ProjectDto>> readAllProjects() {
+    public ResponseEntity<PageResponse<ProjectDto>> readAllProjects(@Valid PageQueryLookup page) {
         logger.info("All Projects Retrieved Successfully");
-        return UnpagedResultCap.respond(service.getAllProjects(0, UnpagedResultCap.MAX_ROWS));
+        return ResponseEntity.ok(PageResponse.of(service.getAllProjects(page.getPageNo(), page.getPageSize())));
     }
 
     /**
@@ -422,30 +419,36 @@ public class ProjectControllerWeb {
     @PreAuthorize("@access.can('projects', 'read')")
     @Operation(
             summary = "List a project's employees",
-            description = "Returns every employee assigned to the given project."
+            description = "Returns the employees assigned to the given project."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employees returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No project with the given id")
     })
-    public ResponseEntity<List<EmployeeDto>> getEmployeesByProjectId(@PathVariable Long projectId) {
-        return ResponseEntity.status(HttpStatus.OK).body(service.getEmployeesByProjectId(projectId));
+    public ResponseEntity<PageResponse<EmployeeDto>> getEmployeesByProjectId(@PathVariable Long projectId,
+                                                                         @Valid PageQueryLookup page) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(PageResponse.ofList(service.getEmployeesByProjectId(projectId), page));
     }
 
     @GetMapping("employees/{employeeId}")
     @PreAuthorize("@access.can('projects', 'read')")
     @Operation(
             summary = "List an employee's projects",
-            description = "Returns every project the given employee is assigned to."
+            description = "Returns the projects the given employee is assigned to."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Projects returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read projects"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
     })
-    public ResponseEntity<List<ProjectDto>> getProjectsByEmployeeId(@PathVariable Long employeeId) {
-        return ResponseEntity.status(HttpStatus.OK).body(service.getProjectsByEmployeeId(employeeId));
+    public ResponseEntity<PageResponse<ProjectDto>> getProjectsByEmployeeId(@PathVariable Long employeeId,
+                                                                        @Valid PageQueryLookup page) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(PageResponse.ofList(service.getProjectsByEmployeeId(employeeId), page));
     }
 
 }

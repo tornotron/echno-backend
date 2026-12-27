@@ -4,7 +4,7 @@
 # endpoint moved onto PageResponse fails it until its line is deleted here. The count can
 # only go down.
 #
-# 202 endpoints, grouped by the first path segment after /api/v1.
+# 177 endpoints, grouped by the first path segment after /api/v1.
 
 # access (2)
 GET /api/v1/access/web/roles
@@ -90,15 +90,9 @@ GET /api/v1/employee/web/{employeeId}/roles
 GET /api/v1/expenses
 GET /api/v1/expenses/web
 
-# finance (8)
-GET /api/v1/finance/accounts/web
-GET /api/v1/finance/accounts/web/tree
-GET /api/v1/finance/company-bank-accounts/web
-GET /api/v1/finance/cost-categories/web
+# finance (2)
 GET /api/v1/finance/customers/web/all
 GET /api/v1/finance/journal-entries/web/all
-GET /api/v1/finance/posting-accounts/web
-GET /api/v1/finance/projects/{projectId}/budget/web
 
 # grns (4)
 GET /api/v1/grns
@@ -130,15 +124,6 @@ GET /api/v1/inspections/{id}/evidence
 
 # invitations (1)
 GET /api/v1/invitations/web
-
-# issues (7)
-GET /api/v1/issues/comments/web
-GET /api/v1/issues/comments/web/issue-id/{issueId}
-GET /api/v1/issues/comments/web/issueId/{issueId}
-GET /api/v1/issues/web
-GET /api/v1/issues/web/project/{projectId}
-GET /api/v1/issues/web/task-id/{taskId}
-GET /api/v1/issues/web/taskId/{taskId}
 
 # labour (2)
 GET /api/v1/labour
@@ -218,20 +203,6 @@ GET /api/v1/payables/web/vendor/{vendorId}
 # progress-inspections (2)
 GET /api/v1/progress-inspections/web/{id}/evidence
 GET /api/v1/progress-inspections/{id}/evidence
-
-# project (12)
-GET /api/v1/project/web
-GET /api/v1/project/web/employees/{employeeId}
-GET /api/v1/project/web/{projectId}/employees
-GET /api/v1/project/{projectId}/risks
-GET /api/v1/project/{projectId}/risks/web
-GET /api/v1/project/{projectId}/spatial
-GET /api/v1/project/{projectId}/wbs
-GET /api/v1/project/{projectId}/wbs/leaves
-GET /api/v1/project/{projectId}/wbs/tree
-GET /api/v1/project/{projectId}/wbs/web
-GET /api/v1/project/{projectId}/wbs/web/leaves
-GET /api/v1/project/{projectId}/wbs/web/tree
 
 # purchase-order-items (6)
 GET /api/v1/purchase-order-items

@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.bank.dtos.CompanyBankAccountDto;
 import org.tornotron.echno_backend.finance.bank.dtos.CreateCompanyBankAccountRequest;
 import org.tornotron.echno_backend.finance.bank.service.CompanyBankAccountService;
@@ -37,13 +39,15 @@ public class CompanyBankAccountControllerWeb {
             summary = "List company bank accounts",
             description = "Returns the organization's bank accounts. By default only active accounts are "
                     + "returned; set activeOnly to false to include deactivated accounts as well."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of matching bank accounts"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public List<CompanyBankAccountDto> list(@RequestParam(defaultValue = "true") boolean activeOnly) {
-        return activeOnly ? service.findAllActive() : service.findAll();
+    public PageResponse<CompanyBankAccountDto> list(@RequestParam(defaultValue = "true") boolean activeOnly,
+                                                    @Valid PageQueryLookup page) {
+        return PageResponse.ofList(activeOnly ? service.findAllActive() : service.findAll(), page);
     }
 
     @GetMapping("/{id}")

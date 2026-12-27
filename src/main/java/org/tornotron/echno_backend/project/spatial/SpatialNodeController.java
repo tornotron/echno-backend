@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.project.spatial.dto.CreateSpatialNodeRequest;
@@ -27,7 +29,6 @@ import org.tornotron.echno_backend.project.spatial.dto.SpatialNodeDto;
 import org.tornotron.echno_backend.project.spatial.dto.SpatialTreeNodeDto;
 import org.tornotron.echno_backend.project.spatial.dto.UpdateSpatialNodeRequest;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -53,16 +54,18 @@ public class SpatialNodeController {
     @PreAuthorize("@access.can('projects', 'read')")
     @Operation(summary = "Get the site structure tree",
             description = "The whole tree nested from buildings down. Archived nodes are left out "
-                    + "unless includeArchived is set.")
+                    + "unless includeArchived is set. The buildings at the top are paged, each with its whole "
+                    + "subtree; with no page size named, a page holds up to 500 of them.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The tree"),
             @ApiResponse(responseCode = "404", description = "Project not found in the current tenant")
     })
-    public ResponseEntity<List<SpatialTreeNodeDto>> getTree(
+    public ResponseEntity<PageResponse<SpatialTreeNodeDto>> getTree(
             @PathVariable Long projectId,
-            @RequestParam(defaultValue = "false") boolean includeArchived) {
+            @RequestParam(defaultValue = "false") boolean includeArchived,
+            @Valid PageQueryLookup page) {
         projects.requireAccess(projectId, AccessPermission.READ);
-        return ResponseEntity.ok(service.getTree(projectId, includeArchived));
+        return ResponseEntity.ok(PageResponse.ofList(service.getTree(projectId, includeArchived), page));
     }
 
     @GetMapping("/nodes/{nodeId}")

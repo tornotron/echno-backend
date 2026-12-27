@@ -14,6 +14,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.finance.ledger.dtos.AccountDto;
 import org.tornotron.echno_backend.finance.ledger.dtos.AccountTreeDto;
 import org.tornotron.echno_backend.finance.ledger.dtos.CoaImportSummary;
@@ -52,13 +54,15 @@ public class AccountControllerWeb {
             summary = "List accounts",
             description = "Returns the flat list of accounts in the current tenant. By default only active "
                     + "accounts are returned; set activeOnly to false to include deactivated accounts."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of accounts"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public List<AccountDto> list(@RequestParam(defaultValue = "true") boolean activeOnly) {
-        return activeOnly ? service.findAllActiveAccounts() : service.findAllAccounts();
+    public PageResponse<AccountDto> list(@RequestParam(defaultValue = "true") boolean activeOnly,
+                                         @Valid PageQueryLookup page) {
+        return PageResponse.ofList(activeOnly ? service.findAllActiveAccounts() : service.findAllAccounts(), page);
     }
 
     @GetMapping("/tree")
@@ -66,14 +70,15 @@ public class AccountControllerWeb {
     @Operation(
             summary = "Get the chart of accounts as a tree",
             description = "Returns the accounts of the current tenant as a nested tree rooted at the five "
-                    + "account types, with each account carrying its child accounts."
+                    + "account types, with each account carrying its child accounts. The five roots are paged, each with "
+                    + "its whole subtree; with no page size named, a page holds up to 500 roots."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Account tree"),
             @ApiResponse(responseCode = "403", description = "Caller may not read finance records")
     })
-    public List<AccountTreeDto> tree() {
-        return service.findAccountTree();
+    public PageResponse<AccountTreeDto> tree(@Valid PageQueryLookup page) {
+        return PageResponse.ofList(service.findAccountTree(), page);
     }
 
     @GetMapping("/{id}")
