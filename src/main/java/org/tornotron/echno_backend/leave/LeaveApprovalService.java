@@ -241,7 +241,7 @@ public class LeaveApprovalService {
         LeaveApproval approval = getPendingApproval(request.getId(), request.getCurrentApprovalLevel());
 
         approval.setAction(ApprovalAction.APPROVED);
-        approval.setComments(dto.getComments());
+        approval.setComments(dto.comments());
         approval.setActionAt(LocalDateTime.now());
         approvalRepository.save(approval);
 
@@ -274,7 +274,7 @@ public class LeaveApprovalService {
         LeaveApproval approval = getPendingApproval(request.getId(), request.getCurrentApprovalLevel());
 
         approval.setAction(ApprovalAction.REJECTED);
-        approval.setComments(dto.getComments());
+        approval.setComments(dto.comments());
         approval.setActionAt(LocalDateTime.now());
         approvalRepository.save(approval);
 
@@ -313,7 +313,7 @@ public class LeaveApprovalService {
      */
     @Transactional
     public LeaveRequestDto delegate(Long requestId, LeaveApprovalActionDto dto) {
-        if (dto.getDelegateToId() == null) {
+        if (dto.delegateToId() == null) {
             throw new InvalidRequestException("A delegateToId is required to delegate a leave request");
         }
 
@@ -324,16 +324,16 @@ public class LeaveApprovalService {
         Long actingApproverId = resolveActingApprover();
         validateApprover(request, actingApproverId);
 
-        Employee delegateTo = employeeRepository.findByIdAndOrganizationId(dto.getDelegateToId(),TenantContext.getCurrentOrgId())
+        Employee delegateTo = employeeRepository.findByIdAndOrganizationId(dto.delegateToId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Delegate (employee) with ID " + dto.getDelegateToId() + " was not found in this organization"));
+                        "Delegate (employee) with ID " + dto.delegateToId() + " was not found in this organization"));
 
         requireAboveCurrentApprover(request, delegateTo);
 
         LeaveApproval currentApproval = getPendingApproval(request.getId(), request.getCurrentApprovalLevel());
 
         currentApproval.setAction(ApprovalAction.DELEGATED);
-        currentApproval.setComments(dto.getComments());
+        currentApproval.setComments(dto.comments());
         currentApproval.setActionAt(LocalDateTime.now());
         approvalRepository.save(currentApproval);
 

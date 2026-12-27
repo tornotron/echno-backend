@@ -61,10 +61,10 @@ class HolidayServiceTest {
     }
 
     private HolidayCreationDto dto(LocalDate date, String name) {
-        HolidayCreationDto dto = new HolidayCreationDto();
-        dto.setHolidayDate(date);
-        dto.setName(name);
-        dto.setDescription(" ");
+        HolidayCreationDto dto = new HolidayCreationDto(
+                date,
+                name,
+                " ");
         return dto;
     }
 
@@ -115,8 +115,8 @@ class HolidayServiceTest {
 
         WorkingWeekDto week = service.getWorkingWeek();
 
-        assertThat(week.getOrganizationId()).isEqualTo(1L);
-        assertThat(week.getWorkingDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY,
+        assertThat(week.organizationId()).isEqualTo(1L);
+        assertThat(week.workingDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY,
                 DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY);
         assertThat(service.workingDays()).isEqualTo(WorkingWeek.DEFAULT_WORKING_DAYS);
         verify(workingWeekRepository, never()).save(any(WorkingWeek.class));
@@ -130,7 +130,7 @@ class HolidayServiceTest {
 
         WorkingWeekDto week = service.updateWorkingWeek(update);
 
-        assertThat(week.getWorkingDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
+        assertThat(week.workingDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
         verify(workingWeekRepository).save(any(WorkingWeek.class));
     }
 
@@ -142,7 +142,7 @@ class HolidayServiceTest {
         WorkingWeekUpdateDto update = new WorkingWeekUpdateDto();
         update.setWorkingDays(List.of(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.MONDAY));
 
-        assertThat(service.updateWorkingWeek(update).getWorkingDays())
+        assertThat(service.updateWorkingWeek(update).workingDays())
                 .containsExactly(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
 
         update.setWorkingDays(List.of());

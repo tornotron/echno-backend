@@ -72,7 +72,7 @@ public class ScopeResolver {
         if (matches.size() == 1 && !found.hasNext()) {
             return resolved(matches.get(0));
         }
-        String names = String.join(", ", matches.stream().limit(MATCHES_SHOWN).map(ProjectSummaryDto::getProjectName).toList());
+        String names = String.join(", ", matches.stream().limit(MATCHES_SHOWN).map(ProjectSummaryDto::projectName).toList());
         String more = found.getTotalElements() > MATCHES_SHOWN ? ", and others" : "";
         return new Resolution.Clarify(List.of(
                 "\"" + projectRef + "\" matches more than one project: " + names + more + ". Which one do you mean?"));
@@ -101,7 +101,7 @@ public class ScopeResolver {
     private static void collectPageExact(List<ProjectSummaryDto> candidates, String targetName,
                                          List<ProjectSummaryDto> exact) {
         for (ProjectSummaryDto candidate : candidates) {
-            if (candidate.getProjectName() != null && candidate.getProjectName().equalsIgnoreCase(targetName)) {
+            if (candidate.projectName() != null && candidate.projectName().equalsIgnoreCase(targetName)) {
                 exact.add(candidate);
                 if (exact.size() > 1) {
                     return;
@@ -111,6 +111,6 @@ public class ScopeResolver {
     }
 
     private static Resolution resolved(ProjectSummaryDto project) {
-        return new Resolution.Resolved(project.getId(), project.getProjectName(), false);
+        return new Resolution.Resolved(project.id(), project.projectName(), false);
     }
 }

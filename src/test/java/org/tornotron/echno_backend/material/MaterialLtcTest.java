@@ -88,18 +88,19 @@ class MaterialLtcTest {
     }
 
     private MaterialCreationDto creationDto() {
-        MaterialCreationDto dto = new MaterialCreationDto();
-        dto.setMaterialName("TMT Bar 12mm");
-        dto.setUnit("kg");
-        dto.setCreatedBy(7L);
-        return dto;
+        return creationDto(null);
+    }
+
+    private MaterialCreationDto creationDto(Double ltc) {
+        return new MaterialCreationDto(
+                null, "TMT Bar 12mm", "kg", 7L, null, null, null, null, null, null,
+                null, null, null, null, null, ltc, null);
     }
 
     @Test
     @DisplayName("create stores the lead time consumption the form submitted")
     void createMaterial_storesLtc() {
-        MaterialCreationDto dto = creationDto();
-        dto.setLtc(250.0);
+        MaterialCreationDto dto = creationDto(250.0);
 
         service.createMaterial(dto);
 
@@ -119,8 +120,19 @@ class MaterialLtcTest {
     void updateMaterial_appliesLtc() {
         Material existing = existingMaterial(250.0);
 
-        MaterialUpdateDto update = new MaterialUpdateDto();
-        update.setLtc(400.0);
+        MaterialUpdateDto update = new MaterialUpdateDto(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                400.0);
         service.updateMaterial(12L, update);
 
         assertThat(existing.getLtc()).isEqualTo(400.0);
@@ -133,8 +145,19 @@ class MaterialLtcTest {
         // never "set it to null". Nothing but a test enforces it on this endpoint.
         Material existing = existingMaterial(250.0);
 
-        MaterialUpdateDto update = new MaterialUpdateDto();
-        update.setMaterialName("TMT Bar 16mm");
+        MaterialUpdateDto update = new MaterialUpdateDto(
+                null,
+                "TMT Bar 16mm",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         service.updateMaterial(12L, update);
 
         assertThat(existing.getLtc()).isEqualTo(250.0);

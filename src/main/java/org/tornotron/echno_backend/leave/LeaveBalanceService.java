@@ -187,21 +187,17 @@ public class LeaveBalanceService {
                 })
                 .collect(java.util.stream.Collectors.toList());
 
-        LeaveBalanceSummaryDto summary = new LeaveBalanceSummaryDto();
-        summary.setEmployeeId(employeeId);
-        summary.setEmployeeName(employee.getEmployeeName());
         // A current summary may span several ending years. Each row identifies its own cycle.
-        summary.setYear(year != null ? year : startedAt.toLocalDate().getYear());
-        summary.setBalances(balances.stream().map(leaveBalanceMapper::toDto).collect(Collectors.toList()));
-        // Rounded again after the sum: adding several rounded figures can still land on a
-        // value the double type cannot hold exactly, and this total goes straight to a screen.
-        summary.setTotalAvailable(LeaveDays.round(
-                balances.stream().mapToDouble(LeaveBalance::getAvailableBalance).sum()));
-        summary.setTotalUsed(LeaveDays.round(
-                balances.stream().mapToDouble(LeaveBalance::getUsed).sum()));
-        summary.setTotalPending(LeaveDays.round(
-                balances.stream().mapToDouble(LeaveBalance::getPending).sum()));
-        return summary;
+        // Totals are rounded again after the sum: adding several rounded figures can still land on a
+        // value the double type cannot hold exactly, and these go straight to a screen.
+        return new LeaveBalanceSummaryDto(
+                employeeId,
+                employee.getEmployeeName(),
+                year != null ? year : startedAt.toLocalDate().getYear(),
+                balances.stream().map(leaveBalanceMapper::toDto).collect(Collectors.toList()),
+                LeaveDays.round(balances.stream().mapToDouble(LeaveBalance::getAvailableBalance).sum()),
+                LeaveDays.round(balances.stream().mapToDouble(LeaveBalance::getUsed).sum()),
+                LeaveDays.round(balances.stream().mapToDouble(LeaveBalance::getPending).sum()));
     }
 
     /**

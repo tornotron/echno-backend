@@ -67,17 +67,17 @@ public class CategoryService {
     public CategorySimpleDto addCategory(CategoryCreationDto categoryCreationDto) {
         Organization organization = tenantEntityHelper.resolveCurrentOrganization();
         projectAccess.require(AccessPermission.CREATE, ProjectAccess.organizationLevel(organization.getId()));
-        String normalized = CategoryNormalizer.normalize(categoryCreationDto.getName());
+        String normalized = CategoryNormalizer.normalize(categoryCreationDto.name());
         if(categoryRepository.existsByNormalizedNameAndOrganization_Id(normalized, organization.getId())) {
             throw new IllegalArgumentException("Category with name " + normalized + " already exists.");
         }
         Category category = new Category();
         category.setOrganization(organization);
-        category.setName(categoryCreationDto.getName());
+        category.setName(categoryCreationDto.name());
         category.setNormalizedName(normalized);
-        category.setDescription(categoryCreationDto.getDescription());
-        category.setIcon(categoryCreationDto.getIcon());
-        category.setImage(categoryCreationDto.getImage());
+        category.setDescription(categoryCreationDto.description());
+        category.setIcon(categoryCreationDto.icon());
+        category.setImage(categoryCreationDto.image());
         return categoryMapper.toSimpleDto(categoryRepository.save(category));
     }
 

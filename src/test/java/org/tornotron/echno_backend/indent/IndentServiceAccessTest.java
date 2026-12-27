@@ -150,8 +150,13 @@ class IndentServiceAccessTest {
         Project other = new Project();
         other.setId(OTHER_PROJECT);
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
-        IndentUpdateDto move = new IndentUpdateDto();
-        move.setProjectId(OTHER_PROJECT);
+        IndentUpdateDto move = new IndentUpdateDto(
+                null,
+                null,
+                OTHER_PROJECT,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class)
                 .isThrownBy(() -> indents.updateIndent(ON_MY_PROJECT, move));
@@ -160,9 +165,13 @@ class IndentServiceAccessTest {
 
     @Test
     void aLineCannotBeMovedOntoAnIndentTheCallerMayNotSee() {
-        IndentItemCreationDto move = new IndentItemCreationDto();
-        move.setIndentId(ELSEWHERE);
-        move.setMaterialId(5L);
+        IndentItemCreationDto move = new IndentItemCreationDto(
+                ELSEWHERE,
+                5L,
+                null,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> lines.updateIndentItem(LINE_ON_MY_PROJECT, move));

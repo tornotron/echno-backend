@@ -170,9 +170,9 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
     @Test
     void aBatchFromASystemAdminCannotChangeWhatASharedUserSignsInWith() {
         signInAs(admin);
-        UserPatchDto patch = new UserPatchDto();
-        patch.setId(shared.getId());
-        patch.setUpdates(Map.of("email", "attacker@example.test"));
+        UserPatchDto patch = new UserPatchDto(
+                shared.getId(),
+                Map.of("email", "attacker@example.test"));
 
         assertThatThrownBy(() -> users.batchUpdateUser(List.of(patch)))
                 .isInstanceOf(InvalidRequestException.class);

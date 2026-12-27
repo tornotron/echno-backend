@@ -295,8 +295,8 @@ public class VendorService {
 
     private VendorTaxIdentifier mapToTaxIdentifierEntity(VendorTaxIdentifierCreationDto dto) {
         VendorTaxIdentifier taxId = new VendorTaxIdentifier();
-        taxId.setType(TaxIdentifierType.valueOf(dto.getType()));
-        taxId.setValue(dto.getValue());
+        taxId.setType(TaxIdentifierType.valueOf(dto.type()));
+        taxId.setValue(dto.value());
         return taxId;
     }
 
@@ -313,9 +313,9 @@ public class VendorService {
 
     private VendorPaymentTerms mapToPaymentTermsEntity(VendorPaymentTermsCreationDto dto) {
         VendorPaymentTerms terms = new VendorPaymentTerms();
-        terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.getPaymentTerms()));
-        terms.setCreditLimit(dto.getCreditLimit());
-        terms.setCreditDays(dto.getCreditDays());
+        terms.setPaymentTerms(VendorPaymentTermsType.requireValid(dto.paymentTerms()));
+        terms.setCreditLimit(dto.creditLimit());
+        terms.setCreditDays(dto.creditDays());
         return terms;
     }
 }

@@ -2,7 +2,6 @@ package org.tornotron.echno_backend.leave.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
-import lombok.Data;
 
 /**
  * Payload for an approve, reject or delegate action on a leave request.
@@ -17,15 +16,14 @@ import lombok.Data;
  */
 @Schema(description = "Payload for an approve, reject or delegate action on a leave request. Who is "
         + "acting is taken from the signed-in session, not from the request.")
-@Data
-public class LeaveApprovalActionDto {
+public record LeaveApprovalActionDto(
+        @Schema(description = "Comments on the action.", example = "Approved, please plan handover before you leave")
+        @Size(max = 1000, message = "Comments must not exceed 1000 characters")
+        String comments,
 
-    @Schema(description = "Comments on the action.", example = "Approved, please plan handover before you leave")
-    @Size(max = 1000, message = "Comments must not exceed 1000 characters")
-    private String comments;
-
-    @Schema(description = "Id of the employee to transfer the approval to. Required for a delegate "
-            + "(transfer) action, ignored otherwise. Must be a manager above the current approver in "
-            + "their reporting line.", example = "9")
-    private Long delegateToId;
+        @Schema(description = "Id of the employee to transfer the approval to. Required for a delegate "
+                + "(transfer) action, ignored otherwise. Must be a manager above the current approver in "
+                + "their reporting line.", example = "9")
+        Long delegateToId
+) {
 }

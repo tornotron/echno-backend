@@ -642,9 +642,27 @@ class AssistantServiceTest {
     }
 
     private static ProjectSummaryDto project(Long id, String name) {
-        ProjectSummaryDto dto = new ProjectSummaryDto();
-        dto.setId(id);
-        dto.setProjectName(name);
+        ProjectSummaryDto dto = new ProjectSummaryDto(
+                id,
+                name,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0L,
+                0L);
         return dto;
     }
 

@@ -57,18 +57,18 @@ public class IndentItemService {
 
     @Transactional
     public IndentItemDto createIndentItem(IndentItemCreationDto creationDto) {
-        Indent indent = requireIndent(creationDto.getIndentId(), AccessPermission.CREATE);
+        Indent indent = requireIndent(creationDto.indentId(), AccessPermission.CREATE);
 
-        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.getMaterialId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.getMaterialId() + " was not found in this organization"));
+        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.materialId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.materialId() + " was not found in this organization"));
 
         IndentItem indentItem = new IndentItem();
         indentItem.setIndent(indent);
         indentItem.setMaterial(material);
-        indentItem.setAdditionalSpecifications(creationDto.getAdditionalSpecifications());
-        indentItem.setRequestedQuantity(creationDto.getRequestedQuantity());
-        indentItem.setOrderedQuantity(creationDto.getOrderedQuantity());
-        indentItem.setRemarks(creationDto.getRemarks());
+        indentItem.setAdditionalSpecifications(creationDto.additionalSpecifications());
+        indentItem.setRequestedQuantity(creationDto.requestedQuantity());
+        indentItem.setOrderedQuantity(creationDto.orderedQuantity());
+        indentItem.setRemarks(creationDto.remarks());
         indentItem.setConvertedToPurchaseOrder(false);
         indentItem.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
@@ -240,17 +240,17 @@ public class IndentItemService {
         IndentItem indentItem = requireLine(id, AccessPermission.EDIT);
 
         // The line may be moved to another indent, which must be one the caller may edit as well.
-        Indent indent = requireIndent(updateDto.getIndentId(), AccessPermission.EDIT);
+        Indent indent = requireIndent(updateDto.indentId(), AccessPermission.EDIT);
 
-        Material material = materialRepository.findByIdAndOrganization_Id(updateDto.getMaterialId(),TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + updateDto.getMaterialId() + " was not found in this organization"));
+        Material material = materialRepository.findByIdAndOrganization_Id(updateDto.materialId(),TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + updateDto.materialId() + " was not found in this organization"));
 
         indentItem.setIndent(indent);
         indentItem.setMaterial(material);
-        indentItem.setAdditionalSpecifications(updateDto.getAdditionalSpecifications());
-        indentItem.setRequestedQuantity(updateDto.getRequestedQuantity());
-        indentItem.setOrderedQuantity(updateDto.getOrderedQuantity());
-        indentItem.setRemarks(updateDto.getRemarks());
+        indentItem.setAdditionalSpecifications(updateDto.additionalSpecifications());
+        indentItem.setRequestedQuantity(updateDto.requestedQuantity());
+        indentItem.setOrderedQuantity(updateDto.orderedQuantity());
+        indentItem.setRemarks(updateDto.remarks());
 
         indentItem = indentItemRepository.save(indentItem);
         return indentItemMapper.toDto(indentItem, stockFor(List.of(indentItem)));

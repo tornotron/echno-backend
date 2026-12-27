@@ -69,7 +69,7 @@ class NotificationInboxOwnershipTest {
     @BeforeEach
     void setTenant() {
         TenantContext.setCurrentOrgId(ORG_ID);
-        when(notificationMapper.toDto(any(Notification.class))).thenReturn(new NotificationDto());
+        when(notificationMapper.toDto(any(Notification.class))).thenReturn(new NotificationDto(null, null, null, null, null, null, null, null, null, null, null));
     }
 
     @AfterEach

@@ -239,9 +239,9 @@ class ProjectServiceAccessTest {
     }
 
     private static ProjectPatchDto patch(Long id, String name) {
-        ProjectPatchDto patch = new ProjectPatchDto();
-        patch.setId(id);
-        patch.setUpdates(Map.of("projectName", name));
+        ProjectPatchDto patch = new ProjectPatchDto(
+                id,
+                Map.of("projectName", name));
         return patch;
     }
 

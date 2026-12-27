@@ -211,9 +211,14 @@ class GoodsReceivedNoteServiceAccessTest {
     }
 
     private static GoodsReceivedNoteUpdateDto edit(Long id) {
-        GoodsReceivedNoteUpdateDto edit = new GoodsReceivedNoteUpdateDto();
-        edit.setId(id);
-        edit.setInvoiceNumber("INV-1");
+        GoodsReceivedNoteUpdateDto edit = new GoodsReceivedNoteUpdateDto(
+                id,
+                null,
+                null,
+                null,
+                "INV-1",
+                null,
+                null);
         return edit;
     }
 

@@ -196,9 +196,12 @@ class ReportPdfRenderTest {
     }
 
     private CategoryDto category(String name) {
-        CategoryDto category = new CategoryDto();
-        category.setId(3L);
-        category.setName(name);
+        CategoryDto category = new CategoryDto(
+                3L,
+                name,
+                null,
+                null,
+                null);
         return category;
     }
 

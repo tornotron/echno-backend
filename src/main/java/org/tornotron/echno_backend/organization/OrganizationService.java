@@ -501,21 +501,21 @@ public class OrganizationService {
         // single-organization DELETE endpoint. Without this a
         // member of one organization could patch another organization by id.
         updates.forEach(update -> {
-            if (!orgSecurity.isMember(update.getId())) {
+            if (!orgSecurity.isMember(update.id())) {
                 throw new org.tornotron.echno_backend.common.exception.TenantAccessDeniedException(
-                        "Not permitted to update organization " + update.getId());
+                        "Not permitted to update organization " + update.id());
             }
         });
 
-        List<Long> organizationIds = updates.stream().map(OrganizationPatchDto::getId).collect(Collectors.toList());
+        List<Long> organizationIds = updates.stream().map(OrganizationPatchDto::id).collect(Collectors.toList());
         List<Organization> organizations = repository.findAllById(organizationIds);
 
         Map<Long, Organization> organizationMap = organizations.stream().collect(Collectors.toMap(Organization::getId, organization -> organization));
 
         updates.forEach(update -> {
-            Organization organization = organizationMap.get(update.getId());
+            Organization organization = organizationMap.get(update.id());
             if (organization != null) {
-                partialUpdateAnOrganization(update.getUpdates(), organization);
+                partialUpdateAnOrganization(update.updates(), organization);
             }
         });
 

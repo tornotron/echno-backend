@@ -83,8 +83,8 @@ class CurrentUserInvitationIT extends InvitationITSupport {
         UserDto me = mobile().readAnUser().getBody();
 
         assertThat(me).isNotNull();
-        assertThat(me.getEmail()).isEqualTo(invited);
-        assertThat(organizationsEmploying(me.getId())).containsExactly(organization.getId());
+        assertThat(me.email()).isEqualTo(invited);
+        assertThat(organizationsEmploying(me.id())).containsExactly(organization.getId());
         assertThat(jdbc.queryForObject("SELECT status FROM invitation WHERE email = ?", String.class, invited))
                 .isEqualTo("ACCEPTED");
     }
@@ -99,7 +99,7 @@ class CurrentUserInvitationIT extends InvitationITSupport {
 
         assertThat(fromMobile).isNotNull();
         assertThat(fromWeb).isNotNull();
-        assertThat(fromWeb.getId()).isEqualTo(fromMobile.getId());
-        assertThat(organizationsEmploying(fromMobile.getId())).hasSize(1);
+        assertThat(fromWeb.id()).isEqualTo(fromMobile.id());
+        assertThat(organizationsEmploying(fromMobile.id())).hasSize(1);
     }
 }

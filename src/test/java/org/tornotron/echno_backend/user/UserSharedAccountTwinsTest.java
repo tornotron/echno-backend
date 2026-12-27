@@ -96,8 +96,8 @@ class UserSharedAccountTwinsTest {
                 .thenThrow(new SharedUserException("only they may change email"));
         when(userService.partialUpdateAnUser(anyMap(), eq(SHARED), any(), any()))
                 .thenThrow(new SharedUserException("only they may change email"));
-        when(userService.partialUpdateAnUser(anyMap(), eq(COLLEAGUE))).thenReturn(new UserDto());
-        when(userService.partialUpdateAnUser(anyMap(), eq(COLLEAGUE), any(), any())).thenReturn(new UserDto());
+        when(userService.partialUpdateAnUser(anyMap(), eq(COLLEAGUE))).thenReturn(new UserDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+        when(userService.partialUpdateAnUser(anyMap(), eq(COLLEAGUE), any(), any())).thenReturn(new UserDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
         doThrow(new ResourceNotFoundException("User with ID 41 was not found")).when(userService).deleteAnUser(OUTSIDER);
         doThrow(new SharedUserException("also belongs to another organization")).when(userService).deleteAnUser(SHARED);
     }
@@ -131,8 +131,8 @@ class UserSharedAccountTwinsTest {
         when(access.can("team", "manage-user-accounts")).thenReturn(false);
         when(teamAccess.acrossOrganization("manage-user-accounts")).thenReturn(false);
         when(orgSecurity.isSelfUser(SELF)).thenReturn(true);
-        when(userService.partialUpdateAnUser(anyMap(), eq(SELF))).thenReturn(new UserDto());
-        when(userService.partialUpdateAnUser(anyMap(), eq(SELF), any(), any())).thenReturn(new UserDto());
+        when(userService.partialUpdateAnUser(anyMap(), eq(SELF))).thenReturn(new UserDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+        when(userService.partialUpdateAnUser(anyMap(), eq(SELF), any(), any())).thenReturn(new UserDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         for (String prefix : new String[] {"/api/v1/user", "/api/v1/user/web"}) {
             mockMvc.perform(update(prefix, SELF)).andExpect(status().isOk());

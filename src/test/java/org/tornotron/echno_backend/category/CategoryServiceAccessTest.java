@@ -101,8 +101,11 @@ class CategoryServiceAccessTest {
         Organization organization = new Organization();
         organization.setId(ORG);
         when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(organization);
-        CategoryCreationDto dto = new CategoryCreationDto();
-        dto.setName("Earthwork");
+        CategoryCreationDto dto = new CategoryCreationDto(
+                "Earthwork",
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.deleteACategory(CATEGORY));
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.addCategory(dto));

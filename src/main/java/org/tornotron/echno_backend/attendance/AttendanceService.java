@@ -679,7 +679,7 @@ public class AttendanceService {
 
         Employee approver = resolveCurrentEmployee();
 
-        attendance.setApprovalStatus(dto.getApprovalStatus());
+        attendance.setApprovalStatus(dto.approvalStatus());
         if (approver != null) {
             attendance.setApprovedBy(approver.getEmployeeName());
             attendance.setApprovedById(approver.getId());
@@ -688,8 +688,8 @@ public class AttendanceService {
             attendance.setApprovedById(null);
         }
         attendance.setApprovedAt(LocalDateTime.now());
-        if (dto.getRemarks() != null) {
-            attendance.setRemarks(dto.getRemarks());
+        if (dto.remarks() != null) {
+            attendance.setRemarks(dto.remarks());
         }
 
         return attendanceMapper.toResponseDto(attendanceRepository.save(attendance));

@@ -236,8 +236,9 @@ class LeaveApprovalServiceTest {
                 .thenReturn(Optional.of(pending));
         lenient().when(currentEmployeeService.requireCurrentEmployee(anyString())).thenReturn(approver);
 
-        LeaveApprovalActionDto dto = new LeaveApprovalActionDto();
-        dto.setDelegateToId(target.getId());
+        LeaveApprovalActionDto dto = new LeaveApprovalActionDto(
+                null,
+                target.getId());
         service().delegate(REQUEST_ID, dto);
     }
 
@@ -258,6 +259,6 @@ class LeaveApprovalServiceTest {
         when(leaveRequestMapper.toDto(request)).thenReturn(new LeaveRequestDto());
         when(currentEmployeeService.requireCurrentEmployee(anyString())).thenReturn(approver);
 
-        service.approve(REQUEST_ID, new LeaveApprovalActionDto());
+        service.approve(REQUEST_ID, new LeaveApprovalActionDto(null, null));
     }
 }

@@ -115,8 +115,9 @@ class GeofenceApprovalAuthorizationTest {
     }
 
     private AttendanceApprovalDto approval() {
-        AttendanceApprovalDto dto = new AttendanceApprovalDto();
-        dto.setApprovalStatus(ApprovalStatus.APPROVED);
+        AttendanceApprovalDto dto = new AttendanceApprovalDto(
+                ApprovalStatus.APPROVED,
+                null);
         return dto;
     }
 

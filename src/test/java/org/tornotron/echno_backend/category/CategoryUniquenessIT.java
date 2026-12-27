@@ -75,9 +75,11 @@ class CategoryUniquenessIT extends AbstractIntegrationTest {
 
     private void createAs(Long orgId, String name) {
         TenantContext.setCurrentOrgId(orgId);
-        CategoryCreationDto dto = new CategoryCreationDto();
-        dto.setName(name);
-        dto.setDescription(name + " description");
+        CategoryCreationDto dto = new CategoryCreationDto(
+                name,
+                name + " description",
+                null,
+                null);
         categoryService.addCategory(dto);
         entityManager.flush();
     }

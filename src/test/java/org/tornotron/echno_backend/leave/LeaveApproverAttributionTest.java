@@ -163,7 +163,7 @@ class LeaveApproverAttributionTest {
     void anApproverIdFromAnOlderClientIsAcceptedRatherThanRefused() throws Exception {
         LeaveApprovalActionDto dto = deployedClientPayload();
 
-        assertThat(dto.getComments()).startsWith("Approved, please plan handover");
+        assertThat(dto.comments()).startsWith("Approved, please plan handover");
     }
 
     @Test
@@ -220,8 +220,8 @@ class LeaveApproverAttributionTest {
         when(employeeRepository.findByIdAndOrganizationId(eq(9L), any()))
                 .thenReturn(Optional.of(delegate));
 
-        LeaveApprovalActionDto dto = deployedClientPayload();
-        dto.setDelegateToId(9L);
+        LeaveApprovalActionDto dto =
+                new LeaveApprovalActionDto(deployedClientPayload().comments(), 9L);
         service().delegate(REQUEST_ID, dto);
 
         ArgumentCaptor<LeaveApproval> saved = ArgumentCaptor.forClass(LeaveApproval.class);
