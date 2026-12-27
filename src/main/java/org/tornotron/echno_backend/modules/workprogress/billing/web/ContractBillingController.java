@@ -29,6 +29,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.workprogress.WorkProgressModule;
 import org.tornotron.echno_backend.modules.workprogress.billing.domain.BillStatus;
@@ -105,11 +106,12 @@ public class ContractBillingController {
 
     @GetMapping("/activity")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read')")
-    @Operation(summary = "The latest bill events, newest first", description = "Across the organization, or for one project. At most 50.")
+    @Operation(summary = "The latest bill events, newest first", description = "Across the organization, or for one project. limit picks how many of the latest events to read, at most 50; they come back as one page unless a page size is named.")
     @ApiResponses(@ApiResponse(responseCode = "200", description = "The events"))
-    public List<BillActivityDto> activity(@RequestParam(required = false) Long projectId,
-                                          @RequestParam(defaultValue = "10") int limit) {
-        return billing.activity(projectId, limit);
+    public PageResponse<BillActivityDto> activity(@RequestParam(required = false) Long projectId,
+                                                  @RequestParam(defaultValue = "10") int limit,
+                                                  @Valid PageQueryLookup page) {
+        return PageResponse.ofList(billing.activity(projectId, limit), page);
     }
 
     @GetMapping("/contracts")
@@ -137,13 +139,13 @@ public class ContractBillingController {
     @GetMapping("/contracts/{subContractId}/boq-items")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract's BOQ items",
-            description = "Returns the items of the contract's bill of quantities.")
+            description = "Returns the items of the contract's bill of quantities, in order, one page at a time. With no page size named, a page holds up to 500 items.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The BOQ in order"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
     })
-    public List<BoqItemDto> listBoq(@PathVariable Long subContractId) {
-        return billing.listBoq(subContractId);
+    public PageResponse<BoqItemDto> listBoq(@PathVariable Long subContractId, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(billing.listBoq(subContractId), page);
     }
 
     @PostMapping("/contracts/{subContractId}/boq-items")
@@ -193,13 +195,13 @@ public class ContractBillingController {
     @GetMapping("/contracts/{subContractId}/deduction-rules")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract's deduction rules",
-            description = "Returns the rules that add deductions to the contract's bills.")
+            description = "Returns the rules that add deductions to the contract's bills, in order, one page at a time. With no page size named, a page holds up to 500 rules.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The rules in order"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
     })
-    public List<DeductionRuleDto> listRules(@PathVariable Long subContractId) {
-        return billing.listRules(subContractId);
+    public PageResponse<DeductionRuleDto> listRules(@PathVariable Long subContractId, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(billing.listRules(subContractId), page);
     }
 
     @PostMapping("/contracts/{subContractId}/deduction-rules")
@@ -249,14 +251,15 @@ public class ContractBillingController {
     @GetMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onContract(#subContractId, 'read')")
     @Operation(summary = "List a contract milestone's requirements",
-            description = "Returns the conditions recorded for one milestone of the contract.")
+            description = "Returns the conditions recorded for one milestone of the contract, in order, one page at a time. With no page size named, a page holds up to 500 requirements.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The requirements in order"),
             @ApiResponse(responseCode = "400", description = "The milestone is not part of the contract"),
             @ApiResponse(responseCode = "404", description = "No such subcontract in the current tenant")
     })
-    public List<MilestoneRequirementDto> listRequirements(@PathVariable Long subContractId, @PathVariable Long milestoneId) {
-        return billing.listRequirements(subContractId, milestoneId);
+    public PageResponse<MilestoneRequirementDto> listRequirements(@PathVariable Long subContractId, @PathVariable Long milestoneId,
+                                                                  @Valid PageQueryLookup page) {
+        return PageResponse.ofList(billing.listRequirements(subContractId, milestoneId), page);
     }
 
     @PostMapping("/contracts/{subContractId}/milestones/{milestoneId}/requirements")
@@ -470,13 +473,13 @@ public class ContractBillingController {
     @GetMapping("/bills/{id}/events")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "A bill's timeline, newest first",
-            description = "Returns each status change, correction and note with who made it.")
+            description = "Returns each status change, correction and note with who made it, one page at a time. With no page size named, a page holds up to 500 events.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The timeline"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
     })
-    public List<BillEventDto> billEvents(@PathVariable UUID id) {
-        return bills.events(id);
+    public PageResponse<BillEventDto> billEvents(@PathVariable UUID id, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(bills.events(id), page);
     }
 
     @PostMapping("/bills/{id}/notes")
@@ -516,13 +519,13 @@ public class ContractBillingController {
     @GetMapping("/bills/{id}/documents")
     @PreAuthorize("@access.canOnAnyProject('progress-bills', 'read') and @billingAccess.onBill(#id, 'read')")
     @Operation(summary = "List a bill's supporting documents",
-            description = "Returns the files filed against the bill.")
+            description = "Returns the files filed against the bill, one page at a time. With no page size named, a page holds up to 500 files.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Documents returned"),
             @ApiResponse(responseCode = "404", description = "No such bill in the current tenant")
     })
-    public List<AttachmentDto> listDocuments(@PathVariable UUID id) {
-        return bills.listDocuments(id);
+    public PageResponse<AttachmentDto> listDocuments(@PathVariable UUID id, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(bills.listDocuments(id), page);
     }
 
     @PostMapping("/bills/{id}/documents/presign")

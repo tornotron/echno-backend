@@ -22127,6 +22127,55 @@
         },
         "type": "object"
       },
+      "PageAttachmentDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageAttendanceRegularizationDto": {
         "description": "One page of a list.",
         "properties": {
@@ -22183,6 +22232,104 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/AttendanceResponseDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageBillActivityDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BillActivityDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageBillEventDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BillEventDto"
             },
             "type": "array"
           },
@@ -22330,6 +22477,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/BimElementDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageBoqItemDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BoqItemDto"
             },
             "type": "array"
           },
@@ -22673,6 +22869,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/ContractBillingSummaryDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageDeductionRuleDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/DeductionRuleDto"
             },
             "type": "array"
           },
@@ -23989,6 +24234,55 @@
         },
         "type": "object"
       },
+      "PageMilestoneRequirementDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneRequirementDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageNcrDto": {
         "description": "One page of a list.",
         "properties": {
@@ -25025,6 +25319,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/TaskDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageTaskMaterialUsageDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/TaskMaterialUsageDto"
             },
             "type": "array"
           },
@@ -63518,7 +63861,7 @@
     },
     "/api/v1/contract-billing/activity": {
       "get": {
-        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Across the organization, or for one project. limit picks how many of the latest events to read, at most 50; they come back as one page unless a page size is named.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_activity",
         "parameters": [
           {
@@ -63541,6 +63884,59 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -63548,10 +63944,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BillActivityDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBillActivityDto"
                 }
               }
             },
@@ -65142,7 +65535,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/documents": {
       "get": {
-        "description": "Returns the files filed against the bill.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the files filed against the bill, one page at a time. With no page size named, a page holds up to 500 files.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listDocuments",
         "parameters": [
           {
@@ -65154,6 +65547,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -65161,10 +65607,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AttachmentDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageAttachmentDto"
                 }
               }
             },
@@ -65645,7 +66088,7 @@
     },
     "/api/v1/contract-billing/bills/{id}/events": {
       "get": {
-        "description": "Returns each status change, correction and note with who made it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns each status change, correction and note with who made it, one page at a time. With no page size named, a page holds up to 500 events.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_billEvents",
         "parameters": [
           {
@@ -65657,6 +66100,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -65664,10 +66160,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BillEventDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBillEventDto"
                 }
               }
             },
@@ -67223,7 +67716,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Returns the items of the contract's bill of quantities.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the items of the contract's bill of quantities, in order, one page at a time. With no page size named, a page holds up to 500 items.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listBoq",
         "parameters": [
           {
@@ -67235,6 +67728,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -67242,10 +67788,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BoqItemDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBoqItemDto"
                 }
               }
             },
@@ -67462,7 +68005,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Returns the rules that add deductions to the contract's bills.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the rules that add deductions to the contract's bills, in order, one page at a time. With no page size named, a page holds up to 500 rules.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRules",
         "parameters": [
           {
@@ -67474,6 +68017,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -67481,10 +68077,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DeductionRuleDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageDeductionRuleDto"
                 }
               }
             },
@@ -67701,7 +68294,7 @@
     },
     "/api/v1/contract-billing/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Returns the conditions recorded for one milestone of the contract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the conditions recorded for one milestone of the contract, in order, one page at a time. With no page size named, a page holds up to 500 requirements.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingController_listRequirements",
         "parameters": [
           {
@@ -67723,6 +68316,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -67730,10 +68376,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MilestoneRequirementDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMilestoneRequirementDto"
                 }
               }
             },
@@ -69148,7 +69791,7 @@
     },
     "/api/v1/contract-billing/web/activity": {
       "get": {
-        "description": "Across the organization, or for one project. At most 50.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Across the organization, or for one project. limit picks how many of the latest events to read, at most 50; they come back as one page unless a page size is named.\n\nAccess: requires the `progress-bills:read` permission on at least one project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_activity",
         "parameters": [
           {
@@ -69171,6 +69814,59 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -69178,10 +69874,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BillActivityDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBillActivityDto"
                 }
               }
             },
@@ -70772,7 +71465,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/documents": {
       "get": {
-        "description": "Returns the files filed against the bill.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the files filed against the bill, one page at a time. With no page size named, a page holds up to 500 files.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listDocuments",
         "parameters": [
           {
@@ -70784,6 +71477,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -70791,10 +71537,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AttachmentDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageAttachmentDto"
                 }
               }
             },
@@ -71275,7 +72018,7 @@
     },
     "/api/v1/contract-billing/web/bills/{id}/events": {
       "get": {
-        "description": "Returns each status change, correction and note with who made it.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns each status change, correction and note with who made it, one page at a time. With no page size named, a page holds up to 500 events.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this bill's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_billEvents",
         "parameters": [
           {
@@ -71287,6 +72030,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -71294,10 +72090,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BillEventDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBillEventDto"
                 }
               }
             },
@@ -72853,7 +73646,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/boq-items": {
       "get": {
-        "description": "Returns the items of the contract's bill of quantities.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the items of the contract's bill of quantities, in order, one page at a time. With no page size named, a page holds up to 500 items.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listBoq",
         "parameters": [
           {
@@ -72865,6 +73658,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -72872,10 +73718,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BoqItemDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBoqItemDto"
                 }
               }
             },
@@ -73092,7 +73935,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/deduction-rules": {
       "get": {
-        "description": "Returns the rules that add deductions to the contract's bills.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the rules that add deductions to the contract's bills, in order, one page at a time. With no page size named, a page holds up to 500 rules.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRules",
         "parameters": [
           {
@@ -73104,6 +73947,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -73111,10 +74007,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DeductionRuleDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageDeductionRuleDto"
                 }
               }
             },
@@ -73331,7 +74224,7 @@
     },
     "/api/v1/contract-billing/web/contracts/{subContractId}/milestones/{milestoneId}/requirements": {
       "get": {
-        "description": "Returns the conditions recorded for one milestone of the contract.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
+        "description": "Returns the conditions recorded for one milestone of the contract, in order, one page at a time. With no page size named, a page holds up to 500 requirements.\n\nAccess: requires the `progress-bills:read` permission on at least one project and the `progress-bills:read` permission on this contract's project.\n\nModule: the organization's subscription must include `MODULE_WORK_PROGRESS`.",
         "operationId": "ContractBillingControllerWeb_listRequirements",
         "parameters": [
           {
@@ -73353,6 +74246,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -73360,10 +74306,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MilestoneRequirementDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMilestoneRequirementDto"
                 }
               }
             },
@@ -116746,17 +117689,69 @@
     },
     "/api/v1/inventory-transactions": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `inventory:read-ledger` permission.",
+        "description": "Returns the organization's inventory transactions one page at a time, latest movement first. With no page size named, a page holds up to 500 rows.\n\nAccess: requires the `inventory:read-ledger` permission.",
         "operationId": "InventoryTransactionController_getAllTransactions",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -117800,7 +118795,7 @@
     },
     "/api/v1/inventory-transactions/project/{projectId}/task-summary": {
       "get": {
-        "description": "Summarises consumption across the given project grouped by task: for each task the materials used with their quantity and cost, plus the task totals.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Summarises consumption across the given project grouped by task: for each task the materials used with their quantity and cost, plus the task totals. One page of tasks at a time; with no page size named, a page holds up to 500 tasks.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionController_getTaskMaterialUsageSummary",
         "parameters": [
           {
@@ -117812,6 +118807,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -117819,10 +118867,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TaskMaterialUsageDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageTaskMaterialUsageDto"
                 }
               }
             },
@@ -118551,17 +119596,69 @@
     },
     "/api/v1/inventory-transactions/web": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `inventory:read-ledger` permission.",
+        "description": "Returns the organization's inventory transactions one page at a time, latest movement first. With no page size named, a page holds up to 500 rows.\n\nAccess: requires the `inventory:read-ledger` permission.",
         "operationId": "InventoryTransactionControllerWeb_getAllTransactions",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -118813,7 +119910,7 @@
     },
     "/api/v1/inventory-transactions/web/date-range": {
       "get": {
-        "description": "Returns the inventory transactions recorded between the given start and end date-times.\n\nAccess: requires the `inventory:read-ledger` permission.",
+        "description": "Returns the inventory transactions recorded between the given start and end date-times. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read-ledger` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByDateRange",
         "parameters": [
           {
@@ -118835,6 +119932,59 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -118842,10 +119992,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -118940,7 +120087,7 @@
     },
     "/api/v1/inventory-transactions/web/material/{materialId}": {
       "get": {
-        "description": "Returns the inventory transactions recorded for the given material.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns the inventory transactions recorded for the given material. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByMaterial",
         "parameters": [
           {
@@ -118952,6 +120099,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -118959,10 +120159,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -119338,7 +120535,7 @@
     },
     "/api/v1/inventory-transactions/web/project/{projectId}": {
       "get": {
-        "description": "Returns the inventory transactions recorded for the given project.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns the inventory transactions recorded for the given project. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByProject",
         "parameters": [
           {
@@ -119350,6 +120547,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -119357,10 +120607,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -119455,7 +120702,7 @@
     },
     "/api/v1/inventory-transactions/web/project/{projectId}/task-summary": {
       "get": {
-        "description": "Returns a per-task summary of material usage for the given project.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns a per-task summary of material usage for the given project, one page of tasks at a time. With no page size named, a page holds up to 500 tasks.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTaskMaterialUsageSummary",
         "parameters": [
           {
@@ -119467,6 +120714,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -119474,10 +120774,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TaskMaterialUsageDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageTaskMaterialUsageDto"
                 }
               }
             },
@@ -119572,7 +120869,7 @@
     },
     "/api/v1/inventory-transactions/web/storage-location/{storageLocationId}": {
       "get": {
-        "description": "Returns the inventory transactions recorded at the given storage location.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns the inventory transactions recorded at the given storage location. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByStorageLocation",
         "parameters": [
           {
@@ -119584,6 +120881,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -119591,10 +120941,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -119689,7 +121036,7 @@
     },
     "/api/v1/inventory-transactions/web/storage-location/{storageLocationId}/material/{materialId}/project/{projectId}": {
       "get": {
-        "description": "Returns the inventory transactions matching the given storage location, material and project.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns the inventory transactions matching the given storage location, material and project, one page at a time. With no page size named, a page holds up to 500 rows.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByStorageLocationMaterialAndProject",
         "parameters": [
           {
@@ -119721,6 +121068,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -119728,10 +121128,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -119940,7 +121337,7 @@
     },
     "/api/v1/inventory-transactions/web/task/{taskId}": {
       "get": {
-        "description": "Returns the inventory transactions recorded for the given task.\n\nAccess: requires the `inventory:read` permission.",
+        "description": "Returns the inventory transactions recorded for the given task. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByTask",
         "parameters": [
           {
@@ -119952,6 +121349,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -119959,10 +121409,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },
@@ -120057,7 +121504,7 @@
     },
     "/api/v1/inventory-transactions/web/type/{transactionType}": {
       "get": {
-        "description": "Returns the inventory transactions of the given transaction type.\n\nAccess: requires the `inventory:read-ledger` permission.",
+        "description": "Returns the inventory transactions of the given transaction type. One page at a time, latest movement first; with no page size named, up to 500 rows.\n\nAccess: requires the `inventory:read-ledger` permission.",
         "operationId": "InventoryTransactionControllerWeb_getTransactionsByType",
         "parameters": [
           {
@@ -120088,6 +121535,59 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -120095,10 +121595,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryTransactionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageInventoryTransactionDto"
                 }
               }
             },

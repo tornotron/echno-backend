@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.data.domain.Page;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -87,6 +88,29 @@ public record PageResponse<T>(
      */
     public static <S, T> PageResponse<T> of(Page<S> page, Function<? super S, ? extends T> mapper) {
         return page == null ? null : of(page.map(mapper));
+    }
+
+    /**
+     * One page cut from a list the service has already read in full.
+     *
+     * <p>For a listing scoped to one parent and small by nature, such as a contract's BOQ or a
+     * bill's timeline, where the service returns every row and a database page would buy nothing.
+     * A page past the end comes back empty with the true totals.
+     *
+     * @param rows  Every row of the list, in the order it is served.
+     * @param query The page index and size the caller asked for.
+     * @param <T>   The row type.
+     * @return The requested page.
+     */
+    public static <T> PageResponse<T> ofList(List<T> rows, PageQuery query) {
+        List<T> all = rows == null ? List.of() : rows;
+        int size = query.getPageSize();
+        int page = query.getPageNo();
+        int from = (int) Math.min((long) page * size, all.size());
+        int to = (int) Math.min((long) from + size, all.size());
+        int totalPages = (int) ((all.size() + (long) size - 1) / size);
+        return new PageResponse<>(new ArrayList<>(all.subList(from, to)), page, size, all.size(),
+                totalPages);
     }
 
     /**

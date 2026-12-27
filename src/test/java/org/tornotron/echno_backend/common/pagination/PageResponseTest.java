@@ -94,6 +94,48 @@ class PageResponseTest {
     }
 
     @Test
+    void cutsAPageFromAListHeldInMemory() {
+        PageResponse<String> second = PageResponse.ofList(rows(5), query(1, 2));
+
+        assertThat(second.content()).containsExactly("row-2", "row-3");
+        assertThat(second.page()).isEqualTo(1);
+        assertThat(second.size()).isEqualTo(2);
+        assertThat(second.totalElements()).isEqualTo(5);
+        assertThat(second.totalPages()).isEqualTo(3);
+        assertThat(second.last()).isFalse();
+    }
+
+    @Test
+    void servesTheWholeListWhenItFitsOnePage() {
+        PageResponse<String> all = PageResponse.ofList(rows(3), new PageQueryLookup());
+
+        assertThat(all.content()).hasSize(3);
+        assertThat(all.size()).isEqualTo(PageQueryLookup.PAGE_SIZE);
+        assertThat(all.totalPages()).isEqualTo(1);
+        assertThat(all.last()).isTrue();
+    }
+
+    @Test
+    void aPagePastTheEndOrANullListIsEmptyWithTheTrueTotals() {
+        PageResponse<String> past = PageResponse.ofList(rows(3), query(5, 2));
+        PageResponse<String> none = PageResponse.ofList(null, query(0, 2));
+
+        assertThat(past.content()).isEmpty();
+        assertThat(past.totalElements()).isEqualTo(3);
+        assertThat(past.totalPages()).isEqualTo(2);
+        assertThat(none.content()).isEmpty();
+        assertThat(none.totalElements()).isZero();
+        assertThat(none.totalPages()).isZero();
+    }
+
+    private static PageQuery query(int page, int size) {
+        PageQuery query = new PageQuery();
+        query.setPageNo(page);
+        query.setPageSize(size);
+        return query;
+    }
+
+    @Test
     void readsBackFromItsOwnJson() throws Exception {
         PageResponse<?> read = mapper.readValue(
                 mapper.writeValueAsString(PageResponse.of(new PageImpl<>(rows(2), PageRequest.of(1, 2), 5))),

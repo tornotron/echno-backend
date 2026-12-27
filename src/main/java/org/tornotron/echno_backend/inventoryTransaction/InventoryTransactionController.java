@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryMaterialStockDto;
 import org.tornotron.echno_backend.inventoryTransaction.dto.InventoryTransactionDto;
@@ -22,8 +23,6 @@ import org.tornotron.echno_backend.inventoryTransaction.dto.TaskMaterialUsageDto
 import org.tornotron.echno_backend.inventoryTransaction.enums.InventoryTransactionType;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 @RestController
 @RequestMapping("/api/v1/inventory-transactions")
@@ -70,15 +69,16 @@ public class InventoryTransactionController {
     @PreAuthorize("@access.can('inventory', 'read-ledger')")
     @Operation(
             summary = "List all inventory transactions",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the organization's inventory transactions one page at a time, latest movement first. With no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of transactions"),
             @ApiResponse(responseCode = "403", description = "Caller may not read the whole stock ledger")
     })
-    public ResponseEntity<List<InventoryTransactionDto>> getAllTransactions() {
-        return UnpagedResultCap.respond(
-                inventoryTransactionService.getAllTransactions(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<InventoryTransactionDto>> getAllTransactions(
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(inventoryTransactionService.getAllTransactions(
+                pageQuery.getPageNo(), pageQuery.getPageSize())));
     }
 
     @GetMapping("/all")
@@ -277,14 +277,17 @@ public class InventoryTransactionController {
     @Operation(
             summary = "Get material usage per task for a project",
             description = "Summarises consumption across the given project grouped by task: for each task "
-                    + "the materials used with their quantity and cost, plus the task totals."
+                    + "the materials used with their quantity and cost, plus the task totals. One page of tasks "
+                    + "at a time; with no page size named, a page holds up to 500 tasks."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Per-task material usage summary for the project"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inventory")
     })
-    public ResponseEntity<List<TaskMaterialUsageDto>> getTaskMaterialUsageSummary(@PathVariable Long projectId) {
-        List<TaskMaterialUsageDto> summary = inventoryTransactionService.getTaskMaterialUsageSummary(projectId);
-        return ResponseEntity.ok(summary);
+    public ResponseEntity<PageResponse<TaskMaterialUsageDto>> getTaskMaterialUsageSummary(
+            @PathVariable Long projectId,
+            @Valid @ParameterObject PageQueryLookup pageQuery) {
+        return ResponseEntity.ok(PageResponse.ofList(
+                inventoryTransactionService.getTaskMaterialUsageSummary(projectId), pageQuery));
     }
 }

@@ -123,18 +123,23 @@ class InventoryTransactionControllerWebAuthzTest {
         when(inventoryTransactionService.getTransactionById(anyLong()))
                 .thenReturn(new InventoryTransactionDto());
         when(inventoryTransactionService.getAllTransactions(anyInt(), anyInt())).thenReturn(Page.empty());
-        when(inventoryTransactionService.getTransactionsByMaterial(anyLong())).thenReturn(List.of());
+        when(inventoryTransactionService.getTransactionsByMaterial(anyLong(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
         when(inventoryTransactionService.getMaterialMovementHistory(anyLong(), anyInt(), anyInt()))
                 .thenReturn(Page.empty());
-        when(inventoryTransactionService.getTransactionsByProject(anyLong())).thenReturn(List.of());
-        when(inventoryTransactionService.getTransactionsByType(any(InventoryTransactionType.class)))
-                .thenReturn(List.of());
+        when(inventoryTransactionService.getTransactionsByProject(anyLong(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
+        when(inventoryTransactionService.getTransactionsByType(
+                any(InventoryTransactionType.class), anyInt(), anyInt())).thenReturn(Page.empty());
         when(inventoryTransactionService.getTransactionsByDateRange(
-                any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(List.of());
-        when(inventoryTransactionService.getTransactionsByStorageLocation(anyLong())).thenReturn(List.of());
+                any(LocalDateTime.class), any(LocalDateTime.class), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
+        when(inventoryTransactionService.getTransactionsByStorageLocation(anyLong(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
         when(inventoryTransactionService.getTransactionsByStorageLocationMaterialAndProject(
                 anyLong(), anyLong(), anyLong())).thenReturn(List.of());
-        when(inventoryTransactionService.getTransactionsByTask(anyLong())).thenReturn(List.of());
+        when(inventoryTransactionService.getTransactionsByTask(anyLong(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
         when(inventoryTransactionService.getTaskMaterialUsageSummary(anyLong())).thenReturn(List.of());
         when(inventoryService.getStockByStorageLocation(anyLong()))
                 .thenReturn(new InventoryMaterialStockDto());
