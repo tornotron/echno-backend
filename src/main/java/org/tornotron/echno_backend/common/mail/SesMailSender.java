@@ -52,8 +52,9 @@ public class SesMailSender implements MailSender {
                         .subject(content(message.subject()))
                         .body(Body.builder().html(content(message.html())).text(content(message.text())).build())
                         .build()).build());
-        if (replyTo != null) {
-            request.replyToAddresses(replyTo);
+        String answerTo = message.replyTo() != null ? message.replyTo() : replyTo;
+        if (answerTo != null) {
+            request.replyToAddresses(answerTo);
         }
         if (configurationSet != null) {
             request.configurationSetName(configurationSet);

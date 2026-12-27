@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Submissions of the website's contact and demo forms, kept whether or not the email went. -->
+    <changeSet id="154-create-public_enquiry" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="public_enquiry"/></not>
+        </preConditions>
+        <createTable tableName="public_enquiry">
+            <column name="id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_public_enquiry" nullable="false"/></column>
+            <column name="type" type="VARCHAR(10)"><constraints nullable="false"/></column>
+            <column name="name" type="VARCHAR(100)"><constraints nullable="false"/></column>
+            <column name="email" type="VARCHAR(254)"><constraints nullable="false"/></column>
+            <column name="company" type="VARCHAR(200)"></column>
+            <column name="subject" type="VARCHAR(100)"></column>
+            <column name="team_size" type="VARCHAR(20)"></column>
+            <column name="message" type="VARCHAR(5000)"></column>
+            <column name="created_at" type="TIMESTAMPTZ"><constraints nullable="false"/></column>
+            <column name="delivered_at" type="TIMESTAMPTZ"></column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

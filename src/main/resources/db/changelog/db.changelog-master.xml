@@ -544,4 +544,6 @@
     <include file="db/changelog/v4.0/152-backfill-user-default-organization.xml"/>
     <!-- v4.0 - Every attachment belongs to an organization: backfill what an owner can place, then NOT NULL -->
     <include file="db/changelog/v4.0/153-attachment-require-organization.xml"/>
+    <!-- v4.0 - Website contact and demo form submissions -->
+    <include file="db/changelog/v4.0/154-public-enquiry.xml"/>
 </databaseChangeLog>

@@ -175,6 +175,9 @@ public class TenantFilter extends OncePerRequestFilter {
         if (path.equals(apiRoot + "/auth/register")) {
             return "Self-registration runs before the caller belongs to any organization";
         }
+        if (path.equals(apiRoot + "/public/enquiries")) {
+            return "A website enquiry comes from a visitor who belongs to no organization";
+        }
         if (path.equals(apiRoot + "/user") || path.equals(apiRoot + "/user/web")) {
             return "The current-user lookup answers across every organization the caller belongs to";
         }

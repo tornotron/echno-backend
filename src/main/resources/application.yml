@@ -334,6 +334,10 @@ echno:
   # records each message without its body and sends nothing. Under WorkOS with a sender set, the
   # environment's invitation, password reset and email verification emails must be switched off in
   # the WorkOS dashboard, or people get both. MailConfiguration refuses to start without a from address.
+  # The website's contact and demo forms. Each submission is stored, then emailed here through
+  # echno.mail; with no mail sender it is stored only, with a warning.
+  enquiries:
+    recipient: ${ECHNO_ENQUIRIES_RECIPIENT:management@fereydon.com}
   mail:
     provider: ${ECHNO_MAIL_PROVIDER:none}
     from: ${ECHNO_MAIL_FROM:}

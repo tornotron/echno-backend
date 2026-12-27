@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.common.mail;
 
+import org.springframework.lang.Nullable;
+
 import java.util.Objects;
 
 /**
@@ -12,8 +14,13 @@ import java.util.Objects;
  * @param subject one line, with any line break removed.
  * @param html    the HTML body.
  * @param text    the plain text body.
+ * @param replyTo an address a reply to this one message goes to, in place of the sender's own setting.
  */
-public record MailMessage(String to, String subject, String html, String text) {
+public record MailMessage(String to, String subject, String html, String text, @Nullable String replyTo) {
+
+    public MailMessage(String to, String subject, String html, String text) {
+        this(to, subject, html, text, null);
+    }
 
     public MailMessage {
         Objects.requireNonNull(to, "to");
