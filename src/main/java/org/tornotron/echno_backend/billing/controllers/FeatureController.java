@@ -15,6 +15,8 @@ import org.tornotron.echno_backend.billing.dto.BillingMapper;
 import org.tornotron.echno_backend.billing.dto.FeatureCreateDto;
 import org.tornotron.echno_backend.billing.dto.FeatureDto;
 import org.tornotron.echno_backend.billing.services.FeatureService;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 
 import java.util.List;
@@ -45,15 +47,15 @@ public class FeatureController {
     @Operation(
             summary = "List active features",
             description = "Returns the features that are currently active and available for assignment to "
-                    + "plans."
+                    + "plans, one page at a time. With no page size named, a page holds up to 500 features."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "List of active features"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the platform-admin role")
     })
-    public ResponseEntity<List<FeatureDto>> getActiveFeatures() {
+    public ResponseEntity<PageResponse<FeatureDto>> getActiveFeatures(@Valid PageQueryLookup page) {
         List<Feature> features = featureService.getAllActiveFeatures();
-        return ResponseEntity.ok(BillingMapper.toFeatureDtoList(features));
+        return ResponseEntity.ok(PageResponse.ofList(BillingMapper.toFeatureDtoList(features), page));
     }
 
     /**

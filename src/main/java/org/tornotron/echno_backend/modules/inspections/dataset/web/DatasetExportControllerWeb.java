@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
 import org.tornotron.echno_backend.common.exception.TenantIdMissingException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.dataset.DatasetExportLauncher;
 import org.tornotron.echno_backend.modules.inspections.dataset.DatasetExportRunDto;
@@ -72,9 +75,10 @@ public class DatasetExportControllerWeb {
     @GetMapping
     @PreAuthorize("@access.can('inspections', 'export-datasets')")
     @Operation(summary = "List the organization's export runs, newest first",
-            description = "Returns every export run of the caller's organization.")
-    public ResponseEntity<List<DatasetExportRunDto>> list() {
-        return ResponseEntity.ok(exportService.listRuns(currentOrgId()));
+            description = "Returns every export run of the caller's organization, newest first, one page at a time. "
+                    + "With no page size named, a page holds up to 500 runs.")
+    public ResponseEntity<PageResponse<DatasetExportRunDto>> list(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(exportService.listRuns(currentOrgId()), page));
     }
 
     @GetMapping("{id}")

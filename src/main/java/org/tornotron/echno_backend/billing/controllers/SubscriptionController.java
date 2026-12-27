@@ -14,6 +14,8 @@ import org.tornotron.echno_backend.billing.dto.*;
 import org.tornotron.echno_backend.billing.services.SubscriptionLifecycleService;
 import org.tornotron.echno_backend.billing.services.SubscriptionService;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.organization.OrganizationService;
 import org.tornotron.echno_backend.user.User;
@@ -82,14 +84,15 @@ public class SubscriptionController {
     @Operation(
             summary = "Get the current organization's subscription history",
             description = "Returns every subscription the caller's current organization has ever held, most "
-                    + "recently created first."
+                    + "recently created first, one page at a time. With no page size named, a page holds up to 500 "
+                    + "subscriptions."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Subscription history returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the organization's administration")
     })
-    public ResponseEntity<List<SubscriptionDto>> getSubscriptionHistory() {
-        return ResponseEntity.ok(subscriptionService.getSubscriptionHistory(currentOrganizationId()));
+    public ResponseEntity<PageResponse<SubscriptionDto>> getSubscriptionHistory(@Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(subscriptionService.getSubscriptionHistory(currentOrganizationId()), page));
     }
 
     /**
@@ -274,14 +277,15 @@ public class SubscriptionController {
     @Operation(
             summary = "Get an organization's subscription history",
             description = "Returns every subscription the given organization has ever held, most recently "
-                    + "created first."
+                    + "created first, one page at a time. With no page size named, a page holds up to 500 subscriptions."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Subscription history returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller lacks the platform-admin role")
     })
-    public ResponseEntity<List<SubscriptionDto>> getOrganizationSubscriptionHistory(@PathVariable Long organizationId) {
-        return ResponseEntity.ok(subscriptionService.getSubscriptionHistory(organizationId));
+    public ResponseEntity<PageResponse<SubscriptionDto>> getOrganizationSubscriptionHistory(@PathVariable Long organizationId,
+                                                                                       @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(subscriptionService.getSubscriptionHistory(organizationId), page));
     }
 
     /**

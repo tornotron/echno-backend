@@ -3,10 +3,13 @@ package org.tornotron.echno_backend.leave;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.leave.dto.LeaveCalendarDto;
 
 import java.time.LocalDate;
@@ -57,17 +60,19 @@ public class LeaveCalendarControllerWeb {
             description = "Returns every leave calendar entry for the caller's organization between "
                     + "startDate and endDate, inclusive. The organization used to be a query parameter "
                     + "the guard never read; it comes from the session now, and a caller that still "
-                    + "sends organizationId is served their own tenant."
+                    + "sends organizationId is served their own tenant. One page at a time; with no page size named, "
+                    + "a page holds up to 500 entries."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Calendar entries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave")
     })
-    public ResponseEntity<List<LeaveCalendarDto>> getOrganizationCalendar(
+    public ResponseEntity<PageResponse<LeaveCalendarDto>> getOrganizationCalendar(
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate) {
+            @RequestParam LocalDate endDate,
+            @Valid PageQueryLookup page) {
         return ResponseEntity.ok(
-                calendarService.getCalendarByOrganization(startDate, endDate));
+                PageResponse.ofList(calendarService.getCalendarByOrganization(startDate, endDate), page));
     }
 
     @GetMapping("/department")
@@ -75,18 +80,20 @@ public class LeaveCalendarControllerWeb {
     @Operation(
             summary = "Get a department's leave calendar",
             description = "Returns every leave calendar entry for the named department within the "
-                    + "caller's organization between startDate and endDate, inclusive."
+                    + "caller's organization between startDate and endDate, inclusive, one page at a time. With "
+                    + "no page size named, a page holds up to 500 entries."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Calendar entries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave")
     })
-    public ResponseEntity<List<LeaveCalendarDto>> getDepartmentCalendar(
+    public ResponseEntity<PageResponse<LeaveCalendarDto>> getDepartmentCalendar(
             @RequestParam String department,
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate) {
+            @RequestParam LocalDate endDate,
+            @Valid PageQueryLookup page) {
         return ResponseEntity.ok(
-                calendarService.getCalendarByDepartment(department, startDate, endDate));
+                PageResponse.ofList(calendarService.getCalendarByDepartment(department, startDate, endDate), page));
     }
 
     @GetMapping("/employee")
@@ -94,19 +101,21 @@ public class LeaveCalendarControllerWeb {
     @Operation(
             summary = "Get an employee's leave calendar",
             description = "Returns every leave calendar entry for the employee between startDate and "
-                    + "endDate, inclusive. Readable by that employee, and by the leave administrators."
+                    + "endDate, inclusive. Readable by that employee, and by the leave administrators. One page at a "
+                    + "time; with no page size named, a page holds up to 500 entries."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Calendar entries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No employee with the given id")
     })
-    public ResponseEntity<List<LeaveCalendarDto>> getEmployeeCalendar(
+    public ResponseEntity<PageResponse<LeaveCalendarDto>> getEmployeeCalendar(
             @RequestParam Long employeeId,
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate) {
+            @RequestParam LocalDate endDate,
+            @Valid PageQueryLookup page) {
         return ResponseEntity.ok(
-                calendarService.getCalendarByEmployee(employeeId, startDate, endDate));
+                PageResponse.ofList(calendarService.getCalendarByEmployee(employeeId, startDate, endDate), page));
     }
 
     @GetMapping("/team")
@@ -118,17 +127,19 @@ public class LeaveCalendarControllerWeb {
                     + "parameter under a guard that never read it, so an administrator read any "
                     + "manager's team and a manager could not read their own; a caller that still sends "
                     + "managerId is served their own team, because a query parameter no handler declares "
-                    + "is ignored. A caller with no direct reports gets an empty list."
+                    + "is ignored. A caller with no direct reports gets an empty page. With no page size named, a page "
+                    + "holds up to 500 entries."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Calendar entries returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read leave, or has no employee record in it, so there is no team to serve")
     })
-    public ResponseEntity<List<LeaveCalendarDto>> getTeamCalendar(
+    public ResponseEntity<PageResponse<LeaveCalendarDto>> getTeamCalendar(
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate) {
+            @RequestParam LocalDate endDate,
+            @Valid PageQueryLookup page) {
         return ResponseEntity.ok(
-                calendarService.getMyTeamCalendar(startDate, endDate));
+                PageResponse.ofList(calendarService.getMyTeamCalendar(startDate, endDate), page));
     }
 
     @GetMapping("/grouped")

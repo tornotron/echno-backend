@@ -23,6 +23,7 @@ import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.common.customAnnotation.RequireSubscription;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.inspections.ObservationReviewStatus;
@@ -164,14 +165,15 @@ public class ObservationControllerWeb {
     @PreAuthorize("@access.can('inspections', 'read') and @detectionVisibility.maySee(#id)")
     @Operation(summary = "List an observation's evidence",
             description = "The observation's own uploads, then every other image one of its regions is drawn on, "
-                    + "each once, with a presigned download URL.")
+                    + "each once, with a presigned download URL."
+                    + " One page at a time; with no page size named, a page holds up to 500 files.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Evidence returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read inspections"),
             @ApiResponse(responseCode = "404", description = "No observation with the given id in the current tenant")
     })
-    public List<AttachmentDto> readEvidence(@PathVariable UUID id) {
-        return evidenceService.list(id);
+    public PageResponse<AttachmentDto> readEvidence(@PathVariable UUID id, @Valid PageQueryLookup page) {
+        return PageResponse.ofList(evidenceService.list(id), page);
     }
 
     @PostMapping("/{id}/evidence/presign")

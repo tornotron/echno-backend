@@ -4,7 +4,7 @@
 # endpoint moved onto PageResponse fails it until its line is deleted here. The count can
 # only go down.
 #
-# 227 endpoints, grouped by the first path segment after /api/v1.
+# 202 endpoints, grouped by the first path segment after /api/v1.
 
 # access (2)
 GET /api/v1/access/web/roles
@@ -40,14 +40,8 @@ GET /api/v1/attendance/web/employee/{employeeId}
 GET /api/v1/attendance/web/pending-approvals
 GET /api/v1/attendance/web/project/{projectId}
 
-# billing (7)
-GET /api/v1/billing/events/web
-GET /api/v1/billing/features/web
+# billing (1)
 GET /api/v1/billing/features/web/all
-GET /api/v1/billing/plans/web
-GET /api/v1/billing/plans/web/public
-GET /api/v1/billing/subscriptions/web/history
-GET /api/v1/billing/subscriptions/web/organization/{organizationId}/history
 
 # bim (2)
 GET /api/v1/bim/models/{modelId}/versions/{versionId}/jobs
@@ -130,18 +124,7 @@ GET /api/v1/indents/web/all
 GET /api/v1/indents/web/{indentId}/items
 GET /api/v1/indents/{indentId}/items
 
-# inspections (13)
-GET /api/v1/inspections/element-types
-GET /api/v1/inspections/element-types/catalogue
-GET /api/v1/inspections/observations/{id}/evidence
-GET /api/v1/inspections/trades
-GET /api/v1/inspections/trades/catalogue
-GET /api/v1/inspections/web/dataset-export/runs
-GET /api/v1/inspections/web/element-types
-GET /api/v1/inspections/web/element-types/catalogue
-GET /api/v1/inspections/web/observations/{id}/evidence
-GET /api/v1/inspections/web/trades
-GET /api/v1/inspections/web/trades/catalogue
+# inspections (2)
 GET /api/v1/inspections/web/{id}/evidence
 GET /api/v1/inspections/{id}/evidence
 
@@ -174,16 +157,6 @@ GET /api/v1/leave-balances/web
 GET /api/v1/leave-balances/web/transactions
 GET /api/v1/leave-balances/web/transactions-by-balance
 GET /api/v1/leave-balances/{balanceId}/transactions
-
-# leave-calendar (8)
-GET /api/v1/leave-calendar/department
-GET /api/v1/leave-calendar/employee/{employeeId}
-GET /api/v1/leave-calendar/organization
-GET /api/v1/leave-calendar/team
-GET /api/v1/leave-calendar/web/department
-GET /api/v1/leave-calendar/web/employee
-GET /api/v1/leave-calendar/web/organization
-GET /api/v1/leave-calendar/web/team
 
 # leave-policies (5)
 GET /api/v1/leave-policies

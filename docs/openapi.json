@@ -22470,6 +22470,55 @@
         },
         "type": "object"
       },
+      "PageBillingEventSummaryDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BillingEventSummaryDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageBimElementDto": {
         "description": "One page of a list.",
         "properties": {
@@ -22911,6 +22960,55 @@
         },
         "type": "object"
       },
+      "PageDatasetExportRunDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/DatasetExportRunDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageDeductionRuleDto": {
         "description": "One page of a list.",
         "properties": {
@@ -23205,6 +23303,55 @@
         },
         "type": "object"
       },
+      "PageElementTypeCatalogueDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/ElementTypeCatalogueDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageEmployeeDto": {
         "description": "One page of a list.",
         "properties": {
@@ -23310,6 +23457,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/ExtractJobDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageFeatureDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/FeatureDto"
             },
             "type": "array"
           },
@@ -23940,6 +24136,55 @@
         },
         "type": "object"
       },
+      "PageLeaveCalendarDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/LeaveCalendarDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageLeaveRequestDto": {
         "description": "One page of a list.",
         "properties": {
@@ -24479,6 +24724,104 @@
         },
         "type": "object"
       },
+      "PageOrgElementTypeDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/OrgElementTypeDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageOrgTradeDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/OrgTradeDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageOrganizationDto": {
         "description": "One page of a list.",
         "properties": {
@@ -24584,6 +24927,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/PayableDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PagePlanDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/PlanDto"
             },
             "type": "array"
           },
@@ -25312,6 +25704,55 @@
         },
         "type": "object"
       },
+      "PageSubscriptionDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageTaskDto": {
         "description": "One page of a list.",
         "properties": {
@@ -25417,6 +25858,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/ToolboxTalkDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageTradeCatalogueDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/TradeCatalogueDto"
             },
             "type": "array"
           },
@@ -53107,17 +53597,69 @@
     },
     "/api/v1/billing/events/web": {
       "get": {
-        "description": "Returns the caller's organization's billing events, newest first, with the amount and provider reference each carries.\n\nAccess: requires the `org-admin:read` permission.",
+        "description": "Returns the caller's organization's billing events, newest first, with the amount and provider reference each carries, one page at a time. With no page size named, a page holds up to 500 events.\n\nAccess: requires the `org-admin:read` permission.",
         "operationId": "BillingHistoryController_listEvents",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BillingEventSummaryDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageBillingEventSummaryDto"
                 }
               }
             },
@@ -53212,17 +53754,69 @@
     },
     "/api/v1/billing/features/web": {
       "get": {
-        "description": "Returns the features that are currently active and available for assignment to plans.\n\nAccess: requires the `platform-admin` role.",
+        "description": "Returns the features that are currently active and available for assignment to plans, one page at a time. With no page size named, a page holds up to 500 features.\n\nAccess: requires the `platform-admin` role.",
         "operationId": "FeatureController_getActiveFeatures",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/FeatureDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageFeatureDto"
                 }
               }
             },
@@ -54107,17 +54701,69 @@
     },
     "/api/v1/billing/plans/web": {
       "get": {
-        "description": "Returns every plan, including private and inactive ones, for administration.\n\nAccess: requires the `platform-admin` role.",
+        "description": "Returns every plan, including private and inactive ones, for administration, one page at a time. With no page size named, a page holds up to 500 plans.\n\nAccess: requires the `platform-admin` role.",
         "operationId": "PlanController_getAllPlans",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PlanDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePlanDto"
                 }
               }
             },
@@ -54435,17 +55081,69 @@
     },
     "/api/v1/billing/plans/web/public": {
       "get": {
-        "description": "Returns the plans that are both public and active, for display on a pricing page.\n\nAccess: requires a signed-in user.",
+        "description": "Returns the plans that are both public and active, for display on a pricing page, one page at a time. With no page size named, a page holds up to 500 plans.\n\nAccess: requires a signed-in user.",
         "operationId": "PlanController_getPublicPlans",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PlanDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePlanDto"
                 }
               }
             },
@@ -55809,17 +56507,69 @@
     },
     "/api/v1/billing/subscriptions/web/history": {
       "get": {
-        "description": "Returns every subscription the caller's current organization has ever held, most recently created first.\n\nAccess: requires the `org-admin:read` permission.",
+        "description": "Returns every subscription the caller's current organization has ever held, most recently created first, one page at a time. With no page size named, a page holds up to 500 subscriptions.\n\nAccess: requires the `org-admin:read` permission.",
         "operationId": "SubscriptionController_getSubscriptionHistory",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SubscriptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageSubscriptionDto"
                 }
               }
             },
@@ -56407,7 +57157,7 @@
     },
     "/api/v1/billing/subscriptions/web/organization/{organizationId}/history": {
       "get": {
-        "description": "Returns every subscription the given organization has ever held, most recently created first.\n\nAccess: requires the `platform-admin` role.",
+        "description": "Returns every subscription the given organization has ever held, most recently created first, one page at a time. With no page size named, a page holds up to 500 subscriptions.\n\nAccess: requires the `platform-admin` role.",
         "operationId": "SubscriptionController_getOrganizationSubscriptionHistory",
         "parameters": [
           {
@@ -56419,6 +57169,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -56426,10 +57229,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SubscriptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageSubscriptionDto"
                 }
               }
             },
@@ -106231,7 +107031,7 @@
     },
     "/api/v1/inspections/element-types": {
       "get": {
-        "description": "Active types by default, in sort order then name. Pass includeInactive=true to see retired ones too.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Active types by default, in sort order then name. Pass includeInactive=true to see retired ones too. One page at a time; with no page size named, a page holds up to 500 element types.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ElementTypeController_list",
         "parameters": [
           {
@@ -106243,6 +107043,59 @@
               "default": false,
               "type": "boolean"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -106250,10 +107103,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgElementTypeDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOrgElementTypeDto"
                 }
               }
             },
@@ -106458,17 +107308,69 @@
     },
     "/api/v1/inspections/element-types/catalogue": {
       "get": {
-        "description": "The global catalogue every organization's list is copied from. Read only.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The global catalogue every organization's list is copied from. Read only. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ElementTypeController_catalogue",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ElementTypeCatalogueDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageElementTypeCatalogueDto"
                 }
               }
             },
@@ -107472,7 +108374,7 @@
     },
     "/api/v1/inspections/observations/{id}/evidence": {
       "get": {
-        "description": "The observation's own uploads, then every other image one of its regions is drawn on, each once, with a presigned download URL.\n\nAccess: requires the `inspections:read` permission and visibility of this observation (machine detections need `inspections:read-detections`).\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The observation's own uploads, then every other image one of its regions is drawn on, each once, with a presigned download URL. One page at a time; with no page size named, a page holds up to 500 files.\n\nAccess: requires the `inspections:read` permission and visibility of this observation (machine detections need `inspections:read-detections`).\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ObservationController_readEvidence",
         "parameters": [
           {
@@ -107484,6 +108386,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -107491,10 +108446,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AttachmentDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageAttachmentDto"
                 }
               }
             },
@@ -108698,7 +109650,7 @@
     },
     "/api/v1/inspections/trades": {
       "get": {
-        "description": "Active trades by default, in sort order then name. Pass includeInactive=true to see retired ones too.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Active trades by default, in sort order then name. Pass includeInactive=true to see retired ones too. One page at a time; with no page size named, a page holds up to 500 trades.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "TradeController_list",
         "parameters": [
           {
@@ -108710,6 +109662,59 @@
               "default": false,
               "type": "boolean"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -108717,10 +109722,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgTradeDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOrgTradeDto"
                 }
               }
             },
@@ -108925,17 +109927,69 @@
     },
     "/api/v1/inspections/trades/catalogue": {
       "get": {
-        "description": "The global catalogue every organization's list is copied from. Read only.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The global catalogue every organization's list is copied from. Read only. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "TradeController_catalogue",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TradeCatalogueDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageTradeCatalogueDto"
                 }
               }
             },
@@ -109992,17 +111046,69 @@
     },
     "/api/v1/inspections/web/dataset-export/runs": {
       "get": {
-        "description": "Returns every export run of the caller's organization.\n\nAccess: requires the `inspections:export-datasets` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Returns every export run of the caller's organization, newest first, one page at a time. With no page size named, a page holds up to 500 runs.\n\nAccess: requires the `inspections:export-datasets` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "DatasetExportControllerWeb_list",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DatasetExportRunDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageDatasetExportRunDto"
                 }
               }
             },
@@ -110434,7 +111540,7 @@
     },
     "/api/v1/inspections/web/element-types": {
       "get": {
-        "description": "Active types by default, in sort order then name. Pass includeInactive=true to see retired ones too.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Active types by default, in sort order then name. Pass includeInactive=true to see retired ones too. One page at a time; with no page size named, a page holds up to 500 element types.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ElementTypeControllerWeb_list",
         "parameters": [
           {
@@ -110446,6 +111552,59 @@
               "default": false,
               "type": "boolean"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -110453,10 +111612,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgElementTypeDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOrgElementTypeDto"
                 }
               }
             },
@@ -110661,17 +111817,69 @@
     },
     "/api/v1/inspections/web/element-types/catalogue": {
       "get": {
-        "description": "The global catalogue every organization's list is copied from. Read only.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The global catalogue every organization's list is copied from. Read only. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ElementTypeControllerWeb_catalogue",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ElementTypeCatalogueDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageElementTypeCatalogueDto"
                 }
               }
             },
@@ -111675,7 +112883,7 @@
     },
     "/api/v1/inspections/web/observations/{id}/evidence": {
       "get": {
-        "description": "The observation's own uploads, then every other image one of its regions is drawn on, each once, with a presigned download URL.\n\nAccess: requires the `inspections:read` permission and visibility of this observation (machine detections need `inspections:read-detections`).\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The observation's own uploads, then every other image one of its regions is drawn on, each once, with a presigned download URL. One page at a time; with no page size named, a page holds up to 500 files.\n\nAccess: requires the `inspections:read` permission and visibility of this observation (machine detections need `inspections:read-detections`).\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "ObservationControllerWeb_readEvidence",
         "parameters": [
           {
@@ -111687,6 +112895,59 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -111694,10 +112955,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AttachmentDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageAttachmentDto"
                 }
               }
             },
@@ -112901,7 +114159,7 @@
     },
     "/api/v1/inspections/web/trades": {
       "get": {
-        "description": "Active trades by default, in sort order then name. Pass includeInactive=true to see retired ones too.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "Active trades by default, in sort order then name. Pass includeInactive=true to see retired ones too. One page at a time; with no page size named, a page holds up to 500 trades.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "TradeControllerWeb_list",
         "parameters": [
           {
@@ -112913,6 +114171,59 @@
               "default": false,
               "type": "boolean"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -112920,10 +114231,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgTradeDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOrgTradeDto"
                 }
               }
             },
@@ -113128,17 +114436,69 @@
     },
     "/api/v1/inspections/web/trades/catalogue": {
       "get": {
-        "description": "The global catalogue every organization's list is copied from. Read only.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
+        "description": "The global catalogue every organization's list is copied from. Read only. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `inspection-checklists:read` permission.\n\nModule: the organization's subscription must include `MODULE_INSPECTIONS`.",
         "operationId": "TradeControllerWeb_catalogue",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TradeCatalogueDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageTradeCatalogueDto"
                 }
               }
             },
@@ -130380,7 +131740,7 @@
     },
     "/api/v1/leave-calendar/department": {
       "get": {
-        "description": "Returns every leave calendar entry for the named department within the caller's organization between startDate and endDate, inclusive.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "description": "Returns every leave calendar entry for the named department within the caller's organization between startDate and endDate, inclusive, one page at a time. With no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
         "operationId": "LeaveCalendarController_getDepartmentCalendar",
         "parameters": [
           {
@@ -130411,6 +131771,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -130418,10 +131831,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -130516,7 +131926,7 @@
     },
     "/api/v1/leave-calendar/employee/{employeeId}": {
       "get": {
-        "description": "Returns every leave calendar entry for the employee between startDate and endDate, inclusive. Readable by that employee, and by the leave administrators.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
+        "description": "Returns every leave calendar entry for the employee between startDate and endDate, inclusive. Readable by that employee, and by the leave administrators. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
         "operationId": "LeaveCalendarController_getEmployeeCalendar",
         "parameters": [
           {
@@ -130548,6 +131958,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -130555,10 +132018,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -130783,7 +132243,7 @@
     },
     "/api/v1/leave-calendar/organization": {
       "get": {
-        "description": "Returns every leave calendar entry for the caller's organization between startDate and endDate, inclusive. The organization used to be a path segment the guard never read; it comes from the session now.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "description": "Returns every leave calendar entry for the caller's organization between startDate and endDate, inclusive. The organization used to be a path segment the guard never read; it comes from the session now. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
         "operationId": "LeaveCalendarController_getOrganizationCalendar",
         "parameters": [
           {
@@ -130805,6 +132265,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -130812,10 +132325,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -130910,7 +132420,7 @@
     },
     "/api/v1/leave-calendar/team": {
       "get": {
-        "description": "Returns every leave calendar entry for the signed-in caller's direct reports between startDate and endDate, inclusive. The manager used to be a query parameter under a guard that never read it, so an administrator read any manager's team and a manager could not read their own; a caller that still sends managerId is served their own team, because a query parameter no handler declares is ignored. A caller with no direct reports gets an empty list.\n\nAccess: requires the `leave:read` permission.",
+        "description": "Returns every leave calendar entry for the signed-in caller's direct reports between startDate and endDate, inclusive. The manager used to be a query parameter under a guard that never read it, so an administrator read any manager's team and a manager could not read their own; a caller that still sends managerId is served their own team, because a query parameter no handler declares is ignored. A caller with no direct reports gets an empty page. With no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission.",
         "operationId": "LeaveCalendarController_getTeamCalendar",
         "parameters": [
           {
@@ -130932,6 +132442,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -130939,10 +132502,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -131155,7 +132715,7 @@
     },
     "/api/v1/leave-calendar/web/department": {
       "get": {
-        "description": "Returns every leave calendar entry for the named department within the caller's organization between startDate and endDate, inclusive.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "description": "Returns every leave calendar entry for the named department within the caller's organization between startDate and endDate, inclusive, one page at a time. With no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
         "operationId": "LeaveCalendarControllerWeb_getDepartmentCalendar",
         "parameters": [
           {
@@ -131186,6 +132746,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -131193,10 +132806,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -131291,7 +132901,7 @@
     },
     "/api/v1/leave-calendar/web/employee": {
       "get": {
-        "description": "Returns every leave calendar entry for the employee between startDate and endDate, inclusive. Readable by that employee, and by the leave administrators.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
+        "description": "Returns every leave calendar entry for the employee between startDate and endDate, inclusive. Readable by that employee, and by the leave administrators. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
         "operationId": "LeaveCalendarControllerWeb_getEmployeeCalendar",
         "parameters": [
           {
@@ -131323,6 +132933,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -131330,10 +132993,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -131558,7 +133218,7 @@
     },
     "/api/v1/leave-calendar/web/organization": {
       "get": {
-        "description": "Returns every leave calendar entry for the caller's organization between startDate and endDate, inclusive. The organization used to be a query parameter the guard never read; it comes from the session now, and a caller that still sends organizationId is served their own tenant.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "description": "Returns every leave calendar entry for the caller's organization between startDate and endDate, inclusive. The organization used to be a query parameter the guard never read; it comes from the session now, and a caller that still sends organizationId is served their own tenant. One page at a time; with no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
         "operationId": "LeaveCalendarControllerWeb_getOrganizationCalendar",
         "parameters": [
           {
@@ -131580,6 +133240,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -131587,10 +133300,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },
@@ -131685,7 +133395,7 @@
     },
     "/api/v1/leave-calendar/web/team": {
       "get": {
-        "description": "Returns every leave calendar entry for the signed-in caller's direct reports between startDate and endDate, inclusive. The manager used to be a query parameter under a guard that never read it, so an administrator read any manager's team and a manager could not read their own; a caller that still sends managerId is served their own team, because a query parameter no handler declares is ignored. A caller with no direct reports gets an empty list.\n\nAccess: requires the `leave:read` permission.",
+        "description": "Returns every leave calendar entry for the signed-in caller's direct reports between startDate and endDate, inclusive. The manager used to be a query parameter under a guard that never read it, so an administrator read any manager's team and a manager could not read their own; a caller that still sends managerId is served their own team, because a query parameter no handler declares is ignored. A caller with no direct reports gets an empty page. With no page size named, a page holds up to 500 entries.\n\nAccess: requires the `leave:read` permission.",
         "operationId": "LeaveCalendarControllerWeb_getTeamCalendar",
         "parameters": [
           {
@@ -131707,6 +133417,59 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -131714,10 +133477,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveCalendarDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageLeaveCalendarDto"
                 }
               }
             },

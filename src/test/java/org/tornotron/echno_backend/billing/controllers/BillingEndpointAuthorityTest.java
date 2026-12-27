@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.billing.controllers;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -109,7 +110,7 @@ class BillingEndpointAuthorityTest {
         // GET /public is the read a pricing page makes, and it was gated on the platform-admin
         // authority along with everything else. A signed-in user who belongs to no organization
         // yet has to be able to see what plans exist before they can be sold one.
-        Method publicPlans = PlanController.class.getDeclaredMethod("getPublicPlans");
+        Method publicPlans = PlanController.class.getDeclaredMethod("getPublicPlans", PageQueryLookup.class);
 
         assertThat(publicPlans.getAnnotation(GetMapping.class).value()).containsExactly("/public");
         assertThat(publicPlans.getAnnotation(PreAuthorize.class).value())
