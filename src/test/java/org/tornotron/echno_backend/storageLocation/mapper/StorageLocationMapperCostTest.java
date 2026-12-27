@@ -99,7 +99,7 @@ class StorageLocationMapperCostTest {
         Page<StorageLocationDto> page = storageLocationService.getAllStorageLocations(0, 50);
 
         assertThat(page.getContent()).hasSize(50);
-        assertThat(page.getContent()).allSatisfy(dto -> assertThat(dto.getStorageItemsCount()).isEqualTo(3L));
+        assertThat(page.getContent()).allSatisfy(dto -> assertThat(dto.storageItemsCount()).isEqualTo(3L));
 
         // Was fifty, one per row.
         verify(currentStockRepository, times(1)).countDistinctMaterialsByStorageLocationIds(any(), anyLong());
@@ -121,7 +121,7 @@ class StorageLocationMapperCostTest {
     void theMapperItselfReadsNothing() {
         StorageLocationDto dto = storageLocationMapper.toDto(location(1L), StorageLocationItemCounts.none());
 
-        assertThat(dto.getStorageItemsCount()).isZero();
+        assertThat(dto.storageItemsCount()).isZero();
         verifyNoInteractions(currentStockRepository);
     }
 }

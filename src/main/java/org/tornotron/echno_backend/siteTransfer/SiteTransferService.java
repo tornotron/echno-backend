@@ -677,17 +677,17 @@ public class SiteTransferService {
         transfer.setItems(lines);
 
         Map<Long, Integer> requested = new LinkedHashMap<>();
-        for (SiteTransferReceiptLineDto line : receiptDto.getItems()) {
+        for (SiteTransferReceiptLineDto line : receiptDto.items()) {
             // Merged rather than overwritten, so a payload naming the same line twice records
             // both quantities instead of silently dropping the first.
-            requested.merge(line.getItemId(), line.getReceivedQuantity(), Integer::sum);
+            requested.merge(line.itemId(), line.receivedQuantity(), Integer::sum);
         }
 
         SiteTransferReceiptReconciler.ReceiptOutcome outcome = receiptReconciler.applyReceipt(
-                transfer, lines, requested, Boolean.TRUE.equals(receiptDto.getAllowOverReceipt()),
-                userContextService.getCurrentUser(), receiptDto.getRemarks());
+                transfer, lines, requested, Boolean.TRUE.equals(receiptDto.allowOverReceipt()),
+                userContextService.getCurrentUser(), receiptDto.remarks());
 
-        LocalDateTime receivedOn = receiptDto.getReceivedOn() != null ? receiptDto.getReceivedOn() : LocalDateTime.now();
+        LocalDateTime receivedOn = receiptDto.receivedOn() != null ? receiptDto.receivedOn() : LocalDateTime.now();
         List<SiteTransferReceivedEvent.ReceivedLine> materialReceived = new ArrayList<>();
         List<SiteTransferItem> assetsReceived = new ArrayList<>();
         for (SiteTransferReceivedEvent.ReceivedLine received : outcome.received()) {
@@ -708,7 +708,7 @@ public class SiteTransferService {
 
         if (!materialReceived.isEmpty()) {
             eventPublisher.publishEvent(new SiteTransferReceivedEvent(
-                    this, transfer, materialReceived, receivedBy, receivedOn, receiptDto.getRemarks()));
+                    this, transfer, materialReceived, receivedBy, receivedOn, receiptDto.remarks()));
         }
 
         return siteTransferMapper.toDto(transfer);
@@ -771,12 +771,12 @@ public class SiteTransferService {
                 previous.name(), SiteTransferStatus.CANCELLED.name(),
                 userContextService.getCurrentUser(),
                 "Cancelled in transit and the sent quantity returned to the sending site. "
-                        + cancellationDto.getReason().trim());
+                        + cancellationDto.reason().trim());
 
         List<SiteTransferItem> materialLines = lines.stream().filter(line -> !line.isAssetLine()).toList();
         if (!materialLines.isEmpty()) {
             eventPublisher.publishEvent(new SiteTransferCancelledEvent(
-                    this, transfer, materialLines, cancelledBy, cancellationDto.getReason().trim()));
+                    this, transfer, materialLines, cancelledBy, cancellationDto.reason().trim()));
         }
 
         return siteTransferMapper.toDto(transfer);

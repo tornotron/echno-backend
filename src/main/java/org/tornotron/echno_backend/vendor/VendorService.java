@@ -285,10 +285,10 @@ public class VendorService {
 
     private VendorContact mapToContactEntity(VendorContactCreationDto dto) {
         VendorContact contact = new VendorContact();
-        contact.setContactPerson(dto.getContactPerson());
-        contact.setEmail(dto.getEmail());
-        contact.setPhone(dto.getPhone());
-        contact.setAlternatePhone(dto.getAlternatePhone());
+        contact.setContactPerson(dto.contactPerson());
+        contact.setEmail(dto.email());
+        contact.setPhone(dto.phone());
+        contact.setAlternatePhone(dto.alternatePhone());
         contact.setPrimary(dto.isPrimary());
         return contact;
     }
@@ -302,11 +302,11 @@ public class VendorService {
 
     private VendorBankAccount mapToBankAccountEntity(VendorBankAccountCreationDto dto) {
         VendorBankAccount account = new VendorBankAccount();
-        account.setBankName(dto.getBankName());
-        account.setAccountNumber(dto.getAccountNumber());
-        account.setIfscCode(dto.getIfscCode());
-        account.setAccountHolderName(dto.getAccountHolderName());
-        account.setSwift(dto.getSwift());
+        account.setBankName(dto.bankName());
+        account.setAccountNumber(dto.accountNumber());
+        account.setIfscCode(dto.ifscCode());
+        account.setAccountHolderName(dto.accountHolderName());
+        account.setSwift(dto.swift());
         account.setDefault(dto.isDefault());
         return account;
     }

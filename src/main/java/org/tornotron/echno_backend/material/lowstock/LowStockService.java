@@ -123,19 +123,17 @@ public class LowStockService {
      * what was passed in would be two more tables for no new information.
      */
     private LowStockMaterialDto toDto(LowStockRow row, Long projectId, Long storageLocationId) {
-        LowStockMaterialDto dto = new LowStockMaterialDto();
-        dto.setMaterialId(row.materialId());
-        dto.setSku(row.sku());
-        dto.setMaterialName(row.materialName());
-        dto.setUnit(row.unit());
-        dto.setCurrentStock(row.currentStock());
-        dto.setReorderLevel(row.reorderLevel());
-        dto.setMoq(row.moq());
-        dto.setProjectId(projectId);
-        dto.setStorageLocationId(storageLocationId);
-
         double shortfall = row.reorderLevel() - row.currentStock();
-        dto.setShortfall(Math.max(0.0, shortfall));
-        return dto;
+        return new LowStockMaterialDto(
+                row.materialId(),
+                row.sku(),
+                row.materialName(),
+                row.unit(),
+                row.currentStock(),
+                row.reorderLevel(),
+                Math.max(0.0, shortfall),
+                row.moq(),
+                projectId,
+                storageLocationId);
     }
 }

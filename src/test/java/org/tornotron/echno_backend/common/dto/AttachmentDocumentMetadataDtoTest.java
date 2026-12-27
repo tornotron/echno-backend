@@ -33,10 +33,10 @@ class AttachmentDocumentMetadataDtoTest {
     }
 
     private AttachmentDocumentMetadataDto dto(LocalDate issuedOn, LocalDate expiresOn) {
-        AttachmentDocumentMetadataDto dto = new AttachmentDocumentMetadataDto();
-        dto.setDocumentType("insurance");
-        dto.setIssuedOn(issuedOn);
-        dto.setExpiresOn(expiresOn);
+        AttachmentDocumentMetadataDto dto = new AttachmentDocumentMetadataDto(
+                "insurance",
+                issuedOn,
+                expiresOn);
         return dto;
     }
 

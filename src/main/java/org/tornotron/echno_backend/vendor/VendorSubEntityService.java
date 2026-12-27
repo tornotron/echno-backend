@@ -85,10 +85,10 @@ public class VendorSubEntityService {
         if (!contact.getVendor().getId().equals(vendorId)) {
             throw new ResourceNotFoundException("Contact with ID " + contactId + " does not belong to vendor with ID " + vendorId);
         }
-        contact.setContactPerson(dto.getContactPerson());
-        contact.setEmail(dto.getEmail());
-        contact.setPhone(dto.getPhone());
-        contact.setAlternatePhone(dto.getAlternatePhone());
+        contact.setContactPerson(dto.contactPerson());
+        contact.setEmail(dto.email());
+        contact.setPhone(dto.phone());
+        contact.setAlternatePhone(dto.alternatePhone());
         contact.setPrimary(dto.isPrimary());
         contact = vendorContactRepository.save(contact);
         return vendorContactMapper.toDto(contact);
@@ -180,11 +180,11 @@ public class VendorSubEntityService {
         if (!account.getVendor().getId().equals(vendorId)) {
             throw new ResourceNotFoundException("Bank account with ID " + accountId + " does not belong to vendor with ID " + vendorId);
         }
-        account.setBankName(dto.getBankName());
-        account.setAccountNumber(dto.getAccountNumber());
-        account.setIfscCode(dto.getIfscCode());
-        account.setAccountHolderName(dto.getAccountHolderName());
-        account.setSwift(dto.getSwift());
+        account.setBankName(dto.bankName());
+        account.setAccountNumber(dto.accountNumber());
+        account.setIfscCode(dto.ifscCode());
+        account.setAccountHolderName(dto.accountHolderName());
+        account.setSwift(dto.swift());
         account.setDefault(dto.isDefault());
         account = vendorBankAccountRepository.save(account);
         return vendorBankAccountMapper.toDto(account);
@@ -251,10 +251,10 @@ public class VendorSubEntityService {
 
     private VendorContact mapToContactEntity(VendorContactCreationDto dto) {
         VendorContact contact = new VendorContact();
-        contact.setContactPerson(dto.getContactPerson());
-        contact.setEmail(dto.getEmail());
-        contact.setPhone(dto.getPhone());
-        contact.setAlternatePhone(dto.getAlternatePhone());
+        contact.setContactPerson(dto.contactPerson());
+        contact.setEmail(dto.email());
+        contact.setPhone(dto.phone());
+        contact.setAlternatePhone(dto.alternatePhone());
         contact.setPrimary(dto.isPrimary());
         return contact;
     }
@@ -268,11 +268,11 @@ public class VendorSubEntityService {
 
     private VendorBankAccount mapToBankAccountEntity(VendorBankAccountCreationDto dto) {
         VendorBankAccount account = new VendorBankAccount();
-        account.setBankName(dto.getBankName());
-        account.setAccountNumber(dto.getAccountNumber());
-        account.setIfscCode(dto.getIfscCode());
-        account.setAccountHolderName(dto.getAccountHolderName());
-        account.setSwift(dto.getSwift());
+        account.setBankName(dto.bankName());
+        account.setAccountNumber(dto.accountNumber());
+        account.setIfscCode(dto.ifscCode());
+        account.setAccountHolderName(dto.accountHolderName());
+        account.setSwift(dto.swift());
         account.setDefault(dto.isDefault());
         return account;
     }

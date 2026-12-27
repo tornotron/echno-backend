@@ -272,8 +272,8 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         // Still at the sending site on the ledger, and marked in transit on the register.
         assertThat(placement(excavator)).containsExactly(projectA.getId(), storeA1.getId());
         AssetDto onRegister = assetService.getAssetById(excavator.getId());
-        assertThat(onRegister.getInTransitSiteTransferId()).isEqualTo(created.getId());
-        assertThat(onRegister.getInTransitSiteTransferNumber()).isEqualTo(created.getTransferNumber());
+        assertThat(onRegister.inTransitSiteTransferId()).isEqualTo(created.getId());
+        assertThat(onRegister.inTransitSiteTransferNumber()).isEqualTo(created.getTransferNumber());
 
         transfers.receiveSiteTransfer(created.getId(), receipt(line.getId(), 1));
         flushAndClear();
@@ -282,7 +282,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
                 .isEqualTo(SiteTransferStatus.COMPLETED);
         assertThat(onlyLine(created.getId()).isAssetInTransit()).isFalse();
         assertThat(placement(excavator)).containsExactly(projectB.getId(), storeB.getId());
-        assertThat(assetService.getAssetById(excavator.getId()).getInTransitSiteTransferId()).isNull();
+        assertThat(assetService.getAssetById(excavator.getId()).inTransitSiteTransferId()).isNull();
 
         AssetMovement moved = latestMovement(excavator);
         assertThat(moved.getMovementType()).isEqualTo(AssetMovementType.TRANSFER);
@@ -320,8 +320,9 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         flushAndClear();
         SiteTransferItem line = onlyLine(created.getId());
 
-        SiteTransferReceiptDto twice = receipt(line.getId(), 2);
-        twice.setAllowOverReceipt(true);
+        SiteTransferReceiptDto once = receipt(line.getId(), 2);
+        SiteTransferReceiptDto twice =
+                new SiteTransferReceiptDto(once.receivedOn(), true, once.remarks(), once.items());
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> transfers.receiveSiteTransfer(created.getId(), twice))
                 .withMessageContaining("AST-003");
@@ -363,13 +364,16 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
 
         List<SiteTransferReceiptLineDto> both = new ArrayList<>();
         for (SiteTransferItem line : lines) {
-            SiteTransferReceiptLineDto answer = new SiteTransferReceiptLineDto();
-            answer.setItemId(line.getId());
-            answer.setReceivedQuantity(line.isAssetLine() ? 1 : 10);
+            SiteTransferReceiptLineDto answer = new SiteTransferReceiptLineDto(
+                    line.getId(),
+                    line.isAssetLine() ? 1 : 10);
             both.add(answer);
         }
-        SiteTransferReceiptDto receipt = new SiteTransferReceiptDto();
-        receipt.setItems(both);
+        SiteTransferReceiptDto receipt = new SiteTransferReceiptDto(
+                null,
+                null,
+                null,
+                both);
         transfers.receiveSiteTransfer(created.getId(), receipt);
         flushAndClear();
 
@@ -493,8 +497,8 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         flushAndClear();
         long entriesBefore = entries(excavator);
 
-        SiteTransferCancellationDto cancel = new SiteTransferCancellationDto();
-        cancel.setReason("Lorry never came");
+        SiteTransferCancellationDto cancel = new SiteTransferCancellationDto(
+                "Lorry never came");
         transfers.cancelSiteTransfer(created.getId(), cancel);
         flushAndClear();
 
@@ -541,7 +545,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
 
         assertThat(onlyLine(created.getId()).isAssetInTransit()).isFalse();
         assertThat(placement(excavator)).containsExactly(projectA.getId(), storeA1.getId());
-        assertThat(assetService.getAssetById(excavator.getId()).getInTransitSiteTransferId()).isNull();
+        assertThat(assetService.getAssetById(excavator.getId()).inTransitSiteTransferId()).isNull();
     }
 
     @Test
@@ -602,11 +606,14 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
     }
 
     private static SiteTransferReceiptDto receipt(Long itemId, int quantity) {
-        SiteTransferReceiptLineDto line = new SiteTransferReceiptLineDto();
-        line.setItemId(itemId);
-        line.setReceivedQuantity(quantity);
-        SiteTransferReceiptDto dto = new SiteTransferReceiptDto();
-        dto.setItems(List.of(line));
+        SiteTransferReceiptLineDto line = new SiteTransferReceiptLineDto(
+                itemId,
+                quantity);
+        SiteTransferReceiptDto dto = new SiteTransferReceiptDto(
+                null,
+                null,
+                null,
+                List.of(line));
         return dto;
     }
 
@@ -626,7 +633,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         dto.setMovedAt(LocalDateTime.now().minusHours(1));
         AssetDto created = assetService.createAsset(dto);
         em.flush();
-        return assetRepository.findById(created.getId()).orElseThrow();
+        return assetRepository.findById(created.id()).orElseThrow();
     }
 
     private List<Long> placement(Asset asset) {

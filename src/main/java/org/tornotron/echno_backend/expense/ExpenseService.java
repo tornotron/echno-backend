@@ -57,11 +57,11 @@ public class ExpenseService {
         Expense expense = new Expense();
         expense.setOrganization(organization);
         expense.setExpenseNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.EXPENSE, TenantContext.getCurrentOrgId()));
-        applyFields(expense, creationDto.getType(), creationDto.getCategory(), creationDto.getStatus(),
-                creationDto.getDescription(), creationDto.getAmount(), creationDto.getCurrency(),
-                creationDto.getExpenseDate(), creationDto.getPaymentMethod(), creationDto.getNotes(),
-                creationDto.getProjectId(), creationDto.getVendorId(), creationDto.getEmployeeId(),
-                creationDto.getInvoiceId(), creationDto.getPaymentId(), creationDto.getBudgetId());
+        applyFields(expense, creationDto.type(), creationDto.category(), creationDto.status(),
+                creationDto.description(), creationDto.amount(), creationDto.currency(),
+                creationDto.expenseDate(), creationDto.paymentMethod(), creationDto.notes(),
+                creationDto.projectId(), creationDto.vendorId(), creationDto.employeeId(),
+                creationDto.invoiceId(), creationDto.paymentId(), creationDto.budgetId());
         // Checked on the expense as recorded, so nobody records one where they may not.
         expenseAccess.require(AccessPermission.CREATE, ExpenseAccess.facts(expense));
 
@@ -97,11 +97,11 @@ public class ExpenseService {
     public ExpenseDto update(Long id, ExpenseUpdateDto updateDto) {
         Expense expense = requireExpense(id, AccessPermission.EDIT);
 
-        applyFields(expense, updateDto.getType(), updateDto.getCategory(), updateDto.getStatus(),
-                updateDto.getDescription(), updateDto.getAmount(), updateDto.getCurrency(),
-                updateDto.getExpenseDate(), updateDto.getPaymentMethod(), updateDto.getNotes(),
-                updateDto.getProjectId(), updateDto.getVendorId(), updateDto.getEmployeeId(),
-                updateDto.getInvoiceId(), updateDto.getPaymentId(), updateDto.getBudgetId());
+        applyFields(expense, updateDto.type(), updateDto.category(), updateDto.status(),
+                updateDto.description(), updateDto.amount(), updateDto.currency(),
+                updateDto.expenseDate(), updateDto.paymentMethod(), updateDto.notes(),
+                updateDto.projectId(), updateDto.vendorId(), updateDto.employeeId(),
+                updateDto.invoiceId(), updateDto.paymentId(), updateDto.budgetId());
         // An edit can move the expense to another project, and must not move it out of what the
         // caller may edit.
         expenseAccess.require(AccessPermission.EDIT, ExpenseAccess.facts(expense));

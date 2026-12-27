@@ -125,16 +125,16 @@ public class MaterialLocationThresholdService {
     }
 
     private MaterialLocationThresholdDto toDto(MaterialLocationThreshold threshold) {
-        MaterialLocationThresholdDto dto = new MaterialLocationThresholdDto();
-        dto.setId(threshold.getId());
-        dto.setMaterialId(threshold.getMaterial().getId());
-        dto.setStorageLocationId(threshold.getStorageLocation().getId());
-        dto.setStorageLocationName(threshold.getStorageLocation().getLocationName());
-        dto.setMinStock(threshold.getMinStock());
-        dto.setMaxStock(threshold.getMaxStock());
-        dto.setSafetyStock(threshold.getSafetyStock());
-        dto.setReorderLevel(threshold.getReorderLevel());
-        dto.setMoq(threshold.getMoq());
+        MaterialLocationThresholdDto dto = new MaterialLocationThresholdDto(
+                threshold.getId(),
+                threshold.getMaterial().getId(),
+                threshold.getStorageLocation().getId(),
+                threshold.getStorageLocation().getLocationName(),
+                threshold.getMinStock(),
+                threshold.getMaxStock(),
+                threshold.getSafetyStock(),
+                threshold.getReorderLevel(),
+                threshold.getMoq());
         return dto;
     }
 }

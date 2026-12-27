@@ -125,8 +125,8 @@ class HolidayServiceTest {
     @Test
     void updateWorkingWeek_createsTheRowOnFirstWrite() {
         when(workingWeekRepository.findByOrganization_Id(1L)).thenReturn(Optional.empty());
-        WorkingWeekUpdateDto update = new WorkingWeekUpdateDto();
-        update.setWorkingDays(List.of(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
+        WorkingWeekUpdateDto update = new WorkingWeekUpdateDto(
+                List.of(DayOfWeek.MONDAY, DayOfWeek.SATURDAY));
 
         WorkingWeekDto week = service.updateWorkingWeek(update);
 
@@ -139,13 +139,13 @@ class HolidayServiceTest {
         WorkingWeek row = new WorkingWeek();
         row.setOrganization(org);
         when(workingWeekRepository.findByOrganization_Id(1L)).thenReturn(Optional.of(row));
-        WorkingWeekUpdateDto update = new WorkingWeekUpdateDto();
-        update.setWorkingDays(List.of(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.MONDAY));
+        WorkingWeekUpdateDto update = new WorkingWeekUpdateDto(
+                List.of(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.MONDAY));
 
         assertThat(service.updateWorkingWeek(update).workingDays())
                 .containsExactly(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
 
-        update.setWorkingDays(List.of());
-        assertThatThrownBy(() -> service.updateWorkingWeek(update)).isInstanceOf(InvalidRequestException.class);
+        WorkingWeekUpdateDto none = new WorkingWeekUpdateDto(List.of());
+        assertThatThrownBy(() -> service.updateWorkingWeek(none)).isInstanceOf(InvalidRequestException.class);
     }
 }

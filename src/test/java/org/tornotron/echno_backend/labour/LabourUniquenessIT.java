@@ -90,17 +90,26 @@ class LabourUniquenessIT extends AbstractIntegrationTest {
 
     private LabourCreationDto dtoFor(Tenant tenant, String labourId, String email,
                                      String phone, String account) {
-        LabourCreationDto dto = new LabourCreationDto();
-        dto.setLabourID(labourId);
-        dto.setFullName("Suresh Pillai");
-        dto.setEmail(email);
-        dto.setPhoneNumber(phone);
-        dto.setEmploymentType("DAILY_WAGE");
-        dto.setSkillLevel("SKILLED");
-        dto.setStatus("ACTIVE");
-        dto.setJoiningDate(LocalDate.of(2026, 1, 15));
-        dto.setCurrentProjectId(tenant.projectId());
-        dto.setBankAccountNumber(account);
+        LabourCreationDto dto = new LabourCreationDto(
+                labourId,
+                "Suresh Pillai",
+                email,
+                null,
+                phone,
+                null,
+                null,
+                null,
+                "DAILY_WAGE",
+                "SKILLED",
+                "ACTIVE",
+                LocalDate.of(2026, 1, 15),
+                tenant.projectId(),
+                null,
+                null,
+                account,
+                null,
+                null,
+                null);
         return dto;
     }
 
@@ -182,11 +191,26 @@ class LabourUniquenessIT extends AbstractIntegrationTest {
     void updatingAWorkerWithTheirOwnDetails_isAccepted() {
         Long id = createAs(first, "LAB-0015", SHARED_EMAIL, SHARED_PHONE, SHARED_ACCOUNT);
 
-        LabourUpdateDto updates = new LabourUpdateDto();
-        updates.setEmail(SHARED_EMAIL);
-        updates.setPhoneNumber(SHARED_PHONE);
-        updates.setBankAccountNumber(SHARED_ACCOUNT);
-        updates.setFullName("Suresh K Pillai");
+        LabourUpdateDto updates = new LabourUpdateDto(
+                null,
+                "Suresh K Pillai",
+                SHARED_EMAIL,
+                null,
+                SHARED_PHONE,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                SHARED_ACCOUNT,
+                null,
+                null,
+                null);
 
         assertThatNoException().isThrownBy(() -> {
             labourService.partialUpdateALabour(updates, id);
@@ -199,8 +223,26 @@ class LabourUniquenessIT extends AbstractIntegrationTest {
         createAs(first, "LAB-0016", SHARED_EMAIL, "9000000016", null);
         Long id = createAs(first, "LAB-0017", "other@example.test", "9000000017", null);
 
-        LabourUpdateDto updates = new LabourUpdateDto();
-        updates.setEmail(SHARED_EMAIL);
+        LabourUpdateDto updates = new LabourUpdateDto(
+                null,
+                null,
+                SHARED_EMAIL,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(DuplicateResourceException.class).isThrownBy(() ->
                 labourService.partialUpdateALabour(updates, id));

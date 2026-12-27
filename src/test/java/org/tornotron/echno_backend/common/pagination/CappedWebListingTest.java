@@ -284,7 +284,7 @@ class CappedWebListingTest {
     @Test
     void aTruncatedListingCarriesTheTrueTotalAndTheCappedFlag() {
         List<AssetDto> rows = IntStream.range(0, UnpagedResultCap.MAX_ROWS)
-                .mapToObj(i -> new AssetDto())
+                .mapToObj(i -> new AssetDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null))
                 .toList();
         when(assetService.getAllAssets(anyInt(), anyInt())).thenReturn(new PageImpl<>(
                 rows, PageRequest.of(0, UnpagedResultCap.MAX_ROWS), UnpagedResultCap.MAX_ROWS + 7));

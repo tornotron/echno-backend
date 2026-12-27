@@ -240,7 +240,7 @@ class MaterialControllerWebAuthzTest {
     void aProjectManagerMaySetAReorderThreshold() throws Exception {
         // Before #746 this answered 403: the write sat on the system-admin-only expression.
         asProjectManager();
-        when(thresholdService.upsert(anyLong(), anyLong(), any())).thenReturn(new MaterialLocationThresholdDto());
+        when(thresholdService.upsert(anyLong(), anyLong(), any())).thenReturn(new MaterialLocationThresholdDto(null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(put("/api/v1/materials/web/1/location-thresholds/7").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -251,7 +251,7 @@ class MaterialControllerWebAuthzTest {
     @Test
     void aStoreKeeperMaySetAReorderThreshold() throws Exception {
         asStoreKeeper();
-        when(thresholdService.upsert(anyLong(), anyLong(), any())).thenReturn(new MaterialLocationThresholdDto());
+        when(thresholdService.upsert(anyLong(), anyLong(), any())).thenReturn(new MaterialLocationThresholdDto(null, null, null, null, null, null, null, null, null));
 
         mockMvc.perform(put("/api/v1/materials/web/1/location-thresholds/7").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

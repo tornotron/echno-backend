@@ -171,11 +171,11 @@ class LowStockServiceTest {
 
         List<LowStockMaterialDto> rows = service.findLowStock(null, null, PAGE).getContent();
 
-        assertThat(rows).extracting(LowStockMaterialDto::getShortfall)
+        assertThat(rows).extracting(LowStockMaterialDto::shortfall)
                 .containsExactly(7499.0, 0.0);
-        assertThat(rows.get(0).getMoq()).isEqualTo(10000.0);
-        assertThat(rows.get(0).getProjectId()).isNull();
-        assertThat(rows.get(0).getStorageLocationId()).isNull();
+        assertThat(rows.get(0).moq()).isEqualTo(10000.0);
+        assertThat(rows.get(0).projectId()).isNull();
+        assertThat(rows.get(0).storageLocationId()).isNull();
     }
 
     @Test
@@ -191,9 +191,9 @@ class LowStockServiceTest {
 
         LowStockMaterialDto row = service.findLowStock(5L, 2L, PAGE).getContent().get(0);
 
-        assertThat(row.getProjectId()).isEqualTo(5L);
-        assertThat(row.getStorageLocationId()).isEqualTo(2L);
-        assertThat(row.getReorderLevel()).isEqualTo(200.0);
-        assertThat(row.getShortfall()).isEqualTo(50.0);
+        assertThat(row.projectId()).isEqualTo(5L);
+        assertThat(row.storageLocationId()).isEqualTo(2L);
+        assertThat(row.reorderLevel()).isEqualTo(200.0);
+        assertThat(row.shortfall()).isEqualTo(50.0);
     }
 }

@@ -150,9 +150,11 @@ class AttendanceRegularizationServiceTest {
     }
 
     private RegularizationRequestDto requestDto() {
-        RegularizationRequestDto dto = new RegularizationRequestDto();
-        dto.setAttendanceId(ATT_ID);
-        dto.setReason("Forgot to clock out");
+        RegularizationRequestDto dto = new RegularizationRequestDto(
+                ATT_ID,
+                "Forgot to clock out",
+                null,
+                null);
         return dto;
     }
 
@@ -263,8 +265,9 @@ class AttendanceRegularizationServiceTest {
     void processRegularization_unknownRequest_throwsNotFound() {
         when(regularizationRepository.findByIdAndOrganization_Id(REG_ID, ORG)).thenReturn(Optional.empty());
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.APPROVED);
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.APPROVED,
+                null);
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.processRegularization(REG_ID, action));
@@ -277,8 +280,9 @@ class AttendanceRegularizationServiceTest {
         when(regularizationRepository.findByIdAndOrganization_Id(REG_ID, ORG))
                 .thenReturn(Optional.of(already));
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.APPROVED);
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.APPROVED,
+                null);
 
         assertThatExceptionOfType(ValidationException.class)
                 .isThrownBy(() -> service.processRegularization(REG_ID, action));
@@ -298,8 +302,9 @@ class AttendanceRegularizationServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         when(regularizationMapper.toDto(any())).thenReturn(AttendanceRegularizationDto.builder().build());
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.APPROVED);
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.APPROVED,
+                null);
 
         service.processRegularization(REG_ID, action);
 
@@ -337,7 +342,7 @@ class AttendanceRegularizationServiceTest {
         RegularizationRequestDto dto = requestDto();
         List<ClockEventCreationDto> corrections =
                 List.of(correctedEvent(ClockEventType.MORNING_CLOCK_IN, 9));
-        dto.setCorrectedEvents(corrections);
+        dto = new RegularizationRequestDto(dto.attendanceId(), dto.reason(), dto.missingEvents(), corrections);
 
         service.submitRequest(dto);
 
@@ -374,8 +379,9 @@ class AttendanceRegularizationServiceTest {
                 correctedEvent(ClockEventType.MORNING_CLOCK_IN, 9),
                 correctedEvent(ClockEventType.EVENING_CLOCK_OUT, 18)));
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.APPROVED);
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.APPROVED,
+                null);
 
         service.processRegularization(REG_ID, action);
 
@@ -421,8 +427,9 @@ class AttendanceRegularizationServiceTest {
                 correctedEvent(ClockEventType.MORNING_CLOCK_IN, 9),
                 correctedEvent(ClockEventType.EVENING_CLOCK_OUT, 18)));
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.APPROVED);
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.APPROVED,
+                null);
 
         service.processRegularization(REG_ID, action);
 
@@ -446,9 +453,9 @@ class AttendanceRegularizationServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         when(regularizationMapper.toDto(any())).thenReturn(AttendanceRegularizationDto.builder().build());
 
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(RegularizationStatus.REJECTED);
-        action.setRejectionReason("Insufficient evidence");
+        RegularizationActionDto action = new RegularizationActionDto(
+                RegularizationStatus.REJECTED,
+                "Insufficient evidence");
 
         service.processRegularization(REG_ID, action);
 
@@ -662,7 +669,7 @@ class AttendanceRegularizationServiceTest {
         when(regularizationMapper.toDto(any())).thenReturn(AttendanceRegularizationDto.builder().build());
 
         RegularizationActionDto action = action(RegularizationStatus.REJECTED);
-        action.setRejectionReason("Filed by mistake");
+        action = new RegularizationActionDto(action.status(), "Filed by mistake");
         service.processRegularization(REG_ID, action);
 
         verify(selfApprovalPolicy, never()).checkSelfApproval(any(), any(), any());
@@ -702,8 +709,9 @@ class AttendanceRegularizationServiceTest {
     }
 
     private RegularizationActionDto action(RegularizationStatus status) {
-        RegularizationActionDto action = new RegularizationActionDto();
-        action.setStatus(status);
+        RegularizationActionDto action = new RegularizationActionDto(
+                status,
+                null);
         return action;
     }
 }

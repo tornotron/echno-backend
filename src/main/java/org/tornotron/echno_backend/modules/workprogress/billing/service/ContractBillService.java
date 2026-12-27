@@ -697,8 +697,10 @@ public class ContractBillService {
         }
         List<AttachmentDto> registered = new ArrayList<>();
         for (var attachment : attachmentService.registerUploads(requests, ContractBillDocument.ownerOf(id), folder)) {
-            AttachmentDocumentMetadataDto metadata = new AttachmentDocumentMetadataDto();
-            metadata.setDocumentType(type);
+            AttachmentDocumentMetadataDto metadata = new AttachmentDocumentMetadataDto(
+                    type,
+                    null,
+                    null);
             registered.add(attachmentService.updateDocumentMetadata(attachment.getId(), metadata));
         }
         if (!registered.isEmpty()) {

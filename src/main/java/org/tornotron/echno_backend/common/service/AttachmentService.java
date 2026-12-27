@@ -246,9 +246,9 @@ public class AttachmentService {
                 .findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Attachment with ID " + attachmentId + " was not found in this organization"));
-        attachment.setDocumentType(metadata.getDocumentType());
-        attachment.setIssuedOn(metadata.getIssuedOn());
-        attachment.setExpiresOn(metadata.getExpiresOn());
+        attachment.setDocumentType(metadata.documentType());
+        attachment.setIssuedOn(metadata.issuedOn());
+        attachment.setExpiresOn(metadata.expiresOn());
         return attachmentMapper.toDto(attachmentRepository.save(attachment));
     }
 

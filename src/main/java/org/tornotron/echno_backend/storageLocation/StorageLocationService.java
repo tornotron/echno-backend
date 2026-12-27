@@ -48,31 +48,31 @@ public class StorageLocationService {
     public StorageLocationDto createStorageLocation(StorageLocationCreationDto creationDto) {
         // Check for duplicate name within organization
         if (storageLocationRepository.existsByLocationNameAndOrganization_Id(
-                creationDto.getLocationName(), TenantContext.getCurrentOrgId())) {
+                creationDto.locationName(), TenantContext.getCurrentOrgId())) {
             throw new DuplicateResourceException(
-                    "Storage location with name '" + creationDto.getLocationName() + "' already exists");
+                    "Storage location with name '" + creationDto.locationName() + "' already exists");
         }
 
         StorageLocation storageLocation = new StorageLocation();
-        storageLocation.setLocationName(creationDto.getLocationName());
-        storageLocation.setCapacity(creationDto.getCapacity());
-        storageLocation.setLocationType(StorageLocationType.valueOf(creationDto.getLocationType()));
-        storageLocation.setAddress(creationDto.getAddress());
-        storageLocation.setLatitude(creationDto.getLatitude());
-        storageLocation.setLongitude(creationDto.getLongitude());
+        storageLocation.setLocationName(creationDto.locationName());
+        storageLocation.setCapacity(creationDto.capacity());
+        storageLocation.setLocationType(StorageLocationType.valueOf(creationDto.locationType()));
+        storageLocation.setAddress(creationDto.address());
+        storageLocation.setLatitude(creationDto.latitude());
+        storageLocation.setLongitude(creationDto.longitude());
         // Left to the entity's own default of true when the payload says nothing. Applying it
         // unconditionally off a primitive made every create that omitted the key inactive.
-        if (creationDto.getIsActive() != null) {
-            storageLocation.setActive(creationDto.getIsActive());
+        if (creationDto.isActive() != null) {
+            storageLocation.setActive(creationDto.isActive());
         }
         storageLocation.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
         // Project is optional - central warehouses/godowns may serve multiple projects
-        if (creationDto.getProjectId() != null) {
+        if (creationDto.projectId() != null) {
             Project project = projectRepository.findByIdAndOrganization_Id(
-                            creationDto.getProjectId(), TenantContext.getCurrentOrgId())
+                            creationDto.projectId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+                            "Project with ID " + creationDto.projectId() + " was not found in this organization"));
             storageLocation.setProject(project);
         }
 
@@ -141,46 +141,46 @@ public class StorageLocationService {
         StorageLocation storageLocation = storageLocationRepository.findByIdAndOrganization_Id(id,TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException("Storage location with ID " + id + " was not found in this organization"));
 
-        if (updateDto.getLocationName() != null) {
+        if (updateDto.locationName() != null) {
             // Check for duplicate name only if name is changing
-            if (!updateDto.getLocationName().equals(storageLocation.getLocationName()) &&
+            if (!updateDto.locationName().equals(storageLocation.getLocationName()) &&
                     storageLocationRepository.existsByLocationNameAndOrganization_Id(
-                            updateDto.getLocationName(), TenantContext.getCurrentOrgId())) {
+                            updateDto.locationName(), TenantContext.getCurrentOrgId())) {
                 throw new DuplicateResourceException(
-                        "Storage location with name '" + updateDto.getLocationName() + "' already exists");
+                        "Storage location with name '" + updateDto.locationName() + "' already exists");
             }
-            storageLocation.setLocationName(updateDto.getLocationName());
+            storageLocation.setLocationName(updateDto.locationName());
         }
 
-        if (updateDto.getLocationType() != null) {
-            storageLocation.setLocationType(StorageLocationType.valueOf(updateDto.getLocationType()));
+        if (updateDto.locationType() != null) {
+            storageLocation.setLocationType(StorageLocationType.valueOf(updateDto.locationType()));
         }
 
-        if (updateDto.getAddress() != null) {
-            storageLocation.setAddress(updateDto.getAddress());
+        if (updateDto.address() != null) {
+            storageLocation.setAddress(updateDto.address());
         }
 
-        if (updateDto.getCapacity() != null) {
-            storageLocation.setCapacity(updateDto.getCapacity());
+        if (updateDto.capacity() != null) {
+            storageLocation.setCapacity(updateDto.capacity());
         }
 
-        if(updateDto.getLatitude()!=null){
-            storageLocation.setLatitude(updateDto.getLatitude());
+        if(updateDto.latitude()!=null){
+            storageLocation.setLatitude(updateDto.latitude());
         }
 
-        if(updateDto.getLongitude()!=null){
-            storageLocation.setLongitude(updateDto.getLongitude());
+        if(updateDto.longitude()!=null){
+            storageLocation.setLongitude(updateDto.longitude());
         }
 
-        if (updateDto.getIsActive() != null) {
-            storageLocation.setActive(updateDto.getIsActive());
+        if (updateDto.isActive() != null) {
+            storageLocation.setActive(updateDto.isActive());
         }
 
-        if (updateDto.getProjectId() != null) {
+        if (updateDto.projectId() != null) {
             Project project = projectRepository.findByIdAndOrganization_Id(
-                            updateDto.getProjectId(), TenantContext.getCurrentOrgId())
+                            updateDto.projectId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Project with ID " + updateDto.getProjectId() + " was not found in this organization"));
+                            "Project with ID " + updateDto.projectId() + " was not found in this organization"));
             storageLocation.setProject(project);
         }
 

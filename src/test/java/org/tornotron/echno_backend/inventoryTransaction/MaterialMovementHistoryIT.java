@@ -95,21 +95,21 @@ class MaterialMovementHistoryIT extends AbstractIntegrationTest {
         assertThat(history).hasSize(4);
 
         MaterialMovementHistoryDto received = history.get(0);
-        assertThat(received.getReferenceNumber()).isEqualTo("GRN-1");
-        assertThat(received.getOpeningStock()).isEqualTo(0.0);
-        assertThat(received.getQuantityChanged()).isEqualTo(100.0);
-        assertThat(received.getClosingStock()).isEqualTo(100.0);
-        assertThat(received.getCreatedByName()).isEqualTo("Asha Menon");
-        assertThat(received.getStorageLocationName()).isEqualTo("Site A main store");
-        assertThat(received.getProjectName()).isEqualTo("Timeline Project");
-        assertThat(received.getDirection()).isEqualTo(StockEffect.INCREASE);
+        assertThat(received.referenceNumber()).isEqualTo("GRN-1");
+        assertThat(received.openingStock()).isEqualTo(0.0);
+        assertThat(received.quantityChanged()).isEqualTo(100.0);
+        assertThat(received.closingStock()).isEqualTo(100.0);
+        assertThat(received.createdByName()).isEqualTo("Asha Menon");
+        assertThat(received.storageLocationName()).isEqualTo("Site A main store");
+        assertThat(received.projectName()).isEqualTo("Timeline Project");
+        assertThat(received.direction()).isEqualTo(StockEffect.INCREASE);
 
         // The balance chains across the timeline, and the creator alternates.
-        assertThat(history).extracting(MaterialMovementHistoryDto::getOpeningStock)
+        assertThat(history).extracting(MaterialMovementHistoryDto::openingStock)
                 .containsExactly(0.0, 100.0, 80.0, 65.0);
-        assertThat(history).extracting(MaterialMovementHistoryDto::getClosingStock)
+        assertThat(history).extracting(MaterialMovementHistoryDto::closingStock)
                 .containsExactly(100.0, 80.0, 65.0, 70.0);
-        assertThat(history).extracting(MaterialMovementHistoryDto::getCreatedByName)
+        assertThat(history).extracting(MaterialMovementHistoryDto::createdByName)
                 .containsExactly("Asha Menon", "Ravi Kumar", "Asha Menon", "Ravi Kumar");
     }
 
@@ -138,8 +138,8 @@ class MaterialMovementHistoryIT extends AbstractIntegrationTest {
                         .getContent();
 
         // The uncredited opening balance predates the rest, so it leads the timeline.
-        assertThat(history.get(0).getReferenceNumber()).isEqualTo("OB-0");
-        assertThat(history.get(0).getCreatedByName()).isNull();
+        assertThat(history.get(0).referenceNumber()).isEqualTo("OB-0");
+        assertThat(history.get(0).createdByName()).isNull();
     }
 
     /**

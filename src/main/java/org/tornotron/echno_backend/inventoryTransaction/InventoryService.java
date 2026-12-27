@@ -314,24 +314,24 @@ public class InventoryService {
         BigDecimal totalStockValue = BigDecimal.ZERO;
 
         for (CurrentStock cs : stockRecords) {
-            StockDto dto = new StockDto();
-            dto.setMaterialId(cs.getMaterial().getId());
-            dto.setMaterialName(cs.getMaterial().getMaterialName());
-            dto.setUnit(cs.getMaterial().getUnit());
-            dto.setStock(cs.getCurrentQuantity());
-            dto.setStockValue(cs.getStockValue());
+            StockDto dto = new StockDto(
+                    cs.getMaterial().getMaterialName(),
+                    cs.getMaterial().getId(),
+                    cs.getMaterial().getUnit(),
+                    cs.getCurrentQuantity(),
+                    cs.getStockValue());
             stockDtos.add(dto);
             totalStock += cs.getCurrentQuantity();
             totalStockValue = totalStockValue.add(cs.getStockValue());
         }
 
-        InventoryMaterialStockDto result = new InventoryMaterialStockDto();
-        result.setStorageLocationId(storageLocation.getId());
-        result.setStorageLocationName(storageLocation.getLocationName());
-        result.setProjectId(storageLocation.getProject().getId());
-        result.setMaterialStock(stockDtos);
-        result.setTotalStock(totalStock);
-        result.setTotalStockValue(totalStockValue);
+        InventoryMaterialStockDto result = new InventoryMaterialStockDto(
+                storageLocation.getId(),
+                storageLocation.getLocationName(),
+                storageLocation.getProject().getId(),
+                stockDtos,
+                totalStock,
+                totalStockValue);
         return result;
     }
 
@@ -355,26 +355,25 @@ public class InventoryService {
         BigDecimal totalStockValue = BigDecimal.ZERO;
 
         for (CurrentStock cs : stockRecords) {
-            LocationStockDto dto = new LocationStockDto();
-            if (cs.getStorageLocation() != null) {
-                dto.setStorageLocationId(cs.getStorageLocation().getId());
-                dto.setStorageLocationName(cs.getStorageLocation().getLocationName());
-            }
-            dto.setProjectId(cs.getProject().getId());
-            dto.setProjectName(cs.getProject().getProjectName());
-            dto.setStock(cs.getCurrentQuantity());
-            dto.setStockValue(cs.getStockValue());
+            StorageLocation location = cs.getStorageLocation();
+            LocationStockDto dto = new LocationStockDto(
+                    location != null ? location.getId() : null,
+                    location != null ? location.getLocationName() : null,
+                    cs.getProject().getId(),
+                    cs.getProject().getProjectName(),
+                    cs.getCurrentQuantity(),
+                    cs.getStockValue());
             locationStockDtos.add(dto);
             totalStock += cs.getCurrentQuantity();
             totalStockValue = totalStockValue.add(cs.getStockValue());
         }
 
-        MaterialLocationStockDto result = new MaterialLocationStockDto();
-        result.setMaterialId(material.getId());
-        result.setMaterialName(material.getMaterialName());
-        result.setLocationStock(locationStockDtos);
-        result.setTotalStock(totalStock);
-        result.setTotalStockValue(totalStockValue);
+        MaterialLocationStockDto result = new MaterialLocationStockDto(
+                material.getId(),
+                material.getMaterialName(),
+                locationStockDtos,
+                totalStock,
+                totalStockValue);
         return result;
     }
 

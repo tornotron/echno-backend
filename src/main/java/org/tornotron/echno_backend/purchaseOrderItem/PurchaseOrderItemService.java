@@ -343,28 +343,19 @@ public class PurchaseOrderItemService {
     }
 
     private PurchaseOrderItemResponseDto convertToResponseDto(PurchaseOrderItem item) {
-        PurchaseOrderItemResponseDto dto = new PurchaseOrderItemResponseDto();
-        dto.setId(item.getId());
-        dto.setOrderedQuantity(item.getOrderedQuantity());
-        dto.setReceivedQuantity(item.getReceivedQuantity());
-        dto.setUnitPrice(item.getUnitPrice());
-        dto.setTotalPrice(item.getTotalPrice());
-        dto.setRemarks(item.getRemarks());
-
-        if (item.getPurchaseOrder() != null) {
-            dto.setPurchaseOrderId(item.getPurchaseOrder().getId());
-            dto.setPoNumber(item.getPurchaseOrder().getPoNumber());
-        }
-
-        if (item.getMaterial() != null) {
-            dto.setMaterialId(item.getMaterial().getId());
-            dto.setMaterialName(item.getMaterial().getMaterialName());
-        }
-
-        if (item.getIndentItem() != null) {
-            dto.setIndentItemId(item.getIndentItem().getId());
-        }
-
-        return dto;
+        boolean hasOrder = item.getPurchaseOrder() != null;
+        boolean hasMaterial = item.getMaterial() != null;
+        return new PurchaseOrderItemResponseDto(
+                item.getId(),
+                hasOrder ? item.getPurchaseOrder().getId() : null,
+                hasOrder ? item.getPurchaseOrder().getPoNumber() : null,
+                hasMaterial ? item.getMaterial().getId() : null,
+                hasMaterial ? item.getMaterial().getMaterialName() : null,
+                item.getIndentItem() != null ? item.getIndentItem().getId() : null,
+                item.getOrderedQuantity(),
+                item.getReceivedQuantity(),
+                item.getUnitPrice(),
+                item.getTotalPrice(),
+                item.getRemarks());
     }
 }

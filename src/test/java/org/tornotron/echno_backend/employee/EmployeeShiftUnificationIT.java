@@ -103,7 +103,7 @@ class EmployeeShiftUnificationIT extends AbstractIntegrationTest {
 
         assertThat(result.getShiftTimingId()).isEqualTo(shiftAId);
         assertThat(result.getShiftTiming()).isNotNull();
-        assertThat(result.getShiftTiming().getShiftName()).isEqualTo("General Shift");
+        assertThat(result.getShiftTiming().shiftName()).isEqualTo("General Shift");
 
         Employee persisted = employeeRepository.findById(result.getId()).orElseThrow();
         assertThat(persisted.getShiftTiming()).isNotNull();
