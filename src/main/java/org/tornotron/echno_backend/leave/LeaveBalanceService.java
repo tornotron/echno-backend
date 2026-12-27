@@ -308,7 +308,7 @@ public class LeaveBalanceService {
         int year = LeaveYear.endingYear(policy, startedAt.toLocalDate());
         // A debit can take credit a later cycle has already booked. Lock those rows first,
         // newest first like every other path.
-        List<LeaveBalance> successors = dto.getDays() < 0
+        List<LeaveBalance> successors = dto.days() < 0
                 ? lockSuccessors(employee.getId(), policy.getId(), year) : List.of();
         // Lock the balance row so concurrent adjustments serialize (read-modify-write
         // on accrued/used would otherwise lose updates and could overdraw).
@@ -319,7 +319,7 @@ public class LeaveBalanceService {
                 leaveAccrualService.recalculate(balance, startedAt);
             }
             // No start date: a debit never consumes carried credit before it expires.
-            leaveCarryService.checkSuccessors(successors, year, Math.abs(dto.getDays()), null,
+            leaveCarryService.checkSuccessors(successors, year, Math.abs(dto.days()), null,
                     startedAt, leaveAccrualService);
         }
 

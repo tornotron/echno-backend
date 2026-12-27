@@ -793,11 +793,8 @@ class LeaveAccrualLifecycleTest {
         }
 
         void adjust(double days) {
-            var dto = new org.tornotron.echno_backend.leave.dto.LeaveBalanceAdjustmentDto();
-            dto.setEmployeeId(EMPLOYEE);
-            dto.setLeavePolicyId(POLICY);
-            dto.setDays(days);
-            dto.setReason("Correction");
+            var dto = new org.tornotron.echno_backend.leave.dto.LeaveBalanceAdjustmentDto(
+                    EMPLOYEE, POLICY, days, "Correction", null);
             balanceService.adjustBalance(dto);
         }
 
