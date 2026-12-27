@@ -5,10 +5,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.exception.TenantIdMissingException;
 import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
+import org.tornotron.echno_backend.common.repository.AttachmentRepository;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.domain.AssistantDocumentUnit;
 import org.tornotron.echno_backend.modules.assistant.dto.IngestStatusDto;
@@ -19,26 +22,49 @@ import org.tornotron.echno_backend.organization.Organization;
  * Executes short tenant-scoped database transactions for document ingestion.
  *
  * <p>Download, extraction, chunking, and embedding calls happen outside any transaction in
- * {@link DocumentIngestionService}; this job opens a short transaction via
+ * {@link DocumentIngestionService}; this job opens short transactions via
  * {@link TenantScopedJobRunner#callForTenantInTransaction(Long, java.util.concurrent.Callable)}
- * only to read existing hashes and persist the final {@link AssistantDocumentUnit} rows under
- * Hibernate's {@code orgFilter}.
+ * only to read server-set attachment metadata, read existing hashes, and persist the final
+ * {@link AssistantDocumentUnit} rows under Hibernate's {@code orgFilter}.
  */
 @Slf4j
 @Component
 @AssistantModuleEnabled
 public class DocumentIngestionJob {
 
+    /** Server-authoritative attachment metadata copied out of the read transaction. */
+    public record AttachmentMeta(Long id,
+                                 String storageKey,
+                                 String contentType,
+                                 String fileName,
+                                 String entityType,
+                                 Long entityId,
+                                 Long projectFkId) {
+    }
+
     private final TenantScopedJobRunner tenantRunner;
+    private final AttachmentRepository attachmentRepository;
     private final AssistantDocumentUnitRepository unitRepository;
     private final EntityManager entityManager;
 
     public DocumentIngestionJob(TenantScopedJobRunner tenantRunner,
+                                AttachmentRepository attachmentRepository,
                                 AssistantDocumentUnitRepository unitRepository,
                                 EntityManager entityManager) {
         this.tenantRunner = tenantRunner;
+        this.attachmentRepository = attachmentRepository;
         this.unitRepository = unitRepository;
         this.entityManager = entityManager;
+    }
+
+    /**
+     * Loads the attachment's server-set storage key and owner fields inside the caller's tenant.
+     */
+    public Optional<AttachmentMeta> loadAttachment(Long orgId, Long attachmentId) {
+        requireOrg(orgId);
+        return tenantRunner.callForTenantInTransaction(orgId, () ->
+                attachmentRepository.findByIdAndOrganization_Id(attachmentId, orgId)
+                        .map(DocumentIngestionJob::toMeta));
     }
 
     /**
@@ -104,6 +130,18 @@ public class DocumentIngestionJob {
                     attachmentId, toSave.size(), reusedCount, toSave.size() - reusedCount);
             return new IngestStatusDto(attachmentId, "COMPLETED", toSave.size(), "Document ingested successfully.");
         });
+    }
+
+    private static AttachmentMeta toMeta(Attachment attachment) {
+        Long projectFkId = attachment.getProject() == null ? null : attachment.getProject().getId();
+        return new AttachmentMeta(
+                attachment.getId(),
+                attachment.getStorageKey(),
+                attachment.getContentType(),
+                attachment.getOriginalFilename(),
+                attachment.getEntityType(),
+                attachment.getEntityId(),
+                projectFkId);
     }
 
     private static void requireOrg(Long orgId) {
