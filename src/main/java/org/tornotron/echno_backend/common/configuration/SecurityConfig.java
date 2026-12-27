@@ -98,6 +98,9 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/"+backend_version+"/billing/webhooks/**").permitAll()
                                 // What an app reads before it has a token. Settings only, no data.
                                 .requestMatchers(HttpMethod.GET, "/api/"+backend_version+"/public/client-config").permitAll()
+                                // The website's contact and demo forms. Writes one global table and
+                                // sends one email; rate limited in EnquiryService.
+                                .requestMatchers(HttpMethod.POST, "/api/"+backend_version+"/public/enquiries").permitAll()
                                 .requestMatchers("/actuator/**").permitAll();
                                 if (swaggerPublicAccess) {
                                     auth.requestMatchers(SWAGGER_PATHS).permitAll();

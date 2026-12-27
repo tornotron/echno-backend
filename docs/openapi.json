@@ -11941,6 +11941,69 @@
         },
         "type": "object"
       },
+      "EnquiryRequest": {
+        "description": "A submission of the website's contact or demo form",
+        "properties": {
+          "company": {
+            "description": "Company name; required for a demo request",
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "email": {
+            "description": "Where to reply; becomes the Reply-To of the email",
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 1,
+            "pattern": "[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+",
+            "type": "string"
+          },
+          "message": {
+            "description": "Contact form: the message; required there",
+            "maxLength": 5000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "name": {
+            "description": "The visitor's name",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subject": {
+            "description": "Contact form: the chosen subject",
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "teamSize": {
+            "description": "Demo form: the chosen team size",
+            "maxLength": 20,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "description": "Which form this is",
+            "enum": [
+              "contact",
+              "demo"
+            ],
+            "type": "string"
+          },
+          "website": {
+            "description": "Honeypot: a field no person sees. A submission that fills it is answered as accepted and discarded",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
       "EquipmentItem": {
         "description": "A machine or plant item the company owns or has access to.",
         "properties": {
@@ -162503,6 +162566,118 @@
         ]
       }
     },
+    "/api/v1/public/enquiries": {
+      "post": {
+        "description": "Stores the submission and emails it to the configured recipient, with the visitor's address as Reply-To. Open to unauthenticated callers, rate limited per client address and overall, and capped at 16 KB.\n\nAccess: requires no permission (none is checked here).",
+        "operationId": "PublicEnquiryController_submit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnquiryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "description": "The body is too large, or states no length"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "description": "Too many enquiries; Retry-After says when"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [ ],
+        "summary": "Send a website enquiry",
+        "tags": [
+          "Public enquiries"
+        ]
+      }
+    },
     "/api/v1/purchase-order-items": {
       "get": {
         "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `purchase-orders:read` permission.",
@@ -192781,6 +192956,10 @@
     {
       "description": "Web-client twin of the project endpoints. Adds employee membership management (add/remove/list by project or by employee) alongside the same create, read, update and delete operations as the base project API. Each endpoint needs the projects permission named for its action (read, create, edit or delete), and a project outside the caller's scope reads as not found.",
       "name": "Projects"
+    },
+    {
+      "description": "The website's contact and demo forms. No sign-in.",
+      "name": "Public enquiries"
     },
     {
       "description": "Line items belonging to a purchase order: the material, ordered and received quantities, unit price and totals. Items can be created independently of the parent order create call and looked up by purchase order or by material. An item takes its order's access: each endpoint needs the purchase-orders permission named for its action (read, create, edit or delete), checked on the order the item sits on, and an item of an order outside the caller's scope reads as not found. The starting roles give read to system-admin, project-manager and store-keeper, who needs the ordered quantities to check a delivery against them; create and edit to system-admin and project-manager; and delete to system-admin alone.",
