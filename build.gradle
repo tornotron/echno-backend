@@ -84,6 +84,10 @@ dependencies {
     implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.0') {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
+    // Used directly by assistant DocumentExtractor for PDF text extraction.
+    implementation('org.apache.pdfbox:pdfbox:3.0.8') {
+        exclude group: 'commons-logging', module: 'commons-logging'
+    }
     implementation 'org.mapstruct:mapstruct:1.6.3'
     // Stays on 2.8.6: later 2.8.x releases change the schemas in the committed docs/openapi.json.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'

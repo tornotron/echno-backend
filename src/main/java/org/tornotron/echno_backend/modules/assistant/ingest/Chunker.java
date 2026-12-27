@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
@@ -24,13 +25,14 @@ public class Chunker {
     private final Integer overrideTargetSize;
     private final Integer overrideOverlap;
 
+    @Autowired
     public Chunker(AssistantProperties properties) {
         this.properties = properties;
         this.overrideTargetSize = null;
         this.overrideOverlap = null;
     }
 
-    public Chunker(int targetChunkSize, int chunkOverlap) {
+    Chunker(int targetChunkSize, int chunkOverlap) {
         this.properties = null;
         this.overrideTargetSize = targetChunkSize;
         this.overrideOverlap = chunkOverlap;
