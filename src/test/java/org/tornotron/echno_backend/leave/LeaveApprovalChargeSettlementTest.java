@@ -295,6 +295,44 @@ class LeaveApprovalChargeSettlementTest {
     }
 
     @Test
+    void approvalIntoAClosedCycleSettlesItsPreviewOpeningFirst() {
+        withReconciliation(4);
+        request.setStartDate(LocalDate.of(2025, 3, 10));
+        request.setEndDate(LocalDate.of(2025, 3, 13));
+        request.getEmployee().setJoiningDate(LocalDate.of(2024, 1, 1).atStartOfDay());
+        // Last year closed with six unused days, and the policy carries all of them.
+        LeaveBalance previous = new LeaveBalance();
+        previous.setId(9L);
+        previous.setYear(2024);
+        previous.setEmployee(request.getEmployee());
+        previous.setLeavePolicy(request.getLeavePolicy());
+        previous.setLastCalculatedAt(LocalDate.of(2025, 1, 2).atStartOfDay());
+        previous.setAccrued(6.0);
+        previous.setOpeningBalance(0.0);
+        previous.setCarryForwardFromPrevious(0.0);
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2024))
+                .thenReturn(Optional.of(previous));
+        when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2024))
+                .thenReturn(Optional.of(previous));
+        // The 2025 row is still the preview opened in December 2024, with nothing carried in.
+        balance.setYear(2025);
+        balance.setAccrued(0.0);
+        balance.setLastCalculatedAt(LocalDate.of(2024, 12, 15).atStartOfDay());
+        balance.setLastCalculationMonth(0);
+        when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(20L, 5L, 2025))
+                .thenReturn(Optional.of(balance));
+
+        approveAsSoleApprover();
+
+        assertThat(request.getStatus()).isEqualTo(LeaveStatus.APPROVED);
+        assertThat(balance.getCarryForwardFromPrevious()).isEqualTo(6.0);
+        assertThat(balance.getOpeningBalance()).isEqualTo(6.0);
+        org.mockito.Mockito.verify(transactionRepository).save(org.mockito.ArgumentMatchers.<LeaveTransaction>argThat(
+                row -> row.getTransactionType() == org.tornotron.echno_backend.leave.enums.TransactionType.CARRY_FORWARD
+                        && row.getDays() == 6.0));
+    }
+
+    @Test
     void unchangedHoldMustStillBeFundedAtApproval() {
         withReconciliation(4);
         balance.setAccrued(3.29);

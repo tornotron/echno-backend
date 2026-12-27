@@ -82,7 +82,8 @@ class LeaveHandoverNameIsReadInTenantTest {
                 leaveRequestMapper,
                 leaveAccess,
                 currentEmployeeService,
-                retryTemplate);
+                retryTemplate,
+                LeaveCarryService.disabled());
 
         LeaveRequest request = new LeaveRequest();
         request.setId(REQUEST_ID);

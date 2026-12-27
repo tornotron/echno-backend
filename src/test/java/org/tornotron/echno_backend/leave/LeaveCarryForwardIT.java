@@ -220,6 +220,31 @@ class LeaveCarryForwardIT extends AbstractIntegrationTest {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void readingNextCycleFirstReconcilesThisCycleBeforeUsingItsCarry() {
+        // No expiry and a high limit, so every day this cycle carries reaches the next one.
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> entityManager
+                .createQuery("UPDATE LeavePolicy p SET p.carryForwardExpiryMonths = null, "
+                        + "p.carryForwardLimit = 30.0 WHERE p.id = :id")
+                .setParameter("id", fixture.policyId)
+                .executeUpdate());
+        fixture.thisYearAsSnapshot(8.0);
+        // Approved late in last year: last year now closes with four days, not eight.
+        fixture.request("LATE-N", LocalDate.of(YEAR - 1, 11, 3), LocalDate.of(YEAR - 1, 11, 6), 4.0,
+                LeaveStatus.APPROVED);
+
+        // Next cycle is read before this one is, in December.
+        service(LocalDate.of(YEAR, 1, 1), clockOn(12, 10))
+                .getOrCalculateBalance(fixture.employeeId, fixture.policyId, YEAR + 1);
+
+        LeaveBalance current = fixture.balanceRow(YEAR);
+        assertThat(current.getCarryForwardFromPrevious()).isEqualTo(4.0);
+        assertThat(current.getOpeningBalance()).isEqualTo(4.0);
+        assertThat(fixture.balanceRow(YEAR + 1).getCarryForwardFromPrevious()).isEqualTo(LeaveDays.round(
+                4.0 + current.getAccrued() - current.getUsed() - current.getPending()));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void unusedCarryExpiresAndIsRestoredWhenItsUseChanges() {
         long balanceId = fixture.thisYearAsSnapshot(5.0);
         long february = fixture.request("E-1", LocalDate.of(YEAR, 2, 2), LocalDate.of(YEAR, 2, 3), 2.0,

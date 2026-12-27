@@ -96,6 +96,9 @@ public class LeaveAccrualService {
             year = row.getYear();
             LocalDateTime last = row.getLastCalculatedAt();
             if (last != null && !last.toLocalDate().isBefore(LeaveYear.of(policy, year).start())) {
+                // A current or future predecessor's carry can be stale. Reconcile it before this
+                // cycle reads its closing credit, or the result depends on which year is read first.
+                leaveCarryService.reconcile(row, startedAt.toLocalDate());
                 if (last.toLocalDate().isBefore(LeaveYear.of(policy, year + 1).start())) {
                     recalculate(row, startedAt);
                 }

@@ -203,6 +203,20 @@ public class LeaveCarryService {
         reconcileExpiry(balance, asOf, carry, alreadyExpired);
     }
 
+    /**
+     * Calculating a closed cycle that still holds a preview opening marks it settled, and no read
+     * repairs it after that, so give it its opening first. An opening already settled stands.
+     */
+    void settleHistoricalPreview(LeaveBalance balance, LocalDate asOf) {
+        LeavePolicy policy = balance.getLeavePolicy();
+        int year = balance.getYear();
+        LocalDateTime last = balance.getLastCalculatedAt();
+        if (enabled && !appliesTo(policy, year, asOf)
+                && (last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start()))) {
+            settleOpening(balance, asOf);
+        }
+    }
+
     // Late decisions can change expiry without reopening a closed cycle's opening grant.
     void afterApproval(LeaveBalance balance, LocalDate asOf) {
         if (!enabled) return;
@@ -300,12 +314,7 @@ public class LeaveCarryService {
                 remaining = Math.min(remaining, LeaveDays.floorToHalf(limit));
             }
             if (year <= LeaveYear.endingYear(policy, asOf) && accrual.needsSettlement(next, asOf)) {
-                // Calculating a historical preview marks it settled, so give it its opening first.
-                LocalDateTime last = next.getLastCalculatedAt();
-                if (!appliesTo(policy, year, asOf)
-                        && (last == null || last.toLocalDate().isBefore(LeaveYear.of(policy, year).start()))) {
-                    settleOpening(next, asOf);
-                }
+                settleHistoricalPreview(next, asOf);
                 accrual.recalculate(next, at);
             }
             double opening = remaining - projectedExpiry(next, remaining, asOf, 0, null);

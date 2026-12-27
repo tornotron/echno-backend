@@ -96,7 +96,8 @@ class LeaveRequestActorAuthorizationTest {
                 leaveRequestMapper,
                 leaveAccess,
                 currentEmployeeService,
-                retryTemplate);
+                retryTemplate,
+                LeaveCarryService.disabled());
     }
 
     private Organization organization() {

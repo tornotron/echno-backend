@@ -85,7 +85,8 @@ class LeaveApproverQueueTest {
                 leaveRequestMapper,
                 leaveAccess,
                 currentEmployeeService,
-                retryTemplate);
+                retryTemplate,
+                LeaveCarryService.disabled());
     }
 
     private void signedInAsTheLineManager() {

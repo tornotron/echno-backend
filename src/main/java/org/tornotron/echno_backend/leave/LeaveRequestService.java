@@ -59,6 +59,7 @@ public class LeaveRequestService {
     private final LeaveAccess leaveAccess;
     private final CurrentEmployeeService currentEmployeeService;
     private final TransactionRetryTemplate retryTemplate;
+    private final LeaveCarryService carryService;
 
     public LeaveRequestService(
             LeaveRequestRepository requestRepository,
@@ -71,7 +72,8 @@ public class LeaveRequestService {
             LeaveRequestMapper leaveRequestMapper,
             LeaveAccess leaveAccess,
             CurrentEmployeeService currentEmployeeService,
-            TransactionRetryTemplate retryTemplate) {
+            TransactionRetryTemplate retryTemplate,
+            LeaveCarryService carryService) {
         this.requestRepository = requestRepository;
         this.documentNumberAllocator = documentNumberAllocator;
         this.policyRepository = policyRepository;
@@ -83,6 +85,7 @@ public class LeaveRequestService {
         this.leaveAccess = leaveAccess;
         this.currentEmployeeService = currentEmployeeService;
         this.retryTemplate = retryTemplate;
+        this.carryService = carryService;
     }
 
     /**
@@ -688,14 +691,22 @@ public class LeaveRequestService {
 
     private void restoreUsedBalance(LeaveRequest request) {
         int year = LeaveYear.endingYear(request.getLeavePolicy(), request.getStartDate());
+        Long employeeId = request.getEmployee().getId();
+        Long policyId = request.getLeavePolicy().getId();
 
-        balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
-                        request.getEmployee().getId(),
-                        request.getLeavePolicy().getId(),
-                        year)
+        // With carry reconciliation on, the cancelled days may have consumed carried credit
+        // before its expiry. A closed cycle is never reconciled on read, so rebuild its expiry
+        // here, under the row lock the carry service requires.
+        boolean reconcile = carryService.isEnabled();
+        (reconcile
+                ? balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year)
+                : balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(employeeId, policyId, year))
                 .ifPresent(balance -> {
                     balance.setUsed(Math.max(0, balance.getUsed() - request.getTotalDays()));
                     balanceRepository.save(balance);
+                    if (reconcile) {
+                        carryService.afterApproval(balance, carryService.today());
+                    }
                 });
     }
 
