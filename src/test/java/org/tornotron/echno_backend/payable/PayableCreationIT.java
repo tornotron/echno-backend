@@ -167,8 +167,8 @@ class PayableCreationIT extends AbstractIntegrationTest {
         PayableDto created = createAs(first, "PAY-2026-000003",
                 new BigDecimal("1000.00"), new BigDecimal("400.00"));
 
-        assertThat(created.getAmountPaid()).isEqualByComparingTo("400.00");
-        assertThat(created.getAmountDue()).isEqualByComparingTo("600.00");
+        assertThat(created.amountPaid()).isEqualByComparingTo("400.00");
+        assertThat(created.amountDue()).isEqualByComparingTo("600.00");
     }
 
     @Test
@@ -176,14 +176,14 @@ class PayableCreationIT extends AbstractIntegrationTest {
         PayableDto created = createAs(first, "PAY-2026-000004",
                 new BigDecimal("1000.00"), new BigDecimal("1000.00"));
 
-        assertThat(created.getAmountDue()).isEqualByComparingTo("0.00");
+        assertThat(created.amountDue()).isEqualByComparingTo("0.00");
     }
 
     @Test
     void absentOpeningAmountPaid_defaultsToZero() {
         PayableDto created = createAs(first, "PAY-2026-000005", new BigDecimal("1000.00"), null);
 
-        assertThat(created.getAmountPaid()).isEqualByComparingTo("0.00");
+        assertThat(created.amountPaid()).isEqualByComparingTo("0.00");
     }
 
     @Test

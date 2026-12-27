@@ -318,20 +318,20 @@ class StockAdjustmentSourceDocumentTest {
                 .thenReturn(List.of(closing));
         when(stockAdjustmentMapper.toDto(any(StockAdjustment.class), any()))
                 .thenAnswer(call -> {
-                    var dto = new org.tornotron.echno_backend.stockAdjustment.dto.StockAdjustmentDto();
                     StockAdjustment source = call.getArgument(0);
-                    dto.setId(source.getId());
-                    dto.setSourceDocumentType(source.getSourceDocumentType());
-                    dto.setSourceDocumentId(source.getSourceDocumentId());
-                    return dto;
+                    return new org.tornotron.echno_backend.stockAdjustment.dto.StockAdjustmentDto(
+                            source.getId(), null, null, null, null, null, null, null, null, null, null, null, null,
+                            source.getSourceDocumentType(), source.getSourceDocumentId(),
+                            null, null, null, null, null, null, null, null, null, null,
+                            null, null, null, null, null, null, null, null, null, null, null);
                 });
 
         var found = service.getBySourceDocument(StockAdjustmentSourceType.SITE_TRANSFER, TRANSFER);
 
         assertThat(found).singleElement().satisfies(dto -> {
-            assertThat(dto.getId()).isEqualTo(14L);
-            assertThat(dto.getSourceDocumentId()).isEqualTo(TRANSFER);
-            assertThat(dto.getSourceDocumentType())
+            assertThat(dto.id()).isEqualTo(14L);
+            assertThat(dto.sourceDocumentId()).isEqualTo(TRANSFER);
+            assertThat(dto.sourceDocumentType())
                     .isEqualTo(StockAdjustmentSourceType.SITE_TRANSFER);
         });
     }

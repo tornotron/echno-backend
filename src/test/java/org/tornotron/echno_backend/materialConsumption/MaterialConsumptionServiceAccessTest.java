@@ -113,7 +113,7 @@ class MaterialConsumptionServiceAccessTest {
 
     @Test
     void aConsumptionTheCallerMaySeeIsReturned() {
-        MaterialConsumptionDto mapped = new MaterialConsumptionDto();
+        MaterialConsumptionDto mapped = new MaterialConsumptionDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         when(materialConsumptionMapper.toDto(any(MaterialConsumption.class))).thenReturn(mapped);
 
         assertThat(service.getMaterialConsumptionById(ON_MY_PROJECT)).isSameAs(mapped);

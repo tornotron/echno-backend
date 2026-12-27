@@ -145,8 +145,8 @@ class MaterialMapperCostTest {
 
         MaterialDto dto = materialService.getMaterialById(1L);
 
-        assertThat(dto.getCurrentStock()).isEqualTo(10.0);
-        assertThat(dto.getStockValue()).isEqualByComparingTo("100.00");
+        assertThat(dto.currentStock()).isEqualTo(10.0);
+        assertThat(dto.stockValue()).isEqualByComparingTo("100.00");
 
         // Was two: one sum for the quantity and one for the value, both issued from the mapper.
         verify(currentStockRepository, times(1)).sumStockByMaterialIds(any());
@@ -166,7 +166,7 @@ class MaterialMapperCostTest {
         Page<MaterialDto> page = materialService.getAllMaterials(0, 50);
 
         assertThat(page.getContent()).hasSize(50);
-        assertThat(page.getContent()).allSatisfy(dto -> assertThat(dto.getCurrentStock()).isEqualTo(10.0));
+        assertThat(page.getContent()).allSatisfy(dto -> assertThat(dto.currentStock()).isEqualTo(10.0));
 
         // Was a hundred: two per row. One grouped read now covers the page, whatever its size.
         verify(currentStockRepository, times(1)).sumStockByMaterialIds(any());
@@ -185,7 +185,7 @@ class MaterialMapperCostTest {
         List<IndentItemDto> dtos = indentItemService.getIndentItemsByIndentId(99L);
 
         assertThat(dtos).hasSize(10);
-        assertThat(dtos).allSatisfy(dto -> assertThat(dto.getMaterial().getCurrentStock()).isEqualTo(10.0));
+        assertThat(dtos).allSatisfy(dto -> assertThat(dto.material().currentStock()).isEqualTo(10.0));
 
         // Was twenty, before the page multiplied it by the number of indents.
         verify(currentStockRepository, times(1)).sumStockByMaterialIds(any());
@@ -199,8 +199,8 @@ class MaterialMapperCostTest {
         indentItemMapper.toDto(line(2L), MaterialStockLookup.none());
         materialMapper.toWithStockDto(material(3L), 42.0, new BigDecimal("500.00"));
 
-        assertThat(dto.getCurrentStock()).isEqualTo(0.0);
-        assertThat(dto.getStockValue()).isEqualByComparingTo("0");
+        assertThat(dto.currentStock()).isEqualTo(0.0);
+        assertThat(dto.stockValue()).isEqualByComparingTo("0");
         verifyNoInteractions(currentStockRepository);
     }
 }

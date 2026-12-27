@@ -66,9 +66,9 @@ class SubContractVocabularyTest {
     void create_acceptsTheVocabulary() {
         SubContractDto created = service.create(dto("itemRate", "onHold", "milestone"));
 
-        assertThat(created.getType()).isEqualTo("itemRate");
-        assertThat(created.getStatus()).isEqualTo("onHold");
-        assertThat(created.getPaymentTerms()).isEqualTo("milestone");
+        assertThat(created.type()).isEqualTo("itemRate");
+        assertThat(created.status()).isEqualTo("onHold");
+        assertThat(created.paymentTerms()).isEqualTo("milestone");
     }
 
     @Test
@@ -98,9 +98,9 @@ class SubContractVocabularyTest {
     void create_leavesUnsetFieldsUnset() {
         SubContractDto created = service.create(dto(null, null, ""));
 
-        assertThat(created.getType()).isNull();
-        assertThat(created.getStatus()).isNull();
-        assertThat(created.getPaymentTerms()).isNull();
+        assertThat(created.type()).isNull();
+        assertThat(created.status()).isNull();
+        assertThat(created.paymentTerms()).isNull();
     }
 
     @Test
@@ -110,7 +110,7 @@ class SubContractVocabularyTest {
         contract.setTotalPaid(new BigDecimal("400.00"));
         contract.setEndDate(LocalDate.now().plusDays(30));
 
-        assertThat(mapper.toDto(contract).getPaymentStatus()).isEqualTo("inProgress");
+        assertThat(mapper.toDto(contract).paymentStatus()).isEqualTo("inProgress");
     }
 
     @Test

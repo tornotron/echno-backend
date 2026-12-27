@@ -144,26 +144,26 @@ public class RegularizationCalendarService {
      */
     @Transactional
     public AttendanceRegularizationDto submitByDate(RegularizationByDateRequestDto dto) {
-        regularisationAccess.requireFor(AccessPermission.CREATE, dto.getEmployeeId(),
+        regularisationAccess.requireFor(AccessPermission.CREATE, dto.employeeId(),
                 "A regularization can only be raised on your own attendance, unless you may raise "
                         + "them for every employee");
-        LocalDate date = dto.getAttendanceDate();
+        LocalDate date = dto.attendanceDate();
         if (date.isAfter(LocalDate.now(clock))) {
             throw new ValidationException("A regularization cannot be raised for a future date");
         }
-        if (dto.getClockOutTime() != null && !dto.getClockOutTime().isAfter(dto.getClockInTime())) {
+        if (dto.clockOutTime() != null && !dto.clockOutTime().isAfter(dto.clockInTime())) {
             throw new ValidationException("The clock-out time must be after the clock-in time");
         }
 
         Long orgId = TenantContext.getCurrentOrgId();
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
-        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.getEmployeeId(), orgId)
+        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.employeeId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Employee with ID " + dto.getEmployeeId() + " was not found in this organization"));
-        Project project = projectRepository.findByIdAndOrganization_Id(dto.getProjectId(), orgId)
+                        "Employee with ID " + dto.employeeId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(dto.projectId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Project with ID " + dto.getProjectId() + " was not found in this organization"));
+                        "Project with ID " + dto.projectId() + " was not found in this organization"));
 
         List<LeaveRequest> leaves = leaveRequestRepository
                 .findOverlappingRequests(employee.getId(), date, date, null);
@@ -200,11 +200,11 @@ public class RegularizationCalendarService {
 
         List<ClockEventCreationDto> corrected = new ArrayList<>();
         if (!present.contains(ClockEventType.MORNING_CLOCK_IN)) {
-            corrected.add(event(ClockEventType.MORNING_CLOCK_IN, date.atTime(dto.getClockInTime()),
+            corrected.add(event(ClockEventType.MORNING_CLOCK_IN, date.atTime(dto.clockInTime()),
                     project.getId()));
         }
-        if (dto.getClockOutTime() != null && !present.contains(ClockEventType.EVENING_CLOCK_OUT)) {
-            corrected.add(event(ClockEventType.EVENING_CLOCK_OUT, date.atTime(dto.getClockOutTime()),
+        if (dto.clockOutTime() != null && !present.contains(ClockEventType.EVENING_CLOCK_OUT)) {
+            corrected.add(event(ClockEventType.EVENING_CLOCK_OUT, date.atTime(dto.clockOutTime()),
                     project.getId()));
         }
         if (corrected.isEmpty()) {
@@ -216,7 +216,7 @@ public class RegularizationCalendarService {
 
         Attendance attendance = existing.orElseGet(() -> createPlaceholder(employee, project, date, org));
         Actor requester = actorResolver.resolveCurrentActor();
-        return regularizationService.fileRequest(attendance, org, requester, dto.getReason(),
+        return regularizationService.fileRequest(attendance, org, requester, dto.reason(),
                 missing, corrected);
     }
 

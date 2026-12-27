@@ -133,12 +133,12 @@ class MaterialControllerWebAuthzTest {
         when(lowStockService.findLowStock(any(), any(), any())).thenReturn(Page.empty());
         when(thresholdService.listForMaterial(anyLong())).thenReturn(List.of());
         when(materialService.getMaterialStockAtLocation(anyLong(), anyLong(), anyLong()))
-                .thenReturn(new MaterialWithStockDto());
+                .thenReturn(new MaterialWithStockDto(null, null, null, null, null, null));
         when(materialService.getMaterialWithCurrentStock(anyLong(), anyLong()))
-                .thenReturn(new MaterialWithStockDto());
+                .thenReturn(new MaterialWithStockDto(null, null, null, null, null, null));
         when(materialService.getMaterialWithAggregateStock(anyLong()))
-                .thenReturn(new MaterialWithStockDto());
-        when(stockSummaryService.summarize(any())).thenReturn(new MaterialStockSummaryDto());
+                .thenReturn(new MaterialWithStockDto(null, null, null, null, null, null));
+        when(stockSummaryService.summarize(any())).thenReturn(new MaterialStockSummaryDto(null, 0L, 0L, null, 0L));
     }
 
     /**

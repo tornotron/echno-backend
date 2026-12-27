@@ -639,8 +639,8 @@ public class ContractBillService {
             payable.setProjectId(bill.getProjectId());
             payable.setCreatedBy(employee.getId());
             PayableDto created = payables.raiseForApprovedBill(payable);
-            bill.setPayableId(created.getId());
-            note = "Handed to finance as payable " + created.getPayableNumber();
+            bill.setPayableId(created.id());
+            note = "Handed to finance as payable " + created.payableNumber();
         } else {
             note = "Nothing is payable on this bill, so no payable was raised";
         }

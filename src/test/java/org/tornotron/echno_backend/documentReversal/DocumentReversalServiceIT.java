@@ -272,18 +272,18 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         assertThat(a2Before).isEqualTo(10.0);
 
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
-        assertThat(pending.getStatus()).isEqualTo(DocumentReversalStatus.PENDING);
-        assertThat(pending.getRequestedBy()).isEqualTo(creatorUser.getId());
-        assertThat(pending.getRequestedByName()).isEqualTo("Ravi Creator");
+        assertThat(pending.status()).isEqualTo(DocumentReversalStatus.PENDING);
+        assertThat(pending.requestedBy()).isEqualTo(creatorUser.getId());
+        assertThat(pending.requestedByName()).isEqualTo("Ravi Creator");
 
         actingAs(approverUser);
-        DocumentReversalDto approved = service.approve(pending.getId());
+        DocumentReversalDto approved = service.approve(pending.id());
         em.flush();
         em.clear();
 
-        assertThat(approved.getStatus()).isEqualTo(DocumentReversalStatus.APPROVED);
-        assertThat(approved.getDecidedBy()).isEqualTo(approverUser.getId());
-        assertThat(approved.getReversalReference()).isEqualTo("REV-" + transfer.getTransferNumber());
+        assertThat(approved.status()).isEqualTo(DocumentReversalStatus.APPROVED);
+        assertThat(approved.decidedBy()).isEqualTo(approverUser.getId());
+        assertThat(approved.reversalReference()).isEqualTo("REV-" + transfer.getTransferNumber());
 
         // The balances are back where they stood before the transfer, and the ledger agrees.
         assertThat(balance(storeA1)).isEqualTo(50.0);
@@ -299,9 +299,9 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         // The document stays, marked reversed and linked both ways.
         SiteTransfer reversed = siteTransferRepository.findById(transfer.getId()).orElseThrow();
         assertThat(reversed.getStatus()).isEqualTo(SiteTransferStatus.REVERSED);
-        assertThat(reversed.getReversalId()).isEqualTo(approved.getId());
+        assertThat(reversed.getReversalId()).isEqualTo(approved.id());
         assertThat(service.getByDocument(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()))
-                .extracting(DocumentReversalDto::getId).containsExactly(approved.getId());
+                .extracting(DocumentReversalDto::id).containsExactly(approved.id());
         assertThat(statusTransitionRepository
                 .findByEntityTypeAndEntityIdAndOrganization_IdOrderByOccurredAtDescIdDesc(
                         SiteTransferService.HISTORY_ENTITY_TYPE, transfer.getId(), org.getId(),
@@ -335,13 +335,13 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.GOODS_RECEIVED_NOTE, grn.getId()));
         actingAs(approverUser);
-        DocumentReversalDto approved = service.approve(pending.getId());
+        DocumentReversalDto approved = service.approve(pending.id());
         em.flush();
         em.clear();
 
         assertThat(balance(storeA1)).isEqualTo(50.0);
         GoodsReceivedNote reversed = goodsReceivedNoteRepository.findById(grn.getId()).orElseThrow();
-        assertThat(reversed.getReversalId()).isEqualTo(approved.getId());
+        assertThat(reversed.getReversalId()).isEqualTo(approved.id());
         PurchaseOrder after = purchaseOrderRepository.findById(order.getId()).orElseThrow();
         assertThat(after.getStatus()).isEqualTo(PurchaseOrderStatus.SENT_TO_VENDOR);
         assertThat(purchaseOrderItemRepository.findByPurchaseOrderId(order.getId()))
@@ -359,15 +359,15 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.PURCHASE_ORDER, order.getId()));
         actingAs(approverUser);
-        DocumentReversalDto approved = service.approve(pending.getId());
+        DocumentReversalDto approved = service.approve(pending.id());
         em.flush();
         em.clear();
 
-        assertThat(approved.getReversalReference()).isNull();
+        assertThat(approved.reversalReference()).isNull();
         assertThat(inventoryTransactionRepository.count()).isEqualTo(rowsBefore);
         PurchaseOrder after = purchaseOrderRepository.findById(order.getId()).orElseThrow();
         assertThat(after.getStatus()).isEqualTo(PurchaseOrderStatus.REVERSED);
-        assertThat(after.getReversalId()).isEqualTo(approved.getId());
+        assertThat(after.getReversalId()).isEqualTo(approved.id());
     }
 
     // --- Rule 2: rejection leaves everything untouched -------------------------------------
@@ -379,12 +379,12 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
 
         actingAs(approverUser);
-        DocumentReversalDto rejected = service.reject(pending.getId(), "The transfer was right; the count was wrong");
+        DocumentReversalDto rejected = service.reject(pending.id(), "The transfer was right; the count was wrong");
         em.flush();
         em.clear();
 
-        assertThat(rejected.getStatus()).isEqualTo(DocumentReversalStatus.REJECTED);
-        assertThat(rejected.getDecisionNote()).isEqualTo("The transfer was right; the count was wrong");
+        assertThat(rejected.status()).isEqualTo(DocumentReversalStatus.REJECTED);
+        assertThat(rejected.decisionNote()).isEqualTo("The transfer was right; the count was wrong");
         assertThat(inventoryTransactionRepository.count()).isEqualTo(rowsBefore);
         assertThat(balance(storeA1)).isEqualTo(40.0);
         assertThat(balance(storeA2)).isEqualTo(10.0);
@@ -396,9 +396,9 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
         // Terminal: it cannot be decided again, and the creator may ask afresh.
         assertThatExceptionOfType(InvalidRequestException.class)
-                .isThrownBy(() -> service.approve(rejected.getId()));
+                .isThrownBy(() -> service.approve(rejected.id()));
         actingAs(creatorUser);
-        assertThat(service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId())).getStatus())
+        assertThat(service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId())).status())
                 .isEqualTo(DocumentReversalStatus.PENDING);
     }
 
@@ -408,7 +408,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
         actingAs(approverUser);
         assertThatExceptionOfType(InvalidRequestException.class)
-                .isThrownBy(() -> service.reject(pending.getId(), "  "));
+                .isThrownBy(() -> service.reject(pending.id(), "  "));
     }
 
     @Test
@@ -417,7 +417,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
         when(orgSecurity.hasAnyOrgRoleForCurrentTenant("system-admin")).thenReturn(false);
         assertThatExceptionOfType(InvalidRequestException.class)
-                .isThrownBy(() -> service.approve(pending.getId()))
+                .isThrownBy(() -> service.approve(pending.id()))
                 .withMessageContaining("same person");
     }
 
@@ -427,15 +427,15 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId())))
-                .withMessageContaining("#" + pending.getId());
+                .withMessageContaining("#" + pending.id());
         assertThat(service.eligibility(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()).pendingReversalId())
-                .isEqualTo(pending.getId());
+                .isEqualTo(pending.id());
 
         // The requester may withdraw it, and only the requester.
         actingAs(strangerUser);
-        assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.cancel(pending.getId()));
+        assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.cancel(pending.id()));
         actingAs(creatorUser);
-        assertThat(service.cancel(pending.getId()).getStatus()).isEqualTo(DocumentReversalStatus.CANCELLED);
+        assertThat(service.cancel(pending.id()).status()).isEqualTo(DocumentReversalStatus.CANCELLED);
     }
 
     // --- Rule 5: downstream blockers, named ------------------------------------------------
@@ -469,7 +469,7 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
         DocumentReversalDto pending = service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId()));
         actingAs(approverUser);
-        service.approve(pending.getId());
+        service.approve(pending.id());
         em.flush();
         em.clear();
 
@@ -521,9 +521,9 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
 
         actingAs(approverUser);
         assertThatExceptionOfType(InvalidRequestException.class)
-                .isThrownBy(() -> service.approve(pending.getId()))
+                .isThrownBy(() -> service.approve(pending.id()))
                 .withMessageContaining("consumed since");
-        assertThat(reversalRepository.findById(pending.getId()).orElseThrow().getStatus())
+        assertThat(reversalRepository.findById(pending.id()).orElseThrow().getStatus())
                 .isEqualTo(DocumentReversalStatus.PENDING);
     }
 
@@ -536,11 +536,11 @@ class DocumentReversalServiceIT extends AbstractIntegrationTest {
         em.flush();
 
         TenantContext.setCurrentOrgId(otherOrg.getId());
-        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.getById(pending.getId()));
+        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.getById(pending.id()));
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.request(ask(ReversibleDocumentType.SITE_TRANSFER, transfer.getId())));
-        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.approve(pending.getId()));
-        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.reject(pending.getId(), "no"));
+        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.approve(pending.id()));
+        assertThatExceptionOfType(ResourceNotFoundException.class).isThrownBy(() -> service.reject(pending.id(), "no"));
         assertThat(service.getAll(0, 10, null).getTotalElements()).isZero();
         assertThat(service.getByDocument(ReversibleDocumentType.SITE_TRANSFER, transfer.getId())).isEmpty();
 

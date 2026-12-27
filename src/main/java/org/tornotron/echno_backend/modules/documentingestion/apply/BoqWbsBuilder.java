@@ -115,7 +115,7 @@ public class BoqWbsBuilder {
         Long userId = userContextService.getCurrentUserId();
         Map<String, Long> existing = retry.execute("DocumentIngestion.boqWbsExisting", () ->
                 wbs.getWbsFlatList(projectId).stream()
-                        .collect(Collectors.toMap(WbsElementFlatDto::getWbsCode, WbsElementFlatDto::getId, (a, b) -> a)));
+                        .collect(Collectors.toMap(WbsElementFlatDto::wbsCode, WbsElementFlatDto::id, (a, b) -> a)));
         List<BoqWbsResultDto.BoqWbsElement> out = new ArrayList<>();
         int created = 0;
         int kept = 0;

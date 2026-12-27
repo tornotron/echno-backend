@@ -478,9 +478,9 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
         flushAndClear();
 
         assertThat(transfers.getSendableAssets(projectA.getId(), storeA1.getId()).getContent())
-                .extracting(SiteTransferAssetOptionDto::getId).containsExactly(free.getId());
+                .extracting(SiteTransferAssetOptionDto::id).containsExactly(free.getId());
         assertThat(transfers.getSendableAssets(projectA.getId(), null).getContent())
-                .extracting(SiteTransferAssetOptionDto::getAssetCode).containsExactly(noStore.getAssetId());
+                .extracting(SiteTransferAssetOptionDto::assetCode).containsExactly(noStore.getAssetId());
     }
 
     // --- Cancellation and reversal -------------------------------------------------------------
@@ -515,7 +515,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
 
         DocumentReversalDto pending = reversals.request(ask(created.getId()));
         actingAs(approverUser);
-        reversals.approve(pending.getId());
+        reversals.approve(pending.id());
         flushAndClear();
 
         assertThat(siteTransferRepository.findById(created.getId()).orElseThrow().getStatus())
@@ -536,7 +536,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
 
         DocumentReversalDto pending = reversals.request(ask(created.getId()));
         actingAs(approverUser);
-        reversals.approve(pending.getId());
+        reversals.approve(pending.id());
         flushAndClear();
 
         assertThat(onlyLine(created.getId()).isAssetInTransit()).isFalse();

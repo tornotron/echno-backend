@@ -26,15 +26,15 @@ class LabourMapperProjectTest {
 
         LabourDto dto = mapper.toDto(labour);
 
-        assertThat(dto.getCurrentProjectId()).isEqualTo(4L);
-        assertThat(dto.getCurrentProjectName()).isEqualTo("Marina Heights Towers");
+        assertThat(dto.currentProjectId()).isEqualTo(4L);
+        assertThat(dto.currentProjectName()).isEqualTo("Marina Heights Towers");
     }
 
     @Test
     void toDto_leavesTheProjectEmptyForAnUnassignedWorker() {
         LabourDto dto = mapper.toDto(new Labour());
 
-        assertThat(dto.getCurrentProjectId()).isNull();
-        assertThat(dto.getCurrentProjectName()).isNull();
+        assertThat(dto.currentProjectId()).isNull();
+        assertThat(dto.currentProjectName()).isNull();
     }
 }

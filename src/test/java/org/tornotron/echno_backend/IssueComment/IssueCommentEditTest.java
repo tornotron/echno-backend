@@ -96,7 +96,7 @@ class IssueCommentEditTest {
         when(issueCommentRepository.findByIdAndOrganization_Id(COMMENT_ID, ORG_ID))
                 .thenReturn(Optional.of(existingComment()));
         when(issueCommentRepository.save(any(IssueComment.class))).thenAnswer(call -> call.getArgument(0));
-        lenient().when(issueCommentMapper.toDto(any(IssueComment.class))).thenReturn(new IssueCommentDto());
+        lenient().when(issueCommentMapper.toDto(any(IssueComment.class))).thenReturn(new IssueCommentDto(null, null, null, null, false, null));
 
         service.updateIssueComment(COMMENT_ID, CORRECTED);
 
@@ -116,7 +116,7 @@ class IssueCommentEditTest {
         when(issueCommentRepository.findByIdAndOrganization_Id(COMMENT_ID, ORG_ID))
                 .thenReturn(Optional.of(existingComment()));
         when(issueCommentRepository.save(any(IssueComment.class))).thenAnswer(call -> call.getArgument(0));
-        lenient().when(issueCommentMapper.toDto(any(IssueComment.class))).thenReturn(new IssueCommentDto());
+        lenient().when(issueCommentMapper.toDto(any(IssueComment.class))).thenReturn(new IssueCommentDto(null, null, null, null, false, null));
 
         service.updateIssueComment(COMMENT_ID, CORRECTED);
 

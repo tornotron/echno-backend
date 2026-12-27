@@ -103,11 +103,11 @@ class StockAdjustmentStampNameTest {
 
         StockAdjustmentDto dto = service.getById(1L);
 
-        assertThat(dto.getSubmittedByName()).isEqualTo("Anand Rajashekar");
-        assertThat(dto.getApprovedByName()).isEqualTo("Aneesh Johny");
+        assertThat(dto.submittedByName()).isEqualTo("Anand Rajashekar");
+        assertThat(dto.approvedByName()).isEqualTo("Aneesh Johny");
         // approvedBy also stamps processedBy on approval, so the same name lands on both.
-        assertThat(dto.getProcessedByName()).isEqualTo("Aneesh Johny");
-        assertThat(dto.getRejectedByName()).as("a document that was never rejected has no rejector")
+        assertThat(dto.processedByName()).isEqualTo("Aneesh Johny");
+        assertThat(dto.rejectedByName()).as("a document that was never rejected has no rejector")
                 .isNull();
     }
 
@@ -120,8 +120,8 @@ class StockAdjustmentStampNameTest {
 
         StockAdjustmentDto dto = service.getById(1L);
 
-        assertThat(dto.getApprovedBy()).isEqualTo(DELETED_USER);
-        assertThat(dto.getApprovedByName()).isEqualTo("User #" + DELETED_USER);
+        assertThat(dto.approvedBy()).isEqualTo(DELETED_USER);
+        assertThat(dto.approvedByName()).isEqualTo("User #" + DELETED_USER);
     }
 
     @Test
@@ -143,9 +143,9 @@ class StockAdjustmentStampNameTest {
         assertThat(asked.getValue())
                 .as("every stamp on the page goes in one request, ids repeated across rows included")
                 .contains(SUBMITTER, APPROVER, DELETED_USER);
-        assertThat(dtos).extracting(StockAdjustmentDto::getApprovedByName)
+        assertThat(dtos).extracting(StockAdjustmentDto::approvedByName)
                 .containsExactly("Aneesh Johny", "Aneesh Johny", "Aneesh Johny");
-        assertThat(dtos.get(2).getSubmittedByName()).isEqualTo("User #" + DELETED_USER);
+        assertThat(dtos.get(2).submittedByName()).isEqualTo("User #" + DELETED_USER);
     }
 
     private StockAdjustment adjustment(Long id, Long submittedBy, Long approvedBy) {

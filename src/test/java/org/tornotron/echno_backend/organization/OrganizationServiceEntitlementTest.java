@@ -96,7 +96,7 @@ class OrganizationServiceEntitlementTest {
         creatorEmployee.setId(CREATOR_EMPLOYEE_ID);
         when(employeeService.joinOrganization(eq(CREATOR_USER_ID), eq(NEW_ORG_ID), any()))
                 .thenReturn(creatorEmployee);
-        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto());
+        when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     private User creator() {
