@@ -27,7 +27,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
      */
     Optional<Account> findByCodeAndOrganization_Id(String code, Long organizationId);
     List<Account> findByType(AccountType type);
-    List<Account> findByActiveTrue();
+    List<Account> findByActiveTrueOrderByCodeAscIdAsc();
     boolean existsByCode(String code);
 
     /**

@@ -91,7 +91,7 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
         // Chart of accounts seeded for the new org.
         assertThat(accountRepo.existsByOrganizationId(orgId)).isTrue();
         // Cost categories seeded (the five default construction budget heads).
-        assertThat(categoryRepo.findByActiveTrue()).hasSize(5);
+        assertThat(categoryRepo.findByActiveTrueOrderByNameAscIdAsc()).hasSize(5);
         // Finance-settings row materialized for the org.
         assertThat(financeSettingsRepo.findByOrganization_Id(orgId)).isPresent();
         // The five default leave types, paternity among them (#838).
@@ -109,7 +109,7 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(categoryRepo.findByActiveTrue()).hasSize(5);
+        assertThat(categoryRepo.findByActiveTrueOrderByNameAscIdAsc()).hasSize(5);
         assertThat(accountRepo.count()).isEqualTo(accountsAfterFirst);
         assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(5);
         assertThat(workCategoryCount()).isEqualTo(28);

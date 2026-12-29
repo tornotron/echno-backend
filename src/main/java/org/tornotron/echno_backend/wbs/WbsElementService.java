@@ -198,7 +198,7 @@ public class WbsElementService {
         }
 
         List<WbsElement> rootElements = wbsElementRepository
-                .findByProjectIdAndParentIsNullAndOrganization_IdOrderBySortOrderAsc(projectId, orgId);
+                .findByProjectIdAndParentIsNullAndOrganization_IdOrderBySortOrderAscIdAsc(projectId, orgId);
 
         return rootElements.stream()
                 .map(element -> withDelay(wbsElementMapper.toTreeDto(element)))

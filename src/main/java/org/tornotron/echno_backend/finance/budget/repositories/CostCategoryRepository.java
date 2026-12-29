@@ -19,7 +19,7 @@ public interface CostCategoryRepository extends JpaRepository<CostCategory, UUID
     @Query("SELECT c FROM CostCategory c WHERE c.id = :id")
     Optional<CostCategory> findScopedById(@Param("id") UUID id);
 
-    List<CostCategory> findByActiveTrue();
+    List<CostCategory> findByActiveTrueOrderByNameAscIdAsc();
 
     /** All active categories whose id is in the given set, scoped to the current tenant. */
     List<CostCategory> findByIdIn(Collection<UUID> ids);

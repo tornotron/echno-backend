@@ -81,7 +81,7 @@ public class IssueCommentService {
 
     @Transactional(readOnly = true)
     public List<IssueCommentDto> getAllIssueCommentsByIssueId(Long issueId) {
-        return issueCommentRepository.findAllByIssue_IdAndOrganization_Id(issueId,TenantContext.getCurrentOrgId()).stream()
+        return issueCommentRepository.findAllByIssue_IdAndOrganization_IdOrderByCreatedAtAscIdAsc(issueId,TenantContext.getCurrentOrgId()).stream()
                 .map(issueCommentMapper::toDto)
                 .collect(Collectors.toList());
     }

@@ -52,6 +52,9 @@ public class IssueService {
 
     private static final String ISSUES_FOLDER = "issues";
 
+    /** Newest first; the id breaks ties so successive pages neither repeat nor skip an issue. */
+    static final Sort LISTING_ORDER = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+
     /**
      * Keys the web client puts in an issue update that this endpoint has no field for, and drops
      * on purpose rather than noisily. See {@link PartialUpdateKeys} for why the rest are warned
@@ -179,7 +182,7 @@ public class IssueService {
 
     @Transactional(readOnly = true)
     public Page<IssueDto> getAllIssuesPaginated(int pageNo, int pageSize, Long projectId, String search, String status, String type, Long assigneeId, Long creatorId) {
-        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(pageNo, pageSize, LISTING_ORDER);
         return issueRepository.search(projectId, searchPattern(search), parseStatus(status), parseType(type), assigneeId, creatorId, pageable)
                 .map(issue -> issueMapper.toDto(issue));
     }
@@ -446,7 +449,7 @@ public class IssueService {
 
     @Transactional(readOnly = true)
     public List<IssueDto> getAllIssuesByTaskId(Long taskId) {
-        return issueRepository.findAllByTask_IdAndOrganization_Id(taskId,TenantContext.getCurrentOrgId()).stream()
+        return issueRepository.findAllByTask_IdAndOrganization_IdOrderByCreatedAtDescIdDesc(taskId,TenantContext.getCurrentOrgId()).stream()
                 .map(issue -> issueMapper.toDto(issue))
                 .collect(Collectors.toList());
     }

@@ -19,7 +19,7 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
 
     boolean existsByIdAndOrganization_Id(Long id, Long organizationId);
 
-    List<Issue> findAllByTask_IdAndOrganization_Id(Long taskId, Long organizationId);
+    List<Issue> findAllByTask_IdAndOrganization_IdOrderByCreatedAtDescIdDesc(Long taskId, Long organizationId);
 
     /**
      * Every issue of a project: the ones linked to it directly and the ones raised on one of its
@@ -32,6 +32,7 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
               LEFT JOIN t.project tp
             WHERE i.organization.id = :organizationId
               AND (p.id = :projectId OR tp.id = :projectId)
+            ORDER BY i.createdAt DESC, i.id DESC
             """)
     List<Issue> findAllInProject(@Param("projectId") Long projectId,
                                  @Param("organizationId") Long organizationId);

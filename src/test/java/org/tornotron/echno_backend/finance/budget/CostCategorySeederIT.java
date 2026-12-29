@@ -67,9 +67,9 @@ class CostCategorySeederIT extends AbstractIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(categoryRepo.findByActiveTrue()).hasSize(5);
+        assertThat(categoryRepo.findByActiveTrueOrderByNameAscIdAsc()).hasSize(5);
 
-        CostCategory materials = categoryRepo.findByActiveTrue().stream()
+        CostCategory materials = categoryRepo.findByActiveTrueOrderByNameAscIdAsc().stream()
                 .filter(c -> c.getName().equals("Materials"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Materials head was not seeded"));
@@ -83,7 +83,7 @@ class CostCategorySeederIT extends AbstractIntegrationTest {
 
         entityManager.flush();
         entityManager.clear();
-        assertThat(categoryRepo.findByActiveTrue()).hasSize(5);
+        assertThat(categoryRepo.findByActiveTrueOrderByNameAscIdAsc()).hasSize(5);
     }
 
     // --- Helpers ----------------------------------------------------------

@@ -53,12 +53,12 @@ public class AccountService {
      */
     @Transactional(readOnly = true)
     public List<AccountDto> findAllAccounts() {
-        return  mapper.toDtos(repo.findAll());
+        return mapper.toDtos(repo.findAll(Sort.by("code", "id")));
     }
 
     @Transactional(readOnly = true)
     public List<AccountDto> findAllActiveAccounts() {
-        return mapper.toDtos(repo.findByActiveTrue());
+        return mapper.toDtos(repo.findByActiveTrueOrderByCodeAscIdAsc());
     }
 
     /**
