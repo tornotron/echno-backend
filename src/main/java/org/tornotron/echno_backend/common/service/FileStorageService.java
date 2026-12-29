@@ -99,6 +99,23 @@ public class FileStorageService {
     }
 
     /**
+     * What storage itself says about an object: its size and the content type it was uploaded
+     * with. For checking a pre-signed upload against a limit, since the URL binds neither the
+     * size nor what the client later claims.
+     *
+     * @return The object's metadata, or empty when nothing is stored under the key.
+     */
+    public Optional<StoredFile> describeObject(String key) {
+        try {
+            HeadObjectResponse head = s3Client.headObject(
+                    HeadObjectRequest.builder().bucket(bucketName).key(key).build());
+            return Optional.of(new StoredFile(key, head.contentType(), head.contentLength()));
+        } catch (NoSuchKeyException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
      * Builds a key and a pre-signed PUT URL so a client can upload straight to
      * object storage.
      *

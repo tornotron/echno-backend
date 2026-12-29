@@ -1,10 +1,13 @@
 package org.tornotron.echno_backend.leave;
 
 import org.tornotron.echno_backend.common.dto.AttachmentOwner;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.leave.enums.HalfDayType;
 
 import java.time.LocalDate;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * How a leave request's supporting documents (a medical certificate, a discharge summary) are
@@ -19,6 +22,12 @@ import java.time.LocalDate;
 public final class LeaveRequestDocuments {
 
     public static final String ENTITY_TYPE = AttachmentService.LEAVE_REQUEST_ENTITY_TYPE;
+
+    /** What a certificate is sent as: a scan or a photo. Compared after lower-casing. */
+    static final Set<String> ALLOWED_CONTENT_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
+
+    /** The largest file accepted, on the direct upload and the presigned one alike. */
+    static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
 
     private LeaveRequestDocuments() {
     }
@@ -63,6 +72,25 @@ public final class LeaveRequestDocuments {
     public static boolean isRequired(LeaveRequest request) {
         return request != null && isRequired(request.getLeavePolicy(), request.getStartDate(),
                 request.getStartHalfDayType(), request.getEndDate(), request.getEndHalfDayType());
+    }
+
+    /**
+     * Refuses a file that is not a PDF, JPEG or PNG, declares no size, or is over the limit.
+     *
+     * @throws InvalidRequestException naming the file and what is wrong with it
+     */
+    static void requireAcceptable(String filename, String contentType, Long fileSize) {
+        String type = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+        if (!ALLOWED_CONTENT_TYPES.contains(type)) {
+            throw new InvalidRequestException("File '" + filename + "' is " + (type.isEmpty() ? "of no stated type" : type)
+                    + "; a leave document is a PDF, JPEG or PNG");
+        }
+        if (fileSize == null || fileSize <= 0) {
+            throw new InvalidRequestException("File '" + filename + "' is empty or does not state its size");
+        }
+        if (fileSize > MAX_FILE_BYTES) {
+            throw new InvalidRequestException("File '" + filename + "' is over the 10 MB limit for a leave document");
+        }
     }
 
     /** The refusal's wording, naming the document the policy asks for where it says. */

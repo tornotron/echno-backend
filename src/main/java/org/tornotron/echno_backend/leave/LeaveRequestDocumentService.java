@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.dto.PresignedUpload;
 import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
+import org.tornotron.echno_backend.common.dto.StoredFile;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
@@ -13,10 +14,12 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.common.service.FileStorageService;
 import org.tornotron.echno_backend.leave.dto.LeaveRequestCreationDto;
 import org.tornotron.echno_backend.leave.enums.LeaveStatus;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -39,15 +42,18 @@ public class LeaveRequestDocumentService {
 
     private final LeaveRequestRepository requestRepository;
     private final AttachmentService attachmentService;
+    private final FileStorageService fileStorageService;
     private final LeaveApprovalService approvalService;
     private final LeaveAccess leaveAccess;
 
     public LeaveRequestDocumentService(LeaveRequestRepository requestRepository,
                                        AttachmentService attachmentService,
+                                       FileStorageService fileStorageService,
                                        LeaveApprovalService approvalService,
                                        LeaveAccess leaveAccess) {
         this.requestRepository = requestRepository;
         this.attachmentService = attachmentService;
+        this.fileStorageService = fileStorageService;
         this.approvalService = approvalService;
         this.leaveAccess = leaveAccess;
     }
@@ -68,8 +74,9 @@ public class LeaveRequestDocumentService {
     /**
      * Uploads files through the API and files them against a draft request.
      *
-     * @throws InvalidRequestException if the request is not a draft, no file was sent, or a file
-     *     of the same name and size is already attached
+     * @throws InvalidRequestException if the request is not a draft, no file was sent, a file
+     *     is not a PDF, JPEG or PNG within the size limit, or one of the same name and size is
+     *     already attached
      */
     @Transactional
     public List<AttachmentDto> upload(Long requestId, List<MultipartFile> files) {
@@ -77,6 +84,8 @@ public class LeaveRequestDocumentService {
         if (files == null || files.isEmpty()) {
             throw new InvalidRequestException("Send at least one file in the attachments part");
         }
+        files.forEach(file -> LeaveRequestDocuments.requireAcceptable(
+                file.getOriginalFilename(), file.getContentType(), file.getSize()));
         List<Attachment> stored = attachmentService.uploadAttachments(
                 files, LeaveRequestDocuments.ownerOf(requestId), LeaveRequestDocuments.folderFor(requestId));
         return attachmentService.getAttachments(stored.stream().map(Attachment::getId).toList());
@@ -85,12 +94,16 @@ public class LeaveRequestDocumentService {
     /**
      * Step one of the direct-to-storage path: a short-lived upload URL per declared file.
      *
-     * @throws InvalidRequestException if the request is not a draft, or a file is declared twice
-     *     or already attached
+     * @throws InvalidRequestException if the request is not a draft, a file is not a PDF, JPEG
+     *     or PNG within the size limit, or one is declared twice or already attached
      */
     @Transactional(readOnly = true)
     public List<PresignedUpload> presign(Long requestId, List<UploadRequest> uploads) {
         requireOpenForDocuments(load(requestId));
+        if (uploads != null) {
+            uploads.forEach(file -> LeaveRequestDocuments.requireAcceptable(
+                    file.filename(), file.contentType(), file.fileSize()));
+        }
         return attachmentService.presignUploads(
                 uploads, LeaveRequestDocuments.ownerOf(requestId), LeaveRequestDocuments.folderFor(requestId));
     }
@@ -102,24 +115,34 @@ public class LeaveRequestDocumentService {
      * register a key presigned for somebody else's request, or for another module entirely, and
      * have a file they never uploaded counted as their certificate.
      *
+     * <p>The type and size recorded, and held to the limits, are the stored object's own. What the
+     * caller declared at presign does not bind the upload: the URL accepts a body of any length.
+     *
      * @throws InvalidRequestException if the request is not a draft, a key was not presigned for
-     *     this request, or an object is missing from storage
+     *     this request, or an object is missing from storage or not a PDF, JPEG or PNG within
+     *     the size limit
      */
     @Transactional
     public List<AttachmentDto> register(Long requestId, List<RegisterUploadRequest> uploads) {
         requireOpenForDocuments(load(requestId));
         List<RegisterUploadRequest> requests = uploads == null ? List.of() : uploads;
         String prefix = LeaveRequestDocuments.folderFor(requestId) + "/";
+        List<RegisterUploadRequest> stored = new ArrayList<>();
         for (RegisterUploadRequest upload : requests) {
             String key = upload.key();
             if (key == null || !key.startsWith(prefix) || key.contains("/../")) {
                 throw new InvalidRequestException(
                         "Storage key '" + key + "' was not presigned for leave request " + requestId);
             }
+            StoredFile object = fileStorageService.describeObject(key)
+                    .orElseThrow(() -> new InvalidRequestException("No uploaded object was found in storage for key '"
+                            + key + "'; the upload may not have completed"));
+            LeaveRequestDocuments.requireAcceptable(upload.filename(), object.contentType(), object.size());
+            stored.add(new RegisterUploadRequest(key, upload.filename(), object.contentType(), object.size()));
         }
-        List<Attachment> stored = attachmentService.registerUploads(
-                requests, LeaveRequestDocuments.ownerOf(requestId), LeaveRequestDocuments.folderFor(requestId));
-        return attachmentService.getAttachments(stored.stream().map(Attachment::getId).toList());
+        List<Attachment> registered = attachmentService.registerUploads(
+                stored, LeaveRequestDocuments.ownerOf(requestId), LeaveRequestDocuments.folderFor(requestId));
+        return attachmentService.getAttachments(registered.stream().map(Attachment::getId).toList());
     }
 
     /**

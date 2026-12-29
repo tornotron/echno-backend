@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,8 @@ import org.tornotron.echno_backend.common.dto.PresignedUpload;
 import org.tornotron.echno_backend.common.dto.RegisterUploadRequest;
 import org.tornotron.echno_backend.common.dto.UploadRequest;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
+import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
 
 import java.util.List;
 
@@ -35,7 +39,7 @@ import java.util.List;
  */
 @RestController
 @Validated
-@RequestMapping("/api/v1/leave-requests/web/requestId/{requestId}/attachments")
+@RequestMapping("/api/v1/leave-requests/web/request-id/{requestId}/attachments")
 @Tag(
         name = "Leave Request Documents (Web)",
         description = "Supporting documents on a leave request, such as a medical certificate. Listed to "
@@ -55,24 +59,25 @@ public class LeaveRequestDocumentControllerWeb {
     @GetMapping
     @PreAuthorize("@access.can('leave', 'read')")
     @Operation(summary = "List a leave request's documents",
-            description = "Returns every document attached to the request, each with a time-limited download URL.")
+            description = "Returns the documents attached to the request, oldest first, each with a time-limited download URL.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Documents returned"),
+            @ApiResponse(responseCode = "200", description = "Page of documents returned"),
             @ApiResponse(responseCode = "403", description = "Caller takes no part in this leave request"),
             @ApiResponse(responseCode = "404", description = "No leave request with the given id")
     })
-    public ResponseEntity<List<AttachmentDto>> listDocuments(@PathVariable Long requestId) {
-        return ResponseEntity.ok(documentService.list(requestId));
+    public ResponseEntity<PageResponse<AttachmentDto>> listDocuments(@PathVariable Long requestId,
+                                                                     @Valid @ParameterObject PageQuery page) {
+        return ResponseEntity.ok(PageResponse.ofList(documentService.list(requestId), page));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@access.can('leave', 'edit')")
     @Operation(summary = "Upload documents to a draft leave request",
-            description = "Uploads one or more files through the API in the attachments part. Suitable for "
-                    + "small files; large ones should use presign and register.")
+            description = "Uploads one or more files through the API in the attachments part. Each is a PDF, "
+                    + "JPEG or PNG of at most 10 MB.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Documents attached"),
-            @ApiResponse(responseCode = "400", description = "The request is not a draft, no file was sent, or the file is already attached"),
+            @ApiResponse(responseCode = "400", description = "The request is not a draft, no file was sent, a file is not a PDF, JPEG or PNG of at most 10 MB, or the file is already attached"),
             @ApiResponse(responseCode = "403", description = "Caller may not edit this leave request"),
             @ApiResponse(responseCode = "404", description = "No leave request with the given id")
     })
@@ -85,10 +90,11 @@ public class LeaveRequestDocumentControllerWeb {
     @PostMapping("/presign")
     @PreAuthorize("@access.can('leave', 'edit')")
     @Operation(summary = "Presign document uploads for a draft leave request",
-            description = "Step one of the direct-to-storage path: a short-lived URL to PUT each declared file to.")
+            description = "Step one of the direct-to-storage path: a short-lived URL to PUT each declared file to. "
+                    + "Each is a PDF, JPEG or PNG of at most 10 MB.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Presigned upload URLs returned"),
-            @ApiResponse(responseCode = "400", description = "The request is not a draft, or a file was declared twice or is already attached"),
+            @ApiResponse(responseCode = "400", description = "The request is not a draft, a file is not a PDF, JPEG or PNG of at most 10 MB, or a file was declared twice or is already attached"),
             @ApiResponse(responseCode = "403", description = "Caller may not edit this leave request"),
             @ApiResponse(responseCode = "404", description = "No leave request with the given id")
     })
@@ -101,10 +107,10 @@ public class LeaveRequestDocumentControllerWeb {
     @PreAuthorize("@access.can('leave', 'edit')")
     @Operation(summary = "Register presigned document uploads for a draft leave request",
             description = "Step two: confirms the keys once each file is in storage. Each key must be one "
-                    + "presigned for this request.")
+                    + "presigned for this request, and the stored file a PDF, JPEG or PNG of at most 10 MB.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Documents registered"),
-            @ApiResponse(responseCode = "400", description = "The request is not a draft, a key was not presigned for this request, or a file is missing from storage"),
+            @ApiResponse(responseCode = "400", description = "The request is not a draft, a key was not presigned for this request, or a file is missing from storage or not a PDF, JPEG or PNG of at most 10 MB"),
             @ApiResponse(responseCode = "403", description = "Caller may not edit this leave request"),
             @ApiResponse(responseCode = "404", description = "No leave request with the given id")
     })
