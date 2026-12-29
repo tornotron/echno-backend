@@ -64,7 +64,7 @@ public class InventoryTransactionService {
      */
     @Transactional(readOnly = true)
     public Page<InventoryTransactionDto> getAllTransactions(int pageNo, int pageSize) {
-        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.DESC, "transactionDate"));
+        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.DESC, "transactionDate").and(Sort.by(Sort.Direction.DESC, "id")));
         return inventoryTransactionRepository.findAll(pageable)
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction));
     }
@@ -176,7 +176,7 @@ public class InventoryTransactionService {
      */
     @Transactional(readOnly = true)
     public List<InventoryTransactionDto> getTransactionsByStorageLocationMaterialAndProject(Long storageLocationId, Long materialId, Long projectId) {
-        return inventoryTransactionRepository.findByStorageLocationIdAndMaterialIdAndProjectId(storageLocationId,materialId,projectId).stream()
+        return inventoryTransactionRepository.findByStorageLocationIdAndMaterialIdAndProjectIdOrderByTransactionDateDescIdDesc(storageLocationId,materialId,projectId).stream()
                 .map(transaction -> inventoryTransactionMapper.toDto(transaction))
                 .collect(Collectors.toList());
     }
@@ -209,7 +209,7 @@ public class InventoryTransactionService {
      */
     @Transactional(readOnly = true)
     public List<TaskMaterialUsageDto> getTaskMaterialUsageSummary(Long projectId) {
-        List<InventoryTransaction> transactions = inventoryTransactionRepository.findByProjectIdAndTaskIsNotNull(projectId);
+        List<InventoryTransaction> transactions = inventoryTransactionRepository.findByProjectIdAndTaskIsNotNullOrderByTask_IdAscTransactionDateAscIdAsc(projectId);
 
         // Group by task, then by material
         Map<Long, TaskMaterialUsageDto> taskMap = new LinkedHashMap<>();

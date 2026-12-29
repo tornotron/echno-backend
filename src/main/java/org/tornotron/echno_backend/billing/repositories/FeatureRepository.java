@@ -9,5 +9,5 @@ import java.util.Optional;
 public interface FeatureRepository extends JpaRepository<Feature, Long> {
     Optional<Feature> findByCodeAndIsActiveTrue(String code);
 
-    List<Feature> findByIsActiveTrueOrderByCategory();
+    List<Feature> findByIsActiveTrueOrderByCategoryAscIdAsc();
 }

@@ -177,7 +177,7 @@ class ManualTrialEndIT extends AbstractIntegrationTest {
 
         sweep.runPass(Instant.now());
 
-        assertThat(inCommittedTx(() -> subscriptionRepository.findByOrganizationIdOrderByCreatedAtDesc(ENDED_ORG)))
+        assertThat(inCommittedTx(() -> subscriptionRepository.findByOrganizationIdOrderByCreatedAtDescIdDesc(ENDED_ORG)))
                 .hasSize(2);
         assertThat(inCommittedTx(() -> subscriptionRepository.findActiveSubscription(PROVIDER_ORG)
                 .orElseThrow().getStatus())).isEqualTo(SubscriptionStatus.TRIALING);

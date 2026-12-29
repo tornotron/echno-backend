@@ -81,7 +81,7 @@ class DatasetExportTenantIsolationIT extends AbstractIntegrationTest {
         TenantContext.setCurrentOrgId(orgAId);
 
         assertThat(runRepository.findByIdAndOrganization_Id(runId, orgAId)).isPresent();
-        assertThat(runRepository.findByOrganization_IdOrderByStartedAtDesc(orgAId)).hasSize(1);
+        assertThat(runRepository.findByOrganization_IdOrderByStartedAtDescIdDesc(orgAId)).hasSize(1);
         assertThat(itemRepository.findSourceRefs(orgAId, DatasetSourceKind.INSPECTION_EVIDENCE)).containsExactly("11");
         assertThat(itemRepository.findByRunIdOrderByCreatedAtAsc(runId)).hasSize(1);
     }
@@ -91,7 +91,7 @@ class DatasetExportTenantIsolationIT extends AbstractIntegrationTest {
         TenantContext.setCurrentOrgId(orgBId);
 
         assertThat(runRepository.findByIdAndOrganization_Id(runId, orgBId)).isEmpty();
-        assertThat(runRepository.findByOrganization_IdOrderByStartedAtDesc(orgBId)).isEmpty();
+        assertThat(runRepository.findByOrganization_IdOrderByStartedAtDescIdDesc(orgBId)).isEmpty();
         assertThat(itemRepository.findSourceRefs(orgBId, DatasetSourceKind.INSPECTION_EVIDENCE)).isEmpty();
         // the rows themselves cannot be loaded from the other tenant, by id or by run
         assertThatThrownBy(() -> runRepository.findById(runId))
