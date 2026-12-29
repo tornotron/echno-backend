@@ -12,7 +12,4 @@ public record CostDto(
         int embeddingTokens,
         @Schema(description = "Estimated cost in millionths of the billing currency; zero when no price is configured.") long estimatedCostMicros
 ) {
-    public CostDto(int promptTokens, int completionTokens, long estimatedCostMicros) {
-        this(promptTokens, completionTokens, 0, estimatedCostMicros);
-    }
 }

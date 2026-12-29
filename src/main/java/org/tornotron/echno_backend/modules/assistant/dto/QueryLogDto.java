@@ -39,11 +39,4 @@ public record QueryLogDto(
         @Schema(description = "UTC instant the question was asked.")
         Instant createdAt
 ) {
-    public QueryLogDto(UUID id, Long userId, Long projectId, String question, AskOutcome outcome,
-                       Map<String, Object> answer, List<String> providersSelected, List<String> evidenceIds,
-                       String llmModel, String llmModelVersion, int promptTokens, int completionTokens,
-                       long estimatedCostMicros, long latencyMs, Instant createdAt) {
-        this(id, userId, projectId, question, outcome, answer, providersSelected, evidenceIds,
-                llmModel, llmModelVersion, promptTokens, completionTokens, 0, estimatedCostMicros, latencyMs, createdAt);
-    }
 }
