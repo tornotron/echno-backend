@@ -202,7 +202,7 @@ class AccessRoleTemplateSeedTest {
      * which reach only the projects they are on.
      */
     private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
-            "management-director", allOf("projects:create", "projects:edit",
+            "management-director", allOf("projects:create", "projects:edit", "people-dashboard:read",
                     "inspections:read", "inspection-checklists:read", "ncrs:read",
                     "material-consumption:read", "materials:read", "storage-locations:read",
                     "purchase-orders:read", "purchase-orders:approve", "goods-receipts:read",

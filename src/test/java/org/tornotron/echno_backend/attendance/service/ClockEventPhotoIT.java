@@ -145,10 +145,11 @@ class ClockEventPhotoIT extends AbstractIntegrationTest {
 
     @Test
     void theCheckOutPhotoIsFiledAgainstTheStoredCheckOut() {
-        AttendanceClockEventDto dto = new AttendanceClockEventDto();
-        dto.setAttendanceId(attendanceId);
-        dto.setEventType(ClockEventType.EVENING_CLOCK_OUT);
-        dto.setEventTimestamp(THE_DAY.atTime(18, 0));
+        AttendanceClockEventDto dto = AttendanceClockEventDto.builder()
+                .attendanceId(attendanceId)
+                .eventType(ClockEventType.EVENING_CLOCK_OUT)
+                .eventTimestamp(THE_DAY.atTime(18, 0))
+                .build();
 
         service.recordClockEvent(dto, new MockMultipartFile("photo", "site.jpg", "image/jpeg", new byte[] {1, 2, 3}));
 

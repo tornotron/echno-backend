@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
+import org.tornotron.echno_backend.leave.dto.LeaveRequestDto;
 import org.tornotron.echno_backend.leave.enums.LeaveStatus;
 import org.tornotron.echno_backend.leave.mapper.LeaveRequestMapper;
 import org.tornotron.echno_backend.organization.Organization;
@@ -152,6 +153,7 @@ class LeaveApproverQueueTest {
         LeaveRequest request = new LeaveRequest();
         request.setId(42L);
         when(requestRepository.findByIdAndOrganization_Id(42L, ORG_ID)).thenReturn(Optional.of(request));
+        when(leaveRequestMapper.toDto(request)).thenReturn(LeaveRequestDto.builder().build());
 
         service().getRequest(42L);
 

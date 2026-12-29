@@ -1884,6 +1884,39 @@
         ],
         "type": "object"
       },
+      "AttendanceDay": {
+        "description": "One day's attendance figures.",
+        "properties": {
+          "date": {
+            "description": "The day.",
+            "example": "2026-12-22",
+            "format": "date",
+            "type": "string"
+          },
+          "expected": {
+            "description": "People expected: headcount minus those on full-day approved leave who did not clock in. Half-day leave stays expected.",
+            "example": 114,
+            "format": "int32",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "Present as a percentage of expected, to one decimal. Null on a non-working day or when nobody was expected.",
+            "example": 84.2,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "present": {
+            "description": "People with a morning clock-in that day, records still pending regularization included.",
+            "example": 96,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AttendanceRegularizationDto": {
         "description": "A request to correct an attendance record that is missing one or more clock events.",
         "properties": {
@@ -2208,6 +2241,62 @@
         },
         "type": "object"
       },
+      "AttendanceSection": {
+        "description": "Attendance for the date, against the same weekday a week earlier, with the last five working days up to the date. Computed live from attendance and leave.",
+        "properties": {
+          "access": {
+            "description": "Whether the caller may see this section.",
+            "enum": [
+              "GRANTED",
+              "DENIED"
+            ],
+            "example": "GRANTED",
+            "type": "string"
+          },
+          "lastWeek": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceDay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same weekday seven days earlier. Null when access is DENIED."
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceDay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date's figures. Null when access is DENIED."
+          },
+          "trend": {
+            "description": "The last five working days up to and including the date, oldest first. Null when access is DENIED.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "vsLastWeek": {
+            "description": "The date's percentage minus last week's, in percentage points. Null when either is null.",
+            "example": 2.4,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AttendanceSettingsCreationDto": {
         "description": "Payload to create an attendance settings profile for an organization or a project.",
         "properties": {
@@ -2223,6 +2312,11 @@
             "maximum": 24,
             "minimum": 1,
             "type": "integer"
+          },
+          "autoMarkAbsentEnabled": {
+            "description": "Whether an employee who has not clocked in is marked absent automatically once autoMarkAbsentAfterHours has passed. Off unless turned on.",
+            "example": false,
+            "type": "boolean"
           },
           "checkInOutCycles": {
             "description": "Number of check-in/out cycles expected per day.",
@@ -2332,6 +2426,11 @@
             "example": 4,
             "format": "int32",
             "type": "integer"
+          },
+          "autoMarkAbsentEnabled": {
+            "description": "Whether an employee who has not clocked in is marked absent automatically once autoMarkAbsentAfterHours has passed. Off unless turned on.",
+            "example": false,
+            "type": "boolean"
           },
           "checkInOutCycles": {
             "description": "Number of check-in/out cycles expected per day.",
@@ -2449,6 +2548,11 @@
             "example": 4,
             "format": "int32",
             "type": "integer"
+          },
+          "autoMarkAbsentEnabled": {
+            "description": "Whether an employee who has not clocked in is marked absent automatically once autoMarkAbsentAfterHours has passed. Off unless turned on.",
+            "example": false,
+            "type": "boolean"
           },
           "checkInOutCycles": {
             "description": "Number of check-in/out cycles expected per day.",
@@ -13787,6 +13891,75 @@
         },
         "type": "object"
       },
+      "HeadcountSection": {
+        "description": "Employees in the active, probation or onLeave status who had joined by the date, and how many of them have approved leave on it.",
+        "properties": {
+          "access": {
+            "description": "Whether the caller may see this section.",
+            "enum": [
+              "GRANTED",
+              "DENIED"
+            ],
+            "example": "GRANTED",
+            "type": "string"
+          },
+          "active": {
+            "description": "Of the headcount, employees in the active status.",
+            "example": 104,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "onHalfDayLeave": {
+            "description": "Of onLeave, those on a half day.",
+            "example": 2,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "onLeave": {
+            "description": "Of the headcount, employees with approved leave on the date, whole day or half.",
+            "example": 7,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "onLeaveStatus": {
+            "description": "Of the headcount, employees whose status HR set to onLeave (extended absence).",
+            "example": 4,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "probation": {
+            "description": "Of the headcount, employees in the probation status.",
+            "example": 12,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Headcount. Null when access is DENIED.",
+            "example": 120,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "HolidayCreationDto": {
         "description": "Payload to declare a holiday, or to replace one in full.",
         "properties": {
@@ -18859,6 +19032,20 @@
             },
             "type": "array"
           },
+          "attachmentCount": {
+            "description": "How many supporting documents are attached. Returned by the single request read; null on list reads, which do not count them.",
+            "example": 1,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attachmentRequired": {
+            "description": "Whether this leave's policy asks for a supporting document over these dates, so it cannot be submitted until one is attached to the draft. True when the policy requires an attachment and either sets no day threshold or the leave runs longer than the threshold in calendar days.",
+            "example": true,
+            "type": "boolean"
+          },
           "cancellationReason": {
             "description": "Reason the request was cancelled. Null until the request is cancelled, and on a cancellation recorded without a reason.",
             "example": "Wedding postponed to next month",
@@ -22262,6 +22449,48 @@
           "classKey",
           "shape"
         ],
+        "type": "object"
+      },
+      "OnSiteSection": {
+        "description": "Who is on site, each person counted once across projects. Today: clocked in inside the project geofence (or on a project without one) and not yet clocked out. A past date: clocked in on site.",
+        "properties": {
+          "access": {
+            "description": "Whether the caller may see this section.",
+            "enum": [
+              "GRANTED",
+              "DENIED"
+            ],
+            "example": "GRANTED",
+            "type": "string"
+          },
+          "onSite": {
+            "description": "People on site. Null when access is DENIED.",
+            "example": 86,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "outsideGeofence": {
+            "description": "Present, but every clock-in was outside the project geofence.",
+            "example": 3,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "present": {
+            "description": "People present: with a morning clock-in on the date.",
+            "example": 95,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "OrgElementTypeDto": {
@@ -28211,6 +28440,73 @@
         "required": [
           "reason"
         ],
+        "type": "object"
+      },
+      "PendingApprovalsSection": {
+        "description": "Leave requests waiting for the caller's decision, as in the approval queue.",
+        "properties": {
+          "access": {
+            "description": "Always GRANTED: it is the caller's own queue.",
+            "enum": [
+              "GRANTED",
+              "DENIED"
+            ],
+            "example": "GRANTED",
+            "type": "string"
+          },
+          "count": {
+            "description": "Requests waiting for the caller. Zero for a caller with no employee record.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PeopleDashboardDto": {
+        "description": "The People dashboard for one date. A section the caller may not see carries only access: DENIED.",
+        "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/AttendanceSection",
+            "description": "Attendance percentage, comparison with last week and the five-working-day trend."
+          },
+          "date": {
+            "description": "The date the figures are for.",
+            "example": "2026-12-23",
+            "format": "date",
+            "type": "string"
+          },
+          "headcount": {
+            "$ref": "#/components/schemas/HeadcountSection",
+            "description": "Headcount and who is on leave. Organization-wide grant only."
+          },
+          "onSite": {
+            "$ref": "#/components/schemas/OnSiteSection",
+            "description": "Who is on site."
+          },
+          "pendingLeaveApprovals": {
+            "$ref": "#/components/schemas/PendingApprovalsSection",
+            "description": "Leave requests waiting for the caller's decision. Every caller sees their own."
+          },
+          "scope": {
+            "description": "What the caller's figures cover: ORGANIZATION, ASSIGNED_PROJECTS (a project manager: on site and attendance for their projects only) or NONE.",
+            "enum": [
+              "ORGANIZATION",
+              "ASSIGNED_PROJECTS",
+              "NONE"
+            ],
+            "example": "ORGANIZATION",
+            "type": "string"
+          },
+          "workingDay": {
+            "description": "Whether the date is a working day in the organization's calendar. On a weekly off or holiday the attendance percentage is null.",
+            "example": true,
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "PersonnelEntry": {
@@ -46037,7 +46333,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46182,7 +46478,7 @@
                 }
               }
             },
-            "description": "No attachments part was sent"
+            "description": "No attachments part was sent, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46309,7 +46605,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46455,7 +46751,7 @@
                 }
               }
             },
-            "description": "No attachments part was sent"
+            "description": "No attachments part was sent, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46594,7 +46890,7 @@
                 }
               }
             },
-            "description": "A field failed validation"
+            "description": "A field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46734,7 +47030,7 @@
                 }
               }
             },
-            "description": "A field failed validation"
+            "description": "A field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -46873,7 +47169,7 @@
                 }
               }
             },
-            "description": "A referenced object is missing from storage, or a field failed validation"
+            "description": "A referenced object is missing from storage, a field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -47013,7 +47309,7 @@
                 }
               }
             },
-            "description": "A referenced object is missing from storage, or a field failed validation"
+            "description": "A referenced object is missing from storage, a field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -47741,7 +48037,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -47886,7 +48182,7 @@
                 }
               }
             },
-            "description": "No attachments part was sent"
+            "description": "No attachments part was sent, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48013,7 +48309,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48159,7 +48455,7 @@
                 }
               }
             },
-            "description": "No attachments part was sent"
+            "description": "No attachments part was sent, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48298,7 +48594,7 @@
                 }
               }
             },
-            "description": "A field failed validation"
+            "description": "A field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48438,7 +48734,7 @@
                 }
               }
             },
-            "description": "A field failed validation"
+            "description": "A field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48577,7 +48873,7 @@
                 }
               }
             },
-            "description": "A referenced object is missing from storage, or a field failed validation"
+            "description": "A referenced object is missing from storage, a field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -48717,7 +49013,7 @@
                 }
               }
             },
-            "description": "A referenced object is missing from storage, or a field failed validation"
+            "description": "A referenced object is missing from storage, a field failed validation, or the entity type is managed by its own module (LEAVE_REQUEST)"
           },
           "402": {
             "content": {
@@ -90684,7 +90980,7 @@
     },
     "/api/v1/employee/web/paginated": {
       "get": {
-        "description": "Returns a single page of employees, optionally filtered by a free-text search on name, employment status, or department.\n\nAccess: requires the `team:read` permission and a `team:read` grant that covers every employee.",
+        "description": "Returns a single page of employees, optionally filtered by a free-text search on name, employment status, department, or the manager they report to directly.\n\nAccess: requires the `team:read` permission and a `team:read` grant that covers every employee.",
         "operationId": "EmployeeControllerWeb_readAllEmployeesPaginated",
         "parameters": [
           {
@@ -90755,6 +91051,15 @@
             "name": "status",
             "required": false,
             "schema": {
+              "enum": [
+                "active",
+                "inactive",
+                "onLeave",
+                "terminated",
+                "resigned",
+                "probation",
+                "suspended"
+              ],
               "type": "string"
             }
           },
@@ -90765,6 +91070,16 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this manager (its id).",
+            "in": "query",
+            "name": "managerId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           }
         ],
@@ -90787,7 +91102,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "Unknown employment status"
           },
           "402": {
             "content": {
@@ -141212,6 +141527,43 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Only requests in this status",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PENDING_APPROVAL",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED",
+                "WITHDRAWN"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only requests ending on or after this date (yyyy-MM-dd)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only requests starting on or before this date (yyyy-MM-dd)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -141233,7 +141585,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "Unknown status, or 'from' is after 'to'"
           },
           "402": {
             "content": {
@@ -141811,6 +142163,686 @@
         ]
       }
     },
+    "/api/v1/leave-requests/request-id/{requestId}/attachments": {
+      "get": {
+        "description": "Returns the documents attached to the request, oldest first, each with a time-limited download URL.\n\nAccess: requires the `leave:read` permission.",
+        "operationId": "LeaveRequestDocumentController_listDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAttachmentDto"
+                }
+              }
+            },
+            "description": "Page of documents returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller takes no part in this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List a leave request's documents",
+        "tags": [
+          "Leave Request Documents"
+        ]
+      },
+      "post": {
+        "description": "Uploads one or more files through the API in the attachments part. Each is a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentController_uploadDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "attachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "attachments"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Documents attached"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, no file was sent, a file is not a PDF, JPEG or PNG of at most 10 MB, or the file is already attached"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Upload documents to a draft leave request",
+        "tags": [
+          "Leave Request Documents"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/request-id/{requestId}/attachments/presign": {
+      "post": {
+        "description": "Step one of the direct-to-storage path: a short-lived URL to PUT each declared file to. Each is a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentController_presignDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/UploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresignedUpload"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Presigned upload URLs returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, a file is not a PDF, JPEG or PNG of at most 10 MB, or a file was declared twice or is already attached"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Presign document uploads for a draft leave request",
+        "tags": [
+          "Leave Request Documents"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/request-id/{requestId}/attachments/register": {
+      "post": {
+        "description": "Step two: confirms the keys once each file is in storage. Each key must be one presigned for this request, and the stored file a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentController_registerDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/RegisterUploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Documents registered"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, a key was not presigned for this request, or a file is missing from storage or not a PDF, JPEG or PNG of at most 10 MB"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Register presigned document uploads for a draft leave request",
+        "tags": [
+          "Leave Request Documents"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/request-id/{requestId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Deletes the attachment and its stored file.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentController_deleteDocument",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Id of the attachment.",
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Document removed"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id, or the attachment is not on it"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Remove a document from a draft leave request",
+        "tags": [
+          "Leave Request Documents"
+        ]
+      }
+    },
     "/api/v1/leave-requests/request-id/{requestId}/cancel": {
       "post": {
         "description": "Cancels an already-approved leave request and records the given reason, reversing any balance already deducted.\n\nAccess: requires the `leave:edit` permission.",
@@ -141970,7 +143002,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The policy requires a supporting document for this leave and none is attached"
           },
           "402": {
             "content": {
@@ -143081,7 +144113,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The policy requires a supporting document for this leave and none is attached"
           },
           "402": {
             "content": {
@@ -143330,7 +144362,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "The policy requires a supporting document for this leave and none is attached"
           },
           "402": {
             "content": {
@@ -143536,8 +144568,47 @@
     },
     "/api/v1/leave-requests/web/organization": {
       "get": {
-        "description": "Returns every leave request raised within the caller's current tenant.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "description": "Returns every leave request raised within the caller's current tenant, optionally narrowed to one status and to the requests that overlap a date window. 'from' keeps requests ending on or after it; 'to' keeps requests starting on or before it.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
         "operationId": "LeaveRequestControllerWeb_getOrganizationRequests",
+        "parameters": [
+          {
+            "description": "Status to filter by.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PENDING_APPROVAL",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED",
+                "WITHDRAWN"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start of the time range.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the time range.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -143560,7 +144631,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "Unknown status, or 'from' is after 'to'"
           },
           "402": {
             "content": {
@@ -143961,6 +145032,686 @@
         "summary": "Get a leave request by id",
         "tags": [
           "Leave Requests (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/request-id/{requestId}/attachments": {
+      "get": {
+        "description": "Returns the documents attached to the request, oldest first, each with a time-limited download URL.\n\nAccess: requires the `leave:read` permission.",
+        "operationId": "LeaveRequestDocumentControllerWeb_listDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAttachmentDto"
+                }
+              }
+            },
+            "description": "Page of documents returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller takes no part in this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List a leave request's documents",
+        "tags": [
+          "Leave Request Documents (Web)"
+        ]
+      },
+      "post": {
+        "description": "Uploads one or more files through the API in the attachments part. Each is a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentControllerWeb_uploadDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "attachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "attachments"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Documents attached"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, no file was sent, a file is not a PDF, JPEG or PNG of at most 10 MB, or the file is already attached"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Upload documents to a draft leave request",
+        "tags": [
+          "Leave Request Documents (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/request-id/{requestId}/attachments/presign": {
+      "post": {
+        "description": "Step one of the direct-to-storage path: a short-lived URL to PUT each declared file to. Each is a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentControllerWeb_presignDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/UploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresignedUpload"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Presigned upload URLs returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, a file is not a PDF, JPEG or PNG of at most 10 MB, or a file was declared twice or is already attached"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Presign document uploads for a draft leave request",
+        "tags": [
+          "Leave Request Documents (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/request-id/{requestId}/attachments/register": {
+      "post": {
+        "description": "Step two: confirms the keys once each file is in storage. Each key must be one presigned for this request, and the stored file a PDF, JPEG or PNG of at most 10 MB.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentControllerWeb_registerDocuments",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/RegisterUploadRequest"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Documents registered"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft, a key was not presigned for this request, or a file is missing from storage or not a PDF, JPEG or PNG of at most 10 MB"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Register presigned document uploads for a draft leave request",
+        "tags": [
+          "Leave Request Documents (Web)"
+        ]
+      }
+    },
+    "/api/v1/leave-requests/web/request-id/{requestId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Deletes the attachment and its stored file.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "LeaveRequestDocumentControllerWeb_deleteDocument",
+        "parameters": [
+          {
+            "description": "Id of the request.",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Id of the attachment.",
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Document removed"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not a draft"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not edit this leave request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave request with the given id, or the attachment is not on it"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Remove a document from a draft leave request",
+        "tags": [
+          "Leave Request Documents (Web)"
         ]
       }
     },
@@ -160365,6 +162116,234 @@
         "summary": "Record a payment",
         "tags": [
           "Payables"
+        ]
+      }
+    },
+    "/api/v1/people/dashboard": {
+      "get": {
+        "description": "Figures for one date, today when none is given. With people-dashboard:read across the organization every section covers everyone; held for assigned projects (project manager) headcount is DENIED and on site and attendance cover those projects; without it only the caller's pending leave approvals show. Present means a morning clock-in on the date, each person once across projects.\n\nAccess: requires membership of the organization.",
+        "operationId": "PeopleDashboardController_getDashboard",
+        "parameters": [
+          {
+            "description": "The date, ISO format. Defaults to today in the attendance time zone.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleDashboardDto"
+                }
+              }
+            },
+            "description": "Dashboard returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The date is malformed or in the future"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller is not a member of this organization"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get the People dashboard",
+        "tags": [
+          "People Dashboard"
+        ]
+      }
+    },
+    "/api/v1/people/web/dashboard": {
+      "get": {
+        "description": "Figures for one date, today when none is given. With people-dashboard:read across the organization every section covers everyone; held for assigned projects (project manager) headcount is DENIED and on site and attendance cover those projects; without it only the caller's pending leave approvals show. Present means a morning clock-in on the date, each person once across projects.\n\nAccess: requires membership of the organization.",
+        "operationId": "PeopleDashboardControllerWeb_getDashboard",
+        "parameters": [
+          {
+            "description": "The date, ISO format. Defaults to today in the attendance time zone.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleDashboardDto"
+                }
+              }
+            },
+            "description": "Dashboard returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The date is malformed or in the future"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller is not a member of this organization"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get the People dashboard",
+        "tags": [
+          "People Dashboard (Web)"
         ]
       }
     },
@@ -203314,6 +205293,14 @@
       "name": "Leave Policies (Web)"
     },
     {
+      "description": "The tenant API path of the endpoints under /api/v1/leave-requests/web/request-id/{requestId}/attachments, for the mobile client. Same handlers, shapes and access rules; send X-Organization-Id to pick the organization.",
+      "name": "Leave Request Documents"
+    },
+    {
+      "description": "Supporting documents on a leave request, such as a medical certificate. Listed to the employee, their approvers and the leave administrators; added and removed by the employee or a leave administrator while the request is a draft. A leave whose policy requires a document is created as a draft, has the document attached here, then is submitted.",
+      "name": "Leave Request Documents (Web)"
+    },
+    {
       "description": "The leave request lifecycle: draft creation, submission for approval, cancellation and withdrawal, plus reads by request id, employee, status, organization or approver, conflict checking and total-days calculation. Reads and updates on another employee's requests are gated to the system-admin or hr-admin role; actions on a caller's own request are gated to the caller being that employee.",
       "name": "Leave Requests"
     },
@@ -203404,6 +205391,14 @@
     {
       "description": "Requests to reverse a posted payment, and the approvals taken on them. A payment is never deleted: someone holding payment-reversals:create asks for it to be reversed, a holder of payment-reversals:approve approves or rejects the request, and on approval the payment is reversed in one transaction. A customer receipt has its journal countered with an entry dated today, its allocations taken off each invoice so their paid amounts and statuses return to what they were, and is marked REVERSED. A construction payment voucher is marked REVERSED. A contractor bill payment gives its amount back to the bill's payable. A request whose payment touches more than one bill needs a second approval from a holder of payment-reversals:approve-multi-bill, a permission each organization gives to the role it chooses. The requester can approve neither stage, and the second approver cannot be the first. A payment on a project is reached through its project; a customer receipt, which sits on no project, only through a grant across the organization.",
       "name": "Payment Reversals"
+    },
+    {
+      "description": "The tenant API path of the endpoint under /api/v1/people/web, for the mobile client. Same handler, shape and access rules; send X-Organization-Id to pick the organization.",
+      "name": "People Dashboard"
+    },
+    {
+      "description": "Headcount, on site, attendance and pending leave approvals for one date. Any member may call it; a section the caller's role may not see reads {\"access\":\"DENIED\"}.",
+      "name": "People Dashboard (Web)"
     },
     {
       "description": "Per-organization mapping of finance posting roles (accounts receivable, GST output, accounts payable, GST input, default revenue, default expense) to concrete accounts. Where a role is unmapped, the postings fall back to the configured default account. Reading needs finance read; changing a mapping needs finance configure.",

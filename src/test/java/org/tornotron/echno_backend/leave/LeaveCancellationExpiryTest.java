@@ -155,6 +155,13 @@ class LeaveCancellationExpiryTest {
     }
 
     @Test
+    void cancellingAnApprovedLeaveTakesItsDaysOffTheCalendarAndAttendance() {
+        service(LeaveCarryService.disabled()).cancelRequest(REQUEST_ID, "plans changed");
+
+        verify(calendarService).releaseLeaveDays(request);
+    }
+
+    @Test
     void switchedOffACancellationOnlyRestoresTheUsedDays() {
         service(LeaveCarryService.disabled()).cancelRequest(REQUEST_ID, "plans changed");
 
