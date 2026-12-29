@@ -312,6 +312,63 @@ class HttpLlmClientTest {
         }
     }
 
+    @Test
+    void embedAttachesReportedUsageTokensWhenValidationFails() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/embeddings", exchange -> {
+            byte[] payload = "{\"data\":[{\"index\":0,\"embedding\":[1.0,2.0]}],\"usage\":{\"total_tokens\":55}}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        try (HttpLlmClient client = clientFor(server, "bge-m3")) {
+            assertThatThrownBy(() -> client.embedWithUsage(List.of("first")))
+                    .isInstanceOf(LlmUnavailableException.class)
+                    .hasMessageContaining("expected 1024")
+                    .satisfies(ex -> assertThat(((LlmUnavailableException) ex).getReportedTokens()).isEqualTo(55));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void embedRejectsNonNumericAndNonFiniteVectorEntries() throws Exception {
+        String nullVector = vectorJsonWithEntryAt(1, "null", AssistantDocumentUnit.EMBEDDING_DIMENSION);
+        String infVector = vectorJsonWithEntryAt(2, "1e40", AssistantDocumentUnit.EMBEDDING_DIMENSION);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        server.createContext("/v1/embeddings", exchange -> {
+            String vec = calls.getAndIncrement() == 0 ? nullVector : infVector;
+            byte[] payload = ("{\"data\":[{\"index\":0,\"embedding\":" + vec + "}],\"usage\":{\"total_tokens\":17}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        try (HttpLlmClient client = clientFor(server, "bge-m3")) {
+            assertThatThrownBy(() -> client.embedWithUsage(List.of("null-entry")))
+                    .isInstanceOf(LlmUnavailableException.class)
+                    .hasMessageContaining("index 0")
+                    .hasMessageContaining("non-numeric")
+                    .hasMessageContaining("position 1")
+                    .satisfies(ex -> assertThat(((LlmUnavailableException) ex).getReportedTokens()).isEqualTo(17));
+
+            assertThatThrownBy(() -> client.embedWithUsage(List.of("inf-entry")))
+                    .isInstanceOf(LlmUnavailableException.class)
+                    .hasMessageContaining("index 0")
+                    .hasMessageContaining("non-finite")
+                    .hasMessageContaining("position 2")
+                    .satisfies(ex -> assertThat(((LlmUnavailableException) ex).getReportedTokens()).isEqualTo(17));
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static HttpLlmClient clientFor(HttpServer server, String embeddingModel) {
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
         AssistantLlmProperties props = new AssistantLlmProperties();
@@ -335,6 +392,17 @@ class HttpLlmClientTest {
                 sb.append(',');
             }
             sb.append(i == 0 ? first : 0.0f);
+        }
+        return sb.append(']').toString();
+    }
+
+    private static String vectorJsonWithEntryAt(int pos, String rawJsonValue, int dim) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < dim; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(i == pos ? rawJsonValue : "0.0");
         }
         return sb.append(']').toString();
     }
