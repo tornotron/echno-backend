@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentIngestionServiceTest {
@@ -111,7 +112,7 @@ class DocumentIngestionServiceTest {
     @Test
     void failsIngestWhenEmbeddingsReturnsFewerVectorsThanChunks() {
         stubValidAttachmentAndProject(10L, 42L, "First paragraph of project spec.\n\nSecond paragraph.");
-        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of());
         llmClient.whenEmbeddingBatch(List.of());
 
         assertThatThrownBy(() -> service.ingest(10L, 42L))
@@ -124,7 +125,7 @@ class DocumentIngestionServiceTest {
     @Test
     void failsIngestWhenEmbeddingHasWrongDimension() {
         stubValidAttachmentAndProject(10L, 42L, "Only one paragraph of project spec.");
-        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of());
         llmClient.whenEmbeddingBatch(List.of(new float[]{1.0f, 2.0f, 3.0f}));
 
         assertThatThrownBy(() -> service.ingest(10L, 42L))
@@ -155,7 +156,7 @@ class DocumentIngestionServiceTest {
     @Test
     void embedsOutsideAnyDatabaseTransactionAndRecordsTokenUsage() {
         stubValidAttachmentAndProject(10L, 42L, "Concrete grade M35 is specified for pile foundations.");
-        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of());
         when(queryLogService.tokensUsedToday()).thenReturn(0L);
         when(ingestionJob.replaceUnits(anyLong(), anyLong(), anyLong(), any(), anyMap(), anyString(), anyInt()))
                 .thenReturn(new IngestStatusDto(10L, "COMPLETED", 1, "ok"));
@@ -176,7 +177,7 @@ class DocumentIngestionServiceTest {
         List<DocChunk> expected = new Chunker(props).chunk(new DocumentExtractor()
                 .extract(content.getBytes(StandardCharsets.UTF_8), "text/plain", "spec.txt"));
         float[] cached = FakeLlmClient.deterministicVector(expected.get(0).content(), 1024);
-        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of(expected.get(0).contentHash(), cached));
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of(expected.get(0).contentHash(), cached));
         when(ingestionJob.replaceUnits(anyLong(), anyLong(), anyLong(), any(), anyMap(), anyString(), anyInt()))
                 .thenReturn(new IngestStatusDto(10L, "COMPLETED", 1, "ok"));
 
@@ -185,10 +186,26 @@ class DocumentIngestionServiceTest {
     }
 
     @Test
+    void recordsReportedTokensEvenWhenEmbeddingsValidationFails() {
+        stubValidAttachmentAndProject(10L, 42L, "Concrete grade M35 is specified.");
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of());
+        when(queryLogService.tokensUsedToday()).thenReturn(0L);
+        llmClient.failWith(new LlmUnavailableException("bad vector", 55));
+
+        assertThatThrownBy(() -> service.ingest(10L, 42L))
+                .isInstanceOf(LlmUnavailableException.class)
+                .hasMessageContaining("bad vector");
+
+        ArgumentCaptor<QueryLogService.Entry> captor = ArgumentCaptor.forClass(QueryLogService.Entry.class);
+        verify(queryLogService).record(captor.capture());
+        assertThat(captor.getValue().embeddingTokens()).isEqualTo(55);
+    }
+
+    @Test
     void stopsBeforeEmbeddingBatchWhenOrgDailyTokenCapIsReached() {
         props.getLimits().setOrgDailyTokenCap(100L);
         stubValidAttachmentAndProject(10L, 42L, "Concrete grade M35 is specified.");
-        when(ingestionJob.loadExistingEmbeddings(1L, 10L)).thenReturn(Map.of());
+        when(ingestionJob.loadExistingEmbeddings(1L, 10L, "bge-m3")).thenReturn(Map.of());
         when(queryLogService.tokensUsedToday()).thenReturn(100L);
 
         assertThatThrownBy(() -> service.ingest(10L, 42L))
