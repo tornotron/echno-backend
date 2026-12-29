@@ -50,6 +50,12 @@ public class Chunker {
     }
 
     public List<DocChunk> chunk(ExtractedDocument document, int targetSize, int overlap) {
+        if (targetSize <= 0) {
+            throw new IllegalArgumentException("targetSize must be greater than 0; got " + targetSize + ".");
+        }
+        if (overlap < 0) {
+            throw new IllegalArgumentException("overlap must be non-negative; got " + overlap + ".");
+        }
         if (document == null || document.pages() == null || document.pages().isEmpty()) {
             return List.of();
         }
@@ -108,31 +114,34 @@ public class Chunker {
     }
 
     private static int findNaturalBreak(String text, int start, int maxEnd) {
-        // Look backwards from maxEnd down to start + maxEnd/2 for a paragraph or sentence break
+        // Search only the acceptable window [minAcceptableBreak, maxEnd] so delimiter-free pages stay O(n).
         int minAcceptableBreak = start + (maxEnd - start) / 2;
+        int windowEnd = Math.min(text.length(), maxEnd + 2);
+        String window = text.substring(minAcceptableBreak, windowEnd);
+        int relativeMax = maxEnd - minAcceptableBreak;
 
         // 1. Look for double newline (paragraph)
-        int paraBreak = text.lastIndexOf("\n\n", maxEnd);
-        if (paraBreak >= minAcceptableBreak) {
-            return paraBreak + 2;
+        int paraBreak = window.lastIndexOf("\n\n", relativeMax);
+        if (paraBreak >= 0) {
+            return minAcceptableBreak + paraBreak + 2;
         }
 
         // 2. Look for sentence boundary (". ")
-        int sentenceBreak = text.lastIndexOf(". ", maxEnd);
-        if (sentenceBreak >= minAcceptableBreak) {
-            return sentenceBreak + 2;
+        int sentenceBreak = window.lastIndexOf(". ", relativeMax);
+        if (sentenceBreak >= 0) {
+            return minAcceptableBreak + sentenceBreak + 2;
         }
 
         // 3. Look for single newline
-        int newlineBreak = text.lastIndexOf('\n', maxEnd);
-        if (newlineBreak >= minAcceptableBreak) {
-            return newlineBreak + 1;
+        int newlineBreak = window.lastIndexOf('\n', relativeMax);
+        if (newlineBreak >= 0) {
+            return minAcceptableBreak + newlineBreak + 1;
         }
 
         // 4. Look for whitespace
-        int spaceBreak = text.lastIndexOf(' ', maxEnd);
-        if (spaceBreak >= minAcceptableBreak) {
-            return spaceBreak + 1;
+        int spaceBreak = window.lastIndexOf(' ', relativeMax);
+        if (spaceBreak >= 0) {
+            return minAcceptableBreak + spaceBreak + 1;
         }
 
         return maxEnd;

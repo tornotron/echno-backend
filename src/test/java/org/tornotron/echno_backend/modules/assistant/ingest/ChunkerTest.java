@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ChunkerTest {
 
@@ -90,5 +91,44 @@ class ChunkerTest {
         assertThat(chunks).hasSize(1);
         assertThat(chunks.get(0).pageNo()).isEqualTo(2);
         assertThat(chunks.get(0).content()).isEqualTo("Valid content on page two.");
+    }
+
+    @Test
+    @DisplayName("Rejects non-positive targetSize and negative overlap while allowing zero overlap")
+    void validatesTargetSizeAndOverlap() {
+        ExtractedDocument doc = new ExtractedDocument(List.of(new ExtractedPage(1, "abcdefghij")));
+
+        assertThatThrownBy(() -> chunker.chunk(doc, 0, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("targetSize");
+        assertThatThrownBy(() -> chunker.chunk(doc, -5, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("targetSize");
+        assertThatThrownBy(() -> chunker.chunk(doc, 4, -2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("overlap");
+
+        List<DocChunk> zeroOverlap = chunker.chunk(doc, 4, 0);
+        assertThat(zeroOverlap).extracting(DocChunk::content).containsExactly("abcd", "efgh", "ij");
+    }
+
+    @Test
+    @DisplayName("Handles natural break at window end and ignores breaks before minAcceptableBreak")
+    void searchesOnlyWithinAcceptableBoundaryWindow() {
+        // Put "\n\n" right at maxEnd (index 10) for targetSize=10: windowEnd must include maxEnd+2.
+        String atEnd = "0123456789\n\nrest";
+        List<DocChunk> chunksAtEnd = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, atEnd))), 10, 0);
+        assertThat(chunksAtEnd.get(0).charEnd()).isEqualTo(12);
+        assertThat(chunksAtEnd.get(0).content()).isEqualTo("0123456789");
+
+        // Space only before minAcceptableBreak (index 2 < 5): must hard-cut at maxEnd=10.
+        String earlySpace = "ab cdefghijklmnop";
+        List<DocChunk> chunksEarly = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, earlySpace))), 10, 0);
+        assertThat(chunksEarly.get(0).charEnd()).isEqualTo(10);
+
+        // Large delimiter-free page stays bounded to chunk windows (no quadratic scan).
+        String noDelims = "a".repeat(200_000);
+        List<DocChunk> bigChunks = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, noDelims))), 800, 100);
+        assertThat(bigChunks).hasSizeGreaterThan(200);
     }
 }
