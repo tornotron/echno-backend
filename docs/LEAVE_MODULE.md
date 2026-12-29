@@ -133,6 +133,17 @@ Employee → Manager → Manager's Manager → ... → Final Approver
 | POST | `/api/v1/leave-requests/web/withdraw?requestId=X` | Withdraw pending request |
 | GET | `/api/v1/leave-requests/web/conflicts?employeeId=X&startDate=Y&endDate=Z` | Check conflicts |
 | POST | `/api/v1/leave-requests/web/calculate-days` | Calculate total days |
+| GET | `/api/v1/leave-requests/web/request-id/{requestId}/attachments` | List supporting documents (paginated) |
+| POST | `/api/v1/leave-requests/web/request-id/{requestId}/attachments` | Upload documents (multipart, part `attachments`) |
+| POST | `/api/v1/leave-requests/web/request-id/{requestId}/attachments/presign` | Get URLs to upload straight to storage |
+| POST | `/api/v1/leave-requests/web/request-id/{requestId}/attachments/register` | Record files uploaded that way |
+| DELETE | `/api/v1/leave-requests/web/request-id/{requestId}/attachments/{attachmentId}` | Remove a document |
+
+The mobile paths are the same without `/web`.
+
+Documents are PDF, JPEG or PNG, up to 10 MB each. The employee, the approvers on the request and leave
+administrators can read them; anyone else gets a 403. They can be added or removed only while the request is a
+draft. The generic `/api/v1/attachment` endpoints refuse `LEAVE_REQUEST` files.
 
 ### Leave Approvals
 
@@ -480,6 +491,9 @@ POST /api/v1/leave-requests/web/cancel?requestId={requestId}
 }
 ```
 
+Cancelling takes the leave's days off the leave calendar and removes the `LEAVE` rows it wrote on attendance.
+Days somebody recorded themselves, such as an absence marked by an administrator, stay.
+
 ### How do I see who's on leave today?
 
 ```bash
@@ -517,6 +531,16 @@ POST /api/v1/leave-requests/web
 ```bash
 POST /api/v1/leave-requests/web/submit?requestId={requestId}
 ```
+
+### How do I apply for leave that needs a document?
+
+When the policy has `requiresAttachment`, and the leave is longer than `attachmentRequiredAfterDays` calendar days
+if that is set, submitting without a document is refused with a 400. A document needs a request to belong to, so
+`submitImmediately: true` cannot work for such a leave:
+
+1. Create the request with `submitImmediately: false`
+2. Upload the document to `/api/v1/leave-requests/web/request-id/{requestId}/attachments`
+3. Submit it (POST `/api/v1/leave-requests/web/submit?requestId={requestId}`)
 
 ---
 

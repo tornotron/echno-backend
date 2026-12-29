@@ -12,11 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @Validated
-@RequestMapping("/api/v1/leave-requests/requestId/{requestId}/attachments")
+@RequestMapping("/api/v1/leave-requests/request-id/{requestId}/attachments")
 @Tag(
         name = "Leave Request Documents",
         description = "The tenant API path of the endpoints under "
-                + "/api/v1/leave-requests/web/requestId/{requestId}/attachments, for the mobile client. Same "
+                + "/api/v1/leave-requests/web/request-id/{requestId}/attachments, for the mobile client. Same "
                 + "handlers, shapes and access rules; send X-Organization-Id to pick the organization."
 )
 public class LeaveRequestDocumentController extends LeaveRequestDocumentControllerWeb {
