@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -68,16 +69,18 @@ public class DocumentIngestionJob {
     }
 
     /**
-     * Loads previously persisted embeddings keyed by content hash so unchanged chunks can be
-     * reused without another embeddings call.
+     * Loads previously persisted embeddings created by {@code embeddingModel}, keyed by content
+     * hash so unchanged chunks from the same model can be reused without another embeddings call.
      */
-    public Map<String, float[]> loadExistingEmbeddings(Long orgId, Long attachmentId) {
+    public Map<String, float[]> loadExistingEmbeddings(Long orgId, Long attachmentId, String embeddingModel) {
         requireOrg(orgId);
         return tenantRunner.callForTenantInTransaction(orgId, () -> {
             List<AssistantDocumentUnit> existingUnits = unitRepository.findByAttachmentId(attachmentId);
             Map<String, float[]> byHash = new HashMap<>();
             for (AssistantDocumentUnit unit : existingUnits) {
-                if (unit.getContentHash() != null && unit.getEmbedding() != null) {
+                if (unit.getContentHash() != null
+                        && unit.getEmbedding() != null
+                        && Objects.equals(embeddingModel, unit.getEmbeddingModel())) {
                     byHash.put(unit.getContentHash(), unit.getEmbedding());
                 }
             }

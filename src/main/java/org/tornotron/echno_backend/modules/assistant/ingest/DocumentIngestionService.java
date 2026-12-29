@@ -115,7 +115,10 @@ public class DocumentIngestionService {
                     + MAX_CHUNKS_PER_DOCUMENT + "); got " + chunks.size() + ".");
         }
 
-        Map<String, float[]> existingEmbeddingsByHash = ingestionJob.loadExistingEmbeddings(orgId, attachmentId);
+        String embeddingModel = properties.getEmbeddings().getModel();
+        String recordedModel = (embeddingModel == null || embeddingModel.isBlank()) ? "unconfigured" : embeddingModel;
+        Map<String, float[]> existingEmbeddingsByHash =
+                ingestionJob.loadExistingEmbeddings(orgId, attachmentId, recordedModel);
 
         List<DocChunk> chunksNeedingEmbed = new ArrayList<>();
         for (DocChunk chunk : chunks) {
@@ -126,8 +129,6 @@ public class DocumentIngestionService {
 
         Map<String, float[]> embeddingsByHash = new HashMap<>(existingEmbeddingsByHash);
         int batchSize = Math.max(1, properties.getEmbeddings().getBatchSize());
-        String embeddingModel = properties.getEmbeddings().getModel();
-        String recordedModel = (embeddingModel == null || embeddingModel.isBlank()) ? "unconfigured" : embeddingModel;
         long cap = properties.getLimits().getOrgDailyTokenCap();
         long startNanos = System.nanoTime();
         int totalEmbeddingTokens = 0;
@@ -142,12 +143,14 @@ public class DocumentIngestionService {
                 List<DocChunk> batch = chunksNeedingEmbed.subList(i, end);
                 List<String> texts = batch.stream().map(DocChunk::content).toList();
                 EmbeddingResponse response = llmClient.embedWithUsage(texts);
+                if (response != null) {
+                    totalEmbeddingTokens += Math.max(0, response.totalTokens());
+                }
                 if (response == null || response.vectors() == null || response.vectors().size() != batch.size()) {
                     int got = (response == null || response.vectors() == null) ? 0 : response.vectors().size();
                     throw new LlmUnavailableException("Embeddings call returned " + got
                             + " vectors for " + batch.size() + " chunks.");
                 }
-                totalEmbeddingTokens += Math.max(0, response.totalTokens());
                 for (int j = 0; j < batch.size(); j++) {
                     float[] vec = response.vectors().get(j);
                     if (vec == null || vec.length != AssistantDocumentUnit.EMBEDDING_DIMENSION) {
@@ -164,6 +167,9 @@ public class DocumentIngestionService {
                     orgId, attachmentId, projectId, chunks, embeddingsByHash, recordedModel, reusedCount);
             succeeded = true;
             return status;
+        } catch (LlmUnavailableException e) {
+            totalEmbeddingTokens += Math.max(0, e.getReportedTokens());
+            throw e;
         } finally {
             if (totalEmbeddingTokens > 0) {
                 recordEmbeddingUsage(attachmentId, projectId, recordedModel, totalEmbeddingTokens,
