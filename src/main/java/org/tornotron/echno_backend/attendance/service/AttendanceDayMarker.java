@@ -7,10 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.attendance.Attendance;
 import org.tornotron.echno_backend.attendance.AttendanceRepository;
 import org.tornotron.echno_backend.attendance.AttendanceSettings;
+import org.tornotron.echno_backend.attendance.AttendanceSettingsRepository;
 import org.tornotron.echno_backend.attendance.ShiftTiming;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
-import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.holiday.WorkingCalendarService;
@@ -33,7 +33,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -61,18 +60,18 @@ public class AttendanceDayMarker {
 
     private final AttendanceRepository attendanceRepository;
     private final ProjectRepository projectRepository;
-    private final AttendanceSettingsService settingsService;
+    private final AttendanceSettingsRepository settingsRepository;
     private final WorkingCalendarService workingCalendar;
     private final LeaveCalendarRepository leaveCalendarRepository;
 
     public AttendanceDayMarker(AttendanceRepository attendanceRepository,
                                ProjectRepository projectRepository,
-                               AttendanceSettingsService settingsService,
+                               AttendanceSettingsRepository settingsRepository,
                                WorkingCalendarService workingCalendar,
                                LeaveCalendarRepository leaveCalendarRepository) {
         this.attendanceRepository = attendanceRepository;
         this.projectRepository = projectRepository;
-        this.settingsService = settingsService;
+        this.settingsRepository = settingsRepository;
         this.workingCalendar = workingCalendar;
         this.leaveCalendarRepository = leaveCalendarRepository;
     }
@@ -81,9 +80,13 @@ public class AttendanceDayMarker {
      * Records an approved leave's whole working days as LEAVE.
      *
      * <p>Weekly offs and holidays are skipped, and so are half days: the employee works the other
-     * half and clocks in for it as usual, and the leave calendar still shows the half. A day they
-     * already clocked in for is left as it is. A day with an untouched row (an absence, say,
-     * marked before a leave for it was approved) becomes the leave day.
+     * half and clocks in for it as usual, and the leave calendar still shows the half.
+     *
+     * <p>Of the rows already there, only an absence the sweep wrote and nobody has touched since
+     * becomes the leave day. Any other row is somebody's record (a clock-in, an absence an
+     * administrator marked, a correction waiting on a decision), so the day is left as it is and
+     * cancelling the leave later has nothing of theirs to remove. The leave calendar still shows
+     * the day as leave.
      *
      * <p>Safe to call again for the same request: its own LEAVE rows are found and kept.
      */
@@ -113,14 +116,14 @@ public class AttendanceDayMarker {
                 continue;
             }
             List<Attendance> rows = rowsByDate.getOrDefault(date, List.of());
-            if (rows.stream().anyMatch(row -> !row.getClockEvents().isEmpty())) {
+            if (!rows.stream().allMatch(Attendance::isUntouchedAutoAbsence)) {
                 continue;
             }
             if (!rows.isEmpty()) {
                 Attendance kept = rows.get(0);
                 markAsLeave(kept, request.getId(), leaveType);
                 attendanceRepository.save(kept);
-                rows.stream().skip(1).filter(Attendance::isUntouchedAutoAbsence).forEach(attendanceRepository::delete);
+                rows.stream().skip(1).forEach(attendanceRepository::delete);
                 continue;
             }
             if (!homeResolved) {
@@ -150,19 +153,21 @@ public class AttendanceDayMarker {
     }
 
     /**
-     * Takes a cancelled leave's days back off attendance: the LEAVE rows it wrote are removed. A
-     * day that was in the past when the leave was cancelled is left with no row, since the sweep
-     * only marks today and yesterday.
+     * Takes a cancelled leave's days back off attendance: the LEAVE rows it wrote are removed. One
+     * that somebody has since acted on, by marking the day absent for example, is kept and only
+     * loses its link to the leave. A day that was in the past when the leave was cancelled is left
+     * with no row, since the sweep only marks today and yesterday.
      */
     @Transactional
     public void releaseLeave(Long leaveRequestId) {
         Long orgId = TenantContext.getCurrentOrgId();
         for (Attendance row : attendanceRepository.findByLeaveIdAndOrganization_Id(leaveRequestId, orgId)) {
-            if (row.getClockEvents().isEmpty() && row.getRegularizations().isEmpty()
-                    && row.getMovements().isEmpty() && row.getAttachments().isEmpty()) {
+            if (row.getStatus() == AttendanceStatus.LEAVE && row.getClockEvents().isEmpty()
+                    && row.getRegularizations().isEmpty() && row.getMovements().isEmpty()
+                    && row.getAttachments().isEmpty()) {
                 attendanceRepository.delete(row);
             } else {
-                // Something hangs off the row, so it stays, without the leave it no longer has.
+                // Somebody acted on the row, so it stays, without the leave it no longer has.
                 log.warn("Attendance {} for cancelled leave request {} has activity on it; unlinking the leave "
                         + "rather than removing the row", row.getId(), leaveRequestId);
                 row.setLeaveId(null);
@@ -173,73 +178,94 @@ public class AttendanceDayMarker {
     }
 
     /**
-     * Marks absent, in the current organization, every employee who was expected on a working day
-     * (today or yesterday), has not clocked in on any project, is not on leave, and whose shift
-     * start plus the settings' {@code autoMarkAbsentAfterHours} has passed by {@code now}.
+     * Who is due to be marked absent in the current organization at {@code now}: every employee who
+     * was expected on a working day (today or yesterday), has no attendance on any project and no
+     * leave, and whose shift start plus the settings' {@code autoMarkAbsentAfterHours} has passed on
+     * at least one of their projects. {@link #markAbsent} settles which project is their home one.
      *
      * <p>Yesterday is looked at too, so a pass that did not run (a deploy, a restart) is made up
      * by the next one. Earlier days are not.
      *
+     * <p>Until a cut-off has passed this reads the settings, the assignments and the holidays and
+     * nothing for any one employee, so most passes of the day cost a handful of queries.
+     *
      * <p>{@code now} is the wall time in the zone the shifts are read in, worked out by the caller,
      * and every comparison against it is made here rather than in SQL.
      *
-     * @return How many absences were written.
+     * <p>Two kinds of employee are never due, though the People dashboard counts both as expected:
+     * one on half-day leave, since the settings do not say when the half they work begins, and one
+     * on no open project, since an attendance row has to name a project.
      */
-    @Transactional
-    public int markAbsentees(LocalDateTime now) {
+    @Transactional(readOnly = true)
+    public List<DueAbsence> findDueAbsences(LocalDateTime now) {
         Long orgId = TenantContext.getCurrentOrgId();
-        List<ProjectAssignment> assignments = attendanceRepository.findProjectAssignments(
-                orgId, FINISHED_PROJECTS, EXPECTED_AT_WORK);
-        if (assignments.isEmpty()) {
-            return 0;
+        Map<Long, AttendanceSettings> settingsByProject = new HashMap<>();
+        for (AttendanceSettings settings : settingsRepository.findByOrganizationIdAndIsActiveTrue(orgId)) {
+            settingsByProject.putIfAbsent(settings.getProjectId(), settings);
         }
-        Map<Long, List<ProjectAssignment>> byEmployee = assignments.stream()
-                .collect(Collectors.groupingBy(ProjectAssignment::employeeId, LinkedHashMap::new, Collectors.toList()));
+        if (settingsByProject.values().stream().noneMatch(AttendanceDayMarker::marksAbsences)) {
+            return List.of();
+        }
 
+        Map<Long, List<ProjectAssignment>> byEmployee = attendanceRepository
+                .findProjectAssignments(orgId, FINISHED_PROJECTS, EXPECTED_AT_WORK).stream()
+                .collect(Collectors.groupingBy(ProjectAssignment::employeeId, LinkedHashMap::new, Collectors.toList()));
         LocalDate today = now.toLocalDate();
         LocalDate yesterday = today.minusDays(1);
         Set<LocalDate> nonWorking = workingCalendar.nonWorkingDays(yesterday, today);
-        Map<Long, Optional<AttendanceSettings>> settingsByProject = new HashMap<>();
-        Map<Long, ProjectAssignment> homeByEmployee = new HashMap<>();
 
-        int marked = 0;
+        List<DueAbsence> due = new ArrayList<>();
         for (LocalDate date : List.of(yesterday, today)) {
             if (nonWorking.contains(date)) {
                 continue;
             }
+            List<DueAbsence> past = byEmployee.values().stream()
+                    .filter(assignments -> hadJoinedBy(assignments.get(0), date))
+                    .map(assignments -> absenceOn(date, assignments, settingsByProject))
+                    .filter(absence -> absence.projects().stream().anyMatch(project -> project.isDue(now)))
+                    .toList();
+            if (past.isEmpty()) {
+                continue;
+            }
             Set<Long> accountedFor = new HashSet<>(attendanceRepository.findEmployeeIdsWithAttendanceOn(orgId, date));
             accountedFor.addAll(leaveCalendarRepository.findEmployeeIdsOnLeave(orgId, date));
+            past.stream().filter(absence -> !accountedFor.contains(absence.employeeId())).forEach(due::add);
+        }
+        return due;
+    }
 
-            for (Map.Entry<Long, List<ProjectAssignment>> entry : byEmployee.entrySet()) {
-                Long employeeId = entry.getKey();
-                if (accountedFor.contains(employeeId)) {
+    /**
+     * Marks the given employees absent, each on their home project, if that project's cut-off has
+     * passed. Whoever clocked in or had leave approved since {@link #findDueAbsences} read them is
+     * left alone: that is checked again here, in the transaction that writes the rows.
+     *
+     * @return How many absences were written.
+     */
+    @Transactional
+    public int markAbsent(List<DueAbsence> due, LocalDateTime now) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        Map<LocalDate, List<DueAbsence>> byDate = due.stream()
+                .collect(Collectors.groupingBy(DueAbsence::date, LinkedHashMap::new, Collectors.toList()));
+
+        int marked = 0;
+        for (Map.Entry<LocalDate, List<DueAbsence>> day : byDate.entrySet()) {
+            LocalDate date = day.getKey();
+            List<Long> employeeIds = day.getValue().stream().map(DueAbsence::employeeId).toList();
+            Set<Long> accountedFor = new HashSet<>(
+                    attendanceRepository.findEmployeeIdsWithAttendanceOn(orgId, date, employeeIds));
+            accountedFor.addAll(leaveCalendarRepository.findEmployeeIdsOnLeave(orgId, date, employeeIds));
+
+            for (DueAbsence absence : day.getValue()) {
+                if (accountedFor.contains(absence.employeeId())) {
                     continue;
                 }
-                ProjectAssignment any = entry.getValue().get(0);
-                if (any.joiningDate() != null && any.joiningDate().toLocalDate().isAfter(date)) {
+                DueAbsence.OnProject home = homeProject(absence);
+                if (!home.isDue(now)) {
                     continue;
                 }
-                ProjectAssignment home = homeByEmployee.computeIfAbsent(employeeId, id -> homeAssignment(id, entry.getValue()));
-                Optional<AttendanceSettings> settings = settingsByProject.computeIfAbsent(home.projectId(),
-                        projectId -> effectiveSettings(orgId, projectId));
-                if (settings.isEmpty() || settings.get().getAutoMarkAbsentAfterHours() == null) {
-                    continue;
-                }
-                ShiftTiming defaultShift = settings.get().getDefaultShiftTiming();
-                LocalTime shiftStart = home.shiftStart() != null ? home.shiftStart()
-                        : defaultShift != null ? defaultShift.getStartTime() : null;
-                Long shiftId = home.shiftId() != null ? home.shiftId()
-                        : defaultShift != null ? defaultShift.getId() : null;
-                if (shiftStart == null) {
-                    continue;
-                }
-                LocalDateTime cutoff = date.atTime(shiftStart).plusHours(settings.get().getAutoMarkAbsentAfterHours());
-                if (now.isBefore(cutoff)) {
-                    continue;
-                }
-                marked += attendanceRepository.insertAutoMarkedAbsence(orgId, employeeId, home.employeeName(), date,
-                        home.projectId(), home.projectName(), shiftId,
-                        "Marked absent automatically: no clock-in by " + cutoff.toLocalTime(),
+                marked += attendanceRepository.insertAutoMarkedAbsence(orgId, absence.employeeId(),
+                        absence.employeeName(), date, home.projectId(), home.projectName(), home.shiftId(),
+                        "Marked absent automatically: no clock-in by " + home.cutoff().toLocalTime(),
                         LocalDateTime.now());
             }
         }
@@ -262,20 +288,46 @@ public class AttendanceDayMarker {
         return assignedProjectIds.stream().min(Comparator.naturalOrder()).orElse(null);
     }
 
-    private ProjectAssignment homeAssignment(Long employeeId, List<ProjectAssignment> assignments) {
-        Long homeId = homeProjectId(employeeId, assignments.stream().map(ProjectAssignment::projectId).toList());
-        return assignments.stream()
-                .filter(assignment -> assignment.projectId().equals(homeId))
+    private DueAbsence.OnProject homeProject(DueAbsence absence) {
+        Long homeId = homeProjectId(absence.employeeId(),
+                absence.projects().stream().map(DueAbsence.OnProject::projectId).toList());
+        return absence.projects().stream()
+                .filter(project -> project.projectId().equals(homeId))
                 .findFirst()
-                .orElse(assignments.get(0));
+                .orElse(absence.projects().get(0));
     }
 
-    private Optional<AttendanceSettings> effectiveSettings(Long orgId, Long projectId) {
-        try {
-            return Optional.of(settingsService.resolveEffectiveSettings(orgId, projectId));
-        } catch (ResourceNotFoundException e) {
-            return Optional.empty();
-        }
+    private static DueAbsence absenceOn(LocalDate date, List<ProjectAssignment> assignments,
+                                        Map<Long, AttendanceSettings> settingsByProject) {
+        ProjectAssignment any = assignments.get(0);
+        List<DueAbsence.OnProject> projects = assignments.stream()
+                .map(assignment -> onProject(date, assignment, settingsByProject))
+                .toList();
+        return new DueAbsence(any.employeeId(), any.employeeName(), date, projects);
+    }
+
+    /** The cut-off on one project: the employee's own shift start, or the settings' default shift's, plus the hours. */
+    private static DueAbsence.OnProject onProject(LocalDate date, ProjectAssignment assignment,
+                                                  Map<Long, AttendanceSettings> settingsByProject) {
+        // A project's own settings, or failing that the organization's, which are the ones with no project.
+        AttendanceSettings settings = settingsByProject.getOrDefault(assignment.projectId(), settingsByProject.get(null));
+        ShiftTiming defaultShift = settings != null ? settings.getDefaultShiftTiming() : null;
+        LocalTime shiftStart = assignment.shiftStart() != null ? assignment.shiftStart()
+                : defaultShift != null ? defaultShift.getStartTime() : null;
+        Long shiftId = assignment.shiftId() != null ? assignment.shiftId()
+                : defaultShift != null ? defaultShift.getId() : null;
+        LocalDateTime cutoff = settings != null && marksAbsences(settings) && shiftStart != null
+                ? date.atTime(shiftStart).plusHours(settings.getAutoMarkAbsentAfterHours())
+                : null;
+        return new DueAbsence.OnProject(assignment.projectId(), assignment.projectName(), shiftId, cutoff);
+    }
+
+    private static boolean marksAbsences(AttendanceSettings settings) {
+        return Boolean.TRUE.equals(settings.getAutoMarkAbsentEnabled()) && settings.getAutoMarkAbsentAfterHours() != null;
+    }
+
+    private static boolean hadJoinedBy(ProjectAssignment assignment, LocalDate date) {
+        return assignment.joiningDate() == null || !assignment.joiningDate().toLocalDate().isAfter(date);
     }
 
     private static void markAsLeave(Attendance row, Long leaveRequestId, String leaveType) {

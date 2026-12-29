@@ -68,6 +68,15 @@ public class AttendanceSettings implements TenantScopedEntity {
     @Builder.Default
     private Boolean movementGeolocationRequired = false;
 
+    /**
+     * Whether the auto-absent sweep marks absences under these settings. Off until an administrator
+     * turns it on: the sweep's own switch covers a whole environment, and every organization has
+     * settings with an {@link #autoMarkAbsentAfterHours}, so that number alone is nobody's consent.
+     */
+    @Column(name = "auto_mark_absent_enabled", nullable = false)
+    @Builder.Default
+    private Boolean autoMarkAbsentEnabled = false;
+
     @Column(name = "auto_mark_absent_after_hours", nullable = false)
     @Builder.Default
     private Integer autoMarkAbsentAfterHours = 4;

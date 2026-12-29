@@ -175,7 +175,8 @@ Settings are scoped to an organization or to a specific project. When a project-
 | `movementTrackingEnabled` | Boolean | true | Allow movement records to be submitted |
 | `movementPhotoRequired` | Boolean | false | Require photo on movement records |
 | `movementGeolocationRequired` | Boolean | false | Require GPS on movement records |
-| `autoMarkAbsentAfterHours` | Integer | 4 | Hours past shift start before auto-marking absent |
+| `autoMarkAbsentEnabled` | Boolean | false | Whether the auto-absent sweep marks people under these settings |
+| `autoMarkAbsentAfterHours` | Integer | 4 | Hours past shift start before auto-marking absent, when it does |
 | `allowSelfRegularization` | Boolean | true | Employees can raise their own regularization requests |
 | `regularizationApprovalRequired` | Boolean | true | Regularizations need manager approval |
 | `maxRegularizationDaysPerMonth` | Integer | 3 | Monthly cap on approved regularizations per employee |
@@ -310,6 +311,28 @@ After every clock event, `AttendanceCalculationService.recalculate()` is called 
 **Mark Absent:** Creates or updates an attendance record directly to `ABSENT` status with `APPROVED` approval, bypassing clock events.
 
 **Mark Leave:** Same as mark absent, but sets `LEAVE` status and links the `leaveId` and `leaveType`.
+
+**Approved leave:** approving a leave request writes a `LEAVE` row for each whole working day it covers. The
+only existing row it takes over is an absence the sweep below wrote that nobody has touched since. A clock-in,
+an absence an administrator marked, or a day with a correction waiting is left as it is. Cancelling the leave
+removes its `LEAVE` rows and nothing else.
+
+**Automatic absence:** a sweep (`AutoAbsentSweep`) marks `ABSENT` anyone who was expected and has not clocked in
+by their shift start plus `autoMarkAbsentAfterHours`. It needs both switches on:
+
+- `ECHNO_ATTENDANCE_AUTO_ABSENT_ENABLED` for the environment (default false)
+- `autoMarkAbsentEnabled` in the attendance settings of the organization, or of the project if it has its own
+  (default false)
+
+It runs every half hour (`ECHNO_ATTENDANCE_AUTO_ABSENT_CRON`), looks at today and yesterday, and reads shift times
+in `ECHNO_ATTENDANCE_ZONE`, which follows the site zone unless set. Weekly offs and holidays are skipped, as is
+anyone with attendance or leave that day. A late check-in removes the automatic absence; one an administrator
+marked still refuses the check-in.
+
+Two kinds of employee are never marked, although the People dashboard counts them as expected:
+
+- **On half-day leave**, because the settings do not say when the half they work begins.
+- **On no open project**, because an attendance row has to name a project.
 
 **Approval:** A manager approves or rejects the attendance record using the approve endpoint. This updates `approvalStatus`, `approvedBy`, and `approvedAt`.
 
@@ -469,6 +492,7 @@ Create attendance settings (org-wide if `projectId` is omitted, project-specific
   "movementTrackingEnabled": true,
   "movementPhotoRequired": false,
   "movementGeolocationRequired": false,
+  "autoMarkAbsentEnabled": false,
   "autoMarkAbsentAfterHours": 4,
   "allowSelfRegularization": true,
   "regularizationApprovalRequired": true,

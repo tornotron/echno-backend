@@ -2,8 +2,8 @@ package org.tornotron.echno_backend.people.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.tornotron.echno_backend.attendance.AttendanceClock;
 import org.tornotron.echno_backend.attendance.AttendanceRepository;
-import org.tornotron.echno_backend.attendance.autoabsent.AutoAbsentSweepProperties;
 import org.tornotron.echno_backend.attendance.enums.ClockEventType;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
@@ -17,6 +17,7 @@ import org.tornotron.echno_backend.leave.LeaveRequestRepository;
 import org.tornotron.echno_backend.leave.enums.LeaveStatus;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.people.PeopleDashboardAccess;
 import org.tornotron.echno_backend.people.dto.AttendanceDay;
@@ -29,7 +30,6 @@ import org.tornotron.echno_backend.people.dto.PendingApprovalsSection;
 import org.tornotron.echno_backend.people.dto.SectionAccess;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -52,7 +52,11 @@ import java.util.stream.Collectors;
  *   <li><b>On site</b>: present, with a clock-in inside the project geofence or on a project with
  *       none, and, for today, no evening clock-out on that row yet.
  *   <li><b>Expected</b>: headcount minus people on full-day approved leave who did not clock in
- *       anyway. Half-day leave stays expected. So present never exceeds expected.
+ *       anyway. Half-day leave stays expected. So present never exceeds expected. Expected is wider
+ *       than what the auto-absent sweep marks: someone on half-day leave, or on no open project, is
+ *       expected here and is never marked absent automatically (see
+ *       {@link org.tornotron.echno_backend.attendance.service.AttendanceDayMarker}), so expected
+ *       minus present can exceed the day's ABSENT rows.
  *   <li><b>Attendance %</b>: present over expected, null on a non-working day.
  *   <li><b>vs last week</b>: the same weekday seven days earlier, in percentage points.
  * </ul>
@@ -66,6 +70,7 @@ import java.util.stream.Collectors;
  * them. Without it, only the caller's own pending approvals show.
  */
 @Service
+@ChecksAccess(PeopleDashboardAccess.AREA + ":" + AccessPermission.READ)
 public class PeopleDashboardService {
 
     /** The statuses headcount counts: those that act for the organization. */
@@ -85,7 +90,7 @@ public class PeopleDashboardService {
     private final WorkingCalendarService workingCalendarService;
     private final CurrentEmployeeService currentEmployeeService;
     private final CallerAccess access;
-    private final AutoAbsentSweepProperties attendanceClock;
+    private final AttendanceClock attendanceClock;
 
     public PeopleDashboardService(EmployeeRepository employeeRepository,
                                   AttendanceRepository attendanceRepository,
@@ -94,7 +99,7 @@ public class PeopleDashboardService {
                                   WorkingCalendarService workingCalendarService,
                                   CurrentEmployeeService currentEmployeeService,
                                   CallerAccess access,
-                                  AutoAbsentSweepProperties attendanceClock) {
+                                  AttendanceClock attendanceClock) {
         this.employeeRepository = employeeRepository;
         this.attendanceRepository = attendanceRepository;
         this.leaveCalendarRepository = leaveCalendarRepository;
@@ -113,7 +118,7 @@ public class PeopleDashboardService {
      */
     @Transactional(readOnly = true)
     public PeopleDashboardDto dashboard(LocalDate requested) {
-        LocalDate today = LocalDate.now(ZoneId.of(attendanceClock.getZone()));
+        LocalDate today = attendanceClock.today();
         LocalDate date = requested != null ? requested : today;
         if (date.isAfter(today)) {
             throw new InvalidRequestException("The dashboard date " + date + " is in the future; today is " + today);

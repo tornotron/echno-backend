@@ -15,7 +15,9 @@ public class AutoAbsentSweepProperties {
 
     /**
      * Master switch. False, so the bean does not exist until somebody turns it on for an
-     * environment: the sweep writes rows people will see on their attendance.
+     * environment: the sweep writes rows people will see on their attendance. On, it still marks
+     * nobody until an organization opts in with {@code autoMarkAbsentEnabled} on its attendance
+     * settings.
      */
     private boolean enabled = false;
 
@@ -26,8 +28,8 @@ public class AutoAbsentSweepProperties {
     private String cron = "0 */30 * * * *";
 
     /**
-     * The zone shift times are read in, and the cron with them. No organization records a zone of
-     * its own yet, so every organization's shifts are read in this one.
+     * How many employees one transaction marks. Small, because a clock-in that lands while a batch
+     * is open conflicts with it and one of the two has to start over.
      */
-    private String zone = "Asia/Kolkata";
+    private int batchSize = 50;
 }

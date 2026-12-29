@@ -35,6 +35,10 @@ public record AttendanceSettingsPatchDto(
         @Schema(description = "Whether GPS coordinates are required when logging a movement.", example = "true")
         Boolean movementGeolocationRequired,
 
+        @Schema(description = "Whether an employee who has not clocked in is marked absent automatically once "
+                + "autoMarkAbsentAfterHours has passed. Off unless turned on.", example = "false")
+        Boolean autoMarkAbsentEnabled,
+
         @Schema(description = "Hours after shift start with no clock event before the employee is auto-marked absent.", example = "4")
         Integer autoMarkAbsentAfterHours,
 

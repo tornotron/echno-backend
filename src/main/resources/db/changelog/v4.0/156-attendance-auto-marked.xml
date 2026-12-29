@@ -24,4 +24,22 @@
         </addColumn>
     </changeSet>
 
+    <!--
+        The sweep's switch covers a whole environment, and every organization has settings with an
+        auto_mark_absent_after_hours, so switching it on would mark absences in all of them. This is
+        each organization's own opt-in. False for every existing row: nobody has asked for it yet.
+    -->
+    <changeSet id="156-attendance-settings-auto-absent-opt-in" author="echno">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="attendance_settings" columnName="auto_mark_absent_enabled"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="attendance_settings">
+            <column name="auto_mark_absent_enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>

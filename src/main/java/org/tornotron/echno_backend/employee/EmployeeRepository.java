@@ -128,7 +128,6 @@ public interface EmployeeRepository extends JpaRepository<Employee,Long> {
     List<EmployeeName> findNamesByIds(@Param("organizationId") Long organizationId,
                                       @Param("ids") Collection<Long> ids);
 
-    /** An employee id and the name to print for it. */
     /**
      * The organization's employees in the given statuses, for the People dashboard's headcount.
      */
@@ -148,6 +147,7 @@ public interface EmployeeRepository extends JpaRepository<Employee,Long> {
                                                          @Param("projectIds") Collection<Long> projectIds,
                                                          @Param("statuses") Collection<EmployeeStatus> statuses);
 
+    /** An employee id and the name to print for it. */
     interface EmployeeName {
         Long getId();
 

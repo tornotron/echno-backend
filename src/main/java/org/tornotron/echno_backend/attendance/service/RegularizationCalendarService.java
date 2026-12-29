@@ -2,7 +2,6 @@ package org.tornotron.echno_backend.attendance.service;
 
 import jakarta.validation.ValidationException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.attendance.RegularisationAccess;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
@@ -10,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.attendance.Attendance;
 import org.tornotron.echno_backend.attendance.AttendanceRegularization;
+import org.tornotron.echno_backend.attendance.AttendanceClock;
 import org.tornotron.echno_backend.attendance.AttendanceRepository;
 import org.tornotron.echno_backend.attendance.ClockEvent;
 import org.tornotron.echno_backend.attendance.ShiftTiming;
@@ -40,7 +40,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -95,10 +94,10 @@ public class RegularizationCalendarService {
                                          AttendanceActorResolver actorResolver,
                                          AttendanceRegularizationService regularizationService,
                                          AttendanceSettingsService settingsService,
-                                         @Value("${echno.attendance.regularization-zone:Asia/Kolkata}") String zone) {
+                                         AttendanceClock attendanceClock) {
         this(attendanceRepository, employeeRepository, projectRepository, organizationRepository,
                 leaveRequestRepository, workingCalendarService, regularisationAccess, actorResolver,
-                regularizationService, settingsService, Clock.system(ZoneId.of(zone)));
+                regularizationService, settingsService, attendanceClock.clock());
     }
 
     RegularizationCalendarService(AttendanceRepository attendanceRepository,
