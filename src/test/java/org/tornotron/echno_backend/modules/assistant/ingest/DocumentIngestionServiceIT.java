@@ -25,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.enums.OrgRole;
@@ -62,6 +63,9 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
 
     @Autowired
     private DocumentIngestionService ingestionService;
+
+    @Autowired
+    private DocumentIngestionJob ingestionJob;
 
     @Autowired
     private AssistantDocumentUnitRepository unitRepository;
@@ -177,6 +181,9 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
                 .thenReturn(Optional.of(new FileStorageService.StoredObject(
                         projectAttachmentAKey, "text/plain", docBytes)));
 
+        fakeLlmClient.beforeEmbed(() ->
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse());
+
         IngestStatusDto ingestResult = ingestionService.ingest(projectAttachmentAId, projectAId);
         assertThat(ingestResult.status()).isEqualTo("COMPLETED");
         assertThat(ingestResult.chunkCount()).isGreaterThan(0);
@@ -201,6 +208,12 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
         assertThat(reingestResult.status()).isEqualTo("COMPLETED");
         assertThat(reingestResult.chunkCount()).isEqualTo(units.size());
         assertThat(fakeLlmClient.embedCallCount()).isEqualTo(firstEmbedCalls);
+
+        // Cached embeddings from another model must not be reused or relabeled.
+        assertThat(ingestionJob.loadExistingEmbeddings(orgAId, projectAttachmentAId, units.get(0).getEmbeddingModel()))
+                .hasSize(units.size());
+        assertThat(ingestionJob.loadExistingEmbeddings(orgAId, projectAttachmentAId, "different-model"))
+                .isEmpty();
 
         // Cascade delete removes chunks when the owning attachment is deleted.
         inCommittedTx(() -> attachmentRepository.deleteById(projectAttachmentAId));
