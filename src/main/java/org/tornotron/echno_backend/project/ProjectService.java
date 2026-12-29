@@ -56,6 +56,7 @@ import org.tornotron.echno_backend.user.UserContextService;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1018,6 +1019,7 @@ public class ProjectService {
         ProjectReach documents = projectAccess.documentsReached();
         return projects
                 .stream()
+                .sorted(Comparator.comparing(Project::getId))
                 .map(project -> withVisibleDocuments(projectMapper.toDto(project), documents))
                 .collect(Collectors.toList());
     }
@@ -1027,6 +1029,8 @@ public class ProjectService {
         Project project = requireProject(projectId, AccessPermission.READ);
 
         return project.getEmployees().stream()
+                .sorted(Comparator.comparing(Employee::getEmployeeName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+                        .thenComparing(Employee::getId))
                 .map(e -> employeeMapper.toDto(e))
                 .collect(Collectors.toList());
     }

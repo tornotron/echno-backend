@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.bank.service;
 
+import org.springframework.data.domain.Sort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +39,12 @@ public class CompanyBankAccountService {
      */
     @Transactional(readOnly = true)
     public List<CompanyBankAccountDto> findAll() {
-        return mapper.toDtos(repository.findAll());
+        return mapper.toDtos(repository.findAll(Sort.by("bankName", "id")));
     }
 
     @Transactional(readOnly = true)
     public List<CompanyBankAccountDto> findAllActive() {
-        return mapper.toDtos(repository.findByActiveTrue());
+        return mapper.toDtos(repository.findByActiveTrueOrderByBankNameAscIdAsc());
     }
 
     @Transactional(readOnly = true)

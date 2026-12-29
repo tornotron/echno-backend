@@ -238,6 +238,29 @@ class ProjectServiceAccessTest {
         verify(repository, never()).findByEmployees_IdAndOrganization_Id(any(), any());
     }
 
+    @Test
+    void aProjectsEmployeesAreOrderedByNameThenId() {
+        Project mine = project(MINE);
+        mine.setEmployees(new ArrayList<>(List.of(member(3L, "Binu"), member(2L, "Binu"), member(9L, "Anu"))));
+        when(repository.findByIdAndOrganization_Id(MINE, ORG)).thenReturn(Optional.of(mine));
+        List<Long> mapped = new ArrayList<>();
+        when(employeeMapper.toDto(any(Employee.class))).thenAnswer(inv -> {
+            mapped.add(inv.<Employee>getArgument(0).getId());
+            return null;
+        });
+
+        service.getEmployeesByProjectId(MINE);
+
+        assertThat(mapped).containsExactly(9L, 2L, 3L);
+    }
+
+    private static Employee member(Long id, String name) {
+        Employee employee = new Employee();
+        employee.setId(id);
+        employee.setEmployeeName(name);
+        return employee;
+    }
+
     private static ProjectPatchDto patch(Long id, String name) {
         ProjectPatchDto patch = new ProjectPatchDto(
                 id,

@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public interface BudgetAllocationRepository extends JpaRepository<BudgetAllocation, UUID> {
 
-    List<BudgetAllocation> findByProject_IdAndOrganization_Id(Long projectId, Long organizationId);
+    List<BudgetAllocation> findByProject_IdAndOrganization_IdOrderByCostCategory_NameAscIdAsc(Long projectId, Long organizationId);
 
     /**
      * Org-scoped lookup of the single allocation for a project and cost-category pair, which the

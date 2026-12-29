@@ -48,8 +48,8 @@ public class CostCategoryService {
     @Transactional(readOnly = true)
     public List<CostCategoryDto> findAll(boolean activeOnly) {
         return mapper.toDtos(activeOnly
-                ? repo.findByActiveTrue()
-                : repo.findAll(Sort.by("name")));
+                ? repo.findByActiveTrueOrderByNameAscIdAsc()
+                : repo.findAll(Sort.by("name", "id")));
     }
 
     @Transactional(readOnly = true)

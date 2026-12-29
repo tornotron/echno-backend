@@ -65,7 +65,7 @@ public class ProjectCostControlService {
         }
 
         Map<UUID, BigDecimal> allocatedByCategory = new HashMap<>();
-        for (BudgetAllocation allocation : allocationRepo.findByProject_IdAndOrganization_Id(projectId, orgId)) {
+        for (BudgetAllocation allocation : allocationRepo.findByProject_IdAndOrganization_IdOrderByCostCategory_NameAscIdAsc(projectId, orgId)) {
             allocatedByCategory.put(allocation.getCostCategory().getId(),
                     MoneyUtils.normalize(allocation.getAllocatedAmount()));
         }

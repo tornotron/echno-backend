@@ -14,5 +14,5 @@ public interface IssueCommentRepository extends JpaRepository<IssueComment, Long
 
     Optional<IssueComment> findByIdAndOrganization_Id(Long id, Long organizationId);
 
-    List<IssueComment> findAllByIssue_IdAndOrganization_Id(Long issueId, Long organizationId);
+    List<IssueComment> findAllByIssue_IdAndOrganization_IdOrderByCreatedAtAscIdAsc(Long issueId, Long organizationId);
 }

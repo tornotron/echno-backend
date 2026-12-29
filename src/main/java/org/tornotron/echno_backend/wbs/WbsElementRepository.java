@@ -29,7 +29,7 @@ public interface WbsElementRepository extends JpaRepository<WbsElement, Long> {
 
     List<WbsElement> findByProjectIdAndOrganization_IdOrderByWbsCodeAsc(Long projectId, Long organizationId);
 
-    List<WbsElement> findByProjectIdAndParentIsNullAndOrganization_IdOrderBySortOrderAsc(Long projectId, Long organizationId);
+    List<WbsElement> findByProjectIdAndParentIsNullAndOrganization_IdOrderBySortOrderAscIdAsc(Long projectId, Long organizationId);
 
     List<WbsElement> findByProjectIdAndIsLeafTrueAndOrganization_IdOrderByWbsCodeAsc(Long projectId, Long organizationId);
 }

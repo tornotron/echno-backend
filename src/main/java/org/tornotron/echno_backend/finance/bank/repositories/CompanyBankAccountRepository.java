@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @Repository
 public interface CompanyBankAccountRepository extends JpaRepository<CompanyBankAccount, UUID> {
-    List<CompanyBankAccount> findByActiveTrue();
+    List<CompanyBankAccount> findByActiveTrueOrderByBankNameAscIdAsc();
 
     /**
      * Org-scoped lookup by id. Uses JPQL (not {@code find()} by primary key) so the

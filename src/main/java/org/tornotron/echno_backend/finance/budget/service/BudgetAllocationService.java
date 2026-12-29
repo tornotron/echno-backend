@@ -43,7 +43,7 @@ public class BudgetAllocationService {
     public List<BudgetAllocationDto> findByProject(Long projectId) {
         requireProject(projectId);
         return mapper.toDtos(
-                repo.findByProject_IdAndOrganization_Id(projectId, TenantContext.getCurrentOrgId()));
+                repo.findByProject_IdAndOrganization_IdOrderByCostCategory_NameAscIdAsc(projectId, TenantContext.getCurrentOrgId()));
     }
 
     /**
