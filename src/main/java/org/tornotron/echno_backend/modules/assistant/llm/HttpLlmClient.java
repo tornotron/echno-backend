@@ -302,13 +302,15 @@ public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
     private EmbeddingResponse readEmbeddings(String body, int expectedCount) {
         try {
             JsonNode root = objectMapper.readTree(body);
+            JsonNode usage = root.path("usage");
+            int totalTokens = Math.max(0, usage.path("total_tokens").asInt(usage.path("prompt_tokens").asInt(0)));
             JsonNode dataNode = root.path("data");
             if (!dataNode.isArray()) {
-                throw new LlmUnavailableException("The embeddings endpoint returned an unexpected response shape.");
+                throw new LlmUnavailableException("The embeddings endpoint returned an unexpected response shape.", totalTokens);
             }
             if (dataNode.size() != expectedCount) {
                 throw new LlmUnavailableException("The embeddings endpoint returned " + dataNode.size()
-                        + " vectors for " + expectedCount + " inputs.");
+                        + " vectors for " + expectedCount + " inputs.", totalTokens);
             }
             float[][] ordered = new float[expectedCount][];
             for (int i = 0; i < dataNode.size(); i++) {
@@ -317,33 +319,41 @@ public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
                 int idx = indexNode.isIntegralNumber() ? indexNode.asInt() : -1;
                 if (idx < 0 || idx >= expectedCount) {
                     throw new LlmUnavailableException("Embedding item is missing a valid index in range 0.."
-                            + (expectedCount - 1) + ".");
+                            + (expectedCount - 1) + ".", totalTokens);
                 }
                 if (ordered[idx] != null) {
-                    throw new LlmUnavailableException("Embeddings endpoint returned duplicate index " + idx + ".");
+                    throw new LlmUnavailableException("Embeddings endpoint returned duplicate index " + idx + ".", totalTokens);
                 }
                 JsonNode vecNode = item.path("embedding");
                 if (!vecNode.isArray()) {
-                    throw new LlmUnavailableException("Embedding item at index " + idx + " is missing an array vector.");
+                    throw new LlmUnavailableException("Embedding item at index " + idx + " is missing an array vector.", totalTokens);
                 }
                 if (vecNode.size() != AssistantDocumentUnit.EMBEDDING_DIMENSION) {
                     throw new LlmUnavailableException("Embedding vector at index " + idx + " had dimension "
-                            + vecNode.size() + ", expected " + AssistantDocumentUnit.EMBEDDING_DIMENSION + ".");
+                            + vecNode.size() + ", expected " + AssistantDocumentUnit.EMBEDDING_DIMENSION + ".", totalTokens);
                 }
                 float[] vec = new float[vecNode.size()];
                 for (int j = 0; j < vecNode.size(); j++) {
-                    vec[j] = (float) vecNode.get(j).asDouble();
+                    JsonNode entry = vecNode.get(j);
+                    if (!entry.isNumber()) {
+                        throw new LlmUnavailableException("Embedding vector at index " + idx
+                                + " contains a non-numeric entry at position " + j + ".", totalTokens);
+                    }
+                    float value = (float) entry.asDouble();
+                    if (!Float.isFinite(value)) {
+                        throw new LlmUnavailableException("Embedding vector at index " + idx
+                                + " contains a non-finite entry at position " + j + ".", totalTokens);
+                    }
+                    vec[j] = value;
                 }
                 ordered[idx] = vec;
             }
             for (int i = 0; i < ordered.length; i++) {
                 if (ordered[i] == null) {
-                    throw new LlmUnavailableException("Embeddings endpoint omitted vector for index " + i + ".");
+                    throw new LlmUnavailableException("Embeddings endpoint omitted vector for index " + i + ".", totalTokens);
                 }
             }
-            JsonNode usage = root.path("usage");
-            int totalTokens = usage.path("total_tokens").asInt(usage.path("prompt_tokens").asInt(0));
-            return new EmbeddingResponse(Arrays.asList(ordered), Math.max(0, totalTokens));
+            return new EmbeddingResponse(Arrays.asList(ordered), totalTokens);
         } catch (LlmUnavailableException e) {
             throw e;
         } catch (Exception e) {
