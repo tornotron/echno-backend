@@ -206,7 +206,7 @@ public class DatasetExportService {
 
     @Transactional(readOnly = true)
     public List<DatasetExportRunDto> listRuns(Long organizationId) {
-        return runRepository.findByOrganization_IdOrderByStartedAtDesc(organizationId).stream()
+        return runRepository.findByOrganization_IdOrderByStartedAtDescIdDesc(organizationId).stream()
                 .map(DatasetExportRunDto::from)
                 .toList();
     }

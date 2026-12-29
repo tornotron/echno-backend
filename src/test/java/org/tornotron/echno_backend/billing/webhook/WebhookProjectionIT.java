@@ -206,7 +206,7 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
                 .isEqualTo(WebhookIngestResult.DUPLICATE);
 
         assertThat(events.findAll().stream().filter(e -> "evt_dup".equals(e.getProviderEventId()))).hasSize(1);
-        assertThat(subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgId)).hasSize(1);
+        assertThat(subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgId)).hasSize(1);
         assertThat(projected().getId()).isEqualTo(first.getId());
     }
 
@@ -297,7 +297,7 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
 
         deliver("subscription.activated", "evt_act");
 
-        List<Subscription> all = subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+        List<Subscription> all = subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgId);
         assertThat(all).hasSize(2);
         Subscription manual = all.stream().filter(s -> s.getProvider() == ProviderId.MANUAL).findFirst().orElseThrow();
         assertThat(manual.getStatus()).isEqualTo(SubscriptionStatus.CANCELED);
@@ -326,7 +326,7 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
 
         assertThat(inbox("evt_noorg").getStatus()).isEqualTo(BillingEventStatus.SKIPPED);
         assertThat(inbox("evt_noorg").getLastError()).contains("Organization could not be resolved");
-        assertThat(subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgId)).isEmpty();
+        assertThat(subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgId)).isEmpty();
     }
 
     // -- review findings #806, #807, #808, #813 ---------------------------------------------

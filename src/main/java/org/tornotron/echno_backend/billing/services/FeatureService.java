@@ -20,7 +20,7 @@ public class FeatureService {
     private final FeatureRepository featureRepository;
 
     public List<Feature> getAllActiveFeatures() {
-        return featureRepository.findByIsActiveTrueOrderByCategory();
+        return featureRepository.findByIsActiveTrueOrderByCategoryAscIdAsc();
     }
 
     /**

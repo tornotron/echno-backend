@@ -242,7 +242,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
                     .currentPeriodStart(now).currentPeriodEnd(now.plus(30, ChronoUnit.DAYS)).build());
             entityManager.flush();
         })).hasMessageContaining("uk_subscription_provider_external");
-        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgA))).hasSize(1);
+        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgA))).hasSize(1);
     }
 
     @Test
@@ -275,7 +275,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
         SubscriptionDto second = checkout.verify(orgA, verifyDto());
         assertThat(second.getId()).isEqualTo(first.getId());
-        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgA))).hasSize(1);
+        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgA))).hasSize(1);
         CheckoutSession verified = inCommittedTx(() -> sessions.findById(session.getId()).orElseThrow());
         assertThat(verified.getStatus()).isEqualTo(CheckoutSessionStatus.VERIFIED);
         assertThat(verified.getSubscriptionId()).isEqualTo(first.getId());
@@ -298,7 +298,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         assertThat(dto.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         Subscription row = projected();
         assertThat(row.getCurrentPeriodEnd()).as("the webhook's period is kept").isEqualTo(periodEnd);
-        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDesc(orgA))).hasSize(1);
+        assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgA))).hasSize(1);
     }
 
     @Test

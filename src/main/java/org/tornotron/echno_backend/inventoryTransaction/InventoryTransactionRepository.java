@@ -69,11 +69,11 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
 
     Page<InventoryTransaction> findByStorageLocationId(Long storageLocationId, Pageable pageable);
 
-    List<InventoryTransaction> findByStorageLocationIdAndMaterialIdAndProjectId(Long storageLocationId, Long materialId,Long projectId);
+    List<InventoryTransaction> findByStorageLocationIdAndMaterialIdAndProjectIdOrderByTransactionDateDescIdDesc(Long storageLocationId, Long materialId,Long projectId);
 
     Page<InventoryTransaction> findByTaskId(Long taskId, Pageable pageable);
 
-    List<InventoryTransaction> findByProjectIdAndTaskIsNotNull(Long projectId);
+    List<InventoryTransaction> findByProjectIdAndTaskIsNotNullOrderByTask_IdAscTransactionDateAscIdAsc(Long projectId);
 
     @Query("SELECT it.material.id, it.material.materialName, COALESCE(SUM(it.quantityChanged), 0.0) " +
            "FROM InventoryTransaction it WHERE it.storageLocation.id = :storageLocationId " +

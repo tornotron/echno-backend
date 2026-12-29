@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface DatasetExportRunRepository extends JpaRepository<DatasetExportRun, UUID> {
 
-    List<DatasetExportRun> findByOrganization_IdOrderByStartedAtDesc(Long organizationId);
+    List<DatasetExportRun> findByOrganization_IdOrderByStartedAtDescIdDesc(Long organizationId);
 
     Optional<DatasetExportRun> findByIdAndOrganization_Id(UUID id, Long organizationId);
 

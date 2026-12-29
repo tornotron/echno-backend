@@ -153,6 +153,6 @@ class SubscriptionRekeyMigrationIT extends AbstractIntegrationTest {
 
         assertThat(lapsed).as("a TRIALING row past its period end is not active").isEmpty();
         assertThat(current).map(Subscription::getId).contains(live.getId());
-        assertThat(subscriptionRepository.findByOrganizationIdOrderByCreatedAtDesc(ORG_A)).hasSize(1);
+        assertThat(subscriptionRepository.findByOrganizationIdOrderByCreatedAtDescIdDesc(ORG_A)).hasSize(1);
     }
 }

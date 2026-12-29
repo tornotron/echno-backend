@@ -156,7 +156,7 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
            "AND s.status IN ('ACTIVE', 'TRIALING', 'PAST_DUE')")
     List<Subscription> findExpiredSubscriptions(@Param("now")Instant now);
 
-    List<Subscription> findByOrganizationIdOrderByCreatedAtDesc(Long organizationId);
+    List<Subscription> findByOrganizationIdOrderByCreatedAtDescIdDesc(Long organizationId);
 
     /** The projection row a provider subscription id maps to, with its plan graph, for the webhook projector. */
     @Query("SELECT s FROM Subscription s " +

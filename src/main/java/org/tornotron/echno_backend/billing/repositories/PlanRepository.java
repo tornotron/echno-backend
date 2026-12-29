@@ -23,10 +23,10 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     Optional<Plan> findByIdWithFeatures(@Param("planId") Long planId);
 
     @Query("SELECT DISTINCT p FROM Plan p LEFT JOIN FETCH p.planFeatures pf " +
-            "LEFT JOIN FETCH pf.feature WHERE p.isActive = true AND p.isPublic = true ORDER BY p.sortOrder")
+            "LEFT JOIN FETCH pf.feature WHERE p.isActive = true AND p.isPublic = true ORDER BY p.sortOrder, p.id")
     List<Plan> findPublicPlansWithFeatures();
 
     @Query("SELECT DISTINCT p FROM Plan p LEFT JOIN FETCH p.planFeatures pf " +
-            "LEFT JOIN FETCH pf.feature")
+            "LEFT JOIN FETCH pf.feature ORDER BY p.sortOrder, p.id")
     List<Plan> findAllWithFeatures();
 }

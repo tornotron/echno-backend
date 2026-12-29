@@ -527,7 +527,7 @@ public class CheckoutService {
     /** The organization's billing events, newest first. Scoped by the organization id on the row. */
     @Transactional(readOnly = true)
     public List<BillingEventSummaryDto> listEvents(Long organizationId) {
-        return events.findByOrganizationIdOrderByReceivedAtDesc(organizationId, PageRequest.of(0, HISTORY_PAGE_SIZE)).stream()
+        return events.findByOrganizationIdOrderByReceivedAtDescIdDesc(organizationId, PageRequest.of(0, HISTORY_PAGE_SIZE)).stream()
                 .map(this::summarize)
                 .toList();
     }

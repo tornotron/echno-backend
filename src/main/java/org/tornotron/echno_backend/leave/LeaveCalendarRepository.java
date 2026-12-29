@@ -17,7 +17,7 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
            "WHERE lc.organization.id = :orgId " +
            "AND lc.leaveDate >= :startDate " +
            "AND lc.leaveDate <= :endDate " +
-           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC")
+           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC, lc.id ASC")
     List<LeaveCalendar> findByOrganizationAndDateRange(
             @Param("orgId") Long organizationId,
             @Param("startDate") LocalDate startDate,
@@ -28,7 +28,7 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
            "AND lc.department = :department " +
            "AND lc.leaveDate >= :startDate " +
            "AND lc.leaveDate <= :endDate " +
-           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC")
+           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC, lc.id ASC")
     List<LeaveCalendar> findByOrganizationAndDepartmentAndDateRange(
             @Param("orgId") Long organizationId,
             @Param("department") String department,
@@ -39,7 +39,7 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
            "WHERE lc.employee.id = :employeeId " +
            "AND lc.leaveDate >= :startDate " +
            "AND lc.leaveDate <= :endDate " +
-           "ORDER BY lc.leaveDate ASC")
+           "ORDER BY lc.leaveDate ASC, lc.id ASC")
     List<LeaveCalendar> findByEmployeeAndDateRange(
             @Param("employeeId") Long employeeId,
             @Param("startDate") LocalDate startDate,
@@ -49,7 +49,7 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
            "WHERE lc.employee.id IN :employeeIds " +
            "AND lc.leaveDate >= :startDate " +
            "AND lc.leaveDate <= :endDate " +
-           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC")
+           "ORDER BY lc.leaveDate ASC, lc.employeeName ASC, lc.id ASC")
     List<LeaveCalendar> findByEmployeeIdsAndDateRange(
             @Param("employeeIds") List<Long> employeeIds,
             @Param("startDate") LocalDate startDate,

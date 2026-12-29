@@ -151,7 +151,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
     @Test
     void mappingASubscriptionEntityOutsideATransaction_throwsLazyInitialization() {
         List<Subscription> subscriptions =
-                inCommittedTx(() -> subscriptionRepository.findByOrganizationIdOrderByCreatedAtDesc(SUBSCRIBED_ORG));
+                inCommittedTx(() -> subscriptionRepository.findByOrganizationIdOrderByCreatedAtDescIdDesc(SUBSCRIBED_ORG));
 
         assertThatThrownBy(() -> BillingMapper.toSubscriptionDtoList(subscriptions))
                 .isInstanceOf(LazyInitializationException.class);

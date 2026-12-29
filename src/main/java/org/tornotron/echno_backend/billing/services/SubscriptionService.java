@@ -88,7 +88,7 @@ public class SubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionDto> getSubscriptionHistory(Long organizationId) {
         return BillingMapper.toSubscriptionDtoList(
-                subscriptionRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId));
+                subscriptionRepository.findByOrganizationIdOrderByCreatedAtDescIdDesc(organizationId));
     }
 
     /**
