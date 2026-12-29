@@ -668,13 +668,14 @@ final class ReviewedResponseSchemas {
                         Set.of("annualQuota", "id", "leaveTypeCode", "leaveTypeName")),
                 new ReviewedSchema(
                         LeaveRequestDto.class,
-                        Set.of("cancellationReason", "cancelledAt", "contactDuringLeave",
-                                "currentApprovalLevel", "currentApproverId", "currentApproverName",
+                        Set.of("attachmentCount", "cancellationReason", "cancelledAt",
+                                "contactDuringLeave", "currentApprovalLevel", "currentApproverId", "currentApproverName",
                                 "deductionRule", "department", "endHalfDayType", "handoverNotes",
                                 "handoverToId", "handoverToName", "maxApprovalLevel",
                                 "startHalfDayType"),
-                        Set.of("approvals", "createdAt", "employeeId", "employeeName", "endDate",
-                                "id", "leavePolicy", "organizationId", "reason", "requestNumber",
+                        Set.of("approvals", "attachmentRequired", "createdAt", "employeeId",
+                                "employeeName", "endDate", "id", "leavePolicy", "organizationId",
+                                "reason", "requestNumber",
                                 "startDate", "status", "totalDays", "updatedAt")),
                 new ReviewedSchema(
                         LeaveTransactionDto.class,

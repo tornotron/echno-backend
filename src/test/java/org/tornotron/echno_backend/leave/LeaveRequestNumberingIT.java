@@ -71,6 +71,7 @@ class LeaveRequestNumberingIT extends AbstractIntegrationTest {
     private EntityManager entityManager;
 
     @MockitoBean private LeaveApprovalService approvalService;
+    @MockitoBean private LeaveRequestDocumentService documentService;
     @MockitoBean private LeaveRequestValidator leaveRequestValidator;
     @MockitoBean private LeaveRequestMapper leaveRequestMapper;
     @MockitoBean private LeaveAccess leaveAccess;
