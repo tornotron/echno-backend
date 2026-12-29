@@ -47,6 +47,20 @@ class DocumentExtractorTest {
     }
 
     @Test
+    @DisplayName("Strips MIME parameters before matching plain text and PDF types")
+    void stripsMimeParametersBeforeComparingType() throws IOException {
+        byte[] txtBytes = "Plain UTF-8 README content".getBytes(StandardCharsets.UTF_8);
+        ExtractedDocument txtDoc = extractor.extract(txtBytes, "text/plain; charset=UTF-8", "README");
+        assertThat(txtDoc.pages()).hasSize(1);
+        assertThat(txtDoc.pages().get(0).text()).isEqualTo("Plain UTF-8 README content");
+
+        byte[] pdfBytes = createPdfWithPages("Parameterized PDF");
+        ExtractedDocument pdfDoc = extractor.extract(pdfBytes, "APPLICATION/PDF; charset=binary", "SPEC");
+        assertThat(pdfDoc.pages()).hasSize(1);
+        assertThat(pdfDoc.pages().get(0).text()).contains("Parameterized PDF");
+    }
+
+    @Test
     @DisplayName("Rejects unsupported MIME types with informative exception")
     void rejectsUnsupportedMimeType() {
         byte[] fakeZip = new byte[]{0x50, 0x4B, 0x03, 0x04};
