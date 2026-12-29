@@ -75,6 +75,16 @@ public interface LeaveCalendarRepository extends JpaRepository<LeaveCalendar, Lo
             @Param("orgId") Long organizationId,
             @Param("date") LocalDate date);
 
+    /** {@link #findEmployeeIdsOnLeave(Long, LocalDate)}, among the given employees only. */
+    @Query("SELECT DISTINCT lc.employee.id FROM LeaveCalendar lc " +
+           "WHERE lc.organization.id = :orgId " +
+           "AND lc.leaveDate = :date " +
+           "AND lc.employee.id IN :employeeIds")
+    List<Long> findEmployeeIdsOnLeave(
+            @Param("orgId") Long organizationId,
+            @Param("date") LocalDate date,
+            @Param("employeeIds") Collection<Long> employeeIds);
+
     /** Every approved leave day on the given dates, whole or half, for the People dashboard. */
     @Query("SELECT new org.tornotron.echno_backend.people.service.LeaveDayFact(lc.leaveDate, lc.employee.id, lc.dayType) "
             + "FROM LeaveCalendar lc WHERE lc.organization.id = :orgId AND lc.leaveDate IN :dates")

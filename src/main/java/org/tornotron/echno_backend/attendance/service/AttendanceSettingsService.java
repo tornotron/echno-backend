@@ -91,6 +91,7 @@ public class AttendanceSettingsService {
                 .movementTrackingEnabled(dto.movementTrackingEnabled())
                 .movementPhotoRequired(dto.movementPhotoRequired())
                 .movementGeolocationRequired(dto.movementGeolocationRequired())
+                .autoMarkAbsentEnabled(Boolean.TRUE.equals(dto.autoMarkAbsentEnabled()))
                 .autoMarkAbsentAfterHours(dto.autoMarkAbsentAfterHours())
                 .allowSelfRegularization(dto.allowSelfRegularization())
                 .regularizationApprovalRequired(dto.regularizationApprovalRequired())
@@ -139,6 +140,7 @@ public class AttendanceSettingsService {
         if (dto.movementTrackingEnabled() != null) settings.setMovementTrackingEnabled(dto.movementTrackingEnabled());
         if (dto.movementPhotoRequired() != null) settings.setMovementPhotoRequired(dto.movementPhotoRequired());
         if (dto.movementGeolocationRequired() != null) settings.setMovementGeolocationRequired(dto.movementGeolocationRequired());
+        if (dto.autoMarkAbsentEnabled() != null) settings.setAutoMarkAbsentEnabled(dto.autoMarkAbsentEnabled());
         if (dto.autoMarkAbsentAfterHours() != null) settings.setAutoMarkAbsentAfterHours(dto.autoMarkAbsentAfterHours());
         if (dto.allowSelfRegularization() != null) settings.setAllowSelfRegularization(dto.allowSelfRegularization());
         if (dto.regularizationApprovalRequired() != null) settings.setRegularizationApprovalRequired(dto.regularizationApprovalRequired());

@@ -20,15 +20,16 @@ public interface AttendanceSettingsRepository extends JpaRepository<AttendanceSe
     List<AttendanceSettings> findByOrganizationIdAndIsActiveTrue(Long organizationId);
 
     /**
-     * Every organization, not switched off, with active attendance settings of any kind. Read
+     * Every organization, not switched off, that marks absences automatically: it has active
+     * settings, its own or a project's, with {@code autoMarkAbsentEnabled} on. Read
      * across tenants on purpose, by the auto-absent sweep, to find which organizations to visit;
      * it reads ids and nothing else.
      */
     @Query("""
             SELECT DISTINCT s.organization.id FROM AttendanceSettings s
-            WHERE s.isActive = true
+            WHERE s.isActive = true AND s.autoMarkAbsentEnabled = true
               AND (s.organization.isActive IS NULL OR s.organization.isActive = true)
             ORDER BY s.organization.id ASC
             """)
-    List<Long> findOrganizationIdsWithActiveSettings();
+    List<Long> findOrganizationIdsWithAutoAbsentEnabled();
 }

@@ -291,15 +291,20 @@ echno:
     # Review scripts/preview-accrual-repair.sql before enabling corrections to posted
     # monthly credits. Only closed months in the current year are eligible.
     repair-current-year-accruals: ${ECHNO_LEAVE_REPAIR_CURRENT_YEAR_ACCRUALS:false}
-  # Auto-absent sweep (AutoAbsentSweep). Off by default: it writes ABSENT days people see on their
-  # attendance. When on, every half hour it marks absent anyone expected at work who has not clocked
-  # in by their shift start plus the attendance settings' autoMarkAbsentAfterHours. Shift times are
-  # read in this zone for every organization, since no organization records a zone of its own yet.
   attendance:
+    # The zone shift times and "today" are read in for attendance: regularization by date, the
+    # auto-absent sweep and the People dashboard. One zone for every organization, since none records
+    # its own yet. Follows the site zone unless set.
+    zone: ${ECHNO_ATTENDANCE_ZONE:${echno.site.zone:Asia/Kolkata}}
+    # Auto-absent sweep (AutoAbsentSweep). Off by default: it writes ABSENT days people see on their
+    # attendance. When on, every half hour it marks absent anyone expected at work who has not clocked
+    # in by their shift start plus the attendance settings' autoMarkAbsentAfterHours, in the
+    # organizations that turned on autoMarkAbsentEnabled in those settings and no others.
     auto-absent:
       enabled: ${ECHNO_ATTENDANCE_AUTO_ABSENT_ENABLED:false}
       cron: ${ECHNO_ATTENDANCE_AUTO_ABSENT_CRON:0 */30 * * * *}
-      zone: ${ECHNO_ATTENDANCE_AUTO_ABSENT_ZONE:Asia/Kolkata}
+      # Employees marked per transaction.
+      batch-size: ${ECHNO_ATTENDANCE_AUTO_ABSENT_BATCH_SIZE:50}
   identity:
     # Which identity provider adapter runs. Unset means keycloak, so an environment that has never
     # heard of this setting keeps working. fake runs only under the test and local profiles. The

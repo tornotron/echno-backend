@@ -9,12 +9,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
+import org.tornotron.echno_backend.attendance.enums.ClockEventType;
 import org.tornotron.echno_backend.attendance.service.ProjectAssignment;
-import org.tornotron.echno_backend.people.service.ClockInFact;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
+import org.tornotron.echno_backend.people.service.ClockInFact;
 import org.tornotron.echno_backend.project.enums.ProjectCreationStatus;
 
-import org.tornotron.echno_backend.attendance.enums.ClockEventType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -115,6 +115,15 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>,
         """)
     List<Long> findEmployeeIdsWithAttendanceOn(@Param("orgId") Long organizationId,
                                                @Param("date") LocalDate date);
+
+    /** {@link #findEmployeeIdsWithAttendanceOn(Long, LocalDate)}, among the given employees only. */
+    @Query("""
+        SELECT DISTINCT a.employeeId FROM Attendance a
+        WHERE a.organization.id = :orgId AND a.attendanceDate = :date AND a.employeeId IN :employeeIds
+        """)
+    List<Long> findEmployeeIdsWithAttendanceOn(@Param("orgId") Long organizationId,
+                                               @Param("date") LocalDate date,
+                                               @Param("employeeIds") Collection<Long> employeeIds);
 
     /**
      * The projects, among the ones given, the employee last attended in person: rows the sweep or
