@@ -120,19 +120,54 @@ class PurchaseOrderServiceTest {
     }
 
     private PurchaseOrderCreationDto baseDto() {
-        PurchaseOrderCreationDto dto = new PurchaseOrderCreationDto();
-        dto.setVendorId(5L);
-        dto.setCreatedBy(7L);
-        dto.setProjectId(9L);
-        dto.setStatus(PurchaseOrderStatus.DRAFT);
+        PurchaseOrderCreationDto dto = new PurchaseOrderCreationDto(
+                5L,
+                null,
+                PurchaseOrderStatus.DRAFT,
+                9L,
+                7L,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 
+    private PurchaseOrderCreationDto baseDto(PurchaseOrderStatus status) {
+        return new PurchaseOrderCreationDto(
+                5L,
+                null,
+                status,
+                9L,
+                7L,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    private PurchaseOrderCreationDto baseDto(List<PurchaseOrderItemCreationDto> items) {
+        return new PurchaseOrderCreationDto(
+                5L,
+                null,
+                PurchaseOrderStatus.DRAFT,
+                9L,
+                7L,
+                null,
+                null,
+                null,
+                items);
+    }
+
     private PurchaseOrderItemCreationDto item(Long materialId, int qty, String unitPrice) {
-        PurchaseOrderItemCreationDto i = new PurchaseOrderItemCreationDto();
-        i.setMaterialId(materialId);
-        i.setOrderedQuantity(qty);
-        i.setUnitPrice(new BigDecimal(unitPrice));
+        PurchaseOrderItemCreationDto i = new PurchaseOrderItemCreationDto(
+                null,
+                materialId,
+                null,
+                qty,
+                new BigDecimal(unitPrice),
+                null,
+                null);
         return i;
     }
 
@@ -156,8 +191,7 @@ class PurchaseOrderServiceTest {
 
     @Test
     void createPurchaseOrder_asApproved_isRefused() {
-        PurchaseOrderCreationDto dto = baseDto();
-        dto.setStatus(PurchaseOrderStatus.APPROVED);
+        PurchaseOrderCreationDto dto = baseDto(PurchaseOrderStatus.APPROVED);
 
         assertThatThrownBy(() -> service.createPurchaseOrder(dto))
                 .isInstanceOf(InvalidRequestException.class)
@@ -173,8 +207,7 @@ class PurchaseOrderServiceTest {
             if (status == PurchaseOrderStatus.DRAFT) {
                 continue;
             }
-            PurchaseOrderCreationDto dto = baseDto();
-            dto.setStatus(status);
+            PurchaseOrderCreationDto dto = baseDto(status);
             assertThatThrownBy(() -> service.createPurchaseOrder(dto))
                     .as("creating a purchase order as %s", status)
                     .isInstanceOf(InvalidRequestException.class);
@@ -185,8 +218,7 @@ class PurchaseOrderServiceTest {
     @Test
     void createPurchaseOrder_withNoStatus_startsAsDraft() {
         stubMasterLookups();
-        PurchaseOrderCreationDto dto = baseDto();
-        dto.setStatus(null);
+        PurchaseOrderCreationDto dto = baseDto((PurchaseOrderStatus) null);
 
         service.createPurchaseOrder(dto);
 
@@ -223,9 +255,8 @@ class PurchaseOrderServiceTest {
         when(materialRepository.findByIdAndOrganization_Id(11L, ORG)).thenReturn(Optional.of(material(11L)));
         when(materialRepository.findByIdAndOrganization_Id(12L, ORG)).thenReturn(Optional.of(material(12L)));
 
-        PurchaseOrderCreationDto dto = baseDto();
         // 10 x 25.50 = 255.00 ; 3 x 100.00 = 300.00 ; order total = 555.00
-        dto.setItems(List.of(item(11L, 10, "25.50"), item(12L, 3, "100.00")));
+        PurchaseOrderCreationDto dto = baseDto(List.of(item(11L, 10, "25.50"), item(12L, 3, "100.00")));
 
         service.createPurchaseOrder(dto);
 
@@ -251,10 +282,9 @@ class PurchaseOrderServiceTest {
         indentItem.setConvertedToPurchaseOrder(false);
         when(indentItemRepository.findByIdAndOrganization_Id(21L, ORG)).thenReturn(Optional.of(indentItem));
 
-        PurchaseOrderCreationDto dto = baseDto();
-        PurchaseOrderItemCreationDto line = item(11L, 2, "50.00");
-        line.setIndentItemId(21L);
-        dto.setItems(List.of(line));
+        PurchaseOrderItemCreationDto line = new PurchaseOrderItemCreationDto(
+                null, 11L, 21L, 2, new BigDecimal("50.00"), null, null);
+        PurchaseOrderCreationDto dto = baseDto(List.of(line));
 
         service.createPurchaseOrder(dto);
 

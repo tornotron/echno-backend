@@ -40,7 +40,7 @@ class BillingModuleEntitlementResolverTest {
 
     @Test
     void aPlanWithTheFeatureIsEntitledInEitherMode() {
-        when(subscriptionService.checkFeatureAccess(ORG, MODULE)).thenReturn(FeatureAccessResultDto.allowed());
+        when(subscriptionService.checkFeatureAccess(ORG, MODULE)).thenReturn(FeatureAccessResultDto.unmetered());
 
         assertThat(resolver("enforce").isEntitled(ORG, MODULE)).isTrue();
         assertThat(resolver("advisory").isEntitled(ORG, MODULE)).isTrue();

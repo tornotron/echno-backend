@@ -76,10 +76,10 @@ public class SubscriptionLifecycleService {
             CheckoutSessionDto session = checkout.createSession(organizationId, userId, CheckoutSessionCreateDto.builder()
                     .planCode(plan.getCode()).billingPeriod(period).acceptPerChargeAfa(acceptPerChargeAfa).build());
             log.info("Self-service subscribe for organization {} on paid plan {} opened checkout session {}",
-                    organizationId, plan.getCode(), session.getId());
-            return subscriptions.getProviderSubscription(gateway.providerId(), session.getProviderSubscriptionId())
+                    organizationId, plan.getCode(), session.id());
+            return subscriptions.getProviderSubscription(gateway.providerId(), session.providerSubscriptionId())
                     .orElseThrow(() -> new IllegalStateException(
-                            "Checkout session " + session.getId() + " opened with no projection row for " + session.getProviderSubscriptionId()));
+                            "Checkout session " + session.id() + " opened with no projection row for " + session.providerSubscriptionId()));
         }
         if (properties.isAllowManualPaid()) {
             return subscriptions.createSubscription(organizationId, userId, plan.getCode(), period);
@@ -117,12 +117,12 @@ public class SubscriptionLifecycleService {
         BillingPeriod period = periodOf(current);
         gateway.ensurePlan(newPlan, period);
         GatewaySubscription answer = gateway.changePlan(new ChangePlanCommand(organizationId,
-                current.getProviderSubscriptionId(), newPlan.getCode(), period, 1, false, acceptPerChargeAfa));
+                current.providerSubscriptionId(), newPlan.getCode(), period, 1, false, acceptPerChargeAfa));
         String outcome = projection.apply(organizationId, synthetic(provider, "change-plan", organizationId, current, answer));
         log.info("Organization {} asked to move {} to plan {}; provider answered {}: {}",
-                organizationId, current.getProviderSubscriptionId(), newPlan.getCode(), answer.status(), outcome);
-        return subscriptions.getProviderSubscription(provider, current.getProviderSubscriptionId())
-                .orElseThrow(() -> new IllegalStateException("Projection row missing after change-plan of " + current.getProviderSubscriptionId()));
+                organizationId, current.providerSubscriptionId(), newPlan.getCode(), answer.status(), outcome);
+        return subscriptions.getProviderSubscription(provider, current.providerSubscriptionId())
+                .orElseThrow(() -> new IllegalStateException("Projection row missing after change-plan of " + current.providerSubscriptionId()));
     }
 
     /**
@@ -144,19 +144,19 @@ public class SubscriptionLifecycleService {
             throw new BillingNotConfiguredException();
         }
         ProviderId provider = gateway.providerId();
-        GatewaySubscription answer = gateway.cancelSubscription(current.getProviderSubscriptionId(), !immediate);
+        GatewaySubscription answer = gateway.cancelSubscription(current.providerSubscriptionId(), !immediate);
         boolean endsNow = answer.status() == NormalizedSubscriptionStatus.CANCELLED
                 || answer.status() == NormalizedSubscriptionStatus.COMPLETED;
-        subscriptions.markCancelRequested(provider, current.getProviderSubscriptionId(), !endsNow);
+        subscriptions.markCancelRequested(provider, current.providerSubscriptionId(), !endsNow);
         String outcome = projection.apply(organizationId, synthetic(provider, "cancel", organizationId, current, answer));
         log.info("Organization {} cancelled {} (immediate {}); provider answered {}: {}",
-                organizationId, current.getProviderSubscriptionId(), immediate, answer.status(), outcome);
+                organizationId, current.providerSubscriptionId(), immediate, answer.status(), outcome);
         return endsNow;
     }
 
     private static boolean providerBacked(SubscriptionDto row) {
-        return row.getProviderSubscriptionId() != null && row.getProvider() != null
-                && !ProviderId.MANUAL.name().equals(row.getProvider()) && !"NONE".equals(row.getProvider());
+        return row.providerSubscriptionId() != null && row.provider() != null
+                && !ProviderId.MANUAL.name().equals(row.provider()) && !"NONE".equals(row.provider());
     }
 
     /**
@@ -164,16 +164,16 @@ public class SubscriptionLifecycleService {
      * a manual row is read off its period length.
      */
     private BillingPeriod periodOf(SubscriptionDto row) {
-        if (row.getProviderSubscriptionId() != null) {
+        if (row.providerSubscriptionId() != null) {
             Optional<BillingPeriod> fromSession = sessions
-                    .findFirstByProviderAndProviderSubscriptionId(ProviderId.valueOf(row.getProvider()), row.getProviderSubscriptionId())
+                    .findFirstByProviderAndProviderSubscriptionId(ProviderId.valueOf(row.provider()), row.providerSubscriptionId())
                     .map(session -> session.getBillingPeriod());
             if (fromSession.isPresent()) {
                 return fromSession.get();
             }
         }
-        if (row.getCurrentPeriodStart() != null && row.getCurrentPeriodEnd() != null
-                && Duration.between(row.getCurrentPeriodStart(), row.getCurrentPeriodEnd()).toDays() > 100) {
+        if (row.currentPeriodStart() != null && row.currentPeriodEnd() != null
+                && Duration.between(row.currentPeriodStart(), row.currentPeriodEnd()).toDays() > 100) {
             return BillingPeriod.ANNUAL;
         }
         return BillingPeriod.MONTHLY;
@@ -183,9 +183,9 @@ public class SubscriptionLifecycleService {
     private static NormalizedBillingEvent synthetic(ProviderId provider, String action, Long organizationId,
                                                     SubscriptionDto row, GatewaySubscription answer) {
         return new NormalizedBillingEvent(provider,
-                action + "-" + row.getProviderSubscriptionId() + "-" + Instant.now().toEpochMilli(),
+                action + "-" + row.providerSubscriptionId() + "-" + Instant.now().toEpochMilli(),
                 BillingReconciliationService.eventTypeFor(answer), Instant.now(), organizationId,
-                row.getProviderSubscriptionId(), answer.providerCustomerId(), answer.providerPlanId(),
-                row.getPlan() == null ? null : row.getPlan().getCode(), answer, answer.mandateReference(), null, null, null);
+                row.providerSubscriptionId(), answer.providerCustomerId(), answer.providerPlanId(),
+                row.plan() == null ? null : row.plan().code(), answer, answer.mandateReference(), null, null, null);
     }
 }

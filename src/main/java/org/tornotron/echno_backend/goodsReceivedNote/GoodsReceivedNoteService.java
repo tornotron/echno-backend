@@ -169,23 +169,23 @@ public class GoodsReceivedNoteService {
 
     private GoodsReceivedNoteDto createGoodsReceivedNoteInTransaction(GoodsReceivedNoteCreationDto creationDto) {
         // Validate vendor
-        Vendor vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.getVendorId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.getVendorId() + " was not found in this organization"));
+        Vendor vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.vendorId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.vendorId() + " was not found in this organization"));
 
-        Employee receivedBy = employeeRepository.findByIdAndOrganizationId(creationDto.getReceivedByEmployeeId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.getReceivedByEmployeeId() + " was not found in this organization"));
+        Employee receivedBy = employeeRepository.findByIdAndOrganizationId(creationDto.receivedByEmployeeId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.receivedByEmployeeId() + " was not found in this organization"));
 
         // Validate project
-        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.getProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.projectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.projectId() + " was not found in this organization"));
 
         // Checked on the receipt as it will be recorded, before a number is allocated for it, so
         // nobody records one on a project or from a vendor they may not.
         grnAccess.require(AccessPermission.CREATE, GoodsReceivedNoteAccess.facts(
                 TenantContext.getCurrentOrgId(), project.getId(), receivedBy.getId(), vendor.getId()));
 
-        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndOrganization_Id(creationDto.getPurchaseOrderId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order with ID " + creationDto.getPurchaseOrderId() + " was not found in this organization"));
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndOrganization_Id(creationDto.purchaseOrderId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order with ID " + creationDto.purchaseOrderId() + " was not found in this organization"));
         if (purchaseOrder.getStatus() == PurchaseOrderStatus.REVERSED) {
             throw new InvalidRequestException("Purchase order " + purchaseOrder.getPoNumber()
                     + " has been reversed under reversal request #" + purchaseOrder.getReversalId()
@@ -196,22 +196,22 @@ public class GoodsReceivedNoteService {
         GoodsReceivedNote grn = new GoodsReceivedNote();
         grn.setGrnNumber(
                 documentNumberAllocator.allocate(DocumentNumberType.GOODS_RECEIVED_NOTE, TenantContext.getCurrentOrgId()));
-        grn.setReceivedOn(creationDto.getReceivedOn());
+        grn.setReceivedOn(creationDto.receivedOn());
         grn.setReceivedBy(receivedBy);
         grn.setVendor(vendor);
-        grn.setDeliveryChallanNumber(creationDto.getDeliveryChallanNumber());
-        grn.setInvoiceNumber(creationDto.getInvoiceNumber());
-        grn.setInvoiceAmount(creationDto.getInvoiceAmount());
+        grn.setDeliveryChallanNumber(creationDto.deliveryChallanNumber());
+        grn.setInvoiceNumber(creationDto.invoiceNumber());
+        grn.setInvoiceAmount(creationDto.invoiceAmount());
         grn.setProject(project);
         grn.setPurchaseOrder(purchaseOrder);
 
 
         // Validate and set storage location (optional)
-        if (creationDto.getStorageLocationId() != null) {
+        if (creationDto.storageLocationId() != null) {
             StorageLocation storageLocation = storageLocationRepository.findByIdAndOrganization_Id(
-                            creationDto.getStorageLocationId(), TenantContext.getCurrentOrgId())
+                            creationDto.storageLocationId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Storage location with ID " + creationDto.getStorageLocationId() + " was not found in this organization"));
+                            "Storage location with ID " + creationDto.storageLocationId() + " was not found in this organization"));
             grn.setStorageLocation(storageLocation);
         }
 
@@ -222,16 +222,16 @@ public class GoodsReceivedNoteService {
 
         // Create GRN items
         List<GrnItem> items = new ArrayList<>();
-        for (GrnItemDto itemDto : creationDto.getItems()) {
-            Material material = materialRepository.findByIdAndOrganization_Id(itemDto.getMaterialId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + itemDto.getMaterialId() + " was not found in this organization"));
+        for (GrnItemDto itemDto : creationDto.items()) {
+            Material material = materialRepository.findByIdAndOrganization_Id(itemDto.materialId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + itemDto.materialId() + " was not found in this organization"));
 
             GrnItem grnItem = new GrnItem();
             grnItem.setGoodsReceivedNote(grn);
             grnItem.setMaterial(material);
-            grnItem.setOrderedQuantity(itemDto.getOrderedQuantity());
-            grnItem.setReceivedQuantity(itemDto.getReceivedQuantity());
-            grnItem.setUnitCost(itemDto.getUnitCost());
+            grnItem.setOrderedQuantity(itemDto.orderedQuantity());
+            grnItem.setReceivedQuantity(itemDto.receivedQuantity());
+            grnItem.setUnitCost(itemDto.unitCost());
             grnItem.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
             items.add(grnItem);
@@ -245,7 +245,7 @@ public class GoodsReceivedNoteService {
         // delivery the order would not accept. The reconciler may correct a line's ordered
         // quantity from the order, so the lines are saved again after it.
         PurchaseOrderReceiptReconciler.ReceiptOutcome outcome = purchaseOrderReceiptReconciler.applyReceipt(
-                purchaseOrder, grn, items, Boolean.TRUE.equals(creationDto.getAllowOverReceipt()));
+                purchaseOrder, grn, items, Boolean.TRUE.equals(creationDto.allowOverReceipt()));
         if (outcome.matchedLines() > 0) {
             grnItemRepository.saveAll(items);
         }

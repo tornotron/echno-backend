@@ -113,15 +113,15 @@ public class MaterialConsumptionService {
     @Transactional
     public MaterialConsumptionDto createMaterialConsumption(MaterialConsumptionCreationDto creationDto) {
         // Validate material exists
-        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.getMaterialId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.getMaterialId() + " was not found in this organization"));
+        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.materialId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.materialId() + " was not found in this organization"));
 
-        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.getCreatedBy(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.getCreatedBy() + " was not found in this organization"));
+        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.createdBy(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.createdBy() + " was not found in this organization"));
 
         // Validate project
-        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.getProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.projectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.projectId() + " was not found in this organization"));
 
         // Checked on the consumption as it will be recorded, before any stock is looked at, so
         // nobody draws material down on a project they may not record consumption on.
@@ -132,11 +132,11 @@ public class MaterialConsumptionService {
         // which balance row the check has to read: the consumption draws down exactly one row
         // and the check has to be asked about that same row.
         StorageLocation storageLocation = null;
-        if (creationDto.getStorageLocationId() != null) {
+        if (creationDto.storageLocationId() != null) {
             storageLocation = storageLocationRepository.findByIdAndOrganization_Id(
-                            creationDto.getStorageLocationId(), TenantContext.getCurrentOrgId())
+                            creationDto.storageLocationId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Storage location with ID " + creationDto.getStorageLocationId() + " was not found in this organization"));
+                            "Storage location with ID " + creationDto.storageLocationId() + " was not found in this organization"));
             // Nothing used to check the location against the project, so a location on another
             // project (or none) could be booked here and the balance row could never exist.
             StorageLocationScope.requireUsableFromProject(storageLocation, project.getId());
@@ -149,28 +149,28 @@ public class MaterialConsumptionService {
         if (storageLocation != null) {
             inventoryService.validateSufficientStockAtLocation(
                     material.getId(), project.getId(),
-                    storageLocation.getId(), creationDto.getQuantity().doubleValue());
+                    storageLocation.getId(), creationDto.quantity().doubleValue());
         } else {
             inventoryService.validateSufficientUnlocatedStock(
-                    material.getId(), project.getId(), creationDto.getQuantity().doubleValue());
+                    material.getId(), project.getId(), creationDto.quantity().doubleValue());
         }
 
         // Create material consumption
         MaterialConsumption consumption = new MaterialConsumption();
-        consumption.setConsumptionDate(creationDto.getConsumptionDate());
+        consumption.setConsumptionDate(creationDto.consumptionDate());
         consumption.setMaterial(material);
-        consumption.setQuantity(creationDto.getQuantity());
-        consumption.setConsumptionType(MaterialConsumptionType.valueOf(creationDto.getConsumptionType()));
-        consumption.setDetails(creationDto.getDetails());
+        consumption.setQuantity(creationDto.quantity());
+        consumption.setConsumptionType(MaterialConsumptionType.valueOf(creationDto.consumptionType()));
+        consumption.setDetails(creationDto.details());
         consumption.setCreatedBy(createdBy);
         consumption.setProject(project);
 
         consumption.setStorageLocation(storageLocation);
 
         // Validate and set task (optional)
-        if (creationDto.getTaskId() != null) {
-            Task task = taskRepository.findByIdAndOrganization_Id(creationDto.getTaskId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Task with ID " + creationDto.getTaskId() + " was not found in this organization"));
+        if (creationDto.taskId() != null) {
+            Task task = taskRepository.findByIdAndOrganization_Id(creationDto.taskId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Task with ID " + creationDto.taskId() + " was not found in this organization"));
             // Validate task belongs to the same project
             if (!task.getProject().getId().equals(project.getId())) {
                 throw new IllegalArgumentException("Task with ID " + task.getId() +

@@ -162,11 +162,11 @@ public class AssetService {
 
         applyPlacement(saved,
                 resolveAssignedProject(saved, creationDto),
-                resolveLocation(creationDto.getLocationId()),
-                creationDto.getAssignedToId(),
-                creationDto.getAssignedTo(),
-                reasonOrDefault(creationDto.getMovementReason(), REGISTRATION_REASON),
-                creationDto.getMovedAt(),
+                resolveLocation(creationDto.locationId()),
+                creationDto.assignedToId(),
+                creationDto.assignedTo(),
+                reasonOrDefault(creationDto.movementReason(), REGISTRATION_REASON),
+                creationDto.movedAt(),
                 null, null, null, null,
                 true);
         // Checked on the asset as registered, so nobody registers one where they may not, and the
@@ -212,11 +212,11 @@ public class AssetService {
 
         applyPlacement(asset,
                 resolveAssignedProject(asset, creationDto),
-                resolveLocation(creationDto.getLocationId()),
-                creationDto.getAssignedToId(),
-                creationDto.getAssignedTo(),
-                reasonOrDefault(creationDto.getMovementReason(), EDIT_REASON),
-                creationDto.getMovedAt(),
+                resolveLocation(creationDto.locationId()),
+                creationDto.assignedToId(),
+                creationDto.assignedTo(),
+                reasonOrDefault(creationDto.movementReason(), EDIT_REASON),
+                creationDto.movedAt(),
                 null, null, null, null,
                 false);
         // An edit can move the asset, and must not move it out of what the caller may edit.
@@ -264,7 +264,7 @@ public class AssetService {
     public AssetMovementDto recordMovement(Long assetId, AssetMovementCreationDto dto) {
         Asset asset = requireAsset(assetId, AccessPermission.CREATE);
 
-        Long corrects = dto.getCorrectsMovementId();
+        Long corrects = dto.correctsMovementId();
         if (corrects != null) {
             AssetMovement corrected = assetMovementRepository
                     .findByIdAndOrganization_Id(corrects, TenantContext.getCurrentOrgId())
@@ -277,14 +277,14 @@ public class AssetService {
         }
 
         AssetMovement movement = applyPlacement(asset,
-                resolveProject(dto.getToProjectId()),
-                resolveLocation(dto.getToLocationId()),
-                dto.getToAssignedToId(),
-                dto.getToAssignedTo(),
-                dto.getReason(),
-                dto.getMovedAt(),
-                dto.getNotes(),
-                dto.getReferenceNumber(),
+                resolveProject(dto.toProjectId()),
+                resolveLocation(dto.toLocationId()),
+                dto.toAssignedToId(),
+                dto.toAssignedTo(),
+                dto.reason(),
+                dto.movedAt(),
+                dto.notes(),
+                dto.referenceNumber(),
                 corrects,
                 null,
                 false);
@@ -772,10 +772,10 @@ public class AssetService {
      * @throws InvalidRequestException if a changed name resolves to no project or to several.
      */
     private Project resolveAssignedProject(Asset asset, AssetCreationDto dto) {
-        if (dto.getAssignedProjectId() != null) {
-            return resolveProject(dto.getAssignedProjectId());
+        if (dto.assignedProjectId() != null) {
+            return resolveProject(dto.assignedProjectId());
         }
-        String name = dto.getAssignedProject();
+        String name = dto.assignedProject();
         if (name == null || name.isBlank()) {
             return null;
         }
@@ -830,37 +830,37 @@ public class AssetService {
      * set only by {@link #applyPlacement}, alongside the ledger entry that explains them.
      */
     private void applyFields(Asset asset, AssetCreationDto dto) {
-        asset.setAssetId(dto.getAssetId());
-        asset.setName(dto.getName());
-        asset.setDescription(dto.getDescription());
-        asset.setType(dto.getType());
-        asset.setCategory(dto.getCategory());
-        asset.setStatus(dto.getStatus());
-        asset.setAssetCondition(dto.getAssetCondition());
-        asset.setPurchaseDate(dto.getPurchaseDate());
-        asset.setPurchasePrice(dto.getPurchasePrice());
-        asset.setCurrentValue(dto.getCurrentValue());
-        asset.setDepreciationRate(dto.getDepreciationRate());
-        asset.setManufacturer(dto.getManufacturer());
-        asset.setModel(dto.getModel());
-        asset.setSerialNumber(dto.getSerialNumber());
-        asset.setRegistrationNumber(dto.getRegistrationNumber());
-        asset.setWarrantyExpiry(dto.getWarrantyExpiry());
-        asset.setLastMaintenanceDate(dto.getLastMaintenanceDate());
-        asset.setNextMaintenanceDate(dto.getNextMaintenanceDate());
-        asset.setInsuranceExpiry(dto.getInsuranceExpiry());
-        asset.setMaintenanceSchedule(dto.getMaintenanceSchedule());
-        asset.setUsageHours(dto.getUsageHours());
-        asset.setMaxUsageHours(dto.getMaxUsageHours());
-        asset.setFuelType(dto.getFuelType());
-        asset.setInsuranceProvider(dto.getInsuranceProvider());
-        asset.setPolicyNumber(dto.getPolicyNumber());
-        asset.setNotes(dto.getNotes());
+        asset.setAssetId(dto.assetId());
+        asset.setName(dto.name());
+        asset.setDescription(dto.description());
+        asset.setType(dto.type());
+        asset.setCategory(dto.category());
+        asset.setStatus(dto.status());
+        asset.setAssetCondition(dto.assetCondition());
+        asset.setPurchaseDate(dto.purchaseDate());
+        asset.setPurchasePrice(dto.purchasePrice());
+        asset.setCurrentValue(dto.currentValue());
+        asset.setDepreciationRate(dto.depreciationRate());
+        asset.setManufacturer(dto.manufacturer());
+        asset.setModel(dto.model());
+        asset.setSerialNumber(dto.serialNumber());
+        asset.setRegistrationNumber(dto.registrationNumber());
+        asset.setWarrantyExpiry(dto.warrantyExpiry());
+        asset.setLastMaintenanceDate(dto.lastMaintenanceDate());
+        asset.setNextMaintenanceDate(dto.nextMaintenanceDate());
+        asset.setInsuranceExpiry(dto.insuranceExpiry());
+        asset.setMaintenanceSchedule(dto.maintenanceSchedule());
+        asset.setUsageHours(dto.usageHours());
+        asset.setMaxUsageHours(dto.maxUsageHours());
+        asset.setFuelType(dto.fuelType());
+        asset.setInsuranceProvider(dto.insuranceProvider());
+        asset.setPolicyNumber(dto.policyNumber());
+        asset.setNotes(dto.notes());
 
         Vendor vendor = null;
-        if (dto.getVendorId() != null) {
-            vendor = vendorRepository.findByIdAndOrganization_Id(dto.getVendorId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + dto.getVendorId() + " was not found in this organization"));
+        if (dto.vendorId() != null) {
+            vendor = vendorRepository.findByIdAndOrganization_Id(dto.vendorId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + dto.vendorId() + " was not found in this organization"));
         }
         asset.setVendor(vendor);
     }

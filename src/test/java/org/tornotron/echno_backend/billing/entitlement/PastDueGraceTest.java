@@ -70,8 +70,8 @@ class PastDueGraceTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isTrue();
-        assertThat(r.getReason()).contains("within the 7-day grace period");
+        assertThat(r.allowed()).isTrue();
+        assertThat(r.reason()).contains("within the 7-day grace period");
         verify(cache).put(org.mockito.ArgumentMatchers.eq(ORG), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong());
     }
 
@@ -82,8 +82,8 @@ class PastDueGraceTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, "not-in-plan");
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).contains("not included");
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).contains("not included");
     }
 
     @Test
@@ -93,8 +93,8 @@ class PastDueGraceTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).contains("grace period ended at " + since.plus(GRACE_DAYS, ChronoUnit.DAYS));
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).contains("grace period ended at " + since.plus(GRACE_DAYS, ChronoUnit.DAYS));
     }
 
     @Test
@@ -136,6 +136,6 @@ class PastDueGraceTest {
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
         verify(cache).evict(ORG);
-        assertThat(r.isAllowed()).isFalse();
+        assertThat(r.allowed()).isFalse();
     }
 }

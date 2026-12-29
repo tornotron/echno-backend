@@ -69,7 +69,7 @@ public class SubscriptionAspect {
             // "Feature: null", leaving nobody able to tell which entitlement to look at.
             throw new SubscriptionAccessDeniedException(
                     requireSubscription.errorMessage().isEmpty()
-                    ? (accessResultDto.getMessage() != null ? accessResultDto.getMessage() : accessResultDto.getReason())
+                    ? (accessResultDto.message() != null ? accessResultDto.message() : accessResultDto.reason())
                             : requireSubscription.errorMessage(),
                     featureCode,
                     accessResultDto

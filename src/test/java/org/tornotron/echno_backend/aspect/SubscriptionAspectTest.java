@@ -92,7 +92,7 @@ class SubscriptionAspectTest {
 
     @Test
     void methodLevelAnnotationWinsOverClassLevelAndIsEvaluatedOnce() {
-        when(subscriptionService.checkFeatureAccess(ORG, EXPORT)).thenReturn(FeatureAccessResultDto.allowed());
+        when(subscriptionService.checkFeatureAccess(ORG, EXPORT)).thenReturn(FeatureAccessResultDto.unmetered());
         GatedController controller = proxy(new GatedController(), "enforce");
 
         assertThat(controller.export()).isEqualTo("exported");
@@ -138,7 +138,7 @@ class SubscriptionAspectTest {
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
                 .isThrownBy(controller::list)
                 .satisfies(ex -> {
-                    assertThat(ex.getAccessResult().getReason()).isEqualTo("Feature not included in current plan");
+                    assertThat(ex.getAccessResult().reason()).isEqualTo("Feature not included in current plan");
                     assertThat(ex.getMessage()).isEqualTo("Upgrade to higher tier plan");
                 });
         assertThat(policyLog.list).isEmpty();
@@ -151,7 +151,7 @@ class SubscriptionAspectTest {
 
         assertThatExceptionOfType(SubscriptionAccessDeniedException.class)
                 .isThrownBy(controller::list)
-                .satisfies(ex -> assertThat(ex.getAccessResult().getReason()).isEqualTo("No organization in context"));
+                .satisfies(ex -> assertThat(ex.getAccessResult().reason()).isEqualTo("No organization in context"));
         verify(subscriptionService, never()).checkFeatureAccess(anyLong(), eq(MODULE));
     }
 }

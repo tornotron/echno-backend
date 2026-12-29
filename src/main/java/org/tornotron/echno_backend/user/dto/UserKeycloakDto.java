@@ -1,13 +1,19 @@
 package org.tornotron.echno_backend.user.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
-@Data
-public class UserKeycloakDto {
-    private String userName;
-    private String emailId;
-    private String password;
-    private String firstName;
-    private String lastName;
-    private boolean isAdmin;
+public record UserKeycloakDto(
+        String userName,
+
+        String emailId,
+
+        String password,
+
+        String firstName,
+
+        String lastName,
+
+        @JsonProperty("admin")
+        boolean isAdmin
+) {
 }

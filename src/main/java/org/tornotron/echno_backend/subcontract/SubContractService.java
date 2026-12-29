@@ -69,7 +69,7 @@ public class SubContractService {
         SubContract subContract = new SubContract();
         subContract.setOrganization(organization);
         applyHeaderFields(subContract, creationDto);
-        applyMilestones(subContract, creationDto.getMilestones(), organization);
+        applyMilestones(subContract, creationDto.milestones(), organization);
         SubContract saved = subContractRepository.saveAndFlush(subContract);
         return subContractMapper.toDto(saved);
     }
@@ -98,7 +98,7 @@ public class SubContractService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Subcontract with ID " + id + " was not found in this organization"));
         Organization organization = subContract.getOrganization();
-        if (!Objects.equals(subContract.getProjectId(), creationDto.getProjectId())) {
+        if (!Objects.equals(subContract.getProjectId(), creationDto.projectId())) {
             refuseIfRecordsHeld(id, "moved to another project");
         }
 
@@ -107,7 +107,7 @@ public class SubContractService {
         // Merge the milestones by id: a named milestone is updated in place so its id, and what
         // is recorded against it, survives the edit; an unnamed one is added; a missing one is
         // removed (orphanRemoval) once no module holds records against it.
-        mergeMilestones(subContract, creationDto.getMilestones(), organization);
+        mergeMilestones(subContract, creationDto.milestones(), organization);
 
         // saveAndFlush before mapping so the freshly inserted milestone ids are populated
         // on the returned DTO (without the flush the child ids are null).
@@ -141,60 +141,60 @@ public class SubContractService {
      * stored as sent, so the form and the list badge drifted onto different sets of values.
      */
     private void applyHeaderFields(SubContract subContract, SubContractCreationDto dto) {
-        subContract.setContractId(dto.getContractId());
-        subContract.setContractName(dto.getContractName());
-        subContract.setWorkDescription(dto.getWorkDescription());
-        subContract.setScopeOfWork(dto.getScopeOfWork());
+        subContract.setContractId(dto.contractId());
+        subContract.setContractName(dto.contractName());
+        subContract.setWorkDescription(dto.workDescription());
+        subContract.setScopeOfWork(dto.scopeOfWork());
 
-        subContract.setContractorName(dto.getContractorName());
-        subContract.setContractorContactPerson(dto.getContractorContactPerson());
-        subContract.setContractorPhone(dto.getContractorPhone());
-        subContract.setContractorEmail(dto.getContractorEmail());
-        subContract.setContractorAddress(dto.getContractorAddress());
-        subContract.setContractorGst(dto.getContractorGst());
-        subContract.setContractorPan(dto.getContractorPan());
-        subContract.setContractorLicense(dto.getContractorLicense());
+        subContract.setContractorName(dto.contractorName());
+        subContract.setContractorContactPerson(dto.contractorContactPerson());
+        subContract.setContractorPhone(dto.contractorPhone());
+        subContract.setContractorEmail(dto.contractorEmail());
+        subContract.setContractorAddress(dto.contractorAddress());
+        subContract.setContractorGst(dto.contractorGst());
+        subContract.setContractorPan(dto.contractorPan());
+        subContract.setContractorLicense(dto.contractorLicense());
 
-        subContract.setType(SubContractType.requireValid("type", dto.getType()));
-        subContract.setStatus(SubContractStatus.requireValid("status", dto.getStatus()));
+        subContract.setType(SubContractType.requireValid("type", dto.type()));
+        subContract.setStatus(SubContractStatus.requireValid("status", dto.status()));
 
-        subContract.setContractValue(dto.getContractValue());
-        if (dto.getCurrency() != null) {
-            subContract.setCurrency(dto.getCurrency());
+        subContract.setContractValue(dto.contractValue());
+        if (dto.currency() != null) {
+            subContract.setCurrency(dto.currency());
         }
-        subContract.setMobilizationAdvance(dto.getMobilizationAdvance());
-        subContract.setRetentionPercentage(dto.getRetentionPercentage());
-        subContract.setTotalPaid(dto.getTotalPaid());
-        subContract.setTotalDue(dto.getTotalDue());
-        subContract.setPaymentTerms(SubContractPaymentTerms.requireValid("paymentTerms", dto.getPaymentTerms()));
+        subContract.setMobilizationAdvance(dto.mobilizationAdvance());
+        subContract.setRetentionPercentage(dto.retentionPercentage());
+        subContract.setTotalPaid(dto.totalPaid());
+        subContract.setTotalDue(dto.totalDue());
+        subContract.setPaymentTerms(SubContractPaymentTerms.requireValid("paymentTerms", dto.paymentTerms()));
 
-        subContract.setStartDate(dto.getStartDate());
-        subContract.setEndDate(dto.getEndDate());
-        subContract.setActualCompletionDate(dto.getActualCompletionDate());
-        subContract.setCompletionPercentage(dto.getCompletionPercentage());
+        subContract.setStartDate(dto.startDate());
+        subContract.setEndDate(dto.endDate());
+        subContract.setActualCompletionDate(dto.actualCompletionDate());
+        subContract.setCompletionPercentage(dto.completionPercentage());
 
-        subContract.setProjectId(dto.getProjectId());
-        subContract.setProjectName(dto.getProjectName());
+        subContract.setProjectId(dto.projectId());
+        subContract.setProjectName(dto.projectName());
 
-        subContract.setQualityRating(dto.getQualityRating());
-        subContract.setTimelinessRating(dto.getTimelinessRating());
-        subContract.setSafetyRating(dto.getSafetyRating());
-        subContract.setOverallRating(dto.getOverallRating());
+        subContract.setQualityRating(dto.qualityRating());
+        subContract.setTimelinessRating(dto.timelinessRating());
+        subContract.setSafetyRating(dto.safetyRating());
+        subContract.setOverallRating(dto.overallRating());
 
-        subContract.setInsuranceProvider(dto.getInsuranceProvider());
-        subContract.setInsurancePolicyNumber(dto.getInsurancePolicyNumber());
-        subContract.setInsuranceExpiry(dto.getInsuranceExpiry());
+        subContract.setInsuranceProvider(dto.insuranceProvider());
+        subContract.setInsurancePolicyNumber(dto.insurancePolicyNumber());
+        subContract.setInsuranceExpiry(dto.insuranceExpiry());
 
-        subContract.setBankName(dto.getBankName());
-        subContract.setBankAccountNumber(dto.getBankAccountNumber());
-        subContract.setBankIfsc(dto.getBankIfsc());
+        subContract.setBankName(dto.bankName());
+        subContract.setBankAccountNumber(dto.bankAccountNumber());
+        subContract.setBankIfsc(dto.bankIfsc());
 
-        subContract.setSupervisorId(dto.getSupervisorId());
-        subContract.setAccountManagerId(dto.getAccountManagerId());
+        subContract.setSupervisorId(dto.supervisorId());
+        subContract.setAccountManagerId(dto.accountManagerId());
 
-        subContract.setPenaltyClause(dto.getPenaltyClause());
-        subContract.setWarrantyPeriod(dto.getWarrantyPeriod());
-        subContract.setNotes(dto.getNotes());
+        subContract.setPenaltyClause(dto.penaltyClause());
+        subContract.setWarrantyPeriod(dto.warrantyPeriod());
+        subContract.setNotes(dto.notes());
     }
 
     private void mergeMilestones(SubContract subContract,
@@ -207,15 +207,15 @@ public class SubContractService {
         }
         Set<Long> kept = new HashSet<>();
         for (ContractMilestoneDto dto : incoming) {
-            if (dto.getId() == null) {
+            if (dto.id() == null) {
                 continue;
             }
-            if (!existing.containsKey(dto.getId())) {
-                throw new InvalidRequestException("Milestone " + dto.getId() + " is not part of subcontract "
+            if (!existing.containsKey(dto.id())) {
+                throw new InvalidRequestException("Milestone " + dto.id() + " is not part of subcontract "
                         + subContract.getId());
             }
-            if (!kept.add(dto.getId())) {
-                throw new InvalidRequestException("Milestone " + dto.getId() + " is listed twice");
+            if (!kept.add(dto.id())) {
+                throw new InvalidRequestException("Milestone " + dto.id() + " is listed twice");
             }
         }
         List<Long> removed = existing.keySet().stream().filter(id -> !kept.contains(id)).toList();
@@ -231,8 +231,8 @@ public class SubContractService {
             subContract.getMilestones().removeIf(milestone -> removed.contains(milestone.getId()));
         }
         for (ContractMilestoneDto dto : incoming) {
-            if (dto.getId() != null) {
-                copyMilestoneFields(subContract, Objects.requireNonNull(existing.get(dto.getId())), dto);
+            if (dto.id() != null) {
+                copyMilestoneFields(subContract, Objects.requireNonNull(existing.get(dto.id())), dto);
             } else {
                 ContractMilestone milestone = new ContractMilestone();
                 copyMilestoneFields(subContract, milestone, dto);
@@ -271,14 +271,14 @@ public class SubContractService {
     }
 
     private void copyMilestoneFields(SubContract subContract, ContractMilestone milestone, ContractMilestoneDto dto) {
-        milestone.setName(dto.getName());
-        milestone.setDescription(dto.getDescription());
-        milestone.setTargetDate(dto.getTargetDate());
-        milestone.setCompletionDate(dto.getCompletionDate());
-        milestone.setPaymentPercentage(dto.getPaymentPercentage());
-        milestone.setAmount(dto.getAmount());
-        milestone.setStatus(dto.getStatus());
-        milestone.setWbsElementId(requireScheduleMilestone(subContract, dto.getWbsElementId()));
+        milestone.setName(dto.name());
+        milestone.setDescription(dto.description());
+        milestone.setTargetDate(dto.targetDate());
+        milestone.setCompletionDate(dto.completionDate());
+        milestone.setPaymentPercentage(dto.paymentPercentage());
+        milestone.setAmount(dto.amount());
+        milestone.setStatus(dto.status());
+        milestone.setWbsElementId(requireScheduleMilestone(subContract, dto.wbsElementId()));
     }
 
     /**

@@ -147,11 +147,18 @@ class GoodsReceivedNoteServiceAccessTest {
         when(vendorRepository.findByIdAndOrganization_Id(5L, ORG)).thenReturn(Optional.of(vendor));
         when(employeeRepository.findByIdAndOrganizationId(7L, ORG)).thenReturn(Optional.of(receiver));
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
-        GoodsReceivedNoteCreationDto receipt = new GoodsReceivedNoteCreationDto();
-        receipt.setVendorId(5L);
-        receipt.setReceivedByEmployeeId(7L);
-        receipt.setProjectId(OTHER_PROJECT);
-        receipt.setPurchaseOrderId(9L);
+        GoodsReceivedNoteCreationDto receipt = new GoodsReceivedNoteCreationDto(
+                null,
+                7L,
+                5L,
+                9L,
+                null,
+                null,
+                null,
+                OTHER_PROJECT,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class)
                 .isThrownBy(() -> receipts.createGoodsReceivedNote(receipt));

@@ -72,24 +72,24 @@ public class PurchaseOrderItemService {
 
     @Transactional
     public PurchaseOrderItemResponseDto createPurchaseOrderItem(PurchaseOrderItemCreationDto creationDto) {
-        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndOrganization_Id(creationDto.getPurchaseOrderId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order with ID " + creationDto.getPurchaseOrderId() + " was not found in this organization"));
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndOrganization_Id(creationDto.purchaseOrderId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order with ID " + creationDto.purchaseOrderId() + " was not found in this organization"));
         RecordFacts order = PurchaseOrderAccess.facts(purchaseOrder);
         if (!purchaseOrderAccess.allows(AccessPermission.READ, order)) {
-            throw new ResourceNotFoundException("Purchase order with ID " + creationDto.getPurchaseOrderId() + " was not found in this organization");
+            throw new ResourceNotFoundException("Purchase order with ID " + creationDto.purchaseOrderId() + " was not found in this organization");
         }
         purchaseOrderAccess.require(AccessPermission.CREATE, order);
         editPolicy.requireEditable(purchaseOrder);
 
-        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.getMaterialId(),TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.getMaterialId() + " was not found in this organization"));
+        Material material = materialRepository.findByIdAndOrganization_Id(creationDto.materialId(),TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + creationDto.materialId() + " was not found in this organization"));
 
         IndentItem indentItem = null;
-        if (creationDto.getIndentItemId() != null) {
-            indentItem = indentItemRepository.findByIdAndOrganization_Id(creationDto.getIndentItemId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Indent item with ID " + creationDto.getIndentItemId() + " was not found in this organization"));
+        if (creationDto.indentItemId() != null) {
+            indentItem = indentItemRepository.findByIdAndOrganization_Id(creationDto.indentItemId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Indent item with ID " + creationDto.indentItemId() + " was not found in this organization"));
 
-            indentItem.recordConversion(purchaseOrder.getPoNumber(), creationDto.getOrderedQuantity());
+            indentItem.recordConversion(purchaseOrder.getPoNumber(), creationDto.orderedQuantity());
             indentItemRepository.save(indentItem);
         }
 
@@ -97,16 +97,16 @@ public class PurchaseOrderItemService {
         poItem.setPurchaseOrder(purchaseOrder);
         poItem.setMaterial(material);
         poItem.setIndentItem(indentItem);
-        poItem.setOrderedQuantity(creationDto.getOrderedQuantity());
+        poItem.setOrderedQuantity(creationDto.orderedQuantity());
         poItem.setReceivedQuantity(0);
-        poItem.setUnitPrice(creationDto.getUnitPrice());
+        poItem.setUnitPrice(creationDto.unitPrice());
         
         // Calculate total price
-        BigDecimal unitPrice = creationDto.getUnitPrice() != null ? creationDto.getUnitPrice() : BigDecimal.ZERO;
-        BigDecimal totalPrice = unitPrice.multiply(new BigDecimal(creationDto.getOrderedQuantity()));
+        BigDecimal unitPrice = creationDto.unitPrice() != null ? creationDto.unitPrice() : BigDecimal.ZERO;
+        BigDecimal totalPrice = unitPrice.multiply(new BigDecimal(creationDto.orderedQuantity()));
         poItem.setTotalPrice(totalPrice);
         
-        poItem.setRemarks(creationDto.getRemarks());
+        poItem.setRemarks(creationDto.remarks());
         poItem.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
         poItem = purchaseOrderItemRepository.save(poItem);
@@ -264,32 +264,32 @@ public class PurchaseOrderItemService {
      */
     @Transactional
     public PurchaseOrderItemResponseDto updatePurchaseOrderItem(PurchaseOrderItemUpdateDto updateDto) {
-        PurchaseOrderItem item = requireItem(updateDto.getId(), AccessPermission.EDIT);
+        PurchaseOrderItem item = requireItem(updateDto.id(), AccessPermission.EDIT);
         editPolicy.requireEditable(item.getPurchaseOrder());
 
-        if (updateDto.getMaterialId() != null
-                && !updateDto.getMaterialId().equals(item.getMaterial().getId())) {
+        if (updateDto.materialId() != null
+                && !updateDto.materialId().equals(item.getMaterial().getId())) {
             if (item.getReceivedQuantity() != null && item.getReceivedQuantity() > 0) {
                 throw new InvalidRequestException(
-                        "Purchase order item " + updateDto.getId() + " has already received stock, so its "
+                        "Purchase order item " + updateDto.id() + " has already received stock, so its "
                                 + "material cannot be changed; cancel the line and add a new one instead");
             }
-            Material material = materialRepository.findByIdAndOrganization_Id(updateDto.getMaterialId(), TenantContext.getCurrentOrgId())
+            Material material = materialRepository.findByIdAndOrganization_Id(updateDto.materialId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Material with ID " + updateDto.getMaterialId() + " was not found in this organization"));
+                            "Material with ID " + updateDto.materialId() + " was not found in this organization"));
             item.setMaterial(material);
         }
 
-        if (updateDto.getOrderedQuantity() != null) {
-            item.setOrderedQuantity(updateDto.getOrderedQuantity());
+        if (updateDto.orderedQuantity() != null) {
+            item.setOrderedQuantity(updateDto.orderedQuantity());
         }
 
-        if (updateDto.getUnitPrice() != null) {
-            item.setUnitPrice(updateDto.getUnitPrice());
+        if (updateDto.unitPrice() != null) {
+            item.setUnitPrice(updateDto.unitPrice());
         }
 
-        if (updateDto.getRemarks() != null) {
-            item.setRemarks(updateDto.getRemarks());
+        if (updateDto.remarks() != null) {
+            item.setRemarks(updateDto.remarks());
         }
 
         // Recalculate item total price

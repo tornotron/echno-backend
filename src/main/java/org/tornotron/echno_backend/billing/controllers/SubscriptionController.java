@@ -152,7 +152,7 @@ public class SubscriptionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "The new plan's cycle needs the buyer's per-charge acceptance")
     })
     public ResponseEntity<SubscriptionDto> changeSubscription(@Valid @RequestBody SubscriptionChangeDto dto) {
-        return ResponseEntity.ok(lifecycle.changePlan(currentOrganizationId(), dto.getNewPlanCode(), dto.isAcceptPerChargeAfa(), true));
+        return ResponseEntity.ok(lifecycle.changePlan(currentOrganizationId(), dto.newPlanCode(), dto.acceptPerChargeAfa(), true));
     }
 
     /**
@@ -179,7 +179,7 @@ public class SubscriptionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502", description = "The payment provider could not be reached or failed; worth retrying")
     })
     public ResponseEntity<ApiResponse> cancelSubscription(@RequestBody(required = false) SubscriptionCancelDto dto) {
-        boolean immediate = dto != null && dto.isImmediate();
+        boolean immediate = dto != null && dto.immediate();
         boolean endedNow = lifecycle.cancel(currentOrganizationId(), immediate);
         return ResponseEntity.ok(new ApiResponse(cancelMessage(immediate, endedNow)));
     }
@@ -342,7 +342,7 @@ public class SubscriptionController {
     public ResponseEntity<SubscriptionDto> changeSubscriptionForOrganization(
             @PathVariable Long organizationId,
             @Valid @RequestBody SubscriptionChangeDto dto) {
-        return ResponseEntity.ok(lifecycle.changePlan(organizationId, dto.getNewPlanCode(), dto.isAcceptPerChargeAfa(), false));
+        return ResponseEntity.ok(lifecycle.changePlan(organizationId, dto.newPlanCode(), dto.acceptPerChargeAfa(), false));
     }
 
     /**
@@ -371,7 +371,7 @@ public class SubscriptionController {
     public ResponseEntity<ApiResponse> cancelSubscriptionForOrganization(
             @PathVariable Long organizationId,
             @RequestBody(required = false) SubscriptionCancelDto dto) {
-        boolean immediate = dto != null && dto.isImmediate();
+        boolean immediate = dto != null && dto.immediate();
         boolean endedNow = lifecycle.cancel(organizationId, immediate);
         return ResponseEntity.ok(new ApiResponse(cancelMessage(immediate, endedNow)));
     }

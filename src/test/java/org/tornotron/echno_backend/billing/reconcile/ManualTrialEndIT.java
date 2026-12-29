@@ -156,9 +156,9 @@ class ManualTrialEndIT extends AbstractIntegrationTest {
     void beforeTheSweep_theGateRefusesThePremiumFeatureNamingTheEndedTrial() {
         FeatureAccessResultDto access = subscriptionService.checkFeatureAccess(ENDED_ORG, PREMIUM);
 
-        assertThat(access.isAllowed()).isFalse();
-        assertThat(access.getReason()).startsWith("Trial ended at ");
-        assertThat(subscriptionService.checkFeatureAccess(RUNNING_ORG, PREMIUM).isAllowed()).isTrue();
+        assertThat(access.allowed()).isFalse();
+        assertThat(access.reason()).startsWith("Trial ended at ");
+        assertThat(subscriptionService.checkFeatureAccess(RUNNING_ORG, PREMIUM).allowed()).isTrue();
     }
 
     @Test
@@ -172,7 +172,7 @@ class ManualTrialEndIT extends AbstractIntegrationTest {
         String activePlan = inCommittedTx(() -> subscriptionRepository.findActiveSubscription(ENDED_ORG)
                 .orElseThrow().getPlan().getCode());
         assertThat(activePlan).isEqualTo(ManualTrial.FALLBACK_PLAN_CODE);
-        assertThat(subscriptionService.checkFeatureAccess(ENDED_ORG, PREMIUM).getReason())
+        assertThat(subscriptionService.checkFeatureAccess(ENDED_ORG, PREMIUM).reason())
                 .isEqualTo("Feature not included in current plan");
 
         sweep.runPass(Instant.now());
@@ -203,11 +203,11 @@ class ManualTrialEndIT extends AbstractIntegrationTest {
         sweep.runPass(Instant.now());
 
         subscriptionCache.evictAll();
-        assertThat(subscriptionService.checkFeatureAccess(ENDED_ORG, "MODULE_TOOLBOX_TALKS").isAllowed()).isTrue();
+        assertThat(subscriptionService.checkFeatureAccess(ENDED_ORG, "MODULE_TOOLBOX_TALKS").allowed()).isTrue();
         for (String module : PREMIUM_MODULES) {
             FeatureAccessResultDto access = subscriptionService.checkFeatureAccess(ENDED_ORG, module);
-            assertThat(access.isAllowed()).as(module).isFalse();
-            assertThat(access.getReason()).as(module).isEqualTo("Feature not included in current plan");
+            assertThat(access.allowed()).as(module).isFalse();
+            assertThat(access.reason()).as(module).isEqualTo("Feature not included in current plan");
         }
     }
 

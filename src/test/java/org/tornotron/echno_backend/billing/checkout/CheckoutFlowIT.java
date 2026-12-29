@@ -212,7 +212,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
             release.countDown();
             CheckoutSessionDto opened = first.get(20, TimeUnit.SECONDS);
-            assertThat(opened.getProviderSubscriptionId()).isEqualTo(SUB);
+            assertThat(opened.providerSubscriptionId()).isEqualTo(SUB);
         } finally {
             release.countDown();
             executor.shutdownNow();
@@ -227,7 +227,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
         // once the first is OPEN, a retry of the second reuses it instead of opening another
         CheckoutSessionDto reused = checkout.createSession(orgA, null, request);
-        assertThat(reused.getProviderSubscriptionId()).isEqualTo(SUB);
+        assertThat(reused.providerSubscriptionId()).isEqualTo(SUB);
         Mockito.verify(gateway, Mockito.times(1)).createSubscription(any());
     }
 
@@ -249,10 +249,10 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
     void aSessionExpiresWithTheCheckoutWindowAndTheProviderIsToldTheSame() {
         CheckoutSessionDto session = checkout.createSession(orgA, null,
                 CheckoutSessionCreateDto.builder().planCode(PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
-        assertThat(session.getExpiresAt()).isBetween(Instant.now().plus(25, ChronoUnit.MINUTES), Instant.now().plus(35, ChronoUnit.MINUTES));
+        assertThat(session.expiresAt()).isBetween(Instant.now().plus(25, ChronoUnit.MINUTES), Instant.now().plus(35, ChronoUnit.MINUTES));
         org.mockito.ArgumentCaptor<CreateSubscriptionCommand> cmd = org.mockito.ArgumentCaptor.forClass(CreateSubscriptionCommand.class);
         Mockito.verify(gateway, Mockito.atLeastOnce()).createSubscription(cmd.capture());
-        assertThat(cmd.getValue().expireBy()).isAfter(session.getExpiresAt());
+        assertThat(cmd.getValue().expireBy()).isAfter(session.expiresAt());
     }
 
     @Test
@@ -260,25 +260,25 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         CheckoutSessionDto session = checkout.createSession(orgA, null,
                 CheckoutSessionCreateDto.builder().planCode(PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
 
-        assertThat(session.getProviderSubscriptionId()).isEqualTo(SUB);
-        assertThat(session.getKeyId()).isEqualTo("rzp_test_it");
-        CheckoutSession stored = inCommittedTx(() -> sessions.findById(session.getId()).orElseThrow());
+        assertThat(session.providerSubscriptionId()).isEqualTo(SUB);
+        assertThat(session.keyId()).isEqualTo("rzp_test_it");
+        CheckoutSession stored = inCommittedTx(() -> sessions.findById(session.id()).orElseThrow());
         assertThat(stored.getStatus()).isEqualTo(CheckoutSessionStatus.OPEN);
         Subscription pending = projected();
         assertThat(pending.getStatus()).isEqualTo(SubscriptionStatus.INCOMPLETE);
         assertThat(pending.getOrganizationId()).isEqualTo(orgA);
 
         SubscriptionDto first = checkout.verify(orgA, verifyDto());
-        assertThat(first.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
-        assertThat(first.getProvider()).isEqualTo("RAZORPAY");
-        assertThat(first.getProviderSubscriptionId()).isEqualTo(SUB);
+        assertThat(first.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(first.provider()).isEqualTo("RAZORPAY");
+        assertThat(first.providerSubscriptionId()).isEqualTo(SUB);
 
         SubscriptionDto second = checkout.verify(orgA, verifyDto());
-        assertThat(second.getId()).isEqualTo(first.getId());
+        assertThat(second.id()).isEqualTo(first.id());
         assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgA))).hasSize(1);
-        CheckoutSession verified = inCommittedTx(() -> sessions.findById(session.getId()).orElseThrow());
+        CheckoutSession verified = inCommittedTx(() -> sessions.findById(session.id()).orElseThrow());
         assertThat(verified.getStatus()).isEqualTo(CheckoutSessionStatus.VERIFIED);
-        assertThat(verified.getSubscriptionId()).isEqualTo(first.getId());
+        assertThat(verified.getSubscriptionId()).isEqualTo(first.id());
         assertThat(verified.getProviderPaymentId()).isEqualTo("pay_it_1");
     }
 
@@ -295,7 +295,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
         SubscriptionDto dto = checkout.verify(orgA, verifyDto());
 
-        assertThat(dto.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(dto.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         Subscription row = projected();
         assertThat(row.getCurrentPeriodEnd()).as("the webhook's period is kept").isEqualTo(periodEnd);
         assertThat(inCommittedTx(() -> subscriptions.findByOrganizationIdOrderByCreatedAtDescIdDesc(orgA))).hasSize(1);
@@ -306,7 +306,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         Instant firstCharge = Instant.now().plus(14, ChronoUnit.DAYS).minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
         checkout.createSession(orgA, null, CheckoutSessionCreateDto.builder().planCode(TRIAL_PLAN).billingPeriod(BillingPeriod.MONTHLY).build());
 
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertThat(checkout.verify(orgA, verifyDto()).status()).isEqualTo(SubscriptionStatus.TRIALING);
         projection.apply(orgA, authenticated("evt_it_auth_after_verify", firstCharge));
 
         assertTrialUntil(firstCharge);
@@ -320,7 +320,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         projection.apply(orgA, authenticated("evt_it_auth_before_verify", firstCharge));
         assertTrialUntil(firstCharge);
 
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertThat(checkout.verify(orgA, verifyDto()).status()).isEqualTo(SubscriptionStatus.TRIALING);
         assertTrialUntil(firstCharge);
     }
 
@@ -363,7 +363,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         earlierSubscription("sub_checkout_it_old_trial", SubscriptionStatus.CANCELED, true);
 
         assertThat(trialDaysSentForTrialPlanCheckout()).as("trial days sent to the provider").isZero();
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(checkout.verify(orgA, verifyDto()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
         projection.apply(orgA, authenticated("evt_it_repeat_auth_after_verify", Instant.now().plus(30, ChronoUnit.DAYS)));
 
         Subscription row = projected();
@@ -379,7 +379,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         projection.apply(orgA, authenticated("evt_it_repeat_auth_before_verify", Instant.now().plus(30, ChronoUnit.DAYS)));
         assertThat(projected().getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
 
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(checkout.verify(orgA, verifyDto()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(projected().getTrialStart()).isNull();
     }
 
@@ -395,7 +395,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         earlierSubscription("sub_checkout_it_abandoned", SubscriptionStatus.INCOMPLETE_EXPIRED, false);
 
         assertThat(trialDaysSentForTrialPlanCheckout()).isEqualTo(14);
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertThat(checkout.verify(orgA, verifyDto()).status()).isEqualTo(SubscriptionStatus.TRIALING);
     }
 
     @Test
@@ -406,7 +406,7 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
         // A second checkout, opened side by side, activated its own trial in the meantime.
         earlierSubscription("sub_checkout_it_side_by_side", SubscriptionStatus.TRIALING, true);
 
-        assertThat(checkout.verify(orgA, verifyDto()).getStatus())
+        assertThat(checkout.verify(orgA, verifyDto()).status())
                 .as("the provider subscription carries a trial, so the row follows it")
                 .isEqualTo(SubscriptionStatus.TRIALING);
     }
@@ -459,12 +459,12 @@ class CheckoutFlowIT extends AbstractIntegrationTest {
 
         List<BillingEventSummaryDto> page = checkout.listEvents(orgA);
 
-        assertThat(page).extracting(BillingEventSummaryDto::getProviderEventId).containsExactlyInAnyOrder("evt_a_1", "evt_a_2");
-        BillingEventSummaryDto charged = page.stream().filter(e -> "evt_a_1".equals(e.getProviderEventId())).findFirst().orElseThrow();
-        assertThat(charged.getAmountPaise()).isEqualTo(499_900L);
-        assertThat(charged.getReference()).isEqualTo("pay_a");
-        assertThat(charged.getCurrency()).isEqualTo("INR");
-        assertThat(checkout.listEvents(orgB)).extracting(BillingEventSummaryDto::getProviderEventId).containsExactly("evt_b_1");
+        assertThat(page).extracting(BillingEventSummaryDto::providerEventId).containsExactlyInAnyOrder("evt_a_1", "evt_a_2");
+        BillingEventSummaryDto charged = page.stream().filter(e -> "evt_a_1".equals(e.providerEventId())).findFirst().orElseThrow();
+        assertThat(charged.amountPaise()).isEqualTo(499_900L);
+        assertThat(charged.reference()).isEqualTo("pay_a");
+        assertThat(charged.currency()).isEqualTo("INR");
+        assertThat(checkout.listEvents(orgB)).extracting(BillingEventSummaryDto::providerEventId).containsExactly("evt_b_1");
     }
 
     private static BillingEvent event(Long org, String id, String type, String payload) {

@@ -82,12 +82,34 @@ class GoodsReceivedNoteControllerWebAuthzTest {
     }
 
     /** A caller who is a member of the tenant and holds nothing on goods receipts. */
+    private static GoodsReceivedNoteDto emptyNote() {
+        return new GoodsReceivedNoteDto(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                null);
+    }
+
     private void asPlainMember() {
         when(access.can(anyString(), anyString())).thenReturn(false);
     }
 
     private void stubReads() {
-        when(goodsReceivedNoteService.getGrnById(anyLong())).thenReturn(new GoodsReceivedNoteDto());
+        when(goodsReceivedNoteService.getGrnById(anyLong())).thenReturn(emptyNote());
         when(goodsReceivedNoteService.getAllGrns(anyInt(), anyInt())).thenReturn(Page.empty());
         when(goodsReceivedNoteService.getGrnsByVendor(anyLong())).thenReturn(List.of());
         when(goodsReceivedNoteService.getGrnsByDateRange(any(), any())).thenReturn(List.of());
@@ -118,7 +140,7 @@ class GoodsReceivedNoteControllerWebAuthzTest {
     void aStoreKeeperMayRecordADelivery() throws Exception {
         asStoreKeeper();
         when(goodsReceivedNoteService.createGoodsReceivedNote(any()))
-                .thenReturn(new GoodsReceivedNoteDto());
+                .thenReturn(emptyNote());
 
         mockMvc.perform(post("/api/v1/grns/web")
                         .with(jwt()).with(csrf())
@@ -143,7 +165,7 @@ class GoodsReceivedNoteControllerWebAuthzTest {
     void aStoreKeeperMayCorrectANoteTheyBooked() throws Exception {
         asStoreKeeper();
         when(goodsReceivedNoteService.updateGoodsReceivedNote(any()))
-                .thenReturn(new GoodsReceivedNoteDto());
+                .thenReturn(emptyNote());
 
         mockMvc.perform(patch("/api/v1/grns/web")
                         .with(jwt()).with(csrf())

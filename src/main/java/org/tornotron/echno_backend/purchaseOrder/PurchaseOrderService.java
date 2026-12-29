@@ -156,10 +156,10 @@ public class PurchaseOrderService {
      * @throws ResourceNotFoundException if the vendor, creator, project, indent, or a line's material or indent item is not found in this organization.
      */
     public PurchaseOrderDto createPurchaseOrder(PurchaseOrderCreationDto creationDto) {
-        if (creationDto.getStatus() != null && creationDto.getStatus() != PurchaseOrderStatus.DRAFT) {
+        if (creationDto.status() != null && creationDto.status() != PurchaseOrderStatus.DRAFT) {
             throw new InvalidRequestException(
                     "A purchase order is created as " + PurchaseOrderStatus.DRAFT + " and cannot be "
-                            + "created as " + creationDto.getStatus() + ". Create it first, then move "
+                            + "created as " + creationDto.status() + ". Create it first, then move "
                             + "it with the purchase order status endpoint.");
         }
 
@@ -170,19 +170,19 @@ public class PurchaseOrderService {
     }
 
     private PurchaseOrderDto createPurchaseOrderInTransaction(PurchaseOrderCreationDto creationDto) {
-        Vendor vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.getVendorId(),TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.getVendorId() + " was not found in this organization"));
+        Vendor vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.vendorId(),TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.vendorId() + " was not found in this organization"));
 
-        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.getCreatedBy(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.getCreatedBy() + " was not found in this organization"));
+        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.createdBy(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.createdBy() + " was not found in this organization"));
 
-        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.getProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.projectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.projectId() + " was not found in this organization"));
 
         Indent indent = null;
-        if (creationDto.getIndentId() != null) {
-            indent = indentRepository.findByIdAndOrganization_Id(creationDto.getIndentId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Indent with ID " + creationDto.getIndentId() + " was not found in this organization"));
+        if (creationDto.indentId() != null) {
+            indent = indentRepository.findByIdAndOrganization_Id(creationDto.indentId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Indent with ID " + creationDto.indentId() + " was not found in this organization"));
         }
 
         // Checked on the order as it will be raised, before a number is allocated for it, so nobody
@@ -200,15 +200,15 @@ public class PurchaseOrderService {
         purchaseOrder.setStatus(PurchaseOrderStatus.DRAFT);
         purchaseOrder.setCreatedBy(createdBy);
         purchaseOrder.setProject(project);
-        purchaseOrder.setExpectedDeliveryDate(creationDto.getExpectedDeliveryDate());
-        purchaseOrder.setRemarks(creationDto.getRemarks());
+        purchaseOrder.setExpectedDeliveryDate(creationDto.expectedDeliveryDate());
+        purchaseOrder.setRemarks(creationDto.remarks());
         purchaseOrder.setTotalAmount(BigDecimal.ZERO);
         purchaseOrder.setOrganization(organization);
 
         // Add nested purchase order items if provided
-        if (creationDto.getItems() != null) {
+        if (creationDto.items() != null) {
             BigDecimal totalAmount = BigDecimal.ZERO;
-            for (PurchaseOrderItemCreationDto itemDto : creationDto.getItems()) {
+            for (PurchaseOrderItemCreationDto itemDto : creationDto.items()) {
                 PurchaseOrderItem item = mapToPurchaseOrderItemEntity(itemDto, purchaseOrder.getPoNumber());
                 item.setOrganization(purchaseOrder.getOrganization());
                 purchaseOrder.addItem(item);
@@ -428,12 +428,12 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderDto updatePurchaseOrder(PurchaseOrderUpdateDto updateDto) {
-        PurchaseOrder purchaseOrder = requireOrder(updateDto.getId(), AccessPermission.EDIT);
+        PurchaseOrder purchaseOrder = requireOrder(updateDto.id(), AccessPermission.EDIT);
 
         editPolicy.requireEditable(purchaseOrder);
         PurchaseOrderStatus previousStatus = purchaseOrder.getStatus();
-        if (updateDto.getStatus() != null) {
-            PurchaseOrderStatus status = PurchaseOrderStatus.valueOf(updateDto.getStatus());
+        if (updateDto.status() != null) {
+            PurchaseOrderStatus status = PurchaseOrderStatus.valueOf(updateDto.status());
             // A status sent on the edit is the same decision the status endpoint makes, so it needs
             // what that endpoint needs rather than riding on edit.
             if (status != previousStatus) {
@@ -443,19 +443,19 @@ public class PurchaseOrderService {
             purchaseOrder.setStatus(status);
         }
 
-        if (updateDto.getProjectId() != null) {
-            Project project = projectRepository.findByIdAndOrganization_Id(updateDto.getProjectId(), TenantContext.getCurrentOrgId())
+        if (updateDto.projectId() != null) {
+            Project project = projectRepository.findByIdAndOrganization_Id(updateDto.projectId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Project with ID " + updateDto.getProjectId() + " was not found in this organization"));
+                            "Project with ID " + updateDto.projectId() + " was not found in this organization"));
             purchaseOrder.setProject(project);
         }
 
-        if (updateDto.getExpectedDeliveryDate() != null) {
-            purchaseOrder.setExpectedDeliveryDate(updateDto.getExpectedDeliveryDate());
+        if (updateDto.expectedDeliveryDate() != null) {
+            purchaseOrder.setExpectedDeliveryDate(updateDto.expectedDeliveryDate());
         }
 
-        if (updateDto.getRemarks() != null) {
-            purchaseOrder.setRemarks(updateDto.getRemarks());
+        if (updateDto.remarks() != null) {
+            purchaseOrder.setRemarks(updateDto.remarks());
         }
         // An edit can move the order to another project, and must not move it out of what the
         // caller may edit.
@@ -573,29 +573,29 @@ public class PurchaseOrderService {
     }
 
     private PurchaseOrderItem mapToPurchaseOrderItemEntity(PurchaseOrderItemCreationDto dto, String purchaseOrderNumber) {
-        Material material = materialRepository.findByIdAndOrganization_Id(dto.getMaterialId(),TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + dto.getMaterialId() + " was not found in this organization"));
+        Material material = materialRepository.findByIdAndOrganization_Id(dto.materialId(),TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + dto.materialId() + " was not found in this organization"));
 
         IndentItem indentItem = null;
-        if (dto.getIndentItemId() != null) {
-            indentItem = indentItemRepository.findByIdAndOrganization_Id(dto.getIndentItemId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Indent item with ID " + dto.getIndentItemId() + " was not found in this organization"));
-            indentItem.recordConversion(purchaseOrderNumber, dto.getOrderedQuantity());
+        if (dto.indentItemId() != null) {
+            indentItem = indentItemRepository.findByIdAndOrganization_Id(dto.indentItemId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Indent item with ID " + dto.indentItemId() + " was not found in this organization"));
+            indentItem.recordConversion(purchaseOrderNumber, dto.orderedQuantity());
             indentItemRepository.save(indentItem);
         }
 
         PurchaseOrderItem item = new PurchaseOrderItem();
         item.setMaterial(material);
         item.setIndentItem(indentItem);
-        item.setOrderedQuantity(dto.getOrderedQuantity());
+        item.setOrderedQuantity(dto.orderedQuantity());
         item.setReceivedQuantity(0);
-        item.setUnitPrice(dto.getUnitPrice());
+        item.setUnitPrice(dto.unitPrice());
 
-        BigDecimal unitPrice = dto.getUnitPrice() != null ? dto.getUnitPrice() : BigDecimal.ZERO;
-        BigDecimal totalPrice = unitPrice.multiply(new BigDecimal(dto.getOrderedQuantity()));
+        BigDecimal unitPrice = dto.unitPrice() != null ? dto.unitPrice() : BigDecimal.ZERO;
+        BigDecimal totalPrice = unitPrice.multiply(new BigDecimal(dto.orderedQuantity()));
         item.setTotalPrice(totalPrice);
 
-        item.setRemarks(dto.getRemarks());
+        item.setRemarks(dto.remarks());
         return item;
     }
 }

@@ -224,13 +224,16 @@ class MaterialConsumptionServiceAccessTest {
     }
 
     private static MaterialConsumptionCreationDto issue(Long projectId) {
-        MaterialConsumptionCreationDto issue = new MaterialConsumptionCreationDto();
-        issue.setConsumptionDate(LocalDateTime.of(2026, 11, 1, 10, 0));
-        issue.setMaterialId(MATERIAL);
-        issue.setQuantity(5);
-        issue.setConsumptionType("USED_FROM_STOCK");
-        issue.setProjectId(projectId);
-        issue.setCreatedBy(CREATOR);
+        MaterialConsumptionCreationDto issue = new MaterialConsumptionCreationDto(
+                LocalDateTime.of(2026, 11, 1, 10, 0),
+                MATERIAL,
+                5,
+                "USED_FROM_STOCK",
+                null,
+                projectId,
+                null,
+                null,
+                CREATOR);
         return issue;
     }
 

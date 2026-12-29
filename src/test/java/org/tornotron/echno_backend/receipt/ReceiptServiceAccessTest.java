@@ -154,18 +154,52 @@ class ReceiptServiceAccessTest {
     }
 
     private static ReceiptCreationDto record(Long projectId) {
-        ReceiptCreationDto dto = new ReceiptCreationDto();
-        dto.setReceivedFrom("Client");
-        dto.setAmount(new BigDecimal("10.00"));
-        dto.setProjectId(projectId);
+        ReceiptCreationDto dto = new ReceiptCreationDto(
+                null,
+                null,
+                new BigDecimal("10.00"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "Client",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null);
         return dto;
     }
 
     private static ReceiptUpdateDto change(Long projectId) {
-        ReceiptUpdateDto dto = new ReceiptUpdateDto();
-        dto.setReceivedFrom("Client");
-        dto.setAmount(new BigDecimal("10.00"));
-        dto.setProjectId(projectId);
+        ReceiptUpdateDto dto = new ReceiptUpdateDto(
+                null,
+                null,
+                new BigDecimal("10.00"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "Client",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null);
         return dto;
     }
 }

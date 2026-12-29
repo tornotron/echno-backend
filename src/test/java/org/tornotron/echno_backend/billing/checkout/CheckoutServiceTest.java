@@ -172,13 +172,13 @@ class CheckoutServiceTest {
 
         BillingProviderInfoDto info = service.providerInfo();
 
-        assertThat(info.getProvider()).isEqualTo("NONE");
-        assertThat(info.isEnabled()).isFalse();
-        assertThat(info.getKeyId()).isNull();
-        assertThat(info.getCurrency()).isEqualTo("INR");
-        assertThat(info.getAfaCapPaise()).isEqualTo(1_500_000L);
-        assertThat(info.getPreDebitNoticeHours()).isEqualTo(24);
-        assertThat(info.getSupportedFlows()).isEmpty();
+        assertThat(info.provider()).isEqualTo("NONE");
+        assertThat(info.enabled()).isFalse();
+        assertThat(info.keyId()).isNull();
+        assertThat(info.currency()).isEqualTo("INR");
+        assertThat(info.afaCapPaise()).isEqualTo(1_500_000L);
+        assertThat(info.preDebitNoticeHours()).isEqualTo(24);
+        assertThat(info.supportedFlows()).isEmpty();
     }
 
     @Test
@@ -187,10 +187,10 @@ class CheckoutServiceTest {
 
         BillingProviderInfoDto info = service.providerInfo();
 
-        assertThat(info.getProvider()).isEqualTo("RAZORPAY");
-        assertThat(info.isEnabled()).isTrue();
-        assertThat(info.getKeyId()).isEqualTo("rzp_test_abc");
-        assertThat(info.getSupportedFlows()).containsExactly("SUBSCRIPTION");
+        assertThat(info.provider()).isEqualTo("RAZORPAY");
+        assertThat(info.enabled()).isTrue();
+        assertThat(info.keyId()).isEqualTo("rzp_test_abc");
+        assertThat(info.supportedFlows()).containsExactly("SUBSCRIPTION");
     }
 
     // -- sessions ----------------------------------------------------------------------------
@@ -230,17 +230,17 @@ class CheckoutServiceTest {
         assertThat(rowSaved.getValue().getProvider()).isEqualTo(ProviderId.RAZORPAY);
         assertThat(rowSaved.getValue().getExternalSubscriptionId()).isEqualTo("sub_1");
 
-        assertThat(dto.getProvider()).isEqualTo("RAZORPAY");
-        assertThat(dto.getKeyId()).isEqualTo("rzp_test_abc");
-        assertThat(dto.getProviderSubscriptionId()).isEqualTo("sub_1");
-        assertThat(dto.getProviderOrderId()).isNull();
-        assertThat(dto.isRecurring()).isTrue();
-        assertThat(dto.getAmountPaise()).isEqualTo(999_900L);
-        assertThat(dto.getAuthUrl()).isEqualTo("https://rzp.io/i/abc");
-        assertThat(dto.getMandate()).isNotNull();
-        assertThat(dto.getMandate().getAmountCapPaise()).isEqualTo(999_900L);
-        assertThat(dto.getMandate().getPreDebitNoticeHours()).isEqualTo(24);
-        assertThat(dto.getMandate().isPerChargeApproval()).isFalse();
+        assertThat(dto.provider()).isEqualTo("RAZORPAY");
+        assertThat(dto.keyId()).isEqualTo("rzp_test_abc");
+        assertThat(dto.providerSubscriptionId()).isEqualTo("sub_1");
+        assertThat(dto.providerOrderId()).isNull();
+        assertThat(dto.recurring()).isTrue();
+        assertThat(dto.amountPaise()).isEqualTo(999_900L);
+        assertThat(dto.authUrl()).isEqualTo("https://rzp.io/i/abc");
+        assertThat(dto.mandate()).isNotNull();
+        assertThat(dto.mandate().amountCapPaise()).isEqualTo(999_900L);
+        assertThat(dto.mandate().preDebitNoticeHours()).isEqualTo(24);
+        assertThat(dto.mandate().perChargeApproval()).isFalse();
         verify(projection, never()).apply(anyLong(), any());
     }
 
@@ -314,7 +314,7 @@ class CheckoutServiceTest {
         CheckoutSessionDto dto = service.createSession(ORG, USER,
                 CheckoutSessionCreateDto.builder().planCode("PRO").billingPeriod(BillingPeriod.MONTHLY).build());
 
-        assertThat(dto.getProviderSubscriptionId()).isEqualTo("sub_1");
+        assertThat(dto.providerSubscriptionId()).isEqualTo("sub_1");
         verify(sessions).delete(dead);
         ArgumentCaptor<CheckoutSession> reserved = ArgumentCaptor.forClass(CheckoutSession.class);
         verify(sessions).saveAndFlush(reserved.capture());
@@ -378,8 +378,8 @@ class CheckoutServiceTest {
 
         ArgumentCaptor<CreateSubscriptionCommand> cmd = ArgumentCaptor.forClass(CreateSubscriptionCommand.class);
         verify(gateway).createSubscription(cmd.capture());
-        assertThat(dto.getExpiresAt()).isBetween(Instant.now().plus(29, ChronoUnit.MINUTES), Instant.now().plus(31, ChronoUnit.MINUTES));
-        assertThat(cmd.getValue().expireBy()).isEqualTo(dto.getExpiresAt().plus(CheckoutService.PROVIDER_EXPIRY_MARGIN_MINUTES, ChronoUnit.MINUTES));
+        assertThat(dto.expiresAt()).isBetween(Instant.now().plus(29, ChronoUnit.MINUTES), Instant.now().plus(31, ChronoUnit.MINUTES));
+        assertThat(cmd.getValue().expireBy()).isEqualTo(dto.expiresAt().plus(CheckoutService.PROVIDER_EXPIRY_MARGIN_MINUTES, ChronoUnit.MINUTES));
     }
 
     @Test
@@ -392,9 +392,9 @@ class CheckoutServiceTest {
 
         CheckoutSessionDto dto = service.createSession(ORG, USER, CheckoutSessionCreateDto.builder().planCode("FREE").build());
 
-        assertThat(dto.getProvider()).isEqualTo("NONE");
-        assertThat(dto.getSubscription()).isSameAs(activated);
-        assertThat(dto.getAmountPaise()).isZero();
+        assertThat(dto.provider()).isEqualTo("NONE");
+        assertThat(dto.subscription()).isSameAs(activated);
+        assertThat(dto.amountPaise()).isZero();
         verify(gateway, never()).ensureCustomer(any());
         verify(gateway, never()).createSubscription(any());
         verify(sessions, never()).save(any());
@@ -451,7 +451,7 @@ class CheckoutServiceTest {
 
         CheckoutSessionDto dto = service.createSession(ORG, USER, CheckoutSessionCreateDto.builder().planCode("PRO").build());
 
-        assertThat(dto.getProviderSubscriptionId()).isEqualTo("sub_1");
+        assertThat(dto.providerSubscriptionId()).isEqualTo("sub_1");
         verify(gateway).createSubscription(any());
     }
 
@@ -463,8 +463,8 @@ class CheckoutServiceTest {
         when(plans.findByCodeWithFeatures("PRO")).thenReturn(Optional.of(plan("PRO", "9999.00", "99990.00", 0)));
 
         BillingProviderInfoDto info = service.providerInfo();
-        assertThat(info.isEnabled()).isFalse();
-        assertThat(info.getSupportedFlows()).isEmpty();
+        assertThat(info.enabled()).isFalse();
+        assertThat(info.supportedFlows()).isEmpty();
         assertThatThrownBy(() -> service.createSession(ORG, USER, CheckoutSessionCreateDto.builder().planCode("PRO").build()))
                 .isInstanceOf(BillingNotConfiguredException.class);
         verify(gateway, never()).createSubscription(any());
@@ -487,8 +487,8 @@ class CheckoutServiceTest {
 
         CheckoutSessionDto dto = service.createSession(ORG, USER, CheckoutSessionCreateDto.builder()
                 .planCode("PRO").billingPeriod(BillingPeriod.ANNUAL).acceptPerChargeAfa(true).build());
-        assertThat(dto.getMandate().isPerChargeApproval()).isTrue();
-        assertThat(dto.getMandate().getAmountCapPaise()).isEqualTo(9_999_000L);
+        assertThat(dto.mandate().perChargeApproval()).isTrue();
+        assertThat(dto.mandate().amountCapPaise()).isEqualTo(9_999_000L);
     }
 
     @Test
@@ -548,9 +548,9 @@ class CheckoutServiceTest {
         assertThat(event.getValue().providerSubscriptionId()).isEqualTo("sub_1");
         assertThat(event.getValue().planCode()).isEqualTo("PRO");
         assertThat(event.getValue().subscription().status()).isEqualTo(NormalizedSubscriptionStatus.AUTHENTICATED);
-        assertThat(first.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
-        assertThat(first.getProvider()).isEqualTo("RAZORPAY");
-        assertThat(first.getProviderSubscriptionId()).isEqualTo("sub_1");
+        assertThat(first.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(first.provider()).isEqualTo("RAZORPAY");
+        assertThat(first.providerSubscriptionId()).isEqualTo("sub_1");
         assertThat(session.getStatus()).isEqualTo(CheckoutSessionStatus.VERIFIED);
         assertThat(session.getProviderPaymentId()).isEqualTo("pay_1");
         assertThat(session.getSubscriptionId()).isEqualTo(101L);
@@ -559,7 +559,7 @@ class CheckoutServiceTest {
         SubscriptionDto second = service.verify(ORG, result("good"));
 
         verify(projection, times(1)).apply(anyLong(), any());
-        assertThat(second.getId()).isEqualTo(first.getId());
+        assertThat(second.id()).isEqualTo(first.id());
     }
 
     @Test
@@ -575,7 +575,7 @@ class CheckoutServiceTest {
         SubscriptionDto dto = service.verify(ORG, result("good"));
 
         verify(projection, never()).apply(anyLong(), any());
-        assertThat(dto.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(dto.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(session.getStatus()).isEqualTo(CheckoutSessionStatus.VERIFIED);
     }
 
@@ -673,15 +673,15 @@ class CheckoutServiceTest {
 
         CheckoutMandateTermsDto annual = service.acknowledgeMandate(ORG, MandateAcknowledgeDto.builder()
                 .planCode("PRO").billingPeriod(BillingPeriod.ANNUAL).acceptPerChargeAfa(true).method(MandateMethod.ENACH).build());
-        assertThat(annual.isPerChargeApproval()).isTrue();
-        assertThat(annual.getAmountCapPaise()).isEqualTo(9_999_000L);
-        assertThat(annual.getMethod()).isEqualTo(MandateMethod.ENACH);
-        assertThat(annual.getPreDebitNoticeHours()).isEqualTo(24);
+        assertThat(annual.perChargeApproval()).isTrue();
+        assertThat(annual.amountCapPaise()).isEqualTo(9_999_000L);
+        assertThat(annual.method()).isEqualTo(MandateMethod.ENACH);
+        assertThat(annual.preDebitNoticeHours()).isEqualTo(24);
 
         CheckoutMandateTermsDto monthly = service.acknowledgeMandate(ORG,
                 MandateAcknowledgeDto.builder().planCode("PRO").billingPeriod(BillingPeriod.MONTHLY).build());
-        assertThat(monthly.isPerChargeApproval()).isFalse();
-        assertThat(monthly.getMethod()).isEqualTo(MandateMethod.UNKNOWN);
+        assertThat(monthly.perChargeApproval()).isFalse();
+        assertThat(monthly.method()).isEqualTo(MandateMethod.UNKNOWN);
     }
 
     // -- dto ---------------------------------------------------------------------------------
@@ -695,20 +695,20 @@ class CheckoutServiceTest {
 
         SubscriptionDto dto = BillingMapper.toSubscriptionDto(live);
 
-        assertThat(dto.getProvider()).isEqualTo("RAZORPAY");
-        assertThat(dto.getProviderSubscriptionId()).isEqualTo("sub_1");
-        assertThat(dto.getNextChargeAt()).isEqualTo(live.getCurrentPeriodEnd());
-        assertThat(dto.getPastDueSince()).isEqualTo(pastDue);
-        assertThat(dto.getCancelAtPeriodEnd()).isFalse();
+        assertThat(dto.provider()).isEqualTo("RAZORPAY");
+        assertThat(dto.providerSubscriptionId()).isEqualTo("sub_1");
+        assertThat(dto.nextChargeAt()).isEqualTo(live.getCurrentPeriodEnd());
+        assertThat(dto.pastDueSince()).isEqualTo(pastDue);
+        assertThat(dto.cancelAtPeriodEnd()).isFalse();
 
         Subscription manual = row(pro, SubscriptionStatus.ACTIVE, null);
         manual.setProvider(ProviderId.MANUAL);
         SubscriptionDto manualDto = BillingMapper.toSubscriptionDto(manual);
-        assertThat(manualDto.getProvider()).isEqualTo("NONE");
-        assertThat(manualDto.getProviderSubscriptionId()).isNull();
-        assertThat(manualDto.getNextChargeAt()).isNull();
+        assertThat(manualDto.provider()).isEqualTo("NONE");
+        assertThat(manualDto.providerSubscriptionId()).isNull();
+        assertThat(manualDto.nextChargeAt()).isNull();
 
         live.setCancelAtPeriodEnd(true);
-        assertThat(BillingMapper.toSubscriptionDto(live).getNextChargeAt()).isNull();
+        assertThat(BillingMapper.toSubscriptionDto(live).nextChargeAt()).isNull();
     }
 }

@@ -103,14 +103,30 @@ class MaterialConsumptionServiceTest {
     }
 
     private MaterialConsumptionCreationDto baseDto() {
-        MaterialConsumptionCreationDto dto = new MaterialConsumptionCreationDto();
-        dto.setConsumptionDate(LocalDateTime.now());
-        dto.setMaterialId(MATERIAL);
-        dto.setQuantity(5);
-        dto.setConsumptionType("USED_FROM_STOCK");
-        dto.setProjectId(PROJECT);
-        dto.setCreatedBy(EMPLOYEE);
+        MaterialConsumptionCreationDto dto = new MaterialConsumptionCreationDto(
+                LocalDateTime.now(),
+                MATERIAL,
+                5,
+                "USED_FROM_STOCK",
+                null,
+                PROJECT,
+                null,
+                null,
+                EMPLOYEE);
         return dto;
+    }
+
+    private MaterialConsumptionCreationDto baseDto(Long storageLocationId, Long taskId) {
+        return new MaterialConsumptionCreationDto(
+                LocalDateTime.now(),
+                MATERIAL,
+                5,
+                "USED_FROM_STOCK",
+                null,
+                PROJECT,
+                storageLocationId,
+                taskId,
+                EMPLOYEE);
     }
 
     @Test
@@ -130,8 +146,7 @@ class MaterialConsumptionServiceTest {
         location.setId(LOCATION);
         when(storageLocationRepository.findByIdAndOrganization_Id(LOCATION, ORG)).thenReturn(Optional.of(location));
 
-        MaterialConsumptionCreationDto dto = baseDto();
-        dto.setStorageLocationId(LOCATION);
+        MaterialConsumptionCreationDto dto = baseDto(LOCATION, null);
 
         service.createMaterialConsumption(dto);
 
@@ -162,8 +177,7 @@ class MaterialConsumptionServiceTest {
         task.setProject(otherProject);
         when(taskRepository.findByIdAndOrganization_Id(21L, ORG)).thenReturn(Optional.of(task));
 
-        MaterialConsumptionCreationDto dto = baseDto();
-        dto.setTaskId(21L);
+        MaterialConsumptionCreationDto dto = baseDto(null, 21L);
 
         assertThatThrownBy(() -> service.createMaterialConsumption(dto))
                 .isInstanceOf(IllegalArgumentException.class);

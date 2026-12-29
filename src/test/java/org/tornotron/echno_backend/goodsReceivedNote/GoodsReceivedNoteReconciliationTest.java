@@ -197,20 +197,26 @@ class GoodsReceivedNoteReconciliationTest {
     }
 
     private GoodsReceivedNoteCreationDto creationDto(int received, Boolean allowOverReceipt) {
-        GrnItemDto item = new GrnItemDto();
-        item.setMaterialId(11L);
-        item.setOrderedQuantity(10);
-        item.setReceivedQuantity(received);
-        item.setUnitCost(new BigDecimal("25.50"));
+        GrnItemDto item = new GrnItemDto(
+                null,
+                11L,
+                null,
+                10,
+                received,
+                new BigDecimal("25.50"));
 
-        GoodsReceivedNoteCreationDto dto = new GoodsReceivedNoteCreationDto();
-        dto.setReceivedOn(LocalDateTime.of(2026, 8, 3, 10, 0));
-        dto.setReceivedByEmployeeId(7L);
-        dto.setVendorId(5L);
-        dto.setProjectId(9L);
-        dto.setPurchaseOrderId(3L);
-        dto.setItems(List.of(item));
-        dto.setAllowOverReceipt(allowOverReceipt);
+        GoodsReceivedNoteCreationDto dto = new GoodsReceivedNoteCreationDto(
+                LocalDateTime.of(2026, 8, 3, 10, 0),
+                7L,
+                5L,
+                3L,
+                null,
+                null,
+                null,
+                9L,
+                null,
+                List.of(item),
+                allowOverReceipt);
         return dto;
     }
 }

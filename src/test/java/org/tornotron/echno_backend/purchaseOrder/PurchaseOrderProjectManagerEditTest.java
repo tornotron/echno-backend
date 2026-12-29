@@ -142,10 +142,24 @@ class PurchaseOrderProjectManagerEditTest {
     }
 
     private PurchaseOrderUpdateDto remarks(String remarks) {
-        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto();
-        update.setId(PO_ID);
-        update.setRemarks(remarks);
+        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto(
+                PO_ID,
+                null,
+                null,
+                null,
+                remarks,
+                null);
         return update;
+    }
+
+    private PurchaseOrderUpdateDto remarks(String remarks, String status) {
+        return new PurchaseOrderUpdateDto(
+                PO_ID,
+                status,
+                null,
+                null,
+                remarks,
+                null);
     }
 
     // ---- what a project manager gains ----
@@ -168,8 +182,7 @@ class PurchaseOrderProjectManagerEditTest {
         asProjectManager();
         PurchaseOrder order = stored(PurchaseOrderStatus.DRAFT);
         when(purchaseOrderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        PurchaseOrderUpdateDto update = remarks("Split delivery agreed");
-        update.setStatus("DRAFT");
+        PurchaseOrderUpdateDto update = remarks("Split delivery agreed", "DRAFT");
 
         orderService().updatePurchaseOrder(update);
 
@@ -182,8 +195,7 @@ class PurchaseOrderProjectManagerEditTest {
     void aProjectManagerCannotApproveAnOrderThroughTheHeaderUpdate() {
         asProjectManager();
         PurchaseOrder order = stored(PurchaseOrderStatus.DRAFT);
-        PurchaseOrderUpdateDto update = remarks("Approved on site");
-        update.setStatus("APPROVED");
+        PurchaseOrderUpdateDto update = remarks("Approved on site", "APPROVED");
 
         assertThatThrownBy(() -> orderService().updatePurchaseOrder(update))
                 .isInstanceOf(AccessDeniedException.class)
@@ -210,11 +222,14 @@ class PurchaseOrderProjectManagerEditTest {
     void aProjectManagerCannotAddALineToAnApprovedOrder() {
         asProjectManager();
         stored(PurchaseOrderStatus.APPROVED);
-        PurchaseOrderItemCreationDto line = new PurchaseOrderItemCreationDto();
-        line.setPurchaseOrderId(PO_ID);
-        line.setMaterialId(11L);
-        line.setOrderedQuantity(20);
-        line.setUnitPrice(new BigDecimal("64.00"));
+        PurchaseOrderItemCreationDto line = new PurchaseOrderItemCreationDto(
+                PO_ID,
+                11L,
+                null,
+                20,
+                new BigDecimal("64.00"),
+                null,
+                null);
 
         assertThatThrownBy(() -> itemService().createPurchaseOrderItem(line))
                 .isInstanceOf(AccessDeniedException.class);
@@ -233,9 +248,12 @@ class PurchaseOrderProjectManagerEditTest {
         item.setMaterial(material);
         item.setOrderedQuantity(50);
         when(purchaseOrderItemRepository.findByIdAndOrganization_Id(ITEM_ID, ORG_ID)).thenReturn(Optional.of(item));
-        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto();
-        update.setId(ITEM_ID);
-        update.setOrderedQuantity(80);
+        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto(
+                ITEM_ID,
+                null,
+                80,
+                null,
+                null);
 
         assertThatThrownBy(() -> itemService().updatePurchaseOrderItem(update))
                 .isInstanceOf(AccessDeniedException.class);
@@ -251,8 +269,7 @@ class PurchaseOrderProjectManagerEditTest {
         asSystemAdmin();
         PurchaseOrder order = stored(PurchaseOrderStatus.DRAFT);
         when(purchaseOrderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        PurchaseOrderUpdateDto update = remarks("Approved");
-        update.setStatus("APPROVED");
+        PurchaseOrderUpdateDto update = remarks("Approved", "APPROVED");
 
         orderService().updatePurchaseOrder(update);
 

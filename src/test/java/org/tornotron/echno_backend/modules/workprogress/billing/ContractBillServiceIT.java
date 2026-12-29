@@ -384,24 +384,19 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         bills.create(new CreateBillRequest(subContractAId, BillingModel.MILESTONE, null, null, milestone,
                 new BigDecimal("50"), null, null, null, null));
 
-        SubContractCreationDto edit = new SubContractCreationDto();
-        edit.setContractName("Renamed civil works");
-        edit.setContractorName("Sree Builders");
-        edit.setProjectId(projectAId);
-        edit.setContractValue(new BigDecimal("2500000"));
-        edit.setMilestones(List.of(milestoneDto(milestone, "Plinth complete"), milestoneDto(other, "Roof")));
+        SubContractCreationDto edit = civilWorksEdit(
+                List.of(milestoneDto(milestone, "Plinth complete"), milestoneDto(other, "Roof")));
         subContracts.update(subContractAId, edit);
         entityManager.flush();
         entityManager.clear();
         assertThat(contractA().getMilestones()).extracting(ContractMilestone::getId).containsExactlyInAnyOrder(milestone, other);
 
-        edit.setMilestones(List.of(milestoneDto(milestone, "Plinth complete")));
-        subContracts.update(subContractAId, edit);
+        subContracts.update(subContractAId, civilWorksEdit(List.of(milestoneDto(milestone, "Plinth complete"))));
         entityManager.flush();
         assertThat(contractA().getMilestones()).extracting(ContractMilestone::getId).containsExactly(milestone);
 
-        edit.setMilestones(List.of());
-        assertThatThrownBy(() -> subContracts.update(subContractAId, edit)).isInstanceOf(InvalidRequestException.class)
+        SubContractCreationDto emptied = civilWorksEdit(List.of());
+        assertThatThrownBy(() -> subContracts.update(subContractAId, emptied)).isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("bills");
         assertThatThrownBy(() -> subContracts.delete(subContractAId)).isInstanceOf(InvalidRequestException.class);
     }
@@ -412,29 +407,21 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         // cannot move away from them; one with no billing records can.
         SubContract contract = contractA();
         Long milestone = addMilestone(contract, "Plinth", new BigDecimal("100000"), null);
-        SubContractCreationDto edit = new SubContractCreationDto();
-        edit.setContractName(contract.getContractName());
-        edit.setContractorName(contract.getContractorName());
-        edit.setContractValue(contract.getContractValue());
-        ContractMilestoneDto plinth = milestoneDto(milestone, "Plinth");
-        plinth.setAmount(new BigDecimal("100000"));
-        edit.setMilestones(List.of(plinth));
+        ContractMilestoneDto plinth = new ContractMilestoneDto(
+                milestone, "Plinth", null, null, null, null, new BigDecimal("100000"), null, null);
+        String name = contract.getContractName();
 
-        edit.setProjectId(projectA2Id);
-        subContracts.update(subContractAId, edit);
+        subContracts.update(subContractAId, movedEdit(contract, name, projectA2Id, plinth));
         entityManager.flush();
-        edit.setProjectId(projectAId);
-        subContracts.update(subContractAId, edit);
+        subContracts.update(subContractAId, movedEdit(contract, name, projectAId, plinth));
         entityManager.flush();
 
         bills.create(new CreateBillRequest(subContractAId, BillingModel.MILESTONE, null, null, milestone,
                 new BigDecimal("50"), null, null, null, null));
-        edit.setProjectId(projectA2Id);
-        assertThatThrownBy(() -> subContracts.update(subContractAId, edit)).isInstanceOf(InvalidRequestException.class)
+        SubContractCreationDto moved = movedEdit(contract, name, projectA2Id, plinth);
+        assertThatThrownBy(() -> subContracts.update(subContractAId, moved)).isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("bills").hasMessageContaining("another project");
-        edit.setProjectId(projectAId);
-        edit.setContractName("Renamed on the same project");
-        subContracts.update(subContractAId, edit);
+        subContracts.update(subContractAId, movedEdit(contract, "Renamed on the same project", projectAId, plinth));
     }
 
     @Test
@@ -704,10 +691,112 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         return milestone.getId();
     }
 
+    private SubContractCreationDto civilWorksEdit(List<ContractMilestoneDto> milestones) {
+        return new SubContractCreationDto(
+                null,
+                "Renamed civil works",
+                null,
+                null,
+                "Sree Builders",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                new BigDecimal("2500000"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                projectAId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                milestones);
+    }
+
+    private static SubContractCreationDto movedEdit(SubContract contract, String contractName, Long projectId,
+                                                     ContractMilestoneDto milestone) {
+        return new SubContractCreationDto(
+                null,
+                contractName,
+                null,
+                null,
+                contract.getContractorName(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                contract.getContractValue(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(milestone));
+    }
+
     private static ContractMilestoneDto milestoneDto(Long id, String name) {
-        ContractMilestoneDto dto = new ContractMilestoneDto();
-        dto.setId(id);
-        dto.setName(name);
+        ContractMilestoneDto dto = new ContractMilestoneDto(
+                id,
+                name,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 

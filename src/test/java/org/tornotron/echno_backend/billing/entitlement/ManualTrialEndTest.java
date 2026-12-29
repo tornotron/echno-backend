@@ -146,7 +146,7 @@ class ManualTrialEndTest {
         Subscription live = trial(Instant.now().minus(5, ChronoUnit.DAYS), 30, 365);
         when(cache.get(ORG)).thenReturn(BillingMapper.toSubscriptionSnapshot(live));
 
-        assertThat(svc.checkFeatureAccess(ORG, PREMIUM).isAllowed()).isTrue();
+        assertThat(svc.checkFeatureAccess(ORG, PREMIUM).allowed()).isTrue();
     }
 
     @Test
@@ -159,11 +159,11 @@ class ManualTrialEndTest {
         FeatureAccessResultDto premium = svc.checkFeatureAccess(ORG, PREMIUM);
 
         verify(cache, org.mockito.Mockito.atLeastOnce()).evict(ORG);
-        assertThat(basic.isAllowed()).isTrue();
-        assertThat(premium.isAllowed()).isFalse();
-        assertThat(premium.getReason()).isEqualTo("Trial ended at " + ended.getTrialEnd()
+        assertThat(basic.allowed()).isTrue();
+        assertThat(premium.allowed()).isFalse();
+        assertThat(premium.reason()).isEqualTo("Trial ended at " + ended.getTrialEnd()
                 + "; feature not included in the Free plan");
-        assertThat(premium.getMessage()).contains("Purchase a plan");
+        assertThat(premium.message()).contains("Purchase a plan");
     }
 
     @Test
@@ -173,8 +173,8 @@ class ManualTrialEndTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, BASIC);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).isEqualTo("No active subscription");
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).isEqualTo("No active subscription");
     }
 
     @Test

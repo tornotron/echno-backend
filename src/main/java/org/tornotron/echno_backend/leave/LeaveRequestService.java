@@ -147,18 +147,18 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
 
-        LeavePolicy policy = policyRepository.findByIdAndOrganization_Id(dto.getLeavePolicyId(),TenantContext.getCurrentOrgId())
+        LeavePolicy policy = policyRepository.findByIdAndOrganization_Id(dto.leavePolicyId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Leave policy with ID " + dto.getLeavePolicyId() + " was not found in this organization"));
+                        "Leave policy with ID " + dto.leavePolicyId() + " was not found in this organization"));
 
         leaveRequestValidator.validate(employee, policy, dto, null);
 
         LeaveCharge charge = leaveRequestValidator.charge(
                 policy,
-                dto.getStartDate(),
-                dto.getStartHalfDayType(),
-                dto.getEndDate(),
-                dto.getEndHalfDayType());
+                dto.startDate(),
+                dto.startHalfDayType(),
+                dto.endDate(),
+                dto.endHalfDayType());
 
         Organization organization = employee.getOrganization();
         String requestNumber = generateRequestNumber(organization);
@@ -168,18 +168,18 @@ public class LeaveRequestService {
         request.setEmployee(employee);
         request.setOrganization(organization);
         request.setLeavePolicy(policy);
-        request.setStartDate(dto.getStartDate());
-        request.setStartHalfDayType(dto.getStartHalfDayType());
-        request.setEndDate(dto.getEndDate());
-        request.setEndHalfDayType(dto.getEndHalfDayType());
+        request.setStartDate(dto.startDate());
+        request.setStartHalfDayType(dto.startHalfDayType());
+        request.setEndDate(dto.endDate());
+        request.setEndHalfDayType(dto.endHalfDayType());
         request.setTotalDays(charge.chargedDays());
         request.setDeductionRule(charge.rule());
-        request.setReason(dto.getReason());
-        request.setContactDuringLeave(dto.getContactDuringLeave());
-        request.setHandoverToId(dto.getHandoverToId());
-        request.setHandoverNotes(dto.getHandoverNotes());
+        request.setReason(dto.reason());
+        request.setContactDuringLeave(dto.contactDuringLeave());
+        request.setHandoverToId(dto.handoverToId());
+        request.setHandoverNotes(dto.handoverNotes());
 
-        if (Boolean.TRUE.equals(dto.getSubmitImmediately())) {
+        if (Boolean.TRUE.equals(dto.submitImmediately())) {
             request.setStatus(LeaveStatus.PENDING_APPROVAL);
         } else {
             request.setStatus(LeaveStatus.DRAFT);
@@ -711,13 +711,16 @@ public class LeaveRequestService {
     }
 
     private LeaveRequestCreationDto createDtoFromRequest(LeaveRequest request) {
-        LeaveRequestCreationDto dto = new LeaveRequestCreationDto();
-        dto.setLeavePolicyId(request.getLeavePolicy().getId());
-        dto.setStartDate(request.getStartDate());
-        dto.setStartHalfDayType(request.getStartHalfDayType());
-        dto.setEndDate(request.getEndDate());
-        dto.setEndHalfDayType(request.getEndHalfDayType());
-        dto.setReason(request.getReason());
-        return dto;
+        return new LeaveRequestCreationDto(
+                request.getLeavePolicy().getId(),
+                request.getStartDate(),
+                request.getStartHalfDayType(),
+                request.getEndDate(),
+                request.getEndHalfDayType(),
+                request.getReason(),
+                null,
+                null,
+                null,
+                null);
     }
 }

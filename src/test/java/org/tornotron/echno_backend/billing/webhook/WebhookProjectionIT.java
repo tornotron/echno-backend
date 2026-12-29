@@ -193,7 +193,7 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
         assertThat(inbox("evt_act").getOrganizationId()).isEqualTo(orgId);
         // The fixture period is in the past relative to the clock, so the gate needs a live period.
         extendPeriod(row);
-        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).isAllowed()).isTrue();
+        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).allowed()).isTrue();
         assertThat(entitlement.isEntitled(orgId, FEATURE)).isTrue();
     }
 
@@ -251,14 +251,14 @@ class WebhookProjectionIT extends AbstractIntegrationTest {
         deliver("subscription.activated", "evt_act");
         extendPeriod(projected());
         assertThat(entitlement.isEntitled(orgId, FEATURE)).isTrue();
-        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).isAllowed()).isTrue();
+        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).allowed()).isTrue();
 
         deliver("subscription.cancelled", "evt_cancel");
 
         Subscription row = projected();
         assertThat(row.getStatus()).isEqualTo(SubscriptionStatus.CANCELED);
         assertThat(row.getCanceledAt()).isEqualTo(Instant.ofEpochSecond(1728000001L));
-        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).isAllowed()).as("cache evicted on the transition").isFalse();
+        assertThat(subscriptionService.checkFeatureAccess(orgId, FEATURE).allowed()).as("cache evicted on the transition").isFalse();
         assertThat(entitlement.isEntitled(orgId, FEATURE)).isFalse();
     }
 

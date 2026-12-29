@@ -38,10 +38,14 @@ class PurchaseOrderItemCreationDtoValidationTest {
     }
 
     private PurchaseOrderItemCreationDto line(BigDecimal unitPrice) {
-        PurchaseOrderItemCreationDto dto = new PurchaseOrderItemCreationDto();
-        dto.setMaterialId(11L);
-        dto.setOrderedQuantity(5);
-        dto.setUnitPrice(unitPrice);
+        PurchaseOrderItemCreationDto dto = new PurchaseOrderItemCreationDto(
+                null,
+                11L,
+                null,
+                5,
+                unitPrice,
+                null,
+                null);
         return dto;
     }
 

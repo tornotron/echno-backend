@@ -27,7 +27,7 @@ class ReceiptCustomerIdJsonTest {
         ReceiptCreationDto dto = mapper.readValue(
                 "{\"customerId\":\"" + id + "\"}", ReceiptCreationDto.class);
 
-        assertThat(dto.getCustomerId()).isEqualTo(id);
+        assertThat(dto.customerId()).isEqualTo(id);
     }
 
     @Test
@@ -35,8 +35,8 @@ class ReceiptCustomerIdJsonTest {
         ReceiptCreationDto created = mapper.readValue("{\"customerId\":12}", ReceiptCreationDto.class);
         ReceiptUpdateDto updated = mapper.readValue("{\"customerId\":12}", ReceiptUpdateDto.class);
 
-        assertThat(created.getCustomerId()).isNull();
-        assertThat(updated.getCustomerId()).isNull();
+        assertThat(created.customerId()).isNull();
+        assertThat(updated.customerId()).isNull();
     }
 
     @Test

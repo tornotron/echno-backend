@@ -141,11 +141,17 @@ class LeaveRequestNumberingIT extends AbstractIntegrationTest {
     }
 
     private static LeaveRequestCreationDto creationDto(Long policyId) {
-        LeaveRequestCreationDto dto = new LeaveRequestCreationDto();
-        dto.setLeavePolicyId(policyId);
-        dto.setStartDate(LocalDate.of(2026, 10, 5));
-        dto.setEndDate(LocalDate.of(2026, 10, 6));
-        dto.setReason("Family function");
+        LeaveRequestCreationDto dto = new LeaveRequestCreationDto(
+                policyId,
+                LocalDate.of(2026, 10, 5),
+                null,
+                LocalDate.of(2026, 10, 6),
+                null,
+                "Family function",
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 

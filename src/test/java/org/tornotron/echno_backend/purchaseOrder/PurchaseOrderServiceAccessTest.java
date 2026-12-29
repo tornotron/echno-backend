@@ -160,9 +160,13 @@ class PurchaseOrderServiceAccessTest {
 
     @Test
     void aStatusSentOnAnEditNeedsApproveToo() {
-        PurchaseOrderUpdateDto edit = new PurchaseOrderUpdateDto();
-        edit.setId(ON_MY_PROJECT);
-        edit.setStatus(PurchaseOrderStatus.APPROVED.name());
+        PurchaseOrderUpdateDto edit = new PurchaseOrderUpdateDto(
+                ON_MY_PROJECT,
+                PurchaseOrderStatus.APPROVED.name(),
+                null,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> orders.updatePurchaseOrder(edit));
         verify(purchaseOrderRepository, never()).save(any());
@@ -173,9 +177,13 @@ class PurchaseOrderServiceAccessTest {
         Project other = new Project();
         other.setId(OTHER_PROJECT);
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
-        PurchaseOrderUpdateDto edit = new PurchaseOrderUpdateDto();
-        edit.setId(ON_MY_PROJECT);
-        edit.setProjectId(OTHER_PROJECT);
+        PurchaseOrderUpdateDto edit = new PurchaseOrderUpdateDto(
+                ON_MY_PROJECT,
+                null,
+                OTHER_PROJECT,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> orders.updatePurchaseOrder(edit));
         verify(purchaseOrderRepository, never()).save(any());
@@ -192,10 +200,16 @@ class PurchaseOrderServiceAccessTest {
         when(vendorRepository.findByIdAndOrganization_Id(5L, ORG)).thenReturn(Optional.of(vendor));
         when(employeeRepository.findByIdAndOrganizationId(7L, ORG)).thenReturn(Optional.of(buyer));
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
-        PurchaseOrderCreationDto order = new PurchaseOrderCreationDto();
-        order.setVendorId(5L);
-        order.setCreatedBy(7L);
-        order.setProjectId(OTHER_PROJECT);
+        PurchaseOrderCreationDto order = new PurchaseOrderCreationDto(
+                5L,
+                null,
+                null,
+                OTHER_PROJECT,
+                7L,
+                null,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> orders.createPurchaseOrder(order));
         verify(documentNumberAllocator, never()).allocate(any(), anyLong());

@@ -179,7 +179,7 @@ class InspectionsModuleTest {
     void entitledOrganizationPassesInEnforceMode() {
         InspectionService service = mock(InspectionService.class);
         UUID id = UUID.randomUUID();
-        InspectionControllerWeb controller = gated(service, "enforce", FeatureAccessResultDto.allowed());
+        InspectionControllerWeb controller = gated(service, "enforce", FeatureAccessResultDto.unmetered());
         TenantContext.setCurrentOrgId(LIT_ORG);
 
         controller.get(id);

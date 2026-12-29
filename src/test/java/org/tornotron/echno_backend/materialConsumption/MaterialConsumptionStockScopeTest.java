@@ -101,14 +101,16 @@ class MaterialConsumptionStockScopeTest {
     }
 
     private MaterialConsumptionCreationDto dto(Long storageLocationId) {
-        MaterialConsumptionCreationDto dto = new MaterialConsumptionCreationDto();
-        dto.setConsumptionDate(LocalDateTime.now());
-        dto.setMaterialId(MATERIAL);
-        dto.setQuantity(1);
-        dto.setConsumptionType("USED_FROM_STOCK");
-        dto.setProjectId(PROJECT);
-        dto.setCreatedBy(EMPLOYEE);
-        dto.setStorageLocationId(storageLocationId);
+        MaterialConsumptionCreationDto dto = new MaterialConsumptionCreationDto(
+                LocalDateTime.now(),
+                MATERIAL,
+                1,
+                "USED_FROM_STOCK",
+                null,
+                PROJECT,
+                storageLocationId,
+                null,
+                EMPLOYEE);
         return dto;
     }
 

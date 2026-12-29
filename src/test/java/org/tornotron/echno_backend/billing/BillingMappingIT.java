@@ -237,7 +237,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
                 .as("the write must not have changed the shared cached value")
                 .isEqualTo(CURRENT_PLAN);
         assertThat(subscriptionService.getActiveSubscription(SUBSCRIBED_ORG).orElseThrow()
-                .getPlan().getCode())
+                .plan().code())
                 .as("and the next read must see the new plan")
                 .isEqualTo(TARGET_PLAN);
     }
@@ -283,7 +283,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
                 .as("a plan write must not leave subscribers holding the old plan")
                 .isNull();
         assertThat(subscriptionService.getActiveSubscription(SUBSCRIBED_ORG).orElseThrow()
-                .getPlan().getFeatures())
+                .plan().features())
                 .as("and the next read must see the plan without the feature")
                 .isEmpty();
     }
@@ -374,9 +374,9 @@ class BillingMappingIT extends AbstractIntegrationTest {
     void createPlan_returnsAFullyMappedDtoWithNoFeatures() {
         PlanDto created = planService.createPlan(createDto());
 
-        assertThat(created.getId()).isNotNull();
-        assertThat(created.getCode()).isEqualTo(CREATED_PLAN);
-        assertThat(created.getFeatures()).isEmpty();
+        assertThat(created.id()).isNotNull();
+        assertThat(created.code()).isEqualTo(CREATED_PLAN);
+        assertThat(created.features()).isEmpty();
     }
 
     @Test
@@ -387,7 +387,7 @@ class BillingMappingIT extends AbstractIntegrationTest {
         assignment.setFeatureCode(FEATURE_CODE);
         assignment.setEnabled(true);
 
-        PlanDto assigned = planService.assignFeatureToPlan(created.getId(), assignment);
+        PlanDto assigned = planService.assignFeatureToPlan(created.id(), assignment);
 
         assertFullyMapped(assigned, CREATED_PLAN);
     }
@@ -400,8 +400,8 @@ class BillingMappingIT extends AbstractIntegrationTest {
 
         PlanDto updated = planService.removeFeatureFromPlan(planId, FEATURE_CODE);
 
-        assertThat(updated.getCode()).isEqualTo(CURRENT_PLAN);
-        assertThat(updated.getFeatures()).isEmpty();
+        assertThat(updated.code()).isEqualTo(CURRENT_PLAN);
+        assertThat(updated.features()).isEmpty();
     }
 
     private PlanCreateDto createDto() {
@@ -415,25 +415,25 @@ class BillingMappingIT extends AbstractIntegrationTest {
 
     private PlanDto planOf(List<PlanDto> plans, String code) {
         return plans.stream()
-                .filter(plan -> code.equals(plan.getCode()))
+                .filter(plan -> code.equals(plan.code()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("No plan with code " + code + " in " + plans));
     }
 
     private void assertFullyMapped(PlanDto dto, String expectedPlanCode) {
-        assertThat(dto.getId()).isNotNull();
-        assertThat(dto.getCode()).isEqualTo(expectedPlanCode);
-        assertThat(dto.getFeatures())
-                .extracting(PlanFeatureDto::getFeatureCode)
+        assertThat(dto.id()).isNotNull();
+        assertThat(dto.code()).isEqualTo(expectedPlanCode);
+        assertThat(dto.features())
+                .extracting(PlanFeatureDto::featureCode)
                 .containsExactly(FEATURE_CODE);
     }
 
     private void assertFullyMapped(SubscriptionDto dto, String expectedPlanCode) {
-        assertThat(dto.getId()).isNotNull();
-        assertThat(dto.getPlan()).isNotNull();
-        assertThat(dto.getPlan().getCode()).isEqualTo(expectedPlanCode);
-        assertThat(dto.getPlan().getFeatures())
-                .extracting(PlanFeatureDto::getFeatureCode)
+        assertThat(dto.id()).isNotNull();
+        assertThat(dto.plan()).isNotNull();
+        assertThat(dto.plan().code()).isEqualTo(expectedPlanCode);
+        assertThat(dto.plan().features())
+                .extracting(PlanFeatureDto::featureCode)
                 .containsExactly(FEATURE_CODE);
     }
 
@@ -472,27 +472,27 @@ class BillingMappingIT extends AbstractIntegrationTest {
     void theChangelogSeedsThePlanCatalogueTheOrganizationGateReads() {
         PlanDto free = planService.getPlanByCode("FREE");
 
-        assertThat(free.getFeatures())
+        assertThat(free.features())
                 .as("the free tier grants the organization limit the gate checks")
                 .anySatisfy(feature -> {
-                    assertThat(feature.getFeatureCode()).isEqualTo("CREATE_ORGANIZATION");
-                    assertThat(feature.getQuotaLimit()).isEqualTo(1L);
-                    assertThat(feature.getQuotaPeriod().name()).isEqualTo("TOTAL");
+                    assertThat(feature.featureCode()).isEqualTo("CREATE_ORGANIZATION");
+                    assertThat(feature.quotaLimit()).isEqualTo(1L);
+                    assertThat(feature.quotaPeriod().name()).isEqualTo("TOTAL");
                 });
 
         // Every tier grants it, and they ascend. A paid tier that granted less than free, or did
         // not grant it at all, is the shape the hand-seeded staging box was actually in.
-        assertThat(planService.getPlanByCode("STARTER").getFeatures())
-                .anySatisfy(f -> assertThat(f.getQuotaLimit()).isEqualTo(3L));
-        assertThat(planService.getPlanByCode("PRO").getFeatures())
-                .anySatisfy(f -> assertThat(f.getQuotaLimit()).isEqualTo(5L));
+        assertThat(planService.getPlanByCode("STARTER").features())
+                .anySatisfy(f -> assertThat(f.quotaLimit()).isEqualTo(3L));
+        assertThat(planService.getPlanByCode("PRO").features())
+                .anySatisfy(f -> assertThat(f.quotaLimit()).isEqualTo(5L));
 
         // A null limit is how "unmetered" is expressed: hasQuota needs a limit above zero, so
         // enterprise falls through to allowed rather than being compared against a number.
-        assertThat(planService.getPlanByCode("ENTERPRISE").getFeatures())
+        assertThat(planService.getPlanByCode("ENTERPRISE").features())
                 .anySatisfy(f -> {
-                    assertThat(f.getFeatureCode()).isEqualTo("CREATE_ORGANIZATION");
-                    assertThat(f.getQuotaLimit()).isNull();
+                    assertThat(f.featureCode()).isEqualTo("CREATE_ORGANIZATION");
+                    assertThat(f.quotaLimit()).isNull();
                 });
     }
 
@@ -506,9 +506,9 @@ class BillingMappingIT extends AbstractIntegrationTest {
     void theSeededCatalogueIsNeitherPricedNorPublic() {
         for (String code : List.of("FREE", "STARTER", "PRO", "ENTERPRISE")) {
             PlanDto plan = planService.getPlanByCode(code);
-            assertThat(plan.getMonthlyPrice()).as("%s monthly price", code).isNull();
-            assertThat(plan.getAnnualPrice()).as("%s annual price", code).isNull();
-            assertThat(plan.getIsPublic()).as("%s is not on the pricing page yet", code).isFalse();
+            assertThat(plan.monthlyPrice()).as("%s monthly price", code).isNull();
+            assertThat(plan.annualPrice()).as("%s annual price", code).isNull();
+            assertThat(plan.isPublic()).as("%s is not on the pricing page yet", code).isFalse();
         }
     }
 

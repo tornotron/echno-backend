@@ -105,7 +105,7 @@ class SubscriptionLifecycleServiceTest {
     void aFreePlanIsWrittenDirectlyWhateverTheProvider() {
         razorpayWired();
         SubscriptionDto created = service.subscribe(ORG, USER, "starter", BillingPeriod.MONTHLY, false);
-        assertThat(created.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(created.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         verify(subscriptions).createSubscription(ORG, USER, "starter", BillingPeriod.MONTHLY);
         verify(checkout, never()).createSession(anyLong(), any(), any());
     }
@@ -119,12 +119,12 @@ class SubscriptionLifecycleServiceTest {
 
         SubscriptionDto pending = service.subscribe(ORG, USER, "pro", BillingPeriod.MONTHLY, true);
 
-        assertThat(pending.getStatus()).isEqualTo(SubscriptionStatus.INCOMPLETE);
-        assertThat(pending.getProviderSubscriptionId()).isEqualTo(SUB);
+        assertThat(pending.status()).isEqualTo(SubscriptionStatus.INCOMPLETE);
+        assertThat(pending.providerSubscriptionId()).isEqualTo(SUB);
         // the buyer's per-charge acceptance travels into the checkout, so a cycle above the cap can be bought here too
         ArgumentCaptor<CheckoutSessionCreateDto> request = ArgumentCaptor.forClass(CheckoutSessionCreateDto.class);
         verify(checkout).createSession(eq(ORG), eq(USER), request.capture());
-        assertThat(request.getValue().isAcceptPerChargeAfa()).isTrue();
+        assertThat(request.getValue().acceptPerChargeAfa()).isTrue();
         verify(subscriptions, never()).createSubscription(anyLong(), any(), anyString(), any());
     }
 
@@ -137,7 +137,7 @@ class SubscriptionLifecycleServiceTest {
 
         properties.setAllowManualPaid(true);
         SubscriptionDto manual = service.subscribe(ORG, USER, "pro", BillingPeriod.MONTHLY, false);
-        assertThat(manual.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(manual.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         verify(subscriptions).createSubscription(ORG, USER, "pro", BillingPeriod.MONTHLY);
     }
 

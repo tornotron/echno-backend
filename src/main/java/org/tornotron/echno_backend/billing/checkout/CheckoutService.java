@@ -188,7 +188,7 @@ public class CheckoutService {
         NotifyInfo notify = new NotifyInfo(organization.getOrganizationEmail(), organization.getOrganizationPhone());
         int trialDays = prepared.trialDays();
         CreateSubscriptionCommand command = new CreateSubscriptionCommand(
-                organizationId, plan.getCode(), period, 1, trialDays, null, notify, request.isAcceptPerChargeAfa(),
+                organizationId, plan.getCode(), period, 1, trialDays, null, notify, request.acceptPerChargeAfa(),
                 expiresAt.plus(PROVIDER_EXPIRY_MARGIN_MINUTES, ChronoUnit.MINUTES));
         // The rules hold here regardless of what the adapter checks, so a violation never reaches the provider.
         mandatePolicy.validateCreate(command, prepared.cycleAmount());
@@ -230,9 +230,9 @@ public class CheckoutService {
     }
 
     private Prepared prepare(Long organizationId, Long userId, CheckoutSessionCreateDto request) {
-        Plan plan = plans.findByCodeWithFeatures(request.getPlanCode())
-                .orElseThrow(() -> new PlanNotFoundException("Plan with code '" + request.getPlanCode() + "' was not found"));
-        BillingPeriod period = Optional.ofNullable(request.getBillingPeriod()).orElse(BillingPeriod.MONTHLY);
+        Plan plan = plans.findByCodeWithFeatures(request.planCode())
+                .orElseThrow(() -> new PlanNotFoundException("Plan with code '" + request.planCode() + "' was not found"));
+        BillingPeriod period = Optional.ofNullable(request.billingPeriod()).orElse(BillingPeriod.MONTHLY);
         long cycleAmount = MandatePolicy.cycleAmountPaise(plan, period);
         String currency = Optional.ofNullable(plan.getCurrency()).orElse(properties.getCurrency());
         if (cycleAmount <= 0) {
@@ -362,7 +362,7 @@ public class CheckoutService {
         session.setCurrency(prepared.currency());
         session.setRecurring(true);
         session.setPerChargeApproval(mandatePolicy.requiresPerChargeAfa(prepared.cycleAmount()));
-        session.setPerChargeApprovalAccepted(request.isAcceptPerChargeAfa());
+        session.setPerChargeApprovalAccepted(request.acceptPerChargeAfa());
         session.setMandateAmountCapPaise(prepared.cycleAmount());
         session.setAuthUrl(created.authUrl());
         session.setStatus(CheckoutSessionStatus.OPEN);
@@ -424,8 +424,8 @@ public class CheckoutService {
             log.info("Checkout session {} already verified; returning the projected row", session.getId());
             return projectedRow(provider, session);
         }
-        CheckoutSignature result = new CheckoutSignature(request.getProviderPaymentId(),
-                request.getProviderSubscriptionId(), request.getProviderOrderId(), request.getProviderSignature());
+        CheckoutSignature result = new CheckoutSignature(request.providerPaymentId(),
+                request.providerSubscriptionId(), request.providerOrderId(), request.providerSignature());
         if (!gateway.verifyCheckoutSignature(result)) {
             log.warn("Checkout session {} presented a signature that does not verify", session.getId());
             throw new InvalidRequestException("The payment signature does not verify against the checkout session");
@@ -464,7 +464,7 @@ public class CheckoutService {
         }
 
         session.setStatus(CheckoutSessionStatus.VERIFIED);
-        session.setProviderPaymentId(request.getProviderPaymentId());
+        session.setProviderPaymentId(request.providerPaymentId());
         session.setVerifiedAt(Instant.now());
         Subscription projected = subscriptions.findByProviderAndExternalSubscriptionId(provider, session.getProviderSubscriptionId())
                 .orElseThrow(() -> new IllegalStateException("Projection row missing after activation of session " + session.getId()));
@@ -487,15 +487,15 @@ public class CheckoutService {
      */
     @Transactional
     public CheckoutMandateTermsDto acknowledgeMandate(Long organizationId, MandateAcknowledgeDto request) {
-        Plan plan = plans.findByCodeWithFeatures(request.getPlanCode())
-                .orElseThrow(() -> new PlanNotFoundException("Plan with code '" + request.getPlanCode() + "' was not found"));
-        BillingPeriod period = Optional.ofNullable(request.getBillingPeriod()).orElse(BillingPeriod.MONTHLY);
+        Plan plan = plans.findByCodeWithFeatures(request.planCode())
+                .orElseThrow(() -> new PlanNotFoundException("Plan with code '" + request.planCode() + "' was not found"));
+        BillingPeriod period = Optional.ofNullable(request.billingPeriod()).orElse(BillingPeriod.MONTHLY);
         long cycleAmount = MandatePolicy.cycleAmountPaise(plan, period);
         if (cycleAmount <= 0) {
             throw new MandatePolicyViolationException("Plan '" + plan.getCode() + "' is free on the " + period + " cycle; no mandate is needed");
         }
         boolean perCharge = mandatePolicy.requiresPerChargeAfa(cycleAmount);
-        if (perCharge && !request.isAcceptPerChargeAfa()) {
+        if (perCharge && !request.acceptPerChargeAfa()) {
             throw new MandatePolicyViolationException("Plan '" + plan.getCode() + "' debits " + cycleAmount
                     + " paise per cycle, above the RBI cap of " + mandatePolicy.afaCapPaise()
                     + " paise; each payment will need the payer to authenticate, which the buyer must accept explicitly");
@@ -506,11 +506,11 @@ public class CheckoutService {
             throw new MandatePolicyViolationException(
                     "The payer must be reachable for the 24 hour pre-debit notification; add an email or a phone number to the organization");
         }
-        MandateMethod method = Optional.ofNullable(request.getMethod()).orElse(MandateMethod.UNKNOWN);
+        MandateMethod method = Optional.ofNullable(request.method()).orElse(MandateMethod.UNKNOWN);
         sessions.findFirstByOrganization_IdAndPlanCodeAndBillingPeriodAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
                         organizationId, plan.getCode(), period, CheckoutSessionStatus.OPEN, Instant.now())
                 .ifPresent(session -> {
-                    session.setPerChargeApprovalAccepted(request.isAcceptPerChargeAfa());
+                    session.setPerChargeApprovalAccepted(request.acceptPerChargeAfa());
                     if (method != MandateMethod.UNKNOWN) {
                         session.setMandateMethod(method);
                     }
@@ -535,11 +535,11 @@ public class CheckoutService {
     // -- helpers --------------------------------------------------------------------------
 
     private Optional<CheckoutSession> findSession(ProviderId provider, VerifyCheckoutDto request) {
-        if (request.getProviderSubscriptionId() != null && !request.getProviderSubscriptionId().isBlank()) {
-            return sessions.findFirstByProviderAndProviderSubscriptionId(provider, request.getProviderSubscriptionId());
+        if (request.providerSubscriptionId() != null && !request.providerSubscriptionId().isBlank()) {
+            return sessions.findFirstByProviderAndProviderSubscriptionId(provider, request.providerSubscriptionId());
         }
-        if (request.getProviderOrderId() != null && !request.getProviderOrderId().isBlank()) {
-            return sessions.findFirstByProviderAndProviderOrderId(provider, request.getProviderOrderId());
+        if (request.providerOrderId() != null && !request.providerOrderId().isBlank()) {
+            return sessions.findFirstByProviderAndProviderOrderId(provider, request.providerOrderId());
         }
         return Optional.empty();
     }
