@@ -97,7 +97,9 @@ public class AssistantProperties {
 
     /**
      * Spending and request-rate guardrails checked before model calls run. A zero limit disables
-     * that guardrail explicitly.
+     * that guardrail explicitly. Bucket settings are read only when a bucket is created (both
+     * in-process and Redis), so tightening {@link #asksPerUser} does not affect an existing bucket
+     * until it expires.
      */
     @Data
     public static class Limits {

@@ -40,6 +40,8 @@ import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 @ConditionalOnProperty(prefix = "echno.assistant.llm", name = "client", havingValue = "http", matchIfMissing = true)
 public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
 
+    private static final int MAX_ERROR_BODY_LOG_CHARS = 500;
+
     private final AssistantLlmProperties props;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -120,7 +122,11 @@ public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
                     cause == null ? e : cause);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            log.error("Assistant model call failed with HTTP {}: {}", response.statusCode(), response.body());
+            String body = response.body();
+            String preview = body == null ? "" : (body.length() > MAX_ERROR_BODY_LOG_CHARS
+                    ? body.substring(0, MAX_ERROR_BODY_LOG_CHARS) + "... [truncated]"
+                    : body);
+            log.error("Assistant model call failed with HTTP {}: {}", response.statusCode(), preview);
             throw new LlmUnavailableException("The assistant's language model could not be reached. Try again in a moment.");
         }
         return read(response.body());

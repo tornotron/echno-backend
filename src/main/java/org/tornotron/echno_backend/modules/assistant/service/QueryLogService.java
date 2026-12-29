@@ -37,13 +37,6 @@ public class QueryLogService {
                         List<String> providersSelected, List<String> evidenceIds, AskOutcome outcome,
                         Map<String, Object> answer, String llmModel, String llmModelVersion,
                         int promptTokens, int completionTokens, int embeddingTokens, long estimatedCostMicros, long latencyMs) {
-        public Entry(Long projectId, Long userId, String question, Map<String, Object> resolvedScope,
-                     List<String> providersSelected, List<String> evidenceIds, AskOutcome outcome,
-                     Map<String, Object> answer, String llmModel, String llmModelVersion,
-                     int promptTokens, int completionTokens, long estimatedCostMicros, long latencyMs) {
-            this(projectId, userId, question, resolvedScope, providersSelected, evidenceIds, outcome, answer,
-                    llmModel, llmModelVersion, promptTokens, completionTokens, 0, estimatedCostMicros, latencyMs);
-        }
     }
 
     private final AssistantQueryLogRepository repository;

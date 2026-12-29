@@ -105,4 +105,12 @@ class AssistantAskLimiterTest {
         AssistantAskLimiter inProcess = new AssistantAskLimiter(buckets, props, "caffeine");
         assertThatCode(inProcess::validateWindow).doesNotThrowAnyException();
     }
+
+    @Test
+    void rejectsNullUserIdInsteadOfSharingAFallbackBucket() {
+        AssistantAskLimiter limiter = limiter();
+        assertThatThrownBy(() -> limiter.chargeAsk(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("userId");
+    }
 }

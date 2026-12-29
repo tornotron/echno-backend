@@ -4,11 +4,10 @@ import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.common.exception.TooManyAttemptsException;
 import org.tornotron.echno_backend.common.ratelimit.AttemptBuckets;
@@ -31,7 +30,6 @@ public class AssistantAskLimiter {
     static final Duration IN_PROCESS_MAX_WINDOW = Duration.ofHours(6);
 
     private static final String USER_KEY_PREFIX = "assistant-ask:user:";
-    private static final String FALLBACK_CALLER = "unauthenticated";
 
     private final AttemptBuckets buckets;
     private final AssistantProperties props;
@@ -79,12 +77,13 @@ public class AssistantAskLimiter {
      * @throws TooManyAttemptsException when the caller has exhausted their window allowance
      */
     public void chargeAsk(Long userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
         int capacity = props.getLimits().getAsksPerUser();
         Duration window = props.getLimits().getUserWindow();
         if (capacity <= 0 || window == null || window.isZero() || window.isNegative()) {
             return;
         }
-        String key = USER_KEY_PREFIX + callerKey(userId);
+        String key = USER_KEY_PREFIX + "id:" + userId;
         BucketConfiguration configuration = BucketConfiguration.builder()
                 .addLimit(limit -> limit.capacity(capacity).refillGreedy(capacity, window))
                 .build();
@@ -102,16 +101,5 @@ public class AssistantAskLimiter {
             Duration retryAfter = Duration.ofNanos(probe.getNanosToWaitForRefill());
             throw new TooManyAttemptsException("Too many assistant questions. Try again later.", retryAfter);
         }
-    }
-
-    private String callerKey(Long userId) {
-        if (userId != null) {
-            return "id:" + userId;
-        }
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
-            return FALLBACK_CALLER;
-        }
-        return "sub:" + authentication.getName();
     }
 }
