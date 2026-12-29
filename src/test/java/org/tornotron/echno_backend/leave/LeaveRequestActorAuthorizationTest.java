@@ -126,11 +126,17 @@ class LeaveRequestActorAuthorizationTest {
     }
 
     private LeaveRequestCreationDto creationDto() {
-        LeaveRequestCreationDto dto = new LeaveRequestCreationDto();
-        dto.setLeavePolicyId(3L);
-        dto.setStartDate(LocalDate.of(2026, 9, 1));
-        dto.setEndDate(LocalDate.of(2026, 9, 3));
-        dto.setReason("Family function");
+        LeaveRequestCreationDto dto = new LeaveRequestCreationDto(
+                3L,
+                LocalDate.of(2026, 9, 1),
+                null,
+                LocalDate.of(2026, 9, 3),
+                null,
+                "Family function",
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 

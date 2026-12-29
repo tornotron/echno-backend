@@ -136,12 +136,8 @@ public class MilestoneApplier implements IngestionApplier {
 
         List<AppliedTarget> also = List.of();
         if (p.getSubContractId() != null) {
-            ContractMilestoneDto m = new ContractMilestoneDto();
-            m.setName(dto.getTitle());
-            m.setDescription(description);
-            m.setTargetDate(target);
-            m.setPaymentPercentage(percent);
-            m.setAmount(amount);
+            ContractMilestoneDto m = new ContractMilestoneDto(
+                    null, dto.getTitle(), description, target, null, percent, amount, null, null);
             Long milestoneId = contracts.addMilestone(p.getSubContractId(), m);
             Map<String, String> fields = new LinkedHashMap<>();
             fields.put(MilestoneTables.NAME, "name");

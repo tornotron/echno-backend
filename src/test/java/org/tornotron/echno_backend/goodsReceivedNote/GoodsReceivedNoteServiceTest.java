@@ -129,22 +129,45 @@ class GoodsReceivedNoteServiceTest {
     }
 
     private GrnItemDto itemDto(Long materialId, int ordered, int received, String unitCost) {
-        GrnItemDto dto = new GrnItemDto();
-        dto.setMaterialId(materialId);
-        dto.setOrderedQuantity(ordered);
-        dto.setReceivedQuantity(received);
-        dto.setUnitCost(new BigDecimal(unitCost));
+        GrnItemDto dto = new GrnItemDto(
+                null,
+                materialId,
+                null,
+                ordered,
+                received,
+                new BigDecimal(unitCost));
         return dto;
     }
 
     private GoodsReceivedNoteCreationDto baseDto() {
-        GoodsReceivedNoteCreationDto dto = new GoodsReceivedNoteCreationDto();
-        dto.setReceivedOn(LocalDateTime.of(2026, 8, 3, 10, 0));
-        dto.setReceivedByEmployeeId(7L);
-        dto.setVendorId(5L);
-        dto.setProjectId(9L);
-        dto.setPurchaseOrderId(3L);
-        dto.setItems(List.of(itemDto(11L, 10, 9, "25.50")));
+        GoodsReceivedNoteCreationDto dto = new GoodsReceivedNoteCreationDto(
+                LocalDateTime.of(2026, 8, 3, 10, 0),
+                7L,
+                5L,
+                3L,
+                null,
+                null,
+                null,
+                9L,
+                null,
+                List.of(itemDto(11L, 10, 9, "25.50")),
+                null);
+        return dto;
+    }
+
+    private GoodsReceivedNoteCreationDto baseDto(Long storageLocationId) {
+        GoodsReceivedNoteCreationDto dto = new GoodsReceivedNoteCreationDto(
+                LocalDateTime.of(2026, 8, 3, 10, 0),
+                7L,
+                5L,
+                3L,
+                null,
+                null,
+                null,
+                9L,
+                storageLocationId,
+                List.of(itemDto(11L, 10, 9, "25.50")),
+                null);
         return dto;
     }
 
@@ -220,8 +243,7 @@ class GoodsReceivedNoteServiceTest {
         stubMasterLookups();
         when(storageLocationRepository.findByIdAndOrganization_Id(88L, ORG)).thenReturn(Optional.empty());
 
-        GoodsReceivedNoteCreationDto dto = baseDto();
-        dto.setStorageLocationId(88L);
+        GoodsReceivedNoteCreationDto dto = baseDto(88L);
 
         assertThatThrownBy(() -> service.createGoodsReceivedNote(dto))
                 .isInstanceOf(ResourceNotFoundException.class);

@@ -122,16 +122,106 @@ class AssetMovementLedgerTest {
     }
 
     private AssetCreationDto creationDto() {
-        AssetCreationDto dto = new AssetCreationDto();
-        dto.setName("JCB 3DX Backhoe Loader");
-        return dto;
+        return new AssetCreationDto(
+                null,
+                "JCB 3DX Backhoe Loader",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    private AssetCreationDto creationDto(Long assignedProjectId, String assignedProject, String serialNumber) {
+        return new AssetCreationDto(
+                null,
+                "JCB 3DX Backhoe Loader",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                assignedProjectId,
+                assignedProject,
+                null,
+                null,
+                serialNumber,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
     }
 
     private AssetMovementCreationDto movementDto(Long toProjectId, String reason) {
-        AssetMovementCreationDto dto = new AssetMovementCreationDto();
-        dto.setToProjectId(toProjectId);
-        dto.setReason(reason);
+        AssetMovementCreationDto dto = new AssetMovementCreationDto(
+                toProjectId,
+                null,
+                null,
+                null,
+                reason,
+                null,
+                null,
+                null,
+                null);
         return dto;
+    }
+
+    private AssetMovementCreationDto movementDto(Long toProjectId, String reason, LocalDateTime movedAt, Long correctsMovementId) {
+        return new AssetMovementCreationDto(
+                toProjectId,
+                null,
+                null,
+                null,
+                reason,
+                movedAt,
+                null,
+                null,
+                correctsMovementId);
     }
 
     private AssetMovement captureMovement() {
@@ -144,8 +234,7 @@ class AssetMovementLedgerTest {
     void create_opensTheLedgerWithARegistrationEntry() {
         when(projectRepository.findByIdAndOrganization_Id(PROJECT_A, ORG))
                 .thenReturn(Optional.of(project(PROJECT_A, "Central Yard")));
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProjectId(PROJECT_A);
+        AssetCreationDto dto = creationDto(PROJECT_A, null, null);
 
         service.createAsset(dto);
 
@@ -165,8 +254,7 @@ class AssetMovementLedgerTest {
         when(projectRepository.findByIdAndOrganization_Id(PROJECT_B, ORG))
                 .thenReturn(Optional.of(project(PROJECT_B, "Silver Oak Residences")));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProjectId(PROJECT_B);
+        AssetCreationDto dto = creationDto(PROJECT_B, null, null);
 
         service.updateAsset(ASSET, dto);
 
@@ -187,9 +275,7 @@ class AssetMovementLedgerTest {
         when(projectRepository.findByIdAndOrganization_Id(PROJECT_A, ORG))
                 .thenReturn(Optional.of(project(PROJECT_A, "Central Yard")));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProjectId(PROJECT_A);
-        dto.setSerialNumber("JCB3DX2023-0456");
+        AssetCreationDto dto = creationDto(PROJECT_A, null, "JCB3DX2023-0456");
 
         service.updateAsset(ASSET, dto);
 
@@ -203,8 +289,7 @@ class AssetMovementLedgerTest {
         asset.setAssignedProject(central);
         when(assetRepository.findByIdAndOrganization_Id(ASSET, ORG)).thenReturn(Optional.of(asset));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProject("Silver Oak Residences");
+        AssetCreationDto dto = creationDto(null, "Silver Oak Residences", null);
         when(projectRepository.findByNormalisedName(ORG, "silver oak residences"))
                 .thenReturn(List.of(project(PROJECT_B, "Silver Oak Residences")));
 
@@ -220,9 +305,7 @@ class AssetMovementLedgerTest {
         asset.setAssignedProject(project(PROJECT_A, "Central Yard"));
         when(assetRepository.findByIdAndOrganization_Id(ASSET, ORG)).thenReturn(Optional.of(asset));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProject("Central Yard");
-        dto.setSerialNumber("JCB3DX2023-0456");
+        AssetCreationDto dto = creationDto(null, "Central Yard", "JCB3DX2023-0456");
 
         service.updateAsset(ASSET, dto);
 
@@ -236,8 +319,7 @@ class AssetMovementLedgerTest {
         asset.setLegacyAssignedProject("Marina Hts - phase 2 (old sheet)");
         when(assetRepository.findByIdAndOrganization_Id(ASSET, ORG)).thenReturn(Optional.of(asset));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProject("Marina Hts - phase 2 (old sheet)");
+        AssetCreationDto dto = creationDto(null, "Marina Hts - phase 2 (old sheet)", null);
 
         service.updateAsset(ASSET, dto);
 
@@ -254,8 +336,7 @@ class AssetMovementLedgerTest {
         when(projectRepository.findByNormalisedName(ORG, "somewhere that does not exist"))
                 .thenReturn(List.of());
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProject("Somewhere that does not exist");
+        AssetCreationDto dto = creationDto(null, "Somewhere that does not exist", null);
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.updateAsset(ASSET, dto))
@@ -270,8 +351,7 @@ class AssetMovementLedgerTest {
         when(projectRepository.findByNormalisedName(ORG, "phase 1"))
                 .thenReturn(List.of(project(PROJECT_A, "Phase 1"), project(PROJECT_B, "Phase 1")));
 
-        AssetCreationDto dto = creationDto();
-        dto.setAssignedProject("Phase 1");
+        AssetCreationDto dto = creationDto(null, "Phase 1", null);
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.updateAsset(ASSET, dto))
@@ -360,8 +440,7 @@ class AssetMovementLedgerTest {
         when(projectRepository.findByIdAndOrganization_Id(PROJECT_B, ORG))
                 .thenReturn(Optional.of(project(PROJECT_B, "Silver Oak Residences")));
 
-        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Planned mobilisation");
-        dto.setMovedAt(LocalDateTime.now().plusDays(3));
+        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Planned mobilisation", LocalDateTime.now().plusDays(3), null);
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.recordMovement(ASSET, dto))
@@ -382,8 +461,7 @@ class AssetMovementLedgerTest {
         when(assetMovementRepository.findFirstByAsset_IdAndOrganization_IdOrderByMovedAtDescIdDesc(ASSET, ORG))
                 .thenReturn(Optional.of(latest));
 
-        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Entered late");
-        dto.setMovedAt(LocalDateTime.now().minusDays(9));
+        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Entered late", LocalDateTime.now().minusDays(9), null);
 
         // Appending behind an existing entry would leave the asset showing the older placement
         // while the ledger's last entry said otherwise.
@@ -407,8 +485,7 @@ class AssetMovementLedgerTest {
                 .thenReturn(Optional.of(latest));
 
         LocalDateTime when = LocalDateTime.now().minusDays(2);
-        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Entered two days after the machine moved");
-        dto.setMovedAt(when);
+        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Entered two days after the machine moved", when, null);
 
         service.recordMovement(ASSET, dto);
 
@@ -428,8 +505,7 @@ class AssetMovementLedgerTest {
         wrong.setAsset(asset);
         when(assetMovementRepository.findByIdAndOrganization_Id(409L, ORG)).thenReturn(Optional.of(wrong));
 
-        AssetMovementCreationDto dto = movementDto(PROJECT_A, "The 12 Aug transfer named the wrong yard");
-        dto.setCorrectsMovementId(409L);
+        AssetMovementCreationDto dto = movementDto(PROJECT_A, "The 12 Aug transfer named the wrong yard", null, 409L);
 
         service.recordMovement(ASSET, dto);
 
@@ -455,8 +531,7 @@ class AssetMovementLedgerTest {
         elsewhere.setAsset(other);
         when(assetMovementRepository.findByIdAndOrganization_Id(409L, ORG)).thenReturn(Optional.of(elsewhere));
 
-        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Restating an entry");
-        dto.setCorrectsMovementId(409L);
+        AssetMovementCreationDto dto = movementDto(PROJECT_B, "Restating an entry", null, 409L);
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.recordMovement(ASSET, dto))

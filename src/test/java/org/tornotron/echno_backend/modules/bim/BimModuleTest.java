@@ -120,7 +120,7 @@ class BimModuleTest {
     @Test
     void entitledOrganizationPassesInEnforceMode() {
         BimModelService service = mock(BimModelService.class);
-        BimModelController controller = gated(service, "enforce", FeatureAccessResultDto.allowed());
+        BimModelController controller = gated(service, "enforce", FeatureAccessResultDto.unmetered());
         TenantContext.setCurrentOrgId(LIT_ORG);
         UUID id = UUID.randomUUID();
 

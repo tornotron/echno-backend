@@ -1626,34 +1626,34 @@ public class KeycloakInitializer {
 
     private void initKeycloakUser(UserKeycloakDto user) {
         UserRepresentation userRepresentation = new UserRepresentation();
-        userRepresentation.setEmail(user.getEmailId());
-        userRepresentation.setUsername(user.getUserName());
-        userRepresentation.setFirstName(user.getFirstName());
-        userRepresentation.setLastName(user.getLastName());
+        userRepresentation.setEmail(user.emailId());
+        userRepresentation.setUsername(user.userName());
+        userRepresentation.setFirstName(user.firstName());
+        userRepresentation.setLastName(user.lastName());
         userRepresentation.setEnabled(true);
         userRepresentation.setEmailVerified(true);
         CredentialRepresentation userCredentialRepresentation = new CredentialRepresentation();
         userCredentialRepresentation.setType(CredentialRepresentation.PASSWORD);
         userCredentialRepresentation.setTemporary(false);
-        userCredentialRepresentation.setValue(user.getPassword());
+        userCredentialRepresentation.setValue(user.password());
         userRepresentation.setCredentials(List.of(userCredentialRepresentation));
 
         try (Response response = admin.realm(REALM_ID).users().create(userRepresentation)) {
             String userId = null;
             if (response.getStatus() == 201) { // CREATED
                 userId = CreatedResponseUtil.getCreatedId(response);
-                log.info("User '{}' created with id {}", user.getUserName(), userId);
+                log.info("User '{}' created with id {}", user.userName(), userId);
             } else if (response.getStatus() == 409) { // CONFLICT
-                log.warn("User '{}' already exists. Fetching to assign roles if needed.", user.getUserName());
-                List<UserRepresentation> users = admin.realm(REALM_ID).users().search(user.getUserName());
+                log.warn("User '{}' already exists. Fetching to assign roles if needed.", user.userName());
+                List<UserRepresentation> users = admin.realm(REALM_ID).users().search(user.userName());
                 if (!users.isEmpty()) {
                     userId = users.get(0).getId();
                 } else {
-                    log.error("User '{}' exists but could not be found by username for role assignment.", user.getUserName());
+                    log.error("User '{}' exists but could not be found by username for role assignment.", user.userName());
                     return;
                 }
             } else {
-                log.error("Failed to create user '{}'. Status: {}. Reason: {}", user.getUserName(), response.getStatus(), response.getStatusInfo().getReasonPhrase());
+                log.error("Failed to create user '{}'. Status: {}. Reason: {}", user.userName(), response.getStatus(), response.getStatusInfo().getReasonPhrase());
                 return;
             }
 
@@ -1663,7 +1663,7 @@ public class KeycloakInitializer {
                 List<RoleRepresentation> rolesToAdd =
                         Collections.singletonList(admin.realm(REALM_ID).roles().get(roleName).toRepresentation());
                 userResource.roles().realmLevel().add(rolesToAdd);
-                log.info("Role '{}' assigned to user '{}'", roleName, user.getUserName());
+                log.info("Role '{}' assigned to user '{}'", roleName, user.userName());
             }
         }
     }

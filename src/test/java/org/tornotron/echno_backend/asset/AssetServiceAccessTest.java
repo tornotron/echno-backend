@@ -124,9 +124,16 @@ class AssetServiceAccessTest {
         other.setId(OTHER_PROJECT);
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
         lenient().when(assetMovementRepository.save(any(AssetMovement.class))).thenAnswer(inv -> inv.getArgument(0));
-        AssetMovementCreationDto move = new AssetMovementCreationDto();
-        move.setToProjectId(OTHER_PROJECT);
-        move.setReason("Sent to the other site");
+        AssetMovementCreationDto move = new AssetMovementCreationDto(
+                OTHER_PROJECT,
+                null,
+                null,
+                null,
+                "Sent to the other site",
+                null,
+                null,
+                null,
+                null);
 
         assertThatExceptionOfType(AccessDeniedException.class)
                 .isThrownBy(() -> service.recordMovement(ON_MY_PROJECT, move));

@@ -25,15 +25,17 @@ class UserRegistrationTermsTest {
     }
 
     private static UserRegistrationDto registration(Boolean acceptTerms) {
-        UserRegistrationDto dto = new UserRegistrationDto();
-        dto.setUserName("site.engineer");
-        dto.setName("Site Engineer");
-        dto.setPhone("9000000000");
-        dto.setGender("Female");
-        dto.setDateOfBirth(LocalDateTime.of(1990, 1, 1, 0, 0));
-        dto.setEmail("site.engineer@example.com");
-        dto.setPassword("a-long-password");
-        dto.setAcceptTerms(acceptTerms);
+        UserRegistrationDto dto = new UserRegistrationDto(
+                "site.engineer",
+                "Site Engineer",
+                "9000000000",
+                "Female",
+                LocalDateTime.of(1990, 1, 1, 0, 0),
+                null,
+                acceptTerms,
+                "site.engineer@example.com",
+                "a-long-password",
+                null);
         return dto;
     }
 

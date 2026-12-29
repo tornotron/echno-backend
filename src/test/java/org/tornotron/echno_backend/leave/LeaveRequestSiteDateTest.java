@@ -49,9 +49,17 @@ class LeaveRequestSiteDateTest {
     }
 
     private static LeaveRequestCreationDto oneDay(LocalDate date) {
-        LeaveRequestCreationDto dto = new LeaveRequestCreationDto();
-        dto.setStartDate(date);
-        dto.setEndDate(date);
+        LeaveRequestCreationDto dto = new LeaveRequestCreationDto(
+                null,
+                date,
+                null,
+                date,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 

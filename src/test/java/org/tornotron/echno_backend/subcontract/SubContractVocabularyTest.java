@@ -53,12 +53,50 @@ class SubContractVocabularyTest {
     }
 
     private static SubContractCreationDto dto(String type, String status, String paymentTerms) {
-        SubContractCreationDto dto = new SubContractCreationDto();
-        dto.setContractName("Tower B shuttering");
-        dto.setContractorName("Malabar Formworks");
-        dto.setType(type);
-        dto.setStatus(status);
-        dto.setPaymentTerms(paymentTerms);
+        SubContractCreationDto dto = new SubContractCreationDto(
+                null,
+                "Tower B shuttering",
+                null,
+                null,
+                "Malabar Formworks",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                type,
+                status,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                paymentTerms,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         return dto;
     }
 

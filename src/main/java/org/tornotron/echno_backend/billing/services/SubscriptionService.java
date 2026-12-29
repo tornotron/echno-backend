@@ -243,7 +243,7 @@ public class SubscriptionService {
 
         SubscriptionSnapshot subscription = subscriptionOptional.get();
         FeatureAccessResultDto access = checkPlanAccess(subscription.plan(), featureCode, usage);
-        if (access.isAllowed() && subscription.status() == SubscriptionStatus.PAST_DUE) {
+        if (access.allowed() && subscription.status() == SubscriptionStatus.PAST_DUE) {
             // Only an allowed result says so; a denial keeps its own reason (disabled, quota).
             return access.withinPastDueGrace(gracePolicy.entitledUntil(subscription), gracePolicy.graceDays());
         }
@@ -285,7 +285,7 @@ public class SubscriptionService {
 
         if(planFeature.featureType() == FeatureType.BOOLEAN) {
             return planFeature.isFeatureEnabled()
-                    ? FeatureAccessResultDto.allowed()
+                    ? FeatureAccessResultDto.unmetered()
                     : FeatureAccessResultDto.featureDisabled();
         }
 
@@ -293,7 +293,7 @@ public class SubscriptionService {
             return checkQuotaAccess(planFeature, usage.applyAsLong(planFeature));
         }
 
-        return FeatureAccessResultDto.allowed();
+        return FeatureAccessResultDto.unmetered();
     }
 
     /**

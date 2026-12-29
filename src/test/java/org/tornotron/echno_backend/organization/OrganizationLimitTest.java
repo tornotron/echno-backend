@@ -213,9 +213,9 @@ class OrganizationLimitTest {
 
         var access = service.createOrganizationAccess(userContextService.getCurrentUser());
 
-        assertThat(access.isAllowed()).isFalse();
-        assertThat(access.getCurrentUsage()).isEqualTo(3L);
-        assertThat(access.getQuotaLimit()).isEqualTo(STARTER_LIMIT);
+        assertThat(access.allowed()).isFalse();
+        assertThat(access.currentUsage()).isEqualTo(3L);
+        assertThat(access.quotaLimit()).isEqualTo(STARTER_LIMIT);
     }
 
     @Test
@@ -223,9 +223,9 @@ class OrganizationLimitTest {
         creatorOnStarter();
         owns(1);
 
-        assertThat(subscriptionService.checkFeatureAccess(FIRST_ORG_ID, "CREATE_ORGANIZATION", 1L).getCurrentUsage())
+        assertThat(subscriptionService.checkFeatureAccess(FIRST_ORG_ID, "CREATE_ORGANIZATION", 1L).currentUsage())
                 .isEqualTo(1L);
-        assertThat(subscriptionService.checkFeatureAccess(FIRST_ORG_ID, "CREATE_ORGANIZATION", STARTER_LIMIT).isAllowed())
+        assertThat(subscriptionService.checkFeatureAccess(FIRST_ORG_ID, "CREATE_ORGANIZATION", STARTER_LIMIT).allowed())
                 .isFalse();
         verify(usageRecordRepository, never()).sumUsageForPeriod(any(), any(), any(), any());
     }

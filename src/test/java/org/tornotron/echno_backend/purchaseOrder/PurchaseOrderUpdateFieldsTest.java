@@ -174,9 +174,13 @@ class PurchaseOrderUpdateFieldsTest {
         when(projectRepository.findByIdAndOrganization_Id(17L, ORG_ID)).thenReturn(Optional.of(project(17L)));
         when(purchaseOrderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto();
-        update.setId(PO_ID);
-        update.setProjectId(17L);
+        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto(
+                PO_ID,
+                null,
+                17L,
+                null,
+                null,
+                null);
 
         orderService().updatePurchaseOrder(update);
 
@@ -190,9 +194,13 @@ class PurchaseOrderUpdateFieldsTest {
         when(purchaseOrderRepository.findByIdAndOrganization_Id(PO_ID, ORG_ID)).thenReturn(Optional.of(purchaseOrder()));
         when(projectRepository.findByIdAndOrganization_Id(999L, ORG_ID)).thenReturn(Optional.empty());
 
-        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto();
-        update.setId(PO_ID);
-        update.setProjectId(999L);
+        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto(
+                PO_ID,
+                null,
+                999L,
+                null,
+                null,
+                null);
 
         assertThatThrownBy(() -> orderService().updatePurchaseOrder(update))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -209,9 +217,13 @@ class PurchaseOrderUpdateFieldsTest {
         when(purchaseOrderRepository.findByIdAndOrganization_Id(PO_ID, ORG_ID)).thenReturn(Optional.of(stored));
         when(purchaseOrderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto();
-        update.setId(PO_ID);
-        update.setTotalAmount(new BigDecimal("1.00"));
+        PurchaseOrderUpdateDto update = new PurchaseOrderUpdateDto(
+                PO_ID,
+                null,
+                null,
+                null,
+                null,
+                new BigDecimal("1.00"));
 
         orderService().updatePurchaseOrder(update);
 
@@ -226,9 +238,12 @@ class PurchaseOrderUpdateFieldsTest {
         when(materialRepository.findByIdAndOrganization_Id(88L, ORG_ID)).thenReturn(Optional.of(material(88L)));
         when(purchaseOrderItemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto();
-        update.setId(ITEM_ID);
-        update.setMaterialId(88L);
+        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto(
+                ITEM_ID,
+                88L,
+                null,
+                null,
+                null);
 
         itemService().updatePurchaseOrderItem(update);
 
@@ -242,9 +257,12 @@ class PurchaseOrderUpdateFieldsTest {
         when(purchaseOrderItemRepository.findByIdAndOrganization_Id(ITEM_ID, ORG_ID))
                 .thenReturn(Optional.of(lineItem(20)));
 
-        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto();
-        update.setId(ITEM_ID);
-        update.setMaterialId(88L);
+        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto(
+                ITEM_ID,
+                88L,
+                null,
+                null,
+                null);
 
         assertThatThrownBy(() -> itemService().updatePurchaseOrderItem(update))
                 .isInstanceOf(InvalidRequestException.class);
@@ -260,9 +278,12 @@ class PurchaseOrderUpdateFieldsTest {
         when(purchaseOrderItemRepository.findByIdAndOrganization_Id(ITEM_ID, ORG_ID)).thenReturn(Optional.of(stored));
         when(purchaseOrderItemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto();
-        update.setId(ITEM_ID);
-        update.setUnitPrice(new BigDecimal("70.00"));
+        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto(
+                ITEM_ID,
+                null,
+                null,
+                new BigDecimal("70.00"),
+                null);
 
         itemService().updatePurchaseOrderItem(update);
 
@@ -281,10 +302,12 @@ class PurchaseOrderUpdateFieldsTest {
         when(purchaseOrderItemRepository.findByIdAndOrganization_Id(ITEM_ID, ORG_ID)).thenReturn(Optional.of(stored));
         when(purchaseOrderItemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto();
-        update.setId(ITEM_ID);
-        update.setMaterialId(11L);
-        update.setRemarks("Vendor revised delivery window");
+        PurchaseOrderItemUpdateDto update = new PurchaseOrderItemUpdateDto(
+                ITEM_ID,
+                11L,
+                null,
+                null,
+                "Vendor revised delivery window");
 
         itemService().updatePurchaseOrderItem(update);
 

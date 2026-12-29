@@ -69,14 +69,60 @@ class ContractMilestoneScheduleLinkTest {
     }
 
     private static SubContractCreationDto contract(Long projectId, Long wbsElementId) {
-        ContractMilestoneDto milestone = new ContractMilestoneDto();
-        milestone.setName("Design freeze");
-        milestone.setWbsElementId(wbsElementId);
-        SubContractCreationDto dto = new SubContractCreationDto();
-        dto.setContractName("Design services");
-        dto.setContractorName("Studio Arc");
-        dto.setProjectId(projectId);
-        dto.setMilestones(List.of(milestone));
+        ContractMilestoneDto milestone = new ContractMilestoneDto(
+                null,
+                "Design freeze",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                wbsElementId);
+        SubContractCreationDto dto = new SubContractCreationDto(
+                null,
+                "Design services",
+                null,
+                null,
+                "Studio Arc",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                projectId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(milestone));
         return dto;
     }
 
@@ -87,7 +133,7 @@ class ContractMilestoneScheduleLinkTest {
         SubContractDto created = service.create(contract(PROJECT, 118L));
 
         assertThat(created.milestones()).singleElement()
-                .extracting(ContractMilestoneDto::getWbsElementId).isEqualTo(118L);
+                .extracting(ContractMilestoneDto::wbsElementId).isEqualTo(118L);
     }
 
     @Test
@@ -121,7 +167,7 @@ class ContractMilestoneScheduleLinkTest {
         SubContractDto created = service.create(contract(PROJECT, null));
 
         assertThat(created.milestones()).singleElement()
-                .extracting(ContractMilestoneDto::getWbsElementId).isNull();
+                .extracting(ContractMilestoneDto::wbsElementId).isNull();
         verify(wbsElements, never()).findByIdAndOrganization_Id(any(), any());
     }
 
@@ -134,9 +180,16 @@ class ContractMilestoneScheduleLinkTest {
         existing.setProjectId(PROJECT);
         when(subContractRepository.findByIdAndOrganization_Id(5L, ORG)).thenReturn(Optional.of(existing));
         when(wbsElements.findByIdAndOrganization_Id(118L, ORG)).thenReturn(Optional.of(element(118L, PROJECT)));
-        ContractMilestoneDto dto = new ContractMilestoneDto();
-        dto.setName("Foundation");
-        dto.setWbsElementId(118L);
+        ContractMilestoneDto dto = new ContractMilestoneDto(
+                null,
+                "Foundation",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                118L);
 
         service.addMilestone(5L, dto);
 

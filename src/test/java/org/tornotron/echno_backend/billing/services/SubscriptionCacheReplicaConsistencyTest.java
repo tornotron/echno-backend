@@ -95,7 +95,7 @@ class SubscriptionCacheReplicaConsistencyTest {
         }
 
         boolean allowed() {
-            return service.checkFeatureAccess(ORG, CODE).isAllowed();
+            return service.checkFeatureAccess(ORG, CODE).allowed();
         }
     }
 

@@ -463,10 +463,16 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
                 creation(projectA, storeA1, projectB, storeB, assetLine(excavator)));
         flushAndClear();
 
-        AssetMovementCreationDto byHand = new AssetMovementCreationDto();
-        byHand.setToProjectId(projectA.getId());
-        byHand.setToLocationId(storeA2.getId());
-        byHand.setReason("Moved across the yard");
+        AssetMovementCreationDto byHand = new AssetMovementCreationDto(
+                projectA.getId(),
+                storeA2.getId(),
+                null,
+                null,
+                "Moved across the yard",
+                null,
+                null,
+                null,
+                null);
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> assetService.recordMovement(excavator.getId(), byHand))
                 .withMessageContaining("in transit on site transfer " + created.getTransferNumber());
@@ -555,10 +561,16 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
                 creation(projectA, storeA1, projectA, storeA2, assetLine(mixer)));
         flushAndClear();
 
-        AssetMovementCreationDto onward = new AssetMovementCreationDto();
-        onward.setToProjectId(projectB.getId());
-        onward.setToLocationId(storeB.getId());
-        onward.setReason("Sent on to Silver Oak");
+        AssetMovementCreationDto onward = new AssetMovementCreationDto(
+                projectB.getId(),
+                storeB.getId(),
+                null,
+                null,
+                "Sent on to Silver Oak",
+                null,
+                null,
+                null,
+                null);
         assetService.recordMovement(mixer.getId(), onward);
         flushAndClear();
 
@@ -623,14 +635,41 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
     }
 
     private Asset asset(String code, String name, Project project, StorageLocation store) {
-        AssetCreationDto dto = new AssetCreationDto();
-        dto.setAssetId(code);
-        dto.setName(name);
-        dto.setStatus("available");
-        dto.setType("heavy-equipment");
-        dto.setAssignedProjectId(project.getId());
-        dto.setLocationId(store != null ? store.getId() : null);
-        dto.setMovedAt(LocalDateTime.now().minusHours(1));
+        AssetCreationDto dto = new AssetCreationDto(
+                code,
+                name,
+                null,
+                "heavy-equipment",
+                null,
+                "available",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                project.getId(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                store != null ? store.getId() : null,
+                null,
+                LocalDateTime.now().minusHours(1));
         AssetDto created = assetService.createAsset(dto);
         em.flush();
         return assetRepository.findById(created.id()).orElseThrow();

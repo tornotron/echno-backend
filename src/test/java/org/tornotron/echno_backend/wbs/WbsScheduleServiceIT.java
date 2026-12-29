@@ -135,8 +135,10 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
         Long id = footings.getId();
         WbsElementUpdateDto rename = new WbsElementUpdateDto();
         rename.setTitle("Renamed from elsewhere");
-        WbsMoveDto move = new WbsMoveDto();
-        move.setNewWbsCode("9");
+        WbsMoveDto move = new WbsMoveDto(
+                null,
+                "9",
+                null);
 
         for (Long wrongProject : new Long[] {projectA2Id, projectBId}) {
             assertThatThrownBy(() -> wbs.updateWbsElement(wrongProject, id, rename))

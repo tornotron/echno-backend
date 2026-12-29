@@ -96,7 +96,7 @@ public class UserService {
      */
     @Transactional
     public UserDto registerUser(UserRegistrationDto userRegistrationDto) {
-        if (userRepository.existsUserByEmail(userRegistrationDto.getEmail())) {
+        if (userRepository.existsUserByEmail(userRegistrationDto.email())) {
             throw new DuplicateResourceException(
                     "An account with this email already exists. Please sign in, or register with a different email.",
                     "email");
@@ -105,16 +105,16 @@ public class UserService {
         SelfRegistration registration = identityProvider.capabilities().selfRegistration()
                 .orElseThrow(() -> new InvalidRequestException("Accounts here come from an invitation, not from registering"));
 
-        ExternalUserId account = registration.createAccount(userRegistrationDto.getUserName(), userRegistrationDto.getEmail(), userRegistrationDto.getPassword());
+        ExternalUserId account = registration.createAccount(userRegistrationDto.userName(), userRegistrationDto.email(), userRegistrationDto.password());
 
         try {
             User user = new User();
-            user.setName(userRegistrationDto.getName());
-            user.setPhone(userRegistrationDto.getPhone());
-            user.setGender(userRegistrationDto.getGender());
-            user.setDateOfBirth(userRegistrationDto.getDateOfBirth());
-            user.setEmail(userRegistrationDto.getEmail());
-            user.setRole(registrationRole(userRegistrationDto.getRole()));
+            user.setName(userRegistrationDto.name());
+            user.setPhone(userRegistrationDto.phone());
+            user.setGender(userRegistrationDto.gender());
+            user.setDateOfBirth(userRegistrationDto.dateOfBirth());
+            user.setEmail(userRegistrationDto.email());
+            user.setRole(registrationRole(userRegistrationDto.role()));
             User saved = userRepository.save(user);
             identityLinks.linkUser(account, saved.getId());
             return userMapper.toDto(saved);

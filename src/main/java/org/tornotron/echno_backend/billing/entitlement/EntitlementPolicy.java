@@ -46,14 +46,14 @@ public class EntitlementPolicy {
      *         mode also when it did not.
      */
     public boolean permits(Long organizationId, String featureCode, FeatureAccessResultDto access) {
-        if (access.isAllowed()) {
+        if (access.allowed()) {
             return true;
         }
         if (isEnforcing()) {
             return false;
         }
         log.warn("Entitlement advisory: organization {} would be refused feature {} ({}); allowing because echno.entitlement.mode=advisory",
-                organizationId, featureCode, access.getReason());
+                organizationId, featureCode, access.reason());
         return true;
     }
 }

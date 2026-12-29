@@ -92,8 +92,8 @@ class SubscriptionServiceFeatureAccessTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).isEqualTo("No active subscription");
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).isEqualTo("No active subscription");
     }
 
     @Test
@@ -103,15 +103,15 @@ class SubscriptionServiceFeatureAccessTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).contains("not included");
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).contains("not included");
     }
 
     @Test
     void booleanFeatureEnabled_isAllowed() {
         activeSubscriptionWith(booleanFeature(true));
 
-        assertThat(svc.checkFeatureAccess(ORG, CODE).isAllowed()).isTrue();
+        assertThat(svc.checkFeatureAccess(ORG, CODE).allowed()).isTrue();
     }
 
     @Test
@@ -120,8 +120,8 @@ class SubscriptionServiceFeatureAccessTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).isEqualTo("Feature is disabled");
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).isEqualTo("Feature is disabled");
     }
 
     @Test
@@ -132,9 +132,9 @@ class SubscriptionServiceFeatureAccessTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isTrue();
-        assertThat(r.getCurrentUsage()).isEqualTo(30L);
-        assertThat(r.getQuotaLimit()).isEqualTo(100L);
+        assertThat(r.allowed()).isTrue();
+        assertThat(r.currentUsage()).isEqualTo(30L);
+        assertThat(r.quotaLimit()).isEqualTo(100L);
     }
 
     @Test
@@ -145,9 +145,9 @@ class SubscriptionServiceFeatureAccessTest {
 
         FeatureAccessResultDto r = svc.checkFeatureAccess(ORG, CODE);
 
-        assertThat(r.isAllowed()).isFalse();
-        assertThat(r.getReason()).isEqualTo("Quota exceeded");
-        assertThat(r.getCurrentUsage()).isEqualTo(100L);
+        assertThat(r.allowed()).isFalse();
+        assertThat(r.reason()).isEqualTo("Quota exceeded");
+        assertThat(r.currentUsage()).isEqualTo(100L);
     }
 
     /**
@@ -252,7 +252,7 @@ class SubscriptionServiceFeatureAccessTest {
         when(subscriptionRepository.findActiveSubscription(ORG)).thenReturn(Optional.empty());
 
         assertThat(svc.getActiveSubscription(ORG)).isEmpty();
-        assertThat(svc.checkFeatureAccess(ORG, CODE).isAllowed()).isFalse();
+        assertThat(svc.checkFeatureAccess(ORG, CODE).allowed()).isFalse();
 
         verify(subscriptionCache, atLeastOnce()).evict(ORG);
         verify(subscriptionRepository, atLeastOnce()).findActiveSubscription(ORG);

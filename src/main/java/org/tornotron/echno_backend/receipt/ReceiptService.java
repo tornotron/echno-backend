@@ -61,13 +61,13 @@ public class ReceiptService {
         Receipt receipt = new Receipt();
         receipt.setOrganization(organization);
         receipt.setReceiptNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, TenantContext.getCurrentOrgId()));
-        applyFields(receipt, creationDto.getType(), creationDto.getStatus(), creationDto.getAmount(),
-                creationDto.getCurrency(), creationDto.getReceiptDate(), creationDto.getPaymentMethod(),
-                creationDto.getTransactionId(), creationDto.getReferenceNumber(), creationDto.getReceivedFrom(),
-                creationDto.getReceivedFromAddress(), creationDto.getTaxAmount(), creationDto.getTaxRate(),
-                creationDto.getTaxType(), creationDto.getDescription(), creationDto.getNotes(),
-                creationDto.getIssuedBy(), creationDto.getProjectId(), creationDto.getPaymentId(),
-                creationDto.getInvoiceId(), creationDto.getCustomerId());
+        applyFields(receipt, creationDto.type(), creationDto.status(), creationDto.amount(),
+                creationDto.currency(), creationDto.receiptDate(), creationDto.paymentMethod(),
+                creationDto.transactionId(), creationDto.referenceNumber(), creationDto.receivedFrom(),
+                creationDto.receivedFromAddress(), creationDto.taxAmount(), creationDto.taxRate(),
+                creationDto.taxType(), creationDto.description(), creationDto.notes(),
+                creationDto.issuedBy(), creationDto.projectId(), creationDto.paymentId(),
+                creationDto.invoiceId(), creationDto.customerId());
         // Checked on the receipt as recorded, so nobody records one where they may not.
         access.require(AccessPermission.CREATE, ReceiptAccess.facts(receipt));
 
@@ -103,13 +103,13 @@ public class ReceiptService {
     public ReceiptDto update(Long id, ReceiptUpdateDto updateDto) {
         Receipt receipt = requireReceipt(id, AccessPermission.EDIT);
 
-        applyFields(receipt, updateDto.getType(), updateDto.getStatus(), updateDto.getAmount(),
-                updateDto.getCurrency(), updateDto.getReceiptDate(), updateDto.getPaymentMethod(),
-                updateDto.getTransactionId(), updateDto.getReferenceNumber(), updateDto.getReceivedFrom(),
-                updateDto.getReceivedFromAddress(), updateDto.getTaxAmount(), updateDto.getTaxRate(),
-                updateDto.getTaxType(), updateDto.getDescription(), updateDto.getNotes(),
-                updateDto.getIssuedBy(), updateDto.getProjectId(), updateDto.getPaymentId(),
-                updateDto.getInvoiceId(), updateDto.getCustomerId());
+        applyFields(receipt, updateDto.type(), updateDto.status(), updateDto.amount(),
+                updateDto.currency(), updateDto.receiptDate(), updateDto.paymentMethod(),
+                updateDto.transactionId(), updateDto.referenceNumber(), updateDto.receivedFrom(),
+                updateDto.receivedFromAddress(), updateDto.taxAmount(), updateDto.taxRate(),
+                updateDto.taxType(), updateDto.description(), updateDto.notes(),
+                updateDto.issuedBy(), updateDto.projectId(), updateDto.paymentId(),
+                updateDto.invoiceId(), updateDto.customerId());
         // An edit can move the receipt to another project, and must not move it out of what the
         // caller may edit.
         access.require(AccessPermission.EDIT, ReceiptAccess.facts(receipt));

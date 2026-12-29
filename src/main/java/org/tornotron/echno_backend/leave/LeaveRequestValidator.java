@@ -228,29 +228,29 @@ public class LeaveRequestValidator {
     public void validate(Employee employee, LeavePolicy policy, LeaveRequestCreationDto dto, Long excludeRequestId) {
         LeavePolicyEligibility.require(employee, policy);
 
-        if (dto.getStartDate().isAfter(dto.getEndDate())) {
+        if (dto.startDate().isAfter(dto.endDate())) {
             throw new InvalidRequestException(
-                    "Start date " + dto.getStartDate() + " cannot be after end date " + dto.getEndDate());
+                    "Start date " + dto.startDate() + " cannot be after end date " + dto.endDate());
         }
 
-        requireStartDateAllowed(policy, dto.getStartDate(), LocalDate.now(siteClock));
+        requireStartDateAllowed(policy, dto.startDate(), LocalDate.now(siteClock));
 
         if (policy.getAdvanceNoticeDays() != null && policy.getAdvanceNoticeDays() > 0) {
-            long daysUntilStart = ChronoUnit.DAYS.between(LocalDate.now(siteClock), dto.getStartDate());
+            long daysUntilStart = ChronoUnit.DAYS.between(LocalDate.now(siteClock), dto.startDate());
             if (daysUntilStart < policy.getAdvanceNoticeDays()) {
                 throw new InvalidRequestException(
                         "Leave policy '" + policy.getLeaveTypeName() + "' requires at least " +
                         policy.getAdvanceNoticeDays() + " days advance notice, but only " +
-                        daysUntilStart + " days remain before " + dto.getStartDate());
+                        daysUntilStart + " days remain before " + dto.startDate());
             }
         }
 
         double totalDays = charge(
                 policy,
-                dto.getStartDate(),
-                dto.getStartHalfDayType(),
-                dto.getEndDate(),
-                dto.getEndHalfDayType()).chargedDays();
+                dto.startDate(),
+                dto.startHalfDayType(),
+                dto.endDate(),
+                dto.endHalfDayType()).chargedDays();
 
         if (totalDays <= 0.0) {
             throw new InvalidRequestException(
@@ -269,29 +269,29 @@ public class LeaveRequestValidator {
                     policy.getMaxDaysPerRequest() + " days per request, but " + totalDays + " days were requested");
         }
 
-        if ((dto.getStartHalfDayType() == HalfDayType.FIRST_HALF ||
-             dto.getStartHalfDayType() == HalfDayType.SECOND_HALF ||
-             dto.getEndHalfDayType() == HalfDayType.FIRST_HALF ||
-             dto.getEndHalfDayType() == HalfDayType.SECOND_HALF) &&
+        if ((dto.startHalfDayType() == HalfDayType.FIRST_HALF ||
+             dto.startHalfDayType() == HalfDayType.SECOND_HALF ||
+             dto.endHalfDayType() == HalfDayType.FIRST_HALF ||
+             dto.endHalfDayType() == HalfDayType.SECOND_HALF) &&
             !Boolean.TRUE.equals(policy.getAllowHalfDay())) {
             throw new InvalidRequestException(
                     "Leave policy '" + policy.getLeaveTypeName() + "' does not allow half-day leave");
         }
 
-        int year = LeaveYear.endingYear(policy, dto.getStartDate());
-        if (dto.getEndDate() != null && year != LeaveYear.endingYear(policy, dto.getEndDate())) {
+        int year = LeaveYear.endingYear(policy, dto.startDate());
+        if (dto.endDate() != null && year != LeaveYear.endingYear(policy, dto.endDate())) {
             throw new InvalidRequestException("Split the request at the leave year boundary");
         }
         var successors = balanceService.lockSuccessors(employee.getId(), policy.getId(), year);
         var balanceDto = balanceService.getOrCalculateBalance(
                 employee.getId(), policy.getId(), year);
 
-        balanceService.checkSuccessors(successors, year, totalDays, dto.getStartDate());
+        balanceService.checkSuccessors(successors, year, totalDays, dto.startDate());
 
         // Leave starting after the carry-forward expiry cannot book carried credit that will have
         // expired by then. While the carry reconciliation is off this is the stored bookable figure.
         double bookable = balanceService.bookableFrom(
-                balanceDto, employee.getId(), policy.getId(), dto.getStartDate(), excludeRequestId);
+                balanceDto, employee.getId(), policy.getId(), dto.startDate(), excludeRequestId);
         if (bookable < totalDays) {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " has insufficient leave balance for policy '" +
@@ -300,7 +300,7 @@ public class LeaveRequestValidator {
         }
 
         List<LocalDate> conflicts = getConflictingDates(
-                employee.getId(), dto.getStartDate(), dto.getEndDate(), excludeRequestId);
+                employee.getId(), dto.startDate(), dto.endDate(), excludeRequestId);
         if (!conflicts.isEmpty()) {
             throw new InvalidRequestException(
                     "Employee with ID " + employee.getId() + " already has leave requests overlapping these dates: " + conflicts);

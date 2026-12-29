@@ -227,7 +227,7 @@ class OrganizationServiceEntitlementTest {
         creator();
         when(repository.countByCreatorId(CREATOR_USER_ID.intValue())).thenReturn(1L);
         when(subscriptionService.checkFeatureAccess(CURRENT_ORG_ID, CREATE_ORGANIZATION, 1L))
-                .thenReturn(FeatureAccessResultDto.allowed());
+                .thenReturn(FeatureAccessResultDto.unmetered());
         stubSuccessfulCreation();
 
         service().addOrganization(creationDto(), null);

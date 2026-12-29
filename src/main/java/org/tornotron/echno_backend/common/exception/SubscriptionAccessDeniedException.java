@@ -39,14 +39,14 @@ public class SubscriptionAccessDeniedException extends RuntimeException {
     }
 
     public String getReason() {
-        return accessResult != null ? accessResult.getReason() : null;
+        return accessResult != null ? accessResult.reason() : null;
     }
 
     public Long getCurrentUsage() {
-        return accessResult != null ? accessResult.getCurrentUsage() : null;
+        return accessResult != null ? accessResult.currentUsage() : null;
     }
 
     public Long getQuotaLimit() {
-        return accessResult != null ? accessResult.getQuotaLimit() : null;
+        return accessResult != null ? accessResult.quotaLimit() : null;
     }
 }

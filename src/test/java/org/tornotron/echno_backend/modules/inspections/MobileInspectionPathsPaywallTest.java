@@ -51,7 +51,7 @@ class MobileInspectionPathsPaywallTest {
         when(subscriptionService.checkFeatureAccess(DARK_ORG, InspectionsModule.FEATURE_KEY))
                 .thenReturn(FeatureAccessResultDto.featureNotInPlan());
         when(subscriptionService.checkFeatureAccess(LIT_ORG, InspectionsModule.FEATURE_KEY))
-                .thenReturn(FeatureAccessResultDto.allowed());
+                .thenReturn(FeatureAccessResultDto.unmetered());
         AspectJProxyFactory factory = new AspectJProxyFactory(target);
         factory.setProxyTargetClass(true);
         factory.addAspect(new SubscriptionAspect(subscriptionService, mock(UserContextService.class),

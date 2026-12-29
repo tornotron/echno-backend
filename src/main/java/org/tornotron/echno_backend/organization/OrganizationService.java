@@ -147,7 +147,7 @@ public class OrganizationService {
      */
     private void requireCreateOrganizationEntitlement(User currentUser) {
         FeatureAccessResultDto access = createOrganizationAccess(currentUser);
-        if (!access.isAllowed()) {
+        if (!access.allowed()) {
             throw new SubscriptionAccessDeniedException(
                     explainOrganizationDenial(access), CREATE_ORGANIZATION_FEATURE, access);
         }
@@ -168,7 +168,7 @@ public class OrganizationService {
         long owned = repository.countByCreatorId(currentUser.getId().intValue());
         if (owned == 0) {
             log.info("User {} has no organization yet; the first needs no subscription", currentUser.getId());
-            return FeatureAccessResultDto.allowed();
+            return FeatureAccessResultDto.unmetered();
         }
 
         // The limit belongs to the organization the caller is acting in, since that is what
@@ -196,9 +196,9 @@ public class OrganizationService {
      * @return A message naming what was exceeded, or what governs the decision when no limit is known.
      */
     private String explainOrganizationDenial(FeatureAccessResultDto access) {
-        Long limit = access.getQuotaLimit();
+        Long limit = access.quotaLimit();
         if (limit != null) {
-            Long used = access.getCurrentUsage();
+            Long used = access.currentUsage();
             return "Your plan covers " + limit + (limit == 1L ? " organization" : " organizations")
                     + " in total, your first one included, and you already have " + (used == null ? limit : used)
                     + ". Moving to a plan with a higher organization limit will let you create another.";

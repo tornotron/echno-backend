@@ -418,16 +418,16 @@ public class WbsElementService {
 
         WbsElement oldParent = element.getParent();
 
-        if (dto.getNewParentId() != null) {
-            WbsElement newParent = wbsElementRepository.findByIdAndOrganization_Id(dto.getNewParentId(), orgId)
-                    .orElseThrow(() -> new ResourceNotFoundException("New parent WBS element with ID " + dto.getNewParentId() + " was not found in this organization"));
+        if (dto.newParentId() != null) {
+            WbsElement newParent = wbsElementRepository.findByIdAndOrganization_Id(dto.newParentId(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("New parent WBS element with ID " + dto.newParentId() + " was not found in this organization"));
 
             if (!newParent.getProject().getId().equals(element.getProject().getId())) {
-                throw new InvalidRequestException("Cannot move WBS element " + elementId + " to parent " + dto.getNewParentId() + " because it belongs to a different project");
+                throw new InvalidRequestException("Cannot move WBS element " + elementId + " to parent " + dto.newParentId() + " because it belongs to a different project");
             }
 
             if (isDescendantOf(newParent, element)) {
-                throw new InvalidRequestException("Cannot move WBS element " + elementId + " under its own descendant " + dto.getNewParentId());
+                throw new InvalidRequestException("Cannot move WBS element " + elementId + " under its own descendant " + dto.newParentId());
             }
 
             element.setParent(newParent);
@@ -442,20 +442,20 @@ public class WbsElementService {
             recalculateLevels(element, 0);
         }
 
-        if (dto.getNewWbsCode() != null) {
-            if (wbsElementRepository.existsByProjectIdAndWbsCode(element.getProject().getId(), dto.getNewWbsCode())) {
+        if (dto.newWbsCode() != null) {
+            if (wbsElementRepository.existsByProjectIdAndWbsCode(element.getProject().getId(), dto.newWbsCode())) {
                 WbsElement existing = wbsElementRepository
-                        .findByProjectIdAndWbsCode(element.getProject().getId(), dto.getNewWbsCode())
+                        .findByProjectIdAndWbsCode(element.getProject().getId(), dto.newWbsCode())
                         .orElse(null);
                 if (existing != null && !existing.getId().equals(elementId)) {
-                    throw new DuplicateResourceException("WBS code '" + dto.getNewWbsCode() + "' already exists in this project");
+                    throw new DuplicateResourceException("WBS code '" + dto.newWbsCode() + "' already exists in this project");
                 }
             }
-            element.setWbsCode(dto.getNewWbsCode());
+            element.setWbsCode(dto.newWbsCode());
         }
 
-        if (dto.getNewSortOrder() != null) {
-            element.setSortOrder(dto.getNewSortOrder());
+        if (dto.newSortOrder() != null) {
+            element.setSortOrder(dto.newSortOrder());
         }
 
         WbsElement savedElement = wbsElementRepository.save(element);
