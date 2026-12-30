@@ -8190,7 +8190,8 @@
               "COMPLETED",
               "FAILED",
               "CANCELLED",
-              "REFUNDED"
+              "REFUNDED",
+              "REVERSED"
             ],
             "example": "COMPLETED",
             "type": "string"
@@ -25499,6 +25500,55 @@
         },
         "type": "object"
       },
+      "PagePaymentReversalDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/PaymentReversalDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PagePlanDto": {
         "description": "One page of a list.",
         "properties": {
@@ -27363,6 +27413,15 @@
             "description": "Human-readable payment number assigned by the system.",
             "example": "PMT-2026-0031",
             "type": "string"
+          },
+          "status": {
+            "description": "POSTED while the payment stands; REVERSED once an approved payment reversal has countered its journal and taken it off its invoices.",
+            "enum": [
+              "POSTED",
+              "REVERSED"
+            ],
+            "example": "POSTED",
+            "type": "string"
           }
         },
         "type": "object"
@@ -27378,6 +27437,201 @@
         },
         "required": [
           "paymentAmount"
+        ],
+        "type": "object"
+      },
+      "PaymentReversalDto": {
+        "description": "A request to reverse a posted payment, with the approvals and decision taken on it.",
+        "properties": {
+          "amount": {
+            "description": "Amount the reversal takes back.",
+            "example": 20000.0,
+            "type": "number"
+          },
+          "billCount": {
+            "description": "How many bills the payment is applied to.",
+            "example": 2,
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When the request row was created.",
+            "example": "2026-12-30T10:15:00",
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedAt": {
+            "description": "When the decision was taken. Null while the request is open.",
+            "example": "2026-12-30T12:00:00",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "description": "Id of the user who executed, rejected or withdrew the request. Null while it is open.",
+            "example": 4,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "decidedByName": {
+            "description": "Display name of the decider. Null while the request is open.",
+            "example": "Anand R",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionNote": {
+            "description": "The reason on a rejection, or a note on the other decisions. Null while the request is open.",
+            "example": "Reversed; the bank returned the cheque",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstApprovedAt": {
+            "description": "When the first approval was given. Null when there is none.",
+            "example": "2026-12-30T11:00:00",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstApprovedBy": {
+            "description": "Id of the user who gave the first of two approvals. Null unless a second approval is needed and the first has been given.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "firstApprovedByName": {
+            "description": "Display name of the first approver. Null when there is none.",
+            "example": "Meera N",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Id of the reversal request.",
+            "example": "5f0c2b1e-8d3a-4c7b-9e1f-2a3b4c5d6e7f",
+            "format": "uuid",
+            "type": "string"
+          },
+          "needsSecondApproval": {
+            "description": "Whether the reversal needs a second approval, because it touches more than one bill.",
+            "example": true,
+            "type": "boolean"
+          },
+          "organizationId": {
+            "description": "Id of the owning organization.",
+            "example": 1,
+            "format": "int64",
+            "type": "integer"
+          },
+          "paymentId": {
+            "description": "Id of that payment.",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "format": "uuid",
+            "type": "string"
+          },
+          "paymentNumber": {
+            "description": "The payment's number as it was when the request was raised.",
+            "example": "PMT-2026-0031",
+            "type": "string"
+          },
+          "paymentType": {
+            "description": "The kind of payment the request names.",
+            "enum": [
+              "CUSTOMER_RECEIPT",
+              "CONSTRUCTION_PAYMENT",
+              "CONTRACT_BILL_PAYMENT"
+            ],
+            "example": "CUSTOMER_RECEIPT",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "Project the payment is charged to. Null for a customer receipt, which sits on no project.",
+            "example": 12,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the reversal was asked for.",
+            "example": "Cheque returned unpaid by the bank",
+            "type": "string"
+          },
+          "requestedAt": {
+            "description": "When the request was raised.",
+            "example": "2026-12-30T10:15:00",
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "description": "Id of the user who asked for it.",
+            "example": 7,
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedByName": {
+            "description": "Display name of the requester.",
+            "example": "Ravi Kumar",
+            "type": "string"
+          },
+          "reversalJournalEntryId": {
+            "description": "Journal entry that countered the payment's own. Null until executed, and on a payment with no journal.",
+            "example": "9b2f1c44-7a1e-4e2b-9f0a-2c8d5e6f7a10",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Where the request stands.",
+            "enum": [
+              "PENDING",
+              "AWAITING_SECOND_APPROVAL",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ],
+            "example": "PENDING",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the request row was last written.",
+            "example": "2026-12-30T12:00:00",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PaymentReversalRejectionRequest": {
+        "description": "Payload to reject a payment reversal request, carrying the reason it was refused.",
+        "properties": {
+          "reason": {
+            "description": "Why the reversal is being refused. Required.",
+            "example": "The receipt is correct; the invoice was raised for the wrong amount",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -31900,6 +32154,40 @@
         },
         "required": [
           "annotations"
+        ],
+        "type": "object"
+      },
+      "RequestPaymentReversalRequest": {
+        "description": "Payload to request the reversal of a posted payment.",
+        "properties": {
+          "paymentId": {
+            "description": "Id of that payment.",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "format": "uuid",
+            "type": "string"
+          },
+          "paymentType": {
+            "description": "The kind of payment to reverse.",
+            "enum": [
+              "CUSTOMER_RECEIPT",
+              "CONSTRUCTION_PAYMENT",
+              "CONTRACT_BILL_PAYMENT"
+            ],
+            "example": "CUSTOMER_RECEIPT",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it should be reversed. Required.",
+            "example": "Cheque returned unpaid by the bank",
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "paymentType",
+          "reason"
         ],
         "type": "object"
       },
@@ -36798,7 +37086,8 @@
               "COMPLETED",
               "FAILED",
               "CANCELLED",
-              "REFUNDED"
+              "REFUNDED",
+              "REVERSED"
             ],
             "example": "COMPLETED",
             "type": "string"
@@ -94424,7 +94713,8 @@
                 "COMPLETED",
                 "FAILED",
                 "CANCELLED",
-                "REFUNDED"
+                "REFUNDED",
+                "REVERSED"
               ],
               "type": "string"
             }
@@ -97590,7 +97880,7 @@
     },
     "/api/v1/finance/journal-entries/web/reverse": {
       "post": {
-        "description": "Posts a reversing entry that negates a manually posted entry, swapping its debits and credits, and records the supplied reason. The original entry is left in place and linked to its reversal. An entry that has already been reversed cannot be reversed again. Only manual entries (source type MANUAL, or none) can be reversed here; entries generated by a document are refused. Reverse an invoice or construction invoice entry by cancelling that invoice. A payment entry has no void flow: correct it with a manual counter-entry (the same accounts and amounts with debits and credits swapped), which corrects the ledger only and does not change the paid amount or status of any invoice the payment was applied to. A reversal entry cannot itself be reversed; post the original amounts again instead.\n\nAccess: requires the `finance:approve` permission.",
+        "description": "Posts a reversing entry that negates a manually posted entry, swapping its debits and credits, and records the supplied reason. The original entry is left in place and linked to its reversal. An entry that has already been reversed cannot be reversed again. Only manual entries (source type MANUAL, or none) can be reversed here; entries generated by a document are refused. Reverse an invoice or construction invoice entry by cancelling that invoice. Reverse a payment entry by requesting a payment reversal, which on approval counters the entry and takes the payment off its invoices together. A reversal entry cannot itself be reversed; post the original amounts again instead.\n\nAccess: requires the `finance:approve` permission.",
         "operationId": "JournalEntryControllerWeb_reverse",
         "parameters": [
           {
@@ -97834,6 +98124,893 @@
         "summary": "Export journal entries as CSV",
         "tags": [
           "Journal Export"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web": {
+      "get": {
+        "description": "Returns a page of the reversal requests the caller may read, most recently raised first, optionally narrowed to one status, one kind of payment or one payment. PENDING is the first approvers' queue and AWAITING_SECOND_APPROVAL the second approvers'. A reader limited to some projects sees the requests on those projects only.\n\nAccess: requires the `payment-reversals:read` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_listReversals",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Status to filter by.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PENDING",
+                "AWAITING_SECOND_APPROVAL",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only requests on this kind of payment.",
+            "in": "query",
+            "name": "paymentType",
+            "required": false,
+            "schema": {
+              "enum": [
+                "CUSTOMER_RECEIPT",
+                "CONSTRUCTION_PAYMENT",
+                "CONTRACT_BILL_PAYMENT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records for this payment (its id).",
+            "in": "query",
+            "name": "paymentId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagePaymentReversalDto"
+                }
+              }
+            },
+            "description": "Page of reversal requests returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read payment reversals"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List payment reversal requests, paginated",
+        "tags": [
+          "Payment Reversals"
+        ]
+      },
+      "post": {
+        "description": "Raises a pending reversal request on the named customer receipt, construction payment voucher or contractor bill payment. The requester is taken from the session and needs payment-reversals:create on the payment's project, or across the organization for a customer receipt. Refused at once, with the reason, when the payment is not posted, is already reversed, or already has an open request.\n\nAccess: requires the `payment-reversals:create` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_requestReversal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPaymentReversalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal request raised"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The payment cannot be reversed, a request is already open, or a field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not request a reversal of this payment"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such payment in this organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Request the reversal of a posted payment",
+        "tags": [
+          "Payment Reversals"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web/{id}": {
+      "get": {
+        "description": "Returns the request, with the names of the people on it, if the caller may read reversals of its payment.\n\nAccess: requires the `payment-reversals:read` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_getReversal",
+        "parameters": [
+          {
+            "description": "Id of the payment reversal.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal request found"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read payment reversals"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reversal request with the given id that the caller may read"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get a payment reversal request by id",
+        "tags": [
+          "Payment Reversals"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web/{id}/approve": {
+      "post": {
+        "description": "The first approval. A payment touching one bill is reversed here, in one transaction. A payment touching several bills is moved to AWAITING_SECOND_APPROVAL and waits for the second approval. The requester cannot approve their own request. Repeating the call on a request it already executed, or already approved once, returns the request unchanged.\n\nAccess: requires the `payment-reversals:approve` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_approveReversal",
+        "parameters": [
+          {
+            "description": "Id of the payment reversal.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal approved, and executed or held for the second approval"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is decided or waiting for its second approval, is being approved by its requester, or the payment can no longer be reversed"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not approve reversals of this payment"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reversal request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Approve a payment reversal request",
+        "tags": [
+          "Payment Reversals"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web/{id}/cancel": {
+      "post": {
+        "description": "Only the requester may withdraw their own request, and only while it is open. The withdrawn row stays on the record.\n\nAccess: requires the `payment-reversals:create` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_cancelReversal",
+        "parameters": [
+          {
+            "description": "Id of the payment reversal.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal request withdrawn"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not open"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller did not raise the request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reversal request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Withdraw an open payment reversal request",
+        "tags": [
+          "Payment Reversals"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web/{id}/reject": {
+      "post": {
+        "description": "Refuses an open request and keeps the refusal and its reason. Nothing moves. A pending request is rejected by a holder of payment-reversals:approve, one waiting for its second approval by a holder of payment-reversals:approve-multi-bill. The reason is required.\n\nAccess: requires the `payment-reversals:approve` permission on at least one project or the `payment-reversals:approve-multi-bill` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_rejectReversal",
+        "parameters": [
+          {
+            "description": "Id of the payment reversal.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentReversalRejectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal request rejected"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reason was given, or the request is not open"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not decide this request at its stage"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reversal request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Reject a payment reversal request, recording why",
+        "tags": [
+          "Payment Reversals"
+        ]
+      }
+    },
+    "/api/v1/finance/payment-reversals/web/{id}/second-approval": {
+      "post": {
+        "description": "For a request whose payment touches more than one bill, after its first approval. Needs payment-reversals:approve-multi-bill, and has to come from someone other than the requester and the first approver. Executes the reversal in one transaction. Repeating the call on a request already executed returns it unchanged.\n\nAccess: requires the `payment-reversals:approve-multi-bill` permission on at least one project.",
+        "operationId": "PaymentReversalControllerWeb_secondApproval",
+        "parameters": [
+          {
+            "description": "Id of the payment reversal.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReversalDto"
+                }
+              }
+            },
+            "description": "Reversal executed"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not waiting for a second approval, the caller requested it or gave the first approval, or the payment can no longer be reversed"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not give the second approval"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No reversal request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Give the second approval and execute the reversal",
+        "tags": [
+          "Payment Reversals"
         ]
       }
     },
@@ -199931,6 +201108,10 @@
     {
       "description": "Web-console counterpart of the payables API, guarded by the payables permissions instead of the flat payable authorities used by the mobile variant: read for the lists and a single payable, create to record one and edit to record a payment against one. Covers the same create, payment-recording, browse, filter-by-vendor and outstanding-list operations, for use from the web console. A payable outside the caller's scope reads as not found.",
       "name": "Payables (Web)"
+    },
+    {
+      "description": "Requests to reverse a posted payment, and the approvals taken on them. A payment is never deleted: someone holding payment-reversals:create asks for it to be reversed, a holder of payment-reversals:approve approves or rejects the request, and on approval the payment is reversed in one transaction. A customer receipt has its journal countered with an entry dated today, its allocations taken off each invoice so their paid amounts and statuses return to what they were, and is marked REVERSED. A construction payment voucher is marked REVERSED. A contractor bill payment gives its amount back to the bill's payable. A request whose payment touches more than one bill needs a second approval from a holder of payment-reversals:approve-multi-bill, a permission each organization gives to the role it chooses. The requester can approve neither stage, and the second approver cannot be the first. A payment on a project is reached through its project; a customer receipt, which sits on no project, only through a grant across the organization.",
+      "name": "Payment Reversals"
     },
     {
       "description": "Per-organization mapping of finance posting roles (accounts receivable, GST output, accounts payable, GST input, default revenue, default expense) to concrete accounts. Where a role is unmapped, the postings fall back to the configured default account. Reading needs finance read; changing a mapping needs finance configure.",
