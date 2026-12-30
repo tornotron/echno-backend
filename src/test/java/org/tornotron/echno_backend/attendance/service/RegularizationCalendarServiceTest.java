@@ -285,6 +285,19 @@ class RegularizationCalendarServiceTest {
         assertThat(attendance.getValue().getShiftTiming()).isSameAs(defaultShift);
     }
 
+    @Test
+    void submitByDate_whenTheProjectNamesNoDefaultShift_usesTheOrganizationDefault() {
+        employee.setShiftTiming(null);
+        ShiftTiming organizationDefault = new ShiftTiming();
+        when(settingsService.organizationDefaultShift(ORG)).thenReturn(organizationDefault);
+
+        service.submitByDate(request(DAY, LocalTime.of(9, 5), LocalTime.of(18, 10)));
+
+        ArgumentCaptor<Attendance> attendance = ArgumentCaptor.forClass(Attendance.class);
+        filedEvents(attendance);
+        assertThat(attendance.getValue().getShiftTiming()).isSameAs(organizationDefault);
+    }
+
     // ─── Calendar ────────────────────────────────────────────────────────────────────────────
 
     @Test

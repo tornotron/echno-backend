@@ -5,12 +5,15 @@ import org.tornotron.echno_backend.attendance.AttendanceSettings;
 import org.tornotron.echno_backend.attendance.ShiftTiming;
 import org.tornotron.echno_backend.employee.Employee;
 
+import java.util.function.Supplier;
+
 /**
  * Which shift a day of attendance is measured against, and what the caller is told when there is
  * none.
  *
  * <p>The employee's own shift comes first. When they have none, the default shift named in the
- * attendance settings for the project (or the organization-wide settings) is used. That default
+ * attendance settings for the project is used, and when those name none (or the project has no
+ * settings of its own) the one named in the organization-wide settings. That default
  * was stored and documented as the fallback for a check-in but nothing read it, so in a new
  * organization, where most employees have no shift yet, a check-in or a correction of a past day
  * was refused even when an administrator had set one.
@@ -26,17 +29,22 @@ public final class EffectiveShift {
     }
 
     /**
-     * The shift to use: the one given, or else the settings' default.
+     * The shift to use: the one given, or else the project settings' default, or else the
+     * organization-wide default.
      *
-     * @param assigned The employee's shift, or one chosen on the request; may be {@code null}.
-     * @param settings The effective attendance settings for the project.
-     * @return The shift, or {@code null} when neither source names one.
+     * @param assigned            The employee's shift, or one chosen on the request; may be {@code null}.
+     * @param settings            The effective attendance settings for the project.
+     * @param organizationDefault The default shift of the organization-wide settings, asked for only
+     *                            when neither of the above names one.
+     * @return The shift, or {@code null} when no source names one.
      */
-    public static ShiftTiming orSettingsDefault(ShiftTiming assigned, AttendanceSettings settings) {
+    public static ShiftTiming orSettingsDefault(ShiftTiming assigned, AttendanceSettings settings,
+                                                Supplier<ShiftTiming> organizationDefault) {
         if (assigned != null) {
             return assigned;
         }
-        return settings == null ? null : settings.getDefaultShiftTiming();
+        ShiftTiming projectDefault = settings == null ? null : settings.getDefaultShiftTiming();
+        return projectDefault != null ? projectDefault : organizationDefault.get();
     }
 
     /**

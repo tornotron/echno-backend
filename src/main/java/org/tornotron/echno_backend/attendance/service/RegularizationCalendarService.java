@@ -322,11 +322,12 @@ public class RegularizationCalendarService {
     }
 
     private Attendance createPlaceholder(Employee employee, Project project, LocalDate date, Organization org) {
-        // The day is measured against the employee's shift, or the settings' default when they
-        // have none. A new organization often has neither yet, and the caller is told who can
+        // The day is measured against the employee's shift, or the project's or else the
+        // organization's default when they have none. A new organization often has neither yet, and the caller is told who can
         // set one instead of the request failing further in.
         ShiftTiming shift = EffectiveShift.orSettingsDefault(employee.getShiftTiming(),
-                settingsService.resolveEffectiveSettings(org.getId(), project.getId()));
+                settingsService.resolveEffectiveSettings(org.getId(), project.getId()),
+                () -> settingsService.organizationDefaultShift(org.getId()));
         if (shift == null) {
             throw EffectiveShift.missing(employee, "the correction for " + date);
         }
