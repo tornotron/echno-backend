@@ -50,6 +50,22 @@ public class AttendanceSettingsService {
                                         + " and no org-wide default exists")));
     }
 
+    /**
+     * The default shift named in the organization-wide settings, the last fallback before a day is
+     * refused for want of a shift. Project settings are returned whole by
+     * {@link #resolveEffectiveSettings}, so those that name no default shift would otherwise hide
+     * this one.
+     *
+     * @param orgId The organization whose settings are read.
+     * @return The shift, or {@code null} when there are no organization-wide settings or they name none.
+     */
+    public ShiftTiming organizationDefaultShift(Long orgId) {
+        return settingsRepository
+                .findByOrganizationIdAndProjectIdIsNullAndIsActiveTrue(orgId)
+                .map(AttendanceSettings::getDefaultShiftTiming)
+                .orElse(null);
+    }
+
     @Transactional
     public AttendanceSettingsDto createSettings(AttendanceSettingsCreationDto dto) {
         Long orgId = TenantContext.getCurrentOrgId();

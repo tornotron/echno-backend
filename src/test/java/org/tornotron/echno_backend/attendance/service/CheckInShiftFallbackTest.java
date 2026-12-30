@@ -153,6 +153,30 @@ class CheckInShiftFallbackTest {
     }
 
     @Test
+    void aProjectDefaultShift_winsOverTheOrganizationDefault() {
+        ShiftTiming projectDefault = new ShiftTiming();
+        givenSettingsWithDefaultShift(projectDefault);
+        lenient().when(settingsService.organizationDefaultShift(ORG_ID)).thenReturn(new ShiftTiming());
+
+        service.checkIn(checkIn(), null);
+
+        assertThat(saved().getShiftTiming()).isSameAs(projectDefault);
+        verify(settingsService, never()).organizationDefaultShift(any());
+    }
+
+    @Test
+    void projectSettingsWithoutADefaultShift_fallBackToTheOrganizationDefault() {
+        ShiftTiming organizationDefault = new ShiftTiming();
+        givenSettingsWithDefaultShift(null);
+        when(settingsService.organizationDefaultShift(ORG_ID)).thenReturn(organizationDefault);
+
+        service.checkIn(checkIn(), null);
+
+        assertThat(saved().getShiftTiming()).isSameAs(organizationDefault);
+        verify(calculationService).recalculate(any(Attendance.class), same(organizationDefault));
+    }
+
+    @Test
     void theEmployeesOwnShift_stillWinsOverTheDefault() {
         ShiftTiming own = new ShiftTiming();
         employee.setShiftTiming(own);

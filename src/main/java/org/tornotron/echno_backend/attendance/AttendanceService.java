@@ -284,8 +284,9 @@ public class AttendanceService {
 
         // Prefer the employee's assigned structured shift. Only when they have none
         // do we fall back to a shift id supplied on the request (the pre-unification
-        // behavior), and then to the default shift in the attendance settings. A
-        // check-in is rejected when none of the three yields a shift.
+        // behavior), then to the default shift in the project's attendance settings,
+        // then to the organization-wide one. A check-in is rejected when none of
+        // these yields a shift.
         ShiftTiming shift = employee.getShiftTiming();
         if (shift == null && dto.getShiftTimingId() != null) {
             shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.getShiftTimingId(), orgId)
@@ -294,7 +295,8 @@ public class AttendanceService {
         }
 
         AttendanceSettings settings = settingsService.resolveEffectiveSettings(orgId, dto.getProjectId());
-        shift = EffectiveShift.orSettingsDefault(shift, settings);
+        shift = EffectiveShift.orSettingsDefault(shift, settings,
+                () -> settingsService.organizationDefaultShift(orgId));
         if (shift == null) {
             throw EffectiveShift.missing(employee, "the check-in");
         }
