@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.construction;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Session;
@@ -13,10 +14,15 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
@@ -42,8 +48,17 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,7 +71,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
         TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
@@ -98,6 +114,12 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
         inCommittedTx(() -> {
             Organization orgA = persistOrganization("Org A");
             Organization orgB = persistOrganization("Org B");
+            // Prefixes are committed with the organizations, as the start-up backfill or a first
+            // numbered document commits them in production. Stored by an outward invoice inside the
+            // test's transaction instead, the organization row would stay locked, and a bill drawn
+            // later in that transaction, in a transaction of its own, would wait on it.
+            orgA.setDocumentNumberPrefix("ORGA");
+            orgB.setDocumentNumberPrefix("ORGB");
 
             Project project = new Project();
             project.setProjectName("Tower A");
@@ -116,6 +138,13 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         entityManager.unwrap(Session.class).disableFilter("orgFilter");
+        // Invoice numbers are drawn in the test's own transaction (gap-free numbering), and the
+        // counter and organization rows stay locked until it ends. End it, rolled back, before the
+        // committed seed is deleted, or the delete waits on those locks.
+        if (TestTransaction.isActive()) {
+            TestTransaction.flagForRollback();
+            TestTransaction.end();
+        }
         TenantContext.clear();
         if (orgAId == null && orgBId == null) {
             return;
@@ -275,6 +304,79 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
                 updateRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 11, 20)));
         assertThat(moved.issueDate()).isEqualTo(LocalDate.of(2027, 11, 20));
         assertThat(moved.invoiceNumber()).isEqualTo(created.invoiceNumber());
+    }
+
+    /**
+     * Outward construction invoice numbers are gap-free: a create that fails after drawing its
+     * number (notes too long for the column, refused at commit) gives it back.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aCreateThatFailsAfterDrawingItsNumberLeavesNoGap() {
+        ConstructionInvoiceDto first = service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+
+        assertThatThrownBy(() -> service.create(failingAtCommit())).isInstanceOf(RuntimeException.class);
+        ConstructionInvoiceDto next = service.create(createRequest(ConstructionInvoiceType.SERVICE, LocalDate.of(2027, 1, 5)));
+
+        assertThat(first.invoiceNumber()).endsWith("/C0001/2027");
+        assertThat(next.invoiceNumber()).endsWith("/C0002/2027");
+    }
+
+    /** Parallel outward creates, every other one failing at commit: exactly 1..k, no gap, no duplicate. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreates_withSomeFailing_numberExactlyOneToK() throws Exception {
+        int callers = 8;
+        CountDownLatch startLine = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        List<Future<String>> results = new ArrayList<>();
+        try {
+            for (int caller = 0; caller < callers; caller++) {
+                boolean fails = caller % 2 == 1;
+                Callable<String> create = () -> {
+                    TenantContext.setCurrentOrgId(orgAId);
+                    try {
+                        startLine.await();
+                        return service.create(fails ? failingAtCommit()
+                                : createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5))).invoiceNumber();
+                    } finally {
+                        TenantContext.clear();
+                    }
+                };
+                results.add(pool.submit(create));
+            }
+            startLine.countDown();
+
+            List<String> numbers = new ArrayList<>();
+            int failed = 0;
+            for (int caller = 0; caller < callers; caller++) {
+                try {
+                    numbers.add(results.get(caller).get(120, TimeUnit.SECONDS));
+                } catch (ExecutionException e) {
+                    assertThat(caller % 2).as("only the creates meant to fail fail: %s", e.getCause()).isEqualTo(1);
+                    failed++;
+                }
+            }
+
+            assertThat(failed).isEqualTo(callers / 2);
+            assertThat(numbers).doesNotHaveDuplicates();
+            assertThat(numbers.stream()
+                    .map(number -> Integer.parseInt(number.split("/")[1].substring(1)))
+                    .sorted().toList())
+                    .containsExactlyElementsOf(IntStream.rangeClosed(1, numbers.size()).boxed().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** An outward create that passes every check and fails only when the row is written at commit. */
+    private CreateConstructionInvoiceRequest failingAtCommit() {
+        LocalDate issueDate = LocalDate.of(2027, 1, 5);
+        return new CreateConstructionInvoiceRequest(ConstructionInvoiceType.SALES, projectId, null, null, null,
+                issueDate, issueDate.plusDays(60),
+                "Net 30", "Bank Transfer", "29ABCDE1234F1Z5", "GST", "x".repeat(1100), null,
+                List.of(new ConstructionInvoiceLineRequest("Cement supply", bd("1"), "nos",
+                        bd("100"), bd("18"), null, null, null, null, null)));
     }
 
     private CreateConstructionInvoiceRequest createRequest(ConstructionInvoiceType type, LocalDate issueDate) {

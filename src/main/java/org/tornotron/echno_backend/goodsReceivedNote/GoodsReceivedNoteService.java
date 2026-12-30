@@ -27,6 +27,7 @@ import org.tornotron.echno_backend.common.events.GrnCreatedEvent;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
@@ -277,6 +278,9 @@ public class GoodsReceivedNoteService {
         GoodsReceivedNote grn = requireGrn(updateDto.id(), AccessPermission.EDIT);
 
         if (updateDto.receivedOn() != null) {
+            DocumentNumberFormat.requireDateWithinNumberPeriod(grn.getGrnNumber(),
+                    documentNumberAllocator.siteDateOf(grn.getReceivedOn()),
+                    documentNumberAllocator.siteDateOf(updateDto.receivedOn()), "GRN", "received date");
             grn.setReceivedOn(updateDto.receivedOn());
         }
 

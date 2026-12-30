@@ -52,12 +52,13 @@ import java.util.function.LongSupplier;
  *       through {@link org.tornotron.echno_backend.common.retry.TransactionRetryTemplate}.</li>
  *   <li>{@link #allocateInOwnTransaction} runs the same upsert in a short transaction of its own,
  *       commits it before returning and restarts it itself on 40001. The price is a gap when the
- *       caller then rolls back. The finance and inspection families draw this way because their
- *       create flows are not wrapped in a retry and some hold their transaction a long time.</li>
+ *       caller then rolls back. Bills, payments, journal entries and inspections draw this way
+ *       because their create flows are not wrapped in a retry and some hold their transaction a
+ *       long time.</li>
  * </ul>
  *
- * <p>Gap-free invoice numbering, when it is wanted, is a change of the invoice families to
- * {@link DocumentNumberType.Drawing#CALLERS_TRANSACTION} plus a retry around their create flows.
+ * <p>The two GST invoice series draw in the caller's transaction, so they are gap-free; their
+ * create and approval flows run whole under {@code TransactionRetryTemplate}.
  */
 @Component
 public class DocumentNumberAllocator {

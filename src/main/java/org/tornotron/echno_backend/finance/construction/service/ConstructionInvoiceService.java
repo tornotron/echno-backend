@@ -10,6 +10,7 @@ import org.tornotron.echno_backend.common.approval.ApprovalParty;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.configuration.MoneyUtils;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
@@ -98,6 +99,7 @@ public class ConstructionInvoiceService {
     private final InvoiceService invoiceService;
     private final SelfApprovalPolicy selfApprovalPolicy;
     private final UserNameDirectory userNameDirectory;
+    private final TransactionRetryTemplate retryTemplate;
 
     @Transactional(readOnly = true)
     public ConstructionInvoiceDto findById(UUID id) {
@@ -119,14 +121,21 @@ public class ConstructionInvoiceService {
         return invoices.map(invoice -> mapper.toDto(invoice, names));
     }
 
-    @Transactional
+    /**
+     * Creates a draft construction invoice. An outward invoice's number is gap-free: it is drawn in
+     * this transaction, so the whole create runs again on a serialization failure (see
+     * {@link InvoiceService#createDraft}).
+     */
     public ConstructionInvoiceDto create(CreateConstructionInvoiceRequest req) {
+        return retryTemplate.execute("ConstructionInvoiceService.create", () -> createInTransaction(req));
+    }
+
+    private ConstructionInvoiceDto createInTransaction(CreateConstructionInvoiceRequest req) {
         if (req.dueDate().isBefore(req.issueDate())) {
             throw new InvalidRequestException("Due date cannot be before issue date");
         }
 
         ConstructionInvoice inv = new ConstructionInvoice();
-        inv.setInvoiceNumber(numberGen.issue(numberingFamily(req.type()), TenantContext.getCurrentOrgId(), req.issueDate()));
         inv.setType(req.type());
         inv.setStatus(ConstructionInvoiceStatus.DRAFT);
         inv.setPaymentStatus(ConstructionPaymentStatus.UNPAID);
@@ -146,6 +155,9 @@ public class ConstructionInvoiceService {
 
         applyLinesAndTotals(inv, req.lines());
 
+        // Drawn last, once everything that can refuse the invoice has run, so the counter row is
+        // locked for as little of the transaction as possible.
+        inv.setInvoiceNumber(numberGen.issue(numberingFamily(req.type()), TenantContext.getCurrentOrgId(), req.issueDate()));
         ConstructionInvoice saved = invoiceRepo.save(inv);
         log.info("Created construction invoice {}", saved.getInvoiceNumber());
         return toDto(saved);
@@ -243,8 +255,12 @@ public class ConstructionInvoiceService {
      * pair of eyes. Above it, and where no threshold is set, the invoice goes to
      * {@link #approve}, which requires a different person.
      */
-    @Transactional
     public ConstructionInvoiceDto submit(UUID id) {
+        // An auto-approval raises the AR invoice, whose gap-free number is drawn in this transaction.
+        return retryTemplate.execute("ConstructionInvoiceService.submit", () -> submitInTransaction(id));
+    }
+
+    private ConstructionInvoiceDto submitInTransaction(UUID id) {
         ConstructionInvoice inv = requireInvoice(id);
         if (inv.getStatus() != ConstructionInvoiceStatus.DRAFT) {
             throw new InvalidRequestException(
@@ -288,8 +304,12 @@ public class ConstructionInvoiceService {
      * </ul>
      * The posted journal-entry id is stored on the invoice for drill-back and reversal.
      */
-    @Transactional
     public ConstructionInvoiceDto approve(UUID id) {
+        // Approval raises the AR invoice, whose gap-free number is drawn in this transaction.
+        return retryTemplate.execute("ConstructionInvoiceService.approve", () -> approveInTransaction(id));
+    }
+
+    private ConstructionInvoiceDto approveInTransaction(UUID id) {
         ConstructionInvoice inv = requireInvoice(id);
         if (inv.getStatus() != ConstructionInvoiceStatus.PENDING) {
             throw new InvalidRequestException(

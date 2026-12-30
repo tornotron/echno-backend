@@ -14,6 +14,7 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
@@ -68,6 +69,7 @@ public class InvoiceService {
     private final PostingAccountResolver postingAccountResolver;
     private final TenantEntityHelper tenantEntityHelper;
     private final ConstructionInvoiceRepository constructionInvoiceRepo;
+    private final TransactionRetryTemplate retryTemplate;
 
     /**
      * The order every page of the listing is read in.
@@ -133,8 +135,15 @@ public class InvoiceService {
      * @throws AccountNotFoundException if a line references an unknown revenue account.
      * @throws InvalidJournalException if the due date precedes the invoice date, the customer is inactive, or a revenue account is not an active INCOME account.
      */
-    @Transactional
     public InvoiceDto createDraft(CreateInvoiceRequest req) {
+        // Invoice numbers are gap-free: the number is drawn in this transaction, and the counter row
+        // stays locked until it commits. A concurrent create can abort it with a serialization
+        // failure, so the whole create runs again from the start. Inside a caller's transaction (a
+        // construction invoice approval) it runs once and the caller's retry covers it.
+        return retryTemplate.execute("InvoiceService.createDraft", () -> createDraftInTransaction(req));
+    }
+
+    private InvoiceDto createDraftInTransaction(CreateInvoiceRequest req) {
         if (req.dueDate().isBefore(req.invoiceDate())) {
             throw new InvalidJournalException("Due date cannot be before invoice date");
         }
@@ -151,7 +160,6 @@ public class InvoiceService {
         for (Account a : accountRepo.findAllById(accountIds)) accountMap.put(a.getId(), a);
 
         Invoice inv = new Invoice();
-        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId(), req.invoiceDate()));
         inv.setCustomer(customer);
         inv.setInvoiceDate(req.invoiceDate());
         inv.setDueDate(req.dueDate());
@@ -200,6 +208,9 @@ public class InvoiceService {
         inv.setTaxTotal(MoneyUtils.normalize(taxTotal));
         inv.setTotal(MoneyUtils.normalize(subtotal.add(taxTotal)));
 
+        // Drawn last, once everything that can refuse the invoice has run, so the counter row is
+        // locked for as little of the transaction as possible.
+        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId(), req.invoiceDate()));
         Invoice saved = invoiceRepo.save(inv);
         log.info("Created draft invoice {}", saved.getInvoiceNumber());
         return mapper.toDto(saved);

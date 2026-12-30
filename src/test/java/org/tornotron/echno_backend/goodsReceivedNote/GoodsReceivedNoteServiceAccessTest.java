@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -29,6 +31,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
@@ -215,6 +218,37 @@ class GoodsReceivedNoteServiceAccessTest {
         verify(goodsReceivedNoteRepository, never()).findAll(any(Pageable.class));
         verify(goodsReceivedNoteRepository, never()).findByVendorId(any());
         verify(goodsReceivedNoteRepository, never()).findByReceivedOnBetween(any(), any());
+    }
+
+    /**
+     * A received-date edit stays in the year its number carries, judged on the site date: 20:00 UTC on
+     * 31 December is already 1 January at the sites.
+     */
+    @Test
+    void aReceivedDateEditCannotLeaveTheYearItsNumberCarries() {
+        GoodsReceivedNote numbered = receipt(ON_MY_PROJECT, MY_PROJECT);
+        numbered.setGrnNumber("ORG-GRN-0004/2027");
+        numbered.setReceivedOn(LocalDateTime.of(2027, 1, 5, 4, 0));
+        when(goodsReceivedNoteRepository.findByIdAndOrganization_Id(ON_MY_PROJECT, ORG))
+                .thenReturn(Optional.of(numbered));
+        when(documentNumberAllocator.siteDateOf(any())).thenAnswer(invocation -> {
+            LocalDateTime utc = invocation.getArgument(0);
+            return utc == null ? null
+                    : utc.atZone(ZoneOffset.UTC).withZoneSameInstant(ZoneId.of("Asia/Kolkata")).toLocalDate();
+        });
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> receipts.updateGoodsReceivedNote(editReceivedOn(LocalDateTime.of(2026, 12, 31, 10, 0))))
+                .withMessageContaining("ORG-GRN-0004/2027");
+        assertThat(numbered.getReceivedOn()).isEqualTo(LocalDateTime.of(2027, 1, 5, 4, 0));
+
+        receipts.updateGoodsReceivedNote(editReceivedOn(LocalDateTime.of(2026, 12, 31, 20, 0)));
+        assertThat(numbered.getReceivedOn()).isEqualTo(LocalDateTime.of(2026, 12, 31, 20, 0));
+        assertThat(numbered.getGrnNumber()).isEqualTo("ORG-GRN-0004/2027");
+    }
+
+    private static GoodsReceivedNoteUpdateDto editReceivedOn(LocalDateTime receivedOn) {
+        return new GoodsReceivedNoteUpdateDto(ON_MY_PROJECT, receivedOn, null, null, "INV-1", null, null);
     }
 
     private static GoodsReceivedNoteUpdateDto edit(Long id) {

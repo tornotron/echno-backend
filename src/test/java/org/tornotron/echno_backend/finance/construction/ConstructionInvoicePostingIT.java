@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.construction;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Session;
@@ -10,12 +11,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.AccountNotFoundException;
@@ -72,7 +76,8 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
         TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
@@ -136,6 +141,11 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
         TenantContext.clear();
         inCommittedTx(() -> {
             Organization org = persistOrganization("Posting Org");
+            // The prefix is committed with the organization, as the start-up backfill or its first
+            // numbered document commits it in production. Stored inside an approval's transaction
+            // instead, it would hold the organization row the journal entry's own-transaction number
+            // reads.
+            org.setDocumentNumberPrefix("POST");
             entityManager.flush();
             orgId = org.getId();
             TenantContext.setCurrentOrgId(orgId);
@@ -147,6 +157,13 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         entityManager.unwrap(Session.class).disableFilter("orgFilter");
+        // Invoice numbers are drawn in the test's own transaction (gap-free numbering), and the
+        // counter and organization rows stay locked until it ends. End it, rolled back, before the
+        // committed seed is deleted, or the delete waits on those locks.
+        if (TestTransaction.isActive()) {
+            TestTransaction.flagForRollback();
+            TestTransaction.end();
+        }
         TenantContext.clear();
         if (orgId == null) {
             return;

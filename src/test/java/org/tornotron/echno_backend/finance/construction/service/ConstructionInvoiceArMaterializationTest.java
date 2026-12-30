@@ -11,6 +11,7 @@ import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.retry.InlineRetryTemplate;
 import org.tornotron.echno_backend.finance.budget.repositories.CostCategoryRepository;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceStatus;
 import org.tornotron.echno_backend.finance.construction.ConstructionInvoiceType;
@@ -97,7 +98,8 @@ class ConstructionInvoiceArMaterializationTest {
         service = new ConstructionInvoiceService(invoiceRepo, numberGen, mapper, tenantEntityHelper,
                 journalRepo, postingService, postingAccountResolver, financeSettingsService,
                 projectRepository, userContextService, costCategoryRepository, customerRepository,
-                invoiceService, selfApprovalPolicy, userNameDirectory);
+                invoiceService, selfApprovalPolicy, userNameDirectory,
+                InlineRetryTemplate.create());
     }
 
     @AfterEach

@@ -5,9 +5,10 @@ import java.util.List;
 
 /**
  * Where each running counter's issued numbers can be found, and the statements that raise the
- * counters to the highest of them. Changeset {@code 160-seed-document-counter} runs these statements
- * once at upgrade and {@link DocumentCounterReconcile} runs them again on every start; a test holds
- * the two to the same text.
+ * counters to the highest of them. Changeset {@code 160-seed-document-counter} ran the same statements
+ * once at upgrade, and {@link DocumentCounterReconcile} runs these on every start. A test holds this
+ * list to every per-table statement of that changeset; the first statement, which reads
+ * {@code document_number_sequence}, may go when that table is dropped.
  *
  * <p>Every statement is upward only ({@code greatest} on conflict), so running it while numbers are
  * being drawn, or on two replicas at once, never lowers a counter. Sequences are read through

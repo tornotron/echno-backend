@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.paymentreversal;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Session;
@@ -12,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,6 +25,8 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
@@ -103,7 +107,8 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({InvoiceService.class, InvoiceMapperImpl.class, PaymentService.class, PaymentMapperImpl.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        InvoiceService.class, InvoiceMapperImpl.class, PaymentService.class, PaymentMapperImpl.class,
         JournalPostingService.class, JournalEntryMapperImpl.class, DocumentNumberAllocator.class,
         TenantEntityHelper.class, InvoicePostingProperties.class, JpaAuditingConfig.class,
         PostingAccountResolver.class, ConstructionPostingProperties.class,
@@ -240,6 +245,13 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         em.unwrap(Session.class).disableFilter("orgFilter");
+        // Invoice numbers are drawn in the test's own transaction (gap-free numbering), and the
+        // counter and organization rows stay locked until it ends. End it, rolled back, before the
+        // committed seed is deleted, or the delete waits on those locks.
+        if (TestTransaction.isActive()) {
+            TestTransaction.flagForRollback();
+            TestTransaction.end();
+        }
         TenantContext.clear();
         if (orgId == null) {
             return;

@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.invoice.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Session;
@@ -11,8 +12,11 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.AccountNotFoundException;
@@ -21,6 +25,8 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
@@ -37,8 +43,17 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -56,7 +71,8 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({InvoiceService.class, InvoiceMapperImpl.class, JournalPostingService.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        InvoiceService.class, InvoiceMapperImpl.class, JournalPostingService.class,
         JournalEntryMapperImpl.class, DocumentNumberAllocator.class, TenantEntityHelper.class,
         InvoicePostingProperties.class, JpaAuditingConfig.class,
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
@@ -118,6 +134,13 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         entityManager.unwrap(Session.class).disableFilter("orgFilter");
+        // Invoice numbers are drawn in the test's own transaction (gap-free numbering), and the
+        // counter and organization rows stay locked until it ends. End it, rolled back, before the
+        // committed seed is deleted, or the delete waits on those locks.
+        if (TestTransaction.isActive()) {
+            TestTransaction.flagForRollback();
+            TestTransaction.end();
+        }
         TenantContext.clear();
         inCommittedTx(() -> {
             purgeOrganization(orgId);
@@ -386,6 +409,90 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
         entityManager.persist(invoice);
         entityManager.flush();
         return invoice.getId();
+    }
+
+    // --- Gap-free numbering --------------------------------------------------
+
+    /**
+     * Invoice numbers are gap-free: the number is drawn in the creating transaction, so a create
+     * that fails after drawing (here, notes too long for the column, refused only when the row is
+     * written at commit) gives its number back and the next invoice takes it.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aCreateThatFailsAfterDrawingItsNumberLeavesNoGap() {
+        InvoiceDto first = service.createDraft(oneLine(customerId, revenueAId));
+
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> service.createDraft(failingAtCommit()));
+        InvoiceDto next = service.createDraft(oneLine(customerId, revenueAId));
+
+        assertThat(sequenceOf(first.invoiceNumber())).isEqualTo(1);
+        assertThat(sequenceOf(next.invoiceNumber())).isEqualTo(2);
+    }
+
+    /**
+     * Parallel creates for one organization, every other one failing after it drew its number:
+     * the ones that succeed hold exactly 1..k, with no gap and no duplicate.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreates_withSomeFailing_numberExactlyOneToK() throws Exception {
+        // The prefix is stored up front so the race is over the invoice counter alone.
+        inCommittedTx(() -> entityManager.createNativeQuery(
+                "UPDATE organization SET document_number_prefix = 'GAP' WHERE id = :id")
+                .setParameter("id", orgId).executeUpdate());
+        int callers = 8;
+        CountDownLatch startLine = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        List<Future<String>> results = new ArrayList<>();
+        try {
+            for (int caller = 0; caller < callers; caller++) {
+                boolean fails = caller % 2 == 1;
+                Callable<String> create = () -> {
+                    TenantContext.setCurrentOrgId(orgId);
+                    try {
+                        startLine.await();
+                        return service.createDraft(fails ? failingAtCommit() : oneLine(customerId, revenueAId))
+                                .invoiceNumber();
+                    } finally {
+                        TenantContext.clear();
+                    }
+                };
+                results.add(pool.submit(create));
+            }
+            startLine.countDown();
+
+            List<String> numbers = new ArrayList<>();
+            int failed = 0;
+            for (int caller = 0; caller < callers; caller++) {
+                try {
+                    numbers.add(results.get(caller).get(120, TimeUnit.SECONDS));
+                } catch (ExecutionException e) {
+                    assertThat(caller % 2).as("only the creates meant to fail fail: %s", e.getCause()).isEqualTo(1);
+                    failed++;
+                }
+            }
+
+            assertThat(failed).isEqualTo(callers / 2);
+            assertThat(numbers).doesNotHaveDuplicates();
+            assertThat(numbers.stream().map(InvoiceServiceIT::sequenceOf).sorted().toList())
+                    .containsExactlyElementsOf(IntStream.rangeClosed(1, numbers.size()).boxed().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** A create that passes every check and fails only when the row is written at commit. */
+    private CreateInvoiceRequest failingAtCommit() {
+        return new CreateInvoiceRequest(customerId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31),
+                "x".repeat(600),
+                List.of(new CreateInvoiceRequest.LineRequest("Cement", bd("1"), bd("10"), bd("0"), revenueAId)));
+    }
+
+    /** The sequence in a compact GST number, {@code 3} in {@code SCH/0003/2026}. */
+    private static int sequenceOf(String number) {
+        return Integer.parseInt(number.split("/")[1].replaceAll("[^0-9]", ""));
     }
 
     private CreateInvoiceRequest oneLine(UUID customer, UUID revenueAccount) {
