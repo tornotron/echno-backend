@@ -11576,6 +11576,89 @@
         },
         "type": "object"
       },
+      "DocumentsIssuedReport": {
+        "description": "GST documents issued in a date range (GSTR-1 Table 13): one row per document series and number shape, with the first and last number, the count, the cancelled count and the net issued.",
+        "properties": {
+          "fromDate": {
+            "description": "Start of the range, inclusive, on the document date.",
+            "example": "2027-01-01",
+            "format": "date",
+            "type": "string"
+          },
+          "rows": {
+            "description": "One row per series and number shape that has a document in the range. Empty when nothing was numbered in the range.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentsIssuedSeriesRow"
+            },
+            "type": "array"
+          },
+          "toDate": {
+            "description": "End of the range, inclusive, on the document date.",
+            "example": "2027-01-31",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DocumentsIssuedSeriesRow": {
+        "description": "One document series in one number shape.",
+        "properties": {
+          "cancelledCount": {
+            "description": "Of those, the cancelled ones. A cancelled document keeps its number.",
+            "example": 2,
+            "format": "int64",
+            "type": "integer"
+          },
+          "draftCount": {
+            "description": "Of those, the ones not yet issued to the customer (draft, or awaiting approval). They already hold their number in the series.",
+            "example": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstNumber": {
+            "description": "The lowest number on the row, by sequence.",
+            "example": "SCH/0101/2027",
+            "type": "string"
+          },
+          "lastNumber": {
+            "description": "The highest number on the row, by sequence.",
+            "example": "SCH/0123/2027",
+            "type": "string"
+          },
+          "netIssued": {
+            "description": "Total less cancelled.",
+            "example": 21,
+            "format": "int64",
+            "type": "integer"
+          },
+          "numberShape": {
+            "description": "The shape every number on the row shares. N stands for a sequence digit and YYYY or YY for the year label.",
+            "example": "SCH/NNNN/YYYY",
+            "type": "string"
+          },
+          "series": {
+            "description": "The document series.",
+            "enum": [
+              "INVOICE",
+              "CONSTRUCTION_INVOICE"
+            ],
+            "type": "string"
+          },
+          "seriesLabel": {
+            "description": "The series as a person reads it.",
+            "example": "Customer invoices",
+            "type": "string"
+          },
+          "totalIssued": {
+            "description": "Documents on the row dated in the range, cancelled and draft ones included.",
+            "example": 23,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DownloadUrlDto": {
         "description": "A temporary download link and how long it lasts.",
         "properties": {
@@ -101743,6 +101826,130 @@
           }
         },
         "summary": "Get the balance sheet",
+        "tags": [
+          "Finance Reports"
+        ]
+      }
+    },
+    "/api/v1/finance/reports/web/documents-issued": {
+      "get": {
+        "description": "Returns, for GSTR-1 Table 13, the organization's outward invoice series with a document dated between fromDate and toDate (inclusive, on the invoice date or the construction invoice issue date): customer invoices (SCH/0123/2027) and construction sales and service invoices (SCH/C0123/2027). Each row gives the first and last number, the count, how many are cancelled and how many are still drafts, and the net issued. Each number shape has its own row: the current shape per organization prefix, and the earlier INV-2026-000012 and CINV-2026-000004 numbers per year label, since their counters restarted each year. Purchase and expense bills are not outward documents and are left out.\n\nAccess: requires the `finance:read` permission.",
+        "operationId": "ReportControllerWeb_documentsIssued",
+        "parameters": [
+          {
+            "description": "Start of the date range.",
+            "in": "query",
+            "name": "fromDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the date range.",
+            "in": "query",
+            "name": "toDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsIssuedReport"
+                }
+              }
+            },
+            "description": "Summary computed and returned; rows is empty when nothing was numbered in the range"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "fromDate or toDate is missing, not a valid ISO date, or toDate is before fromDate; or no organization is in context"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read finance records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get the GST documents-issued summary",
         "tags": [
           "Finance Reports"
         ]
@@ -202961,7 +203168,7 @@
       "name": "Expenses (Mobile)"
     },
     {
-      "description": "Standard accounting reports computed from the ledger: trial balance, profit and loss, and balance sheet. Each report is computed on demand from posted journal entries for the requested date or date range. All endpoints are tenant scoped and need finance read.",
+      "description": "Standard accounting reports computed from the ledger: trial balance, profit and loss, and balance sheet, and the GST documents-issued summary. Each ledger report is computed on demand from posted journal entries for the requested date or date range. All endpoints are tenant scoped and need finance read.",
       "name": "Finance Reports"
     },
     {
