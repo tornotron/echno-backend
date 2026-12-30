@@ -61,6 +61,23 @@ class DocumentExtractorTest {
     }
 
     @Test
+    @DisplayName("Prefers explicit MIME type over filename extension and uses filename only for generic MIME")
+    void prefersExplicitMimeTypeOverFilename() {
+        byte[] txtBytes = "Plain UTF-8 disguised filename".getBytes(StandardCharsets.UTF_8);
+
+        ExtractedDocument txtDoc = extractor.extract(txtBytes, "text/plain", "report.pdf");
+        assertThat(txtDoc.pages()).hasSize(1);
+        assertThat(txtDoc.pages().get(0).text()).isEqualTo("Plain UTF-8 disguised filename");
+
+        ExtractedDocument fallbackDoc = extractor.extract(txtBytes, "application/octet-stream", "notes.txt");
+        assertThat(fallbackDoc.pages()).hasSize(1);
+        assertThat(fallbackDoc.pages().get(0).text()).isEqualTo("Plain UTF-8 disguised filename");
+
+        assertThatThrownBy(() -> extractor.extract(txtBytes, "image/png", "fake.pdf"))
+                .isInstanceOf(UnsupportedDocumentTypeException.class);
+    }
+
+    @Test
     @DisplayName("Rejects unsupported MIME types with informative exception")
     void rejectsUnsupportedMimeType() {
         byte[] fakeZip = new byte[]{0x50, 0x4B, 0x03, 0x04};
