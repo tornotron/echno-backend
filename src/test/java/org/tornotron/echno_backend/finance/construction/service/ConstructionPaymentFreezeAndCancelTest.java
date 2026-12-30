@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.finance.construction.service;
 
+import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
+import org.tornotron.echno_backend.finance.paymentreversal.repositories.PaymentReversalRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,6 +78,7 @@ class ConstructionPaymentFreezeAndCancelTest {
     @Mock private UserContextService userContextService;
     @Mock private OrganizationSecurityService orgSecurity;
     @Mock private CallerAccess callerAccess;
+    @Mock private PaymentReversalRepository reversalRepository;
 
     private final ConstructionPaymentMapper mapper = new ConstructionPaymentMapperImpl();
 
@@ -85,7 +88,8 @@ class ConstructionPaymentFreezeAndCancelTest {
     void setUp() {
         TenantContext.setCurrentOrgId(ORG_ID);
         service = new ConstructionPaymentService(paymentRepo, numberGen, mapper, tenantEntityHelper,
-                userNameDirectory, userContextService, new SelfApprovalPolicy(callerAccess));
+                userNameDirectory, userContextService, new SelfApprovalPolicy(callerAccess),
+                reversalRepository);
         lenient().when(userNameDirectory.namesFor(anyCollection())).thenReturn(UserNameLookup.none());
     }
 
@@ -191,6 +195,29 @@ class ConstructionPaymentFreezeAndCancelTest {
         // and both act. This pins that they read through the locking finder; it cannot demonstrate
         // the database behaviour, which the lock annotation is responsible for.
         verify(paymentRepo, never()).findByIdScoped(payment.getId());
+    }
+
+    // ── A reversal awaiting a decision ───────────────────────────────────────
+
+    @Test
+    @DisplayName("a voucher with a reversal request awaiting a decision can be neither edited nor cancelled")
+    void anOpenReversalHoldsTheVoucher() {
+        ConstructionPayment payment = pending();
+        payment.setStatus(ConstructionPaymentVoucherStatus.COMPLETED);
+        when(reversalRepository.existsByOrganization_IdAndPaymentTypeAndPaymentIdAndStatusIn(ORG_ID,
+                PaymentReversalType.CONSTRUCTION_PAYMENT, payment.getId(), PaymentReversalRepository.OPEN))
+                .thenReturn(true);
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> service.update(payment.getId(), anEditRaisingTheAmount()))
+                .withMessageContaining("reversal request awaiting a decision")
+                .withMessageContaining("cannot be edited");
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> service.cancel(payment.getId(), "Duplicate"))
+                .withMessageContaining("cannot be cancelled");
+
+        assertThat(payment.getAmount()).isEqualByComparingTo(CHECKED_AMOUNT);
+        assertThat(payment.getStatus()).isEqualTo(ConstructionPaymentVoucherStatus.COMPLETED);
     }
 
     // ── Fixtures ─────────────────────────────────────────────────────────────

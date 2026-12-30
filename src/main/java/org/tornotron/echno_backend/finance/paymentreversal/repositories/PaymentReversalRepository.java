@@ -30,6 +30,10 @@ public interface PaymentReversalRepository
             Long organizationId, PaymentReversalType paymentType, UUID paymentId,
             Collection<PaymentReversalStatus> statuses);
 
+    boolean existsByOrganization_IdAndPaymentTypeAndPaymentIdAndStatusIn(
+            Long organizationId, PaymentReversalType paymentType, UUID paymentId,
+            Collection<PaymentReversalStatus> statuses);
+
     /** The open statuses, for the one-open-request rule. */
     Set<PaymentReversalStatus> OPEN = Set.of(PaymentReversalStatus.PENDING,
             PaymentReversalStatus.AWAITING_SECOND_APPROVAL);

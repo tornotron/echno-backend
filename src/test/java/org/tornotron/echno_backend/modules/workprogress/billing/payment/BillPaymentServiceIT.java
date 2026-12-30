@@ -638,6 +638,31 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
     }
 
     @Test
+    void anApprovalReadsThePaymentAgainUnderItsLockSoABankReturnIsNotUndoneTwice() {
+        provider(new ScriptedGateway());
+        withBankDetails();
+        BillDto bill = approvedBill();
+        UUID id = sentPayment(bill, "400.00");
+        store.applyOutcome(id, new PayoutResult(PayoutResult.Outcome.SETTLED, "pout_1", "UTR-9", null, 40000L));
+        entityManager.flush();
+        ContractBillPaymentReversals reversals = new ContractBillPaymentReversals(store);
+
+        // This transaction holds the payment as SETTLED; a bank return, committed elsewhere, has
+        // already given the amount back and marked it REVERSED.
+        assertThat(entityManager.find(ContractBillPayment.class, id).getStatus()).isEqualTo(BillPaymentStatus.SETTLED);
+        payables.reversePayment(bill.payableId(), new BigDecimal("400.00"));
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE contract_bill_payment SET status = 'REVERSED' WHERE id = :id")
+                .setParameter("id", id).executeUpdate();
+
+        assertThat(reversals.lockAndDescribe(id).blocker()).contains("already been reversed");
+        assertThatThrownBy(() -> reversals.reverse(id, "Paid against the wrong bill", financeUserId))
+                .isInstanceOf(InvalidRequestException.class);
+        entityManager.flush();
+        assertThat(payments.list(bill.id()).amountDue()).as("given back once, not twice").isEqualByComparingTo("1000.00");
+    }
+
+    @Test
     void moneyThatWentOutPastWhatIsDueSettlesForWhatIsDueAndSaysSo() {
         provider(new ScriptedGateway());
         withBankDetails();

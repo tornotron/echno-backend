@@ -26,6 +26,18 @@ public interface ReversiblePaymentSource {
     ReversiblePayment describe(UUID paymentId);
 
     /**
+     * The payment as it stands, read under its row lock: the lock the posting path and every other
+     * writer of the payment take. An approval decides on this, so a change committed by another
+     * writer before the lock is seen, and nothing can change it between the decision and
+     * {@link #reverse}, which runs in the same transaction. The state is read again from the
+     * database even when the payment is already loaded in this transaction.
+     *
+     * @throws org.tornotron.echno_backend.common.exception.ResourceNotFoundException if there is no
+     *         such payment in the current organization.
+     */
+    ReversiblePayment lockAndDescribe(UUID paymentId);
+
+    /**
      * Reverses the payment, inside the approval's transaction.
      *
      * <p>Locks the payment and the bills it was applied to the way the posting path locks them,

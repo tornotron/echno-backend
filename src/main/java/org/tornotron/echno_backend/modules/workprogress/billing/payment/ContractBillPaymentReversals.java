@@ -6,6 +6,7 @@ import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
 import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePayment;
 import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePaymentSource;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -31,12 +32,21 @@ public class ContractBillPaymentReversals implements ReversiblePaymentSource {
 
     @Override
     public ReversiblePayment describe(UUID paymentId) {
-        BillPaymentStore.ReversalFacts facts = store.reversalFacts(paymentId)
+        return describe(store.reversalFacts(paymentId), paymentId);
+    }
+
+    private ReversiblePayment describe(Optional<BillPaymentStore.ReversalFacts> found, UUID paymentId) {
+        BillPaymentStore.ReversalFacts facts = found
                 .orElseThrow(() -> new ResourceNotFoundException("Contractor bill payment with ID " + paymentId
                         + " was not found in this organization"));
         String number = facts.billNumber() + (facts.bankReference() == null ? "" : " / " + facts.bankReference());
         return new ReversiblePayment(type(), facts.paymentId(), number, facts.projectId(), facts.amount(), 1,
                 blocker(number, facts.status()));
+    }
+
+    @Override
+    public ReversiblePayment lockAndDescribe(UUID paymentId) {
+        return describe(store.lockedReversalFacts(paymentId), paymentId);
     }
 
     @Override

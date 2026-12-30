@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.finance.construction.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -32,6 +34,9 @@ public class ConstructionPaymentReversals implements ReversiblePaymentSource {
 
     private final ConstructionPaymentRepository paymentRepo;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Override
     public PaymentReversalType type() {
         return PaymentReversalType.CONSTRUCTION_PAYMENT;
@@ -48,9 +53,16 @@ public class ConstructionPaymentReversals implements ReversiblePaymentSource {
 
     @Override
     @Transactional
+    public ReversiblePayment lockAndDescribe(UUID paymentId) {
+        ConstructionPayment payment = lock(paymentId);
+        return new ReversiblePayment(type(), payment.getId(), payment.getPaymentNumber(), payment.getProjectId(),
+                payment.getAmount(), 1, blocker(payment));
+    }
+
+    @Override
+    @Transactional
     public UUID reverse(UUID paymentId, String reason, Long actor) {
-        ConstructionPayment payment = paymentRepo.lockByIdAndOrganizationId(paymentId, TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> notFound(paymentId));
+        ConstructionPayment payment = lock(paymentId);
         String blocker = blocker(payment);
         if (blocker != null) {
             throw new InvalidRequestException(blocker);
@@ -59,6 +71,14 @@ public class ConstructionPaymentReversals implements ReversiblePaymentSource {
         paymentRepo.save(payment);
         log.info("Reversed construction payment {} ({})", payment.getPaymentNumber(), payment.getAmount());
         return null;
+    }
+
+    /** The voucher under its row lock, read again even where this transaction already loaded it. */
+    private ConstructionPayment lock(UUID paymentId) {
+        ConstructionPayment payment = paymentRepo.lockByIdAndOrganizationId(paymentId, TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> notFound(paymentId));
+        entityManager.refresh(payment);
+        return payment;
     }
 
     private static String blocker(ConstructionPayment payment) {

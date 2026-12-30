@@ -15,6 +15,8 @@ import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
+import org.tornotron.echno_backend.finance.paymentreversal.repositories.PaymentReversalRepository;
 import org.tornotron.echno_backend.finance.construction.ConstructionPayeeType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentVoucherStatus;
@@ -59,6 +61,7 @@ public class ConstructionPaymentService {
     private final UserNameDirectory userNameDirectory;
     private final UserContextService userContextService;
     private final SelfApprovalPolicy selfApprovalPolicy;
+    private final PaymentReversalRepository reversalRepository;
 
     @Transactional(readOnly = true)
     public ConstructionPaymentDto findById(UUID id) {
@@ -191,6 +194,7 @@ public class ConstructionPaymentService {
                     "Construction payment " + payment.getPaymentNumber()
                             + " has been reversed and cannot be updated");
         }
+        refuseWhileReversalOpen(payment, "edited");
         if (req.status() == ConstructionPaymentVoucherStatus.REVERSED) {
             throw new InvalidRequestException(
                     "Construction payment " + payment.getPaymentNumber() + " cannot be reversed through an "
@@ -339,12 +343,28 @@ public class ConstructionPaymentService {
                     "Construction payment " + payment.getPaymentNumber()
                             + " has been reversed, which already set it aside, and cannot be cancelled");
         }
+        refuseWhileReversalOpen(payment, "cancelled");
 
         payment.setStatus(ConstructionPaymentVoucherStatus.CANCELLED);
         payment.setCancellationReason(reason);
 
         log.info("Cancelled construction payment {}", payment.getPaymentNumber());
         return toDto(payment);
+    }
+
+    /**
+     * A voucher with a reversal request awaiting a decision keeps the figures the request was raised
+     * on. Its approvers decide on that project and amount, and their reach is checked against that
+     * project, so the voucher is held until the request is approved, rejected or withdrawn.
+     */
+    private void refuseWhileReversalOpen(ConstructionPayment payment, String action) {
+        if (reversalRepository.existsByOrganization_IdAndPaymentTypeAndPaymentIdAndStatusIn(
+                TenantContext.getCurrentOrgId(), PaymentReversalType.CONSTRUCTION_PAYMENT, payment.getId(),
+                PaymentReversalRepository.OPEN)) {
+            throw new InvalidRequestException("Construction payment " + payment.getPaymentNumber()
+                    + " has a reversal request awaiting a decision and cannot be " + action + " until the request "
+                    + "is approved, rejected or withdrawn.");
+        }
     }
 
     private String resolveCurrency(String currency) {

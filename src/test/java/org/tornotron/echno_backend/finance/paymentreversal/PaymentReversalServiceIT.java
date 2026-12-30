@@ -31,6 +31,7 @@ import org.tornotron.echno_backend.finance.construction.ConstructionPaymentType;
 import org.tornotron.echno_backend.finance.construction.ConstructionPaymentVoucherStatus;
 import org.tornotron.echno_backend.finance.construction.ConstructionPostingProperties;
 import org.tornotron.echno_backend.finance.construction.domain.ConstructionPayment;
+import org.tornotron.echno_backend.finance.construction.repositories.ConstructionPaymentRepository;
 import org.tornotron.echno_backend.finance.construction.service.ConstructionPaymentReversals;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
@@ -115,6 +116,7 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
     /** Both payment sources, through the interface: their transactional proxies are JDK proxies. */
     @Autowired private List<ReversiblePaymentSource> sources;
     @Autowired private DatabaseAccessFactsSource database;
+    @Autowired private ConstructionPaymentRepository voucherRepository;
     @Autowired private PaymentReversalRepository reversalRepository;
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private UserRepository userRepository;
@@ -445,6 +447,51 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
         assertThat(as(financeManager, () -> service.getById(id)).status()).isEqualTo(PaymentReversalStatus.PENDING);
     }
 
+    @Test
+    void aReceiptWhoseJournalWasAlreadyReversedIsRefusedAtRequestAndAtApproval() {
+        PaymentDto requestedFirst = receive(issueInvoice("100").id(), "100");
+        UUID id = as(projectManager, () -> service.request(receipt(requestedFirst))).id();
+        PaymentDto neverRequested = receive(issueInvoice("100").id(), "100");
+        // The ledger side undone some other way, as the old manual route did, after the request.
+        markJournalReversed(requestedFirst.journalEntryId());
+        markJournalReversed(neverRequested.journalEntryId());
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(projectManager, () -> service.request(receipt(neverRequested))))
+                .withMessageContaining("receipt journal entry");
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(financeManager, () -> service.approve(id)))
+                .withMessageContaining("receipt journal entry");
+        assertThat(paymentStatus(requestedFirst.id())).isEqualTo("POSTED");
+        assertThat(reversalEntriesOf(requestedFirst.journalEntryId())).isZero();
+    }
+
+    @Test
+    void reversingOneOfTwoReceiptsOnAnInvoiceLeavesTheOtherAndIgnoresAnAllocationOfNothing() {
+        InvoiceDto shared = issueInvoice("100");
+        InvoiceDto paidElsewhere = issueInvoice("100");
+        PaymentDto first = receive(shared.id(), "40");
+        receive(shared.id(), "60");
+        receive(paidElsewhere.id(), "100");
+        // An allocation stored as nothing, as one under half a paisa is rounded to: it moved no money.
+        inTx(() -> em.createNativeQuery("INSERT INTO payment_allocations (id, payment_id, invoice_id, "
+                        + "allocated_amount) VALUES (gen_random_uuid(), :payment, :invoice, 0)")
+                .setParameter("payment", first.id()).setParameter("invoice", paidElsewhere.id())
+                .executeUpdate());
+        assertThat(invoiceStatus(shared.id())).isEqualTo("PAID");
+
+        PaymentReversalDto requested = as(projectManager, () -> service.request(receipt(first)));
+        assertThat(requested.billCount()).isEqualTo(1);
+        assertThat(requested.needsSecondApproval()).isFalse();
+        assertThat(as(financeManager, () -> service.approve(requested.id())).status())
+                .isEqualTo(PaymentReversalStatus.APPROVED);
+
+        assertThat(invoiceStatus(shared.id())).isEqualTo("PARTIALLY_PAID");
+        assertThat(amountPaid(shared.id())).isEqualByComparingTo("60");
+        assertThat(invoiceStatus(paidElsewhere.id())).isEqualTo("PAID");
+        assertThat(amountPaid(paidElsewhere.id())).isEqualByComparingTo("100");
+    }
+
     // ---------------------------------------------------------------------------------------
     // Construction payment vouchers
     // ---------------------------------------------------------------------------------------
@@ -473,6 +520,41 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
         assertThat(executed.reversalJournalEntryId()).isNull();
         assertThat(voucherStatus(onA)).isEqualTo(ConstructionPaymentVoucherStatus.REVERSED.name());
         assertThat(voucherStatus(onB)).isEqualTo(ConstructionPaymentVoucherStatus.COMPLETED.name());
+    }
+
+    @Test
+    void aVoucherChangedAfterTheRequestIsRefusedAtApproval() {
+        UUID voucher = voucher(projectA, ConstructionPaymentVoucherStatus.COMPLETED);
+        UUID id = as(siteManagerOfA, () -> service.request(voucherRequest(voucher))).id();
+        // Moved to project B and raised after the request, by a path that does not hold for it.
+        inTx(() -> em.createNativeQuery("UPDATE construction_payments SET project_id = :project, "
+                        + "amount = 500000 WHERE id = :id")
+                .setParameter("project", projectB).setParameter("id", voucher).executeUpdate());
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(financeManager, () -> service.approve(id)))
+                .withMessageContaining("changed after")
+                .withMessageContaining("its project")
+                .withMessageContaining("its amount");
+        assertThat(voucherStatus(voucher)).isEqualTo(ConstructionPaymentVoucherStatus.COMPLETED.name());
+        assertThat(as(financeManager, () -> service.getById(id)).status()).isEqualTo(PaymentReversalStatus.PENDING);
+    }
+
+    @Test
+    void theApprovalReadsTheVoucherAgainUnderItsLock() {
+        UUID voucher = voucher(projectA, ConstructionPaymentVoucherStatus.COMPLETED);
+        UUID id = as(projectManager, () -> service.request(voucherRequest(voucher))).id();
+
+        when(userContext.getCurrentUserId()).thenReturn(financeManager.getUser().getId());
+        assertThatExceptionOfType(InvalidRequestException.class).isThrownBy(() -> inTx(() -> {
+            // This transaction holds the voucher as COMPLETED when the row changes underneath it.
+            assertThat(voucherRepository.findById(voucher)).get()
+                    .extracting(ConstructionPayment::getStatus).isEqualTo(ConstructionPaymentVoucherStatus.COMPLETED);
+            em.createNativeQuery("UPDATE construction_payments SET status = 'PENDING' WHERE id = :id")
+                    .setParameter("id", voucher).executeUpdate();
+            return service.approve(id);
+        })).withMessageContaining("is PENDING");
+        assertThat(voucherStatus(voucher)).isEqualTo(ConstructionPaymentVoucherStatus.COMPLETED.name());
     }
 
     @Test
@@ -585,6 +667,11 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
         for (Object row : nets) {
             assertThat(new BigDecimal(((Object[]) row)[1].toString())).isEqualByComparingTo("0");
         }
+    }
+
+    private void markJournalReversed(UUID entry) {
+        inTx(() -> em.createNativeQuery("UPDATE journal_entries SET status = 'REVERSED' WHERE id = :id")
+                .setParameter("id", entry).executeUpdate());
     }
 
     private long reversalEntriesOf(UUID original) {

@@ -97,7 +97,10 @@
       payment reversal, which counters the entry through JournalPostingService.reverseOwned, could not
       prove the entry was the payment's. The service now posts it with the payment's id; this fills it
       in on the entries already posted, from the payment's own link to its entry. An entry with a source
-      id already, or one no payment links to, is left alone.
+      id already, or one no payment links to, is left alone, and so is a link that crosses organizations,
+      which no code path writes. Nothing earlier in this file touches either table's rows (157-04 only
+      adds payments.status), so it runs on the data as the service left it. Rolling it back would clear
+      source ids the service now writes as well, so there is no rollback.
     -->
     <changeSet id="157-05-payment-journal-source-id" author="abhijith">
         <sql>
@@ -105,6 +108,7 @@
                SET source_id = p.id
               FROM payments p
              WHERE p.journal_entry_id = journal_entries.id
+               AND p.organization_id = journal_entries.organization_id
                AND journal_entries.source_type = 'PAYMENT'
                AND journal_entries.source_id IS NULL
         </sql>

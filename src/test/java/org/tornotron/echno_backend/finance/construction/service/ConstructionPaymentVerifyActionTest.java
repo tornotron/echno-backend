@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.construction.service;
 
+import org.tornotron.echno_backend.finance.paymentreversal.repositories.PaymentReversalRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,8 @@ class ConstructionPaymentVerifyActionTest {
     void setUp() {
         TenantContext.setCurrentOrgId(ORG_ID);
         service = new ConstructionPaymentService(paymentRepo, numberGen, mapper, tenantEntityHelper,
-                userNameDirectory, userContextService, new SelfApprovalPolicy(callerAccess));
+                userNameDirectory, userContextService, new SelfApprovalPolicy(callerAccess),
+                org.mockito.Mockito.mock(PaymentReversalRepository.class));
         lenient().when(userNameDirectory.namesFor(anyCollection())).thenReturn(UserNameLookup.none());
     }
 
