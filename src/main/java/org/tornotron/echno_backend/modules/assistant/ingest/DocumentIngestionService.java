@@ -2,17 +2,24 @@ package org.tornotron.echno_backend.modules.assistant.ingest;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.AttachmentService;
+import org.tornotron.echno_backend.common.service.DocumentsAccess;
 import org.tornotron.echno_backend.common.service.FileStorageService;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 import org.tornotron.echno_backend.modules.assistant.domain.AskOutcome;
@@ -26,6 +33,7 @@ import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumen
 import org.tornotron.echno_backend.modules.assistant.service.QueryLogService;
 import org.tornotron.echno_backend.project.ProjectService;
 import org.tornotron.echno_backend.project.dto.ProjectDto;
+import org.tornotron.echno_backend.user.UserContextService;
 
 /**
  * Orchestrates the extraction, chunking, embedding, and vector persistence of project documents.
@@ -57,6 +65,8 @@ public class DocumentIngestionService {
     private final DocumentIngestionJob ingestionJob;
     private final QueryLogService queryLogService;
     private final AssistantProperties properties;
+    private final CallerAccess callerAccess;
+    private final UserContextService userContext;
 
     public DocumentIngestionService(AttachmentService attachmentService,
                                     ProjectService projectService,
@@ -67,7 +77,9 @@ public class DocumentIngestionService {
                                     AssistantDocumentUnitRepository unitRepository,
                                     DocumentIngestionJob ingestionJob,
                                     QueryLogService queryLogService,
-                                    AssistantProperties properties) {
+                                    AssistantProperties properties,
+                                    CallerAccess callerAccess,
+                                    UserContextService userContext) {
         this.attachmentService = attachmentService;
         this.projectService = projectService;
         this.fileStorageService = fileStorageService;
@@ -78,6 +90,8 @@ public class DocumentIngestionService {
         this.ingestionJob = ingestionJob;
         this.queryLogService = queryLogService;
         this.properties = properties;
+        this.callerAccess = callerAccess;
+        this.userContext = userContext;
     }
 
     /**
@@ -98,6 +112,7 @@ public class DocumentIngestionService {
         if (projectId == null) {
             throw new IllegalArgumentException("A projectId is required to ingest a document.");
         }
+        Long userId = currentUserId();
 
         AttachmentMeta attachment = requireAttachment(orgId, attachmentId);
         verifyProjectOwnership(attachment, projectId);
@@ -121,8 +136,10 @@ public class DocumentIngestionService {
                 ingestionJob.loadExistingEmbeddings(orgId, attachmentId, recordedModel);
 
         List<DocChunk> chunksNeedingEmbed = new ArrayList<>();
+        Set<String> queuedHashes = new HashSet<>();
         for (DocChunk chunk : chunks) {
-            if (!existingEmbeddingsByHash.containsKey(chunk.contentHash())) {
+            if (!existingEmbeddingsByHash.containsKey(chunk.contentHash())
+                    && queuedHashes.add(chunk.contentHash())) {
                 chunksNeedingEmbed.add(chunk);
             }
         }
@@ -172,8 +189,14 @@ public class DocumentIngestionService {
             throw e;
         } finally {
             if (totalEmbeddingTokens > 0) {
-                recordEmbeddingUsage(attachmentId, projectId, recordedModel, totalEmbeddingTokens,
-                        (System.nanoTime() - startNanos) / 1_000_000L, succeeded);
+                try {
+                    recordEmbeddingUsage(userId, attachmentId, projectId, recordedModel, totalEmbeddingTokens,
+                            (System.nanoTime() - startNanos) / 1_000_000L, succeeded);
+                } catch (RuntimeException logEx) {
+                    // Never mask a committed ingest result or the primary ingestion failure with a logging error.
+                    log.error("Failed to record embedding usage ({} tokens) for attachment {}: {}",
+                            totalEmbeddingTokens, attachmentId, logEx.getMessage(), logEx);
+                }
             }
         }
     }
@@ -212,6 +235,19 @@ public class DocumentIngestionService {
             throw new IllegalArgumentException(
                     "Attachment " + attachment.id() + " does not belong to project " + projectId);
         }
+        ProjectReach reach = callerAccess.projectsReached(DocumentsAccess.AREA, AccessPermission.READ);
+        if (!reach.everything() && (!reach.admits(projectId) || !attachment.sharedWithClient())) {
+            throw new AccessDeniedException(
+                    "You do not have access to attachment " + attachment.id() + " on project " + projectId);
+        }
+    }
+
+    private Long currentUserId() {
+        Long userId = userContext.getCurrentUserId();
+        if (userId == null) {
+            throw new AccessDeniedException("You have no account in this organization, so there is nobody to record as ingesting.");
+        }
+        return userId;
     }
 
     private static boolean isProjectEntityType(String entityType) {
@@ -232,14 +268,14 @@ public class DocumentIngestionService {
                 "Failed to download attachment bytes for key: " + key)).content();
     }
 
-    private void recordEmbeddingUsage(Long attachmentId, Long projectId, String model,
+    private void recordEmbeddingUsage(Long userId, Long attachmentId, Long projectId, String model,
                                       int embeddingTokens, long latencyMs, boolean succeeded) {
         long costMicros = (long) embeddingTokens * properties.getCost().getEmbeddingTokenMicros();
         Map<String, Object> scope = Map.of("projectId", projectId, "attachmentId", attachmentId);
         Map<String, Object> answer = Map.of("message", succeeded ? "Document ingested" : "Document ingestion failed");
         queryLogService.record(new QueryLogService.Entry(
                 projectId,
-                0L,
+                userId,
                 "ingest attachment " + attachmentId,
                 scope,
                 List.of("ingest"),
