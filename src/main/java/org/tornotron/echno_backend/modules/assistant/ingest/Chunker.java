@@ -83,6 +83,13 @@ public class Chunker {
                         targetEnd = breakPos;
                     }
                 }
+                if (targetEnd < pageLen && isBetweenSurrogatePair(pageText, targetEnd)) {
+                    if (targetEnd - 1 > currentStart) {
+                        targetEnd--;
+                    } else if (targetEnd + 1 <= pageLen) {
+                        targetEnd++;
+                    }
+                }
 
                 String chunkText = pageText.substring(currentStart, targetEnd).trim();
                 if (!chunkText.isEmpty()) {
@@ -101,8 +108,11 @@ public class Chunker {
                     break;
                 }
 
-                // Advance with overlap
+                // Advance with overlap without splitting a UTF-16 surrogate pair
                 int nextStart = targetEnd - overlap;
+                if (nextStart > currentStart && nextStart < pageLen && isBetweenSurrogatePair(pageText, nextStart)) {
+                    nextStart--;
+                }
                 if (nextStart <= currentStart) {
                     nextStart = targetEnd; // ensure forward progress
                 }
@@ -111,6 +121,11 @@ public class Chunker {
         }
 
         return chunks;
+    }
+
+    private static boolean isBetweenSurrogatePair(String text, int index) {
+        return Character.isHighSurrogate(text.charAt(index - 1))
+                && Character.isLowSurrogate(text.charAt(index));
     }
 
     private static int findNaturalBreak(String text, int start, int maxEnd) {

@@ -131,4 +131,40 @@ class ChunkerTest {
         List<DocChunk> bigChunks = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, noDelims))), 800, 100);
         assertThat(bigChunks).hasSizeGreaterThan(200);
     }
+
+    @Test
+    @DisplayName("Keeps chunk start and end boundaries outside UTF-16 surrogate pairs")
+    void keepsBoundariesOutsideSurrogatePairs() {
+        String emoji = "\uD83D\uDE00"; // U+1F600 (2 UTF-16 code units)
+
+        // targetEnd=800 would fall inside the pair at 799..800.
+        String endBoundary = "a".repeat(799) + emoji;
+        List<DocChunk> endChunks = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, endBoundary))), 800, 100);
+        assertThat(endChunks).allSatisfy(c -> assertNoOrphanSurrogate(c.content()));
+        assertThat(endChunks.get(endChunks.size() - 1).content()).endsWith(emoji);
+
+        // nextStart=700 would fall inside the pair at 699..700.
+        String overlapBoundary = "a".repeat(699) + emoji + "b".repeat(200);
+        List<DocChunk> overlapChunks = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, overlapBoundary))), 800, 100);
+        assertThat(overlapChunks).hasSizeGreaterThan(1);
+        assertThat(overlapChunks).allSatisfy(c -> assertNoOrphanSurrogate(c.content()));
+        assertThat(overlapChunks.get(1).content()).startsWith(emoji);
+
+        // Small targetSize=1 with zero overlap still keeps the pair intact and makes forward progress.
+        List<DocChunk> tiny = chunker.chunk(new ExtractedDocument(List.of(new ExtractedPage(1, emoji + "abc"))), 1, 0);
+        assertThat(tiny).extracting(DocChunk::content).containsExactly(emoji, "a", "b", "c");
+    }
+
+    private static void assertNoOrphanSurrogate(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isHighSurrogate(ch)) {
+                assertThat(i + 1).isLessThan(text.length());
+                assertThat(Character.isLowSurrogate(text.charAt(i + 1))).isTrue();
+                i++;
+            } else {
+                assertThat(Character.isLowSurrogate(ch)).isFalse();
+            }
+        }
+    }
 }
