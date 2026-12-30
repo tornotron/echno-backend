@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.assistant.llm;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -198,6 +199,10 @@ public class HttpLlmClient implements AssistantLlmClient, AutoCloseable {
     }
 
     private static boolean isRetryableFailure(Throwable cause) {
+        // JsonProcessingException extends IOException in Jackson 2.x; a malformed 200 body must not be retried and paid for twice.
+        if (cause instanceof JsonProcessingException) {
+            return false;
+        }
         return cause instanceof IOException
                 || cause instanceof HttpTimeoutException
                 || cause instanceof TimeoutException;

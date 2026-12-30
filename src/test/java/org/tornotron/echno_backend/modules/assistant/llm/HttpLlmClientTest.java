@@ -369,6 +369,30 @@ class HttpLlmClientTest {
         }
     }
 
+    @Test
+    void embedDoesNotRetryMalformed200JsonResponse() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/embeddings", exchange -> {
+            calls.incrementAndGet();
+            byte[] payload = "{not-valid-json".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        try (HttpLlmClient client = clientFor(server, "bge-m3")) {
+            assertThatThrownBy(() -> client.embedWithUsage(List.of("once")))
+                    .isInstanceOf(LlmUnavailableException.class)
+                    .hasMessageContaining("could not be read");
+            assertThat(calls.get()).isEqualTo(1);
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static HttpLlmClient clientFor(HttpServer server, String embeddingModel) {
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
         AssistantLlmProperties props = new AssistantLlmProperties();
