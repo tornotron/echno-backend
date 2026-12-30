@@ -5120,6 +5120,86 @@
         },
         "type": "object"
       },
+      "BulkInvitationImportDto": {
+        "description": "One confirmed bulk invitation list: who sent it, when, from which file, and how its rows went.",
+        "properties": {
+          "failedCount": {
+            "description": "Rows that failed.",
+            "example": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "fileName": {
+            "description": "Name of the uploaded file, as the client sent it. Absent when none was sent.",
+            "example": "site-team.xlsx",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Id of the record.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "sentCount": {
+            "description": "Rows whose invitation was recorded and whose email is queued.",
+            "example": 42,
+            "format": "int32",
+            "type": "integer"
+          },
+          "skippedCount": {
+            "description": "Rows skipped: already an employee here, or already invited.",
+            "example": 2,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "description": "How a confirmed list went. COMPLETED: no row failed (rows skipped because the person is already an employee or already invited do not count against it). PARTIAL: at least one row failed.",
+            "enum": [
+              "COMPLETED",
+              "PARTIAL"
+            ],
+            "type": "string"
+          },
+          "totalRows": {
+            "description": "Rows in the list.",
+            "example": 45,
+            "format": "int32",
+            "type": "integer"
+          },
+          "uploadedAt": {
+            "description": "When the list was confirmed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedByName": {
+            "description": "Name of the sender, or their email when no name is recorded. Absent once that account is deleted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uploadedByUserId": {
+            "description": "User id of the sender. Absent once that account is deleted.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "failedCount",
+          "id",
+          "sentCount",
+          "skippedCount",
+          "status",
+          "totalRows",
+          "uploadedAt"
+        ],
+        "type": "object"
+      },
       "BulkInvitationPreviewDto": {
         "description": "An uploaded list of people read row by row, before anything is sent.",
         "properties": {
@@ -5236,6 +5316,16 @@
       "BulkInvitationRequestDto": {
         "description": "The people to invite from a previewed list, with the role and reporting manager they all get.",
         "properties": {
+          "fileName": {
+            "description": "Name of the uploaded file, kept in the import history. Any folder part is dropped and control characters are removed. At most 255 characters.",
+            "example": "site-team.xlsx",
+            "maxLength": 255,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "managerId": {
             "description": "The reporting manager every person gets, an active employee of this organization. Absent for the caller, when the caller is an active employee here. Needed unless the organization has no active employee yet.",
             "example": 5,
@@ -23008,6 +23098,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/BudgetAllocationDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageBulkInvitationImportDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BulkInvitationImportDto"
             },
             "type": "array"
           },
@@ -126138,7 +126277,7 @@
     },
     "/api/v1/invitations/web/bulk": {
       "post": {
-        "description": "Takes the rows the preview returned, with one role and one reporting manager for all of them, checks each row again by the preview's rules, and invites the ready ones exactly as a single invitation would: the identity provider sends each person a link, and nobody becomes an employee until they accept. Each row is recorded on its own, so a row that fails does not stop the rest. Repeating the request sends nothing twice: rows already sent come back as ALREADY_INVITED.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
+        "description": "Takes the rows the preview returned, with one role and one reporting manager for all of them, checks each row again by the preview's rules, and invites the ready ones exactly as a single invitation would: the identity provider sends each person a link, and nobody becomes an employee until they accept. Each row is recorded on its own, so a row that fails does not stop the rest. Repeating the request sends nothing twice: rows already sent come back as ALREADY_INVITED. Each request adds one entry to the import history, with the fileName sent and the counts.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
         "operationId": "BulkInvitationControllerWeb_invite",
         "requestBody": {
           "content": {
@@ -126169,7 +126308,7 @@
                 }
               }
             },
-            "description": "No rows, more than 500, or no reporting manager where one is needed"
+            "description": "No rows, more than 500, a fileName over 255 characters, or no reporting manager where one is needed"
           },
           "402": {
             "content": {
@@ -126243,6 +126382,163 @@
           }
         },
         "summary": "Invite a list of people",
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/web/bulk/imports": {
+      "get": {
+        "description": "One entry per confirmed list in the caller's organization, newest first: when it was sent, by whom, from which file, and how many rows were sent, failed and skipped.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
+        "operationId": "BulkInvitationControllerWeb_imports",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageBulkInvitationImportDto"
+                }
+              }
+            },
+            "description": "One page of imports"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not invite"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List the organization's bulk invitation imports",
         "tags": [
           "Invitations"
         ]

@@ -548,4 +548,6 @@
     <include file="db/changelog/v4.0/154-public-enquiry.xml"/>
     <!-- v4.0 - Reversal of posted payments with approval, and a status on customer payments -->
     <include file="db/changelog/v4.0/157-payment-reversal.xml"/>
+    <!-- v4.0 - A record of each bulk invitation list sent (ClickUp 86d460mj5) -->
+    <include file="db/changelog/v4.0/164-bulk-invitation-import.xml"/>
 </databaseChangeLog>

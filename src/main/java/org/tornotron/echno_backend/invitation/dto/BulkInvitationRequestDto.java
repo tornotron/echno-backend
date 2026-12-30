@@ -24,5 +24,10 @@ public record BulkInvitationRequestDto(
         @NotNull(message = "rows is required")
         @NotEmpty(message = "rows must list at least one person")
         @Size(max = 500, message = "at most 500 rows")
-        List<@Valid @NotNull BulkInvitationRowDto> rows) {
+        List<@Valid @NotNull BulkInvitationRowDto> rows,
+        @Schema(description = "Name of the uploaded file, kept in the import history. Any folder part is dropped and "
+                + "control characters are removed. At most 255 characters.", nullable = true,
+                example = "site-team.xlsx")
+        @Size(max = 255, message = "fileName must be at most 255 characters")
+        String fileName) {
 }

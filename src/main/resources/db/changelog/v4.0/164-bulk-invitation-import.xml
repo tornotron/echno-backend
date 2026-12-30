@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        One row per confirmed bulk invitation list (ClickUp 86d460mj5, #865): who sent it, when, from which
+        file, and how many rows were sent, failed and skipped. Written once, after the rows are processed,
+        and never changed. COMPLETED when no row failed, PARTIAL when at least one did.
+    -->
+    <changeSet id="164-create-bulk_invitation_import" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="bulk_invitation_import"/></not>
+        </preConditions>
+        <createTable tableName="bulk_invitation_import">
+            <column name="id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_bulk_invitation_import" nullable="false"/></column>
+            <column name="organization_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="uploaded_by" type="BIGINT"/>
+            <column name="uploaded_at" type="TIMESTAMPTZ" defaultValueComputed="now()"><constraints nullable="false"/></column>
+            <column name="file_name" type="VARCHAR(255)"/>
+            <column name="total_rows" type="INT"><constraints nullable="false"/></column>
+            <column name="sent_count" type="INT"><constraints nullable="false"/></column>
+            <column name="failed_count" type="INT"><constraints nullable="false"/></column>
+            <column name="skipped_count" type="INT"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="bulk_invitation_import" baseColumnNames="organization_id"
+                                 referencedTableName="organization" referencedColumnNames="id"
+                                 constraintName="fk_bulk_invitation_import_organization" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="bulk_invitation_import" baseColumnNames="uploaded_by"
+                                 referencedTableName="users_table" referencedColumnNames="id"
+                                 constraintName="fk_bulk_invitation_import_uploaded_by" onDelete="SET NULL"/>
+        <sql>CREATE INDEX idx_bulk_invitation_import_org_uploaded ON bulk_invitation_import (organization_id, uploaded_at DESC, id)</sql>
+    </changeSet>
+
+</databaseChangeLog>
