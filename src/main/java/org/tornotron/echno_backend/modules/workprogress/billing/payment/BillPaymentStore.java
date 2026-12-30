@@ -6,7 +6,10 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
@@ -445,6 +448,20 @@ public class BillPaymentStore {
     /** What a payment reversal request needs to know about one payment. */
     public record ReversalFacts(UUID paymentId, String billNumber, Long projectId, BigDecimal amount,
                                 String bankReference, BillPaymentStatus status) {}
+
+    /** The bill each of these payments pays, by payment id, within the current organization. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> billIdsOf(Collection<UUID> paymentIds) {
+        if (paymentIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, UUID> billIds = new HashMap<>();
+        for (ContractBillPaymentRepository.PaymentBill row
+                : payments.findBillIds(TenantContext.getCurrentOrgId(), paymentIds)) {
+            billIds.put(row.getPaymentId(), row.getBillId());
+        }
+        return billIds;
+    }
 
     /** The payment as a reversal request sees it, or empty where this organization has no such payment. */
     @Transactional(readOnly = true)

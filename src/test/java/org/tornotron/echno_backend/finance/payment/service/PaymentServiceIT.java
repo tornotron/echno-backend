@@ -15,6 +15,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.exception.InvalidJournalException;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
@@ -22,6 +23,7 @@ import org.tornotron.echno_backend.finance.bank.domain.CompanyBankAccount;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
 import org.tornotron.echno_backend.finance.invoice.domain.Invoice;
+import org.tornotron.echno_backend.finance.payment.domain.PaymentStatus;
 import org.tornotron.echno_backend.finance.payment.dtos.PaymentDto;
 import org.tornotron.echno_backend.finance.payment.dtos.RecordPaymentRequest;
 import org.tornotron.echno_backend.finance.payment.mapper.PaymentMapperImpl;
@@ -35,6 +37,7 @@ import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -74,6 +77,8 @@ class PaymentServiceIT extends AbstractIntegrationTest {
     private PlatformTransactionManager txManager;
 
     private Long orgId;
+    /** A second organization, seeded only by the list tests that need one. */
+    private Long otherOrgId;
     private UUID customerId;
     private UUID otherCustomerId;
     private UUID bankAccountId;
@@ -119,21 +124,23 @@ class PaymentServiceIT extends AbstractIntegrationTest {
         if (orgId == null) {
             return;
         }
-        inTx(() -> {
-            exec("DELETE FROM payment_allocations WHERE payment_id IN "
-                    + "(SELECT id FROM payments WHERE organization_id = :org)");
-            exec("DELETE FROM payments WHERE organization_id = :org");
-            exec("DELETE FROM journal_entry_lines WHERE journal_entry_id IN "
-                    + "(SELECT id FROM journal_entries WHERE organization_id = :org)");
-            exec("DELETE FROM journal_entries WHERE organization_id = :org");
-            exec("DELETE FROM invoices WHERE organization_id = :org");
-            exec("DELETE FROM company_bank_accounts WHERE organization_id = :org");
-            exec("DELETE FROM document_number_sequence WHERE organization_id = :org");
-            exec("DELETE FROM accounts WHERE organization_id = :org");
-            exec("DELETE FROM customers WHERE organization_id = :org");
-            exec("DELETE FROM organization WHERE id = :org");
-            return null;
-        });
+        for (Long org : otherOrgId == null ? List.of(orgId) : List.of(orgId, otherOrgId)) {
+            inTx(() -> {
+                exec(org, "DELETE FROM payment_allocations WHERE payment_id IN "
+                        + "(SELECT id FROM payments WHERE organization_id = :org)");
+                exec(org, "DELETE FROM payments WHERE organization_id = :org");
+                exec(org, "DELETE FROM journal_entry_lines WHERE journal_entry_id IN "
+                        + "(SELECT id FROM journal_entries WHERE organization_id = :org)");
+                exec(org, "DELETE FROM journal_entries WHERE organization_id = :org");
+                exec(org, "DELETE FROM invoices WHERE organization_id = :org");
+                exec(org, "DELETE FROM company_bank_accounts WHERE organization_id = :org");
+                exec(org, "DELETE FROM document_number_sequence WHERE organization_id = :org");
+                exec(org, "DELETE FROM accounts WHERE organization_id = :org");
+                exec(org, "DELETE FROM customers WHERE organization_id = :org");
+                exec(org, "DELETE FROM organization WHERE id = :org");
+                return null;
+            });
+        }
     }
 
     // --- Happy paths ------------------------------------------------------
@@ -209,6 +216,158 @@ class PaymentServiceIT extends AbstractIntegrationTest {
         assertThat(second.id()).isEqualTo(first.id());
         // The invoice was paid once (100), not twice.
         assertThat(paidAmount(issuedInvoiceId)).isEqualByComparingTo("100");
+    }
+
+    // --- Listing ----------------------------------------------------------
+
+    @Test
+    void list_isNewestPaymentDateFirstWithTheIdBreakingTiesAndPagesWithoutOverlap() {
+        Listed seeded = seedForListing();
+
+        List<PaymentDto> all = service.findAll(null, null, null, null, null, 0, 20).getContent();
+        // The database orders UUIDs by their bytes, unsigned, which is the order of their hex text.
+        // UUID.compareTo compares signed longs and disagrees whenever the leading bit is set.
+        List<UUID> sameDay = List.of(seeded.splitAcrossTwo(), seeded.secondInvoiceOnly()).stream()
+                .sorted(Comparator.comparing(UUID::toString).reversed()).toList();
+        assertThat(all).extracting(PaymentDto::id).containsExactly(
+                sameDay.get(0), sameDay.get(1), seeded.reversed(), seeded.otherCustomer());
+
+        var first = service.findAll(null, null, null, null, null, 0, 2);
+        var second = service.findAll(null, null, null, null, null, 1, 2);
+        assertThat(first.getTotalElements()).isEqualTo(4);
+        assertThat(first.getTotalPages()).isEqualTo(2);
+        assertThat(first.getContent()).extracting(PaymentDto::id).containsExactly(sameDay.get(0), sameDay.get(1));
+        assertThat(second.getContent()).extracting(PaymentDto::id)
+                .containsExactly(seeded.reversed(), seeded.otherCustomer());
+    }
+
+    @Test
+    void list_eachFilterNarrowsTheResult() {
+        Listed seeded = seedForListing();
+
+        // A payment split across two invoices comes back once for either of them.
+        assertThat(service.findAll(issuedInvoiceId, null, null, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id).containsExactly(seeded.splitAcrossTwo(), seeded.reversed());
+        assertThat(service.findAll(seeded.secondInvoice(), null, null, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id)
+                .containsExactlyInAnyOrder(seeded.splitAcrossTwo(), seeded.secondInvoiceOnly());
+        assertThat(service.findAll(null, otherCustomerId, null, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id).containsExactly(seeded.otherCustomer());
+        assertThat(service.findAll(null, null, PaymentStatus.REVERSED, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id).containsExactly(seeded.reversed());
+        assertThat(service.findAll(null, null, PaymentStatus.POSTED, null, null, 0, 20).getTotalElements())
+                .isEqualTo(3);
+        // Both ends of the range are inclusive.
+        assertThat(service.findAll(null, null, null, LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 19),
+                0, 20).getContent()).extracting(PaymentDto::id).containsExactly(seeded.reversed());
+        assertThat(service.findAll(null, null, null, LocalDate.of(2026, 8, 20), null, 0, 20).getTotalElements())
+                .isEqualTo(2);
+        assertThat(service.findAll(null, null, null, null, LocalDate.of(2026, 8, 5), 0, 20).getContent())
+                .extracting(PaymentDto::id).containsExactly(seeded.otherCustomer());
+        // Filters combine with AND.
+        assertThat(service.findAll(issuedInvoiceId, customerId, PaymentStatus.POSTED, null, null, 0, 20)
+                .getContent()).extracting(PaymentDto::id).containsExactly(seeded.splitAcrossTwo());
+    }
+
+    @Test
+    void list_itemsCarryTheirAllocationsWithInvoiceNumbers() {
+        Listed seeded = seedForListing();
+
+        PaymentDto split = service.findAll(null, null, null, null, null, 0, 20).getContent().stream()
+                .filter(p -> p.id().equals(seeded.splitAcrossTwo())).findFirst().orElseThrow();
+        assertThat(split.customerName()).isEqualTo("Customer CUST-1");
+        assertThat(split.allocations()).extracting(PaymentDto.AllocationDto::invoiceNumber)
+                .containsExactlyInAnyOrder("INV-1", "INV-3");
+    }
+
+    @Test
+    void list_aRangeEndingBeforeItStartsIsRefused() {
+        assertThatExceptionOfType(InvalidRequestException.class).isThrownBy(() ->
+                service.findAll(null, null, null, LocalDate.of(2026, 8, 31), LocalDate.of(2026, 8, 1), 0, 20));
+    }
+
+    @Test
+    void list_showsOnlyTheCurrentOrganizationsPayments() {
+        Listed seeded = seedForListing();
+        UUID foreign = seedAnotherOrganizationWithOnePayment();
+
+        TenantContext.setCurrentOrgId(orgId);
+        assertThat(service.findAll(null, null, null, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id).hasSize(4).doesNotContain(foreign);
+
+        TenantContext.setCurrentOrgId(otherOrgId);
+        assertThat(service.findAll(null, null, null, null, null, 0, 20).getContent())
+                .extracting(PaymentDto::id).containsExactly(foreign);
+        // Another organization's invoice and customer ids find nothing here either.
+        assertThat(service.findAll(issuedInvoiceId, null, null, null, null, 0, 20).getTotalElements()).isZero();
+        assertThat(service.findAll(null, customerId, null, null, null, 0, 20).getTotalElements()).isZero();
+        assertThat(seeded.reversed()).isNotEqualTo(foreign);
+    }
+
+    @Test
+    void list_withNoOrganizationOnTheThreadIsEmpty() {
+        seedForListing();
+        TenantContext.clear();
+
+        assertThat(service.findAll(null, null, null, null, null, 0, 20).getTotalElements()).isZero();
+    }
+
+    /** The payments the listing tests read, by role. */
+    private record Listed(UUID reversed, UUID splitAcrossTwo, UUID secondInvoiceOnly, UUID otherCustomer,
+                          UUID secondInvoice) {
+    }
+
+    /**
+     * Four payments: one reversed on 10 Aug against INV-1, two on 20 Aug (one split across INV-1 and
+     * INV-3, one on INV-3 alone), and one from the other customer on 5 Aug against INV-4.
+     */
+    private Listed seedForListing() {
+        UUID secondInvoice = inTx(() -> {
+            Organization org = entityManager.find(Organization.class, orgId);
+            Customer customer = entityManager.find(Customer.class, customerId);
+            return persistInvoice(org, customer, "INV-3", InvoiceStatus.ISSUED, bd("500")).getId();
+        });
+        UUID otherInvoice = inTx(() -> {
+            Organization org = entityManager.find(Organization.class, orgId);
+            Customer other = entityManager.find(Customer.class, otherCustomerId);
+            return persistInvoice(org, other, "INV-4", InvoiceStatus.ISSUED, bd("300")).getId();
+        });
+
+        UUID reversed = pay(customerId, LocalDate.of(2026, 8, 10), "100", alloc(issuedInvoiceId, "100"));
+        UUID split = pay(customerId, LocalDate.of(2026, 8, 20), "100", List.of(
+                new RecordPaymentRequest.AllocationRequest(issuedInvoiceId, bd("50")),
+                new RecordPaymentRequest.AllocationRequest(secondInvoice, bd("50"))));
+        UUID secondOnly = pay(customerId, LocalDate.of(2026, 8, 20), "70", alloc(secondInvoice, "70"));
+        UUID otherCustomer = pay(otherCustomerId, LocalDate.of(2026, 8, 5), "300", alloc(otherInvoice, "300"));
+        inTx(() -> entityManager.createNativeQuery("UPDATE payments SET status = 'REVERSED' WHERE id = :id")
+                .setParameter("id", reversed).executeUpdate());
+        return new Listed(reversed, split, secondOnly, otherCustomer, secondInvoice);
+    }
+
+    private UUID seedAnotherOrganizationWithOnePayment() {
+        UUID[] ids = inTx(() -> {
+            Organization org = persistOrganization("Payment Other Org");
+            Customer customer = persistCustomer(org, "CUST-9");
+            persistAccount(org, "1200", "Accounts Receivable");
+            CompanyBankAccount bank = persistBank(org, persistAccount(org, "1000", "Bank"), true);
+            Invoice invoice = persistInvoice(org, customer, "INV-9", InvoiceStatus.ISSUED, bd("80"));
+            entityManager.flush();
+            otherOrgId = org.getId();
+            return new UUID[]{customer.getId(), bank.getId(), invoice.getId()};
+        });
+        TenantContext.setCurrentOrgId(otherOrgId);
+        try {
+            return inTx(() -> service.record(new RecordPaymentRequest(ids[0], LocalDate.of(2026, 8, 25),
+                    bd("80"), ids[1], null, null, alloc(ids[2], "80")), null)).id();
+        } finally {
+            TenantContext.setCurrentOrgId(orgId);
+        }
+    }
+
+    private UUID pay(UUID customer, LocalDate date, String amount,
+                     List<RecordPaymentRequest.AllocationRequest> allocations) {
+        return inTx(() -> service.record(new RecordPaymentRequest(customer, date, bd(amount), bankAccountId,
+                null, null, allocations), null)).id();
     }
 
     // --- Helpers ----------------------------------------------------------
@@ -295,8 +454,8 @@ class PaymentServiceIT extends AbstractIntegrationTest {
         return inv;
     }
 
-    private void exec(String sql) {
-        entityManager.createNativeQuery(sql).setParameter("org", orgId).executeUpdate();
+    private void exec(Long org, String sql) {
+        entityManager.createNativeQuery(sql).setParameter("org", org).executeUpdate();
     }
 
     // Runs work in a committed REQUIRES_NEW transaction so its writes and pessimistic

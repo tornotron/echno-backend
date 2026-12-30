@@ -6,6 +6,8 @@ import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
 import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePayment;
 import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePaymentSource;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +49,11 @@ public class ContractBillPaymentReversals implements ReversiblePaymentSource {
     @Override
     public ReversiblePayment lockAndDescribe(UUID paymentId) {
         return describe(store.lockedReversalFacts(paymentId), paymentId);
+    }
+
+    @Override
+    public Map<UUID, UUID> billIdsOf(Collection<UUID> paymentIds) {
+        return store.billIdsOf(paymentIds);
     }
 
     @Override

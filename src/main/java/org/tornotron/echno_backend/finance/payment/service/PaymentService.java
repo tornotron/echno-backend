@@ -34,8 +34,15 @@ import org.tornotron.echno_backend.finance.payment.dtos.PaymentDto;
 import org.tornotron.echno_backend.finance.payment.dtos.RecordPaymentRequest;
 import org.tornotron.echno_backend.finance.payment.mapper.PaymentMapper;
 import org.tornotron.echno_backend.finance.payment.repositories.PaymentRepository;
+import org.tornotron.echno_backend.finance.payment.repositories.PaymentSpecifications;
+import org.tornotron.echno_backend.finance.payment.domain.PaymentStatus;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -65,6 +72,46 @@ public class PaymentService {
     private final PaymentMapper mapper;
     private final PostingAccountResolver postingAccountResolver;
     private final TenantEntityHelper tenantEntityHelper;
+
+    /**
+     * The list order: newest payment date first, the id breaking ties so a page boundary never
+     * splits or repeats rows that share a date.
+     */
+    private static final Sort LIST_ORDER =
+            Sort.by(Sort.Order.desc("paymentDate"), Sort.Order.desc("id"));
+
+    /**
+     * Lists the current organization's customer payments, newest first, one page at a time.
+     *
+     * <p>Each payment carries its allocations with the invoice numbers, the same shape the get by id
+     * returns. The allocations and their invoices load in batches across the page
+     * ({@code default_batch_fetch_size}), not once per payment.
+     *
+     * @param invoiceId  Restrict to payments allocated to this invoice, or null.
+     * @param customerId Restrict to payments from this customer, or null.
+     * @param status     Restrict to POSTED or REVERSED, or null for both.
+     * @param from       Earliest payment date, inclusive, or null.
+     * @param to         Latest payment date, inclusive, or null.
+     * @param pageNo     Zero-based page number.
+     * @param pageSize   Rows per page.
+     * @return The page of payments.
+     * @throws InvalidRequestException if {@code from} is after {@code to}.
+     */
+    @Transactional(readOnly = true)
+    public Page<PaymentDto> findAll(UUID invoiceId, UUID customerId, PaymentStatus status,
+                                    LocalDate from, LocalDate to, int pageNo, int pageSize) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new InvalidRequestException("from (" + from + ") is after to (" + to + ")");
+        }
+        PageRequest page = PageRequest.of(pageNo, pageSize, LIST_ORDER);
+        Long orgId = TenantContext.getCurrentOrgId();
+        if (orgId == null) {
+            return Page.empty(page);
+        }
+        return paymentRepo.findAll(
+                        PaymentSpecifications.withFilters(orgId, invoiceId, customerId, status, from, to), page)
+                .map(mapper::toDto);
+    }
 
     /**
      * Retrieves a single payment with its allocations and related details.

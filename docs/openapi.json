@@ -25639,6 +25639,55 @@
         },
         "type": "object"
       },
+      "PagePaymentDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/PaymentDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PagePaymentReversalDto": {
         "description": "One page of a list.",
         "properties": {
@@ -27592,6 +27641,15 @@
             "example": 2,
             "format": "int32",
             "type": "integer"
+          },
+          "billId": {
+            "description": "The contractor bill a CONTRACT_BILL_PAYMENT pays, for a link to the bill. Null for the other kinds of payment, which name no single bill.",
+            "example": "2c4e6a8b-1d3f-4a5b-8c7d-9e0f1a2b3c4d",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "description": "When the request row was created.",
@@ -99154,6 +99212,214 @@
       }
     },
     "/api/v1/finance/payments/web": {
+      "get": {
+        "description": "Returns a page of customer payments in the current tenant, newest payment date first with the id breaking ties. Each payment carries its invoice allocations with the invoice numbers. The optional invoice, customer, status and date parameters narrow the result and combine with AND; omitting a parameter leaves that dimension unfiltered. Use pageNo and pageSize to page through the results.\n\nAccess: requires the `finance:read` permission.",
+        "operationId": "PaymentControllerWeb_list",
+        "parameters": [
+          {
+            "description": "Restrict to payments with an allocation to this invoice.",
+            "in": "query",
+            "name": "invoiceId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Restrict to payments received from this customer.",
+            "in": "query",
+            "name": "customerId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Restrict to POSTED or REVERSED payments.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "POSTED",
+                "REVERSED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest payment date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Latest payment date, inclusive (yyyy-MM-dd).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagePaymentDto"
+                }
+              }
+            },
+            "description": "Page of matching payments"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "pageNo or pageSize is outside its permitted range, a date is not a valid ISO date, or from is after to"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read finance records"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List customer payments",
+        "tags": [
+          "Customer Payments"
+        ]
+      },
       "post": {
         "description": "Records a payment received from a customer and allocates it across the invoices named in the request. The allocations must sum to the payment amount. An optional Idempotency-Key header lets a retried request return the original result instead of creating a duplicate payment.\n\nAccess: requires the `finance:create` permission.",
         "operationId": "PaymentControllerWeb_record",

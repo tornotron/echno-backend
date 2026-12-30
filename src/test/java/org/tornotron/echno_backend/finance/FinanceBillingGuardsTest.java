@@ -33,6 +33,7 @@ class FinanceBillingGuardsTest {
             Map.entry("InvoiceControllerWeb#issue", "approve"),
             Map.entry("InvoiceControllerWeb#cancel", "edit"),
             Map.entry("PaymentControllerWeb#record", "create"),
+            Map.entry("PaymentControllerWeb#list", "read"),
             Map.entry("PaymentControllerWeb#get", "read"),
             Map.entry("ConstructionInvoiceControllerWeb#create", "create"),
             Map.entry("ConstructionInvoiceControllerWeb#get", "read"),

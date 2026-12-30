@@ -90,6 +90,11 @@ public record PaymentReversalDto(
         LocalDateTime createdAt,
 
         @Schema(description = "When the request row was last written.", example = "2026-12-30T12:00:00")
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+
+        @Schema(description = "The contractor bill a CONTRACT_BILL_PAYMENT pays, for a link to the bill. Null "
+                + "for the other kinds of payment, which name no single bill.",
+                example = "2c4e6a8b-1d3f-4a5b-8c7d-9e0f1a2b3c4d", nullable = true)
+        UUID billId
 ) {
 }

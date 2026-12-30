@@ -7,9 +7,13 @@ import org.tornotron.echno_backend.finance.paymentreversal.domain.PaymentReversa
 import org.tornotron.echno_backend.finance.paymentreversal.dtos.PaymentReversalDto;
 import org.tornotron.echno_backend.user.UserNameLookup;
 
+import java.util.Map;
+import java.util.UUID;
+
 /**
  * Maps a payment reversal to its DTO. The names come from the {@link UserNameLookup} the caller
- * hands in, as {@code DocumentReversalMapper} takes them, so the mapper touches no repository.
+ * hands in, as {@code DocumentReversalMapper} takes them, so the mapper touches no repository. The
+ * bill ids come the same way: by payment id, read by the caller for the whole page at once.
  */
 @Mapper(componentModel = "spring")
 public interface PaymentReversalMapper {
@@ -19,5 +23,7 @@ public interface PaymentReversalMapper {
     @Mapping(target = "requestedByName", expression = "java(names.nameOf(reversal.getRequestedBy()))")
     @Mapping(target = "firstApprovedByName", expression = "java(names.nameOf(reversal.getFirstApprovedBy()))")
     @Mapping(target = "decidedByName", expression = "java(names.nameOf(reversal.getDecidedBy()))")
-    PaymentReversalDto toDto(PaymentReversal reversal, @Context UserNameLookup names);
+    @Mapping(target = "billId", expression = "java(billIds.get(reversal.getPaymentId()))")
+    PaymentReversalDto toDto(PaymentReversal reversal, @Context UserNameLookup names,
+                             @Context Map<UUID, UUID> billIds);
 }

@@ -2,6 +2,8 @@ package org.tornotron.echno_backend.finance.paymentreversal.spi;
 
 import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -36,6 +38,18 @@ public interface ReversiblePaymentSource {
      *         such payment in the current organization.
      */
     ReversiblePayment lockAndDescribe(UUID paymentId);
+
+    /**
+     * The single bill each of these payments pays, for a kind of payment that always pays exactly
+     * one bill a reader can open. Read in one query for a page of requests. A kind with no such
+     * bill keeps the default and answers with an empty map, so its requests carry no bill id.
+     *
+     * @param paymentIds Payments of this kind, within the current organization.
+     * @return Bill id by payment id. A payment not found in the organization is left out.
+     */
+    default Map<UUID, UUID> billIdsOf(Collection<UUID> paymentIds) {
+        return Map.of();
+    }
 
     /**
      * Reverses the payment, inside the approval's transaction.
