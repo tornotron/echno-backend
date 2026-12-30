@@ -64,7 +64,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-client-schedule-progress.csv",
             "db/data/access/role-template-grants-client-inspections.csv",
             "db/data/access/role-template-grants-client-documents.csv",
-            "db/data/access/role-template-grants-client-reports.csv");
+            "db/data/access/role-template-grants-client-reports.csv",
+            "db/data/access/role-template-grants-default-roles.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -191,9 +192,11 @@ class AccessRoleTemplateSeedTest {
     /**
      * The access table the product owner approved on 7 Dec 2026 for the four roles with no old
      * counterpart, as grants on top of the baseline (access-031), plus the procurement manager's indent
-     * read (access-032) and the client or owner's schedule, progress and quality reads (access-034 and
-     * access-035). Each key is held with scope all, except the client or owner's reads, which reach only
-     * the projects they are on.
+     * read (access-032), the client or owner's schedule, progress, quality, document and report reads
+     * (access-034 to access-039), and the two cells of the 18 Nov proposal the product owner confirmed
+     * on 30 Dec that the 7 Dec table lacked (access-041): the finance manager's expense writes and the
+     * client or owner's Echno Bot. Each key is held with scope all, except the client or owner's reads,
+     * which reach only the projects they are on.
      */
     private static final Map<String, Map<String, String>> STARTING_ROLES = Map.of(
             "management-director", allOf("projects:create", "projects:edit",
@@ -215,11 +218,13 @@ class AccessRoleTemplateSeedTest {
                     "goods-receipts:read", "inventory:read", "inventory:read-ledger",
                     "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",
                     "finance:delete", "finance:approve", "finance:configure",
-                    "payables:read", "payables:create", "payables:edit", "documents:read-reports"),
+                    "payables:read", "payables:create", "payables:edit", "documents:read-reports",
+                    "expenses:create", "expenses:edit", "expenses:delete"),
             "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
                     "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
                     "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
-                    "documents:read", "ASSIGNED_PROJECTS", "documents:read-reports", "ASSIGNED_PROJECTS"));
+                    "documents:read", "ASSIGNED_PROJECTS", "documents:read-reports", "ASSIGNED_PROJECTS",
+                    "assistant:read", "ALL", "assistant:ask", "ALL"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();
@@ -237,10 +242,14 @@ class AccessRoleTemplateSeedTest {
 
     @Test
     void theClientOrOwnerApprovesNothingAndReadsOnlyItsOwnProjects() {
-        // Reads only: plain reads and the named read of the report (access-039).
+        // Reads only: plain reads and the named read of the report (access-039), and asking the Echno Bot
+        // (access-041), which is held across the organization because the assistant area does not tell
+        // projects apart; each of its answers goes through a provider with a guard of its own.
+        Set<String> bot = Set.of("assistant:read", "assistant:ask");
         assertThat(KEYS_BY_SLUG.get("client-owner"))
-                .allMatch(key -> key.endsWith(":read") || key.equals("documents:read-reports"));
-        assertThat(SCOPE_BY_SLUG.get("client-owner").values()).containsOnly("ASSIGNED_PROJECTS");
+                .allMatch(key -> key.endsWith(":read") || key.equals("documents:read-reports") || bot.contains(key));
+        SCOPE_BY_SLUG.get("client-owner").forEach((key, scope) ->
+                assertThat(scope).as(key).isEqualTo(bot.contains(key) ? "ALL" : "ASSIGNED_PROJECTS"));
         assertThat(DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE).containsExactly("client-owner");
     }
 
@@ -666,14 +675,14 @@ class AccessRoleTemplateSeedTest {
 
     @Test
     void everyStaffMemberAsksTheAssistantThroughTheBaselineAndNoRoleIngestsOrAdministersIt() {
-        // The approved starting-roles table leaves the Echno Bot row empty, so asking goes to the
-        // baseline, which the client or owner does not hold.
+        // The 7 Dec starting-roles table left the Echno Bot row empty, so asking goes to the baseline.
+        // The client or owner holds no baseline and gets the two keys of its own (access-041).
         assertThat(KEYS_BY_SLUG.get(BASELINE)).contains("assistant:read", "assistant:ask");
         assertThat(SCOPE_BY_SLUG.get(BASELINE).get("assistant:read")).isEqualTo("ALL");
         assertThat(SCOPE_BY_SLUG.get(BASELINE).get("assistant:ask")).isEqualTo("ALL");
         KEYS_BY_SLUG.forEach((slug, keys) -> {
             assertThat(keys).as(slug).doesNotContain("assistant:admin");
-            if (!slug.equals(BASELINE)) {
+            if (!slug.equals(BASELINE) && !slug.equals("client-owner")) {
                 assertThat(keys).as(slug).doesNotContain("assistant:read", "assistant:ask");
             }
         });
