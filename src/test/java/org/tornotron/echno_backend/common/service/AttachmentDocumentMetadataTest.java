@@ -21,6 +21,7 @@ import org.tornotron.echno_backend.task.TaskRepository;
 import org.tornotron.echno_backend.user.UserRepository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,6 +118,23 @@ class AttachmentDocumentMetadataTest {
                 .isThrownBy(() -> service.updateDocumentMetadata(ATTACHMENT, metadata("insurance", null)))
                 .withMessageContaining("was not found in this organization");
         verify(attachmentRepository, never()).save(any(Attachment.class));
+    }
+
+    @Test
+    void aRecordsFilesAreListedInAStableOrder() {
+        Attachment first = new Attachment();
+        first.setId(1L);
+        first.setCreatedAt(TODAY.atStartOfDay());
+        Attachment second = new Attachment();
+        second.setId(2L);
+        second.setCreatedAt(TODAY.atStartOfDay());
+        // Only the ordered finder is stubbed: the list is paged, so an unordered read could
+        // repeat or skip a file between pages.
+        when(attachmentRepository.findByEntityTypeAndEntityIdOrderByIdAsc("LEAVE_REQUEST", 5L))
+                .thenReturn(List.of(first, second));
+
+        assertThat(service.getAttachments("LEAVE_REQUEST", 5L))
+                .extracting(AttachmentDto::id).containsExactly(1L, 2L);
     }
 
     @Test

@@ -559,4 +559,6 @@
     <include file="db/changelog/v4.0/155-people-dashboard-indexes.xml"/>
     <!-- v4.0 - Attendance rows the auto-absent sweep wrote, so a late clock-in can replace them -->
     <include file="db/changelog/v4.0/156-attendance-auto-marked.xml"/>
+    <!-- v4.0 - Leave calendar days left behind by leaves cancelled before cancelling removed them -->
+    <include file="db/changelog/v4.0/158-remove-cancelled-leave-calendar.xml"/>
 </databaseChangeLog>

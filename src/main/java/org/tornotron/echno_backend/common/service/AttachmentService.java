@@ -198,11 +198,11 @@ public class AttachmentService {
      *
      * @param entityType The type of entity
      * @param entityId   The ID of the entity
-     * @return List of attachments
+     * @return List of attachments, oldest first
      */
     @Transactional(readOnly = true)
     public List<AttachmentDto> getAttachments(String entityType, Long entityId) {
-        return toDtos(attachmentRepository.findByEntityTypeAndEntityId(entityType, entityId));
+        return toDtos(attachmentRepository.findByEntityTypeAndEntityIdOrderByIdAsc(entityType, entityId));
     }
 
     /**
