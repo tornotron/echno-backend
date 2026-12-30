@@ -470,6 +470,7 @@ class PartialUpdateNullBehaviourTest {
                 // rather than through a matcher, so this cannot quietly answer true for whatever the
                 // field scope comes to ask. What the scope refuses is EmployeePatchSelfScopeIT's subject.
                 when(teamAccess.acrossOrganization("edit")).thenReturn(true);
+                when(teamAccess.acrossOrganization("manage-user-accounts")).thenReturn(true);
                 when(employeeRepository.findByIdAndOrganizationId(any(), any()))
                         .thenReturn(Optional.of(employee));
                 when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));

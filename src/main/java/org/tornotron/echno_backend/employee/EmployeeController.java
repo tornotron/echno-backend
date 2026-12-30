@@ -263,9 +263,9 @@ public class EmployeeController {
             description = "Applies the supplied map of fields to the employee with the given id, "
                     + "changing only the fields present in the request. Callable by the employee "
                     + "themselves or by a system admin or HR admin. An employee editing their own "
-                    + "record may change employeeName, phoneNumber, emailAddress and dateOfBirth; "
-                    + "the remaining fields are set by a system admin or an HR admin, and naming "
-                    + "one of them without those roles is refused."
+                    + "record may change employeeName, phoneNumber and dateOfBirth; emailAddress "
+                    + "is set only by a system admin, the remaining fields by a system admin or an "
+                    + "HR admin, and naming one of them without that role is refused."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employee updated"),

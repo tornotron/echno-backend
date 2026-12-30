@@ -56,8 +56,18 @@ import java.util.Set;
  *       measured against. Choosing your own shift is choosing when you are late.
  * </ul>
  *
- * <p>What is left is genuinely the person's own: their name, phone number, email address and date
- * of birth. Nothing in the application decides anything on those four.
+ * <p>What is left is genuinely the person's own: their name, phone number and date of birth.
+ * Nothing in the application decides anything on those three.
+ *
+ * <h2>The email address is the organization admin's</h2>
+ *
+ * <p>The product owner decided on 30 Dec 2026 that only the organization's administrator changes a
+ * person's email address. The sign-in address already moves only by a request that administrator
+ * approves ({@code EmailChangeService}); the address on the employee record was still the person's
+ * own to set, and HR's. It is now {@link #ACCOUNT_ADMIN_ONLY}: set only by holders of
+ * {@link #ACCOUNT_ADMIN_ACTION} across the organization, the same action the email change approval
+ * asks for, which the System Admin alone holds from the starting grants. The System Admin is the role
+ * that administers one organization, so it is what the decision calls the Organisation Admin.
  *
  * <h2>Why this cannot be forgotten</h2>
  *
@@ -94,12 +104,24 @@ public final class EmployeePatchFieldScope {
      */
     public static final String PERSONNEL_ACTION = "edit";
 
+    /**
+     * What sets the email address: {@code team:manage-user-accounts} over every employee's record,
+     * which only the System Admin holds from the starting grants. It is the action that approves a
+     * sign-in email change, so both addresses answer to the same administrator.
+     */
+    public static final String ACCOUNT_ADMIN_ACTION = "manage-user-accounts";
+
     /** The fields a person may set on their own record. */
     public static final Set<String> SELF_EDITABLE = Set.of(
             "employeeName",
             "phoneNumber",
-            "emailAddress",
             "dateOfBirth");
+
+    /**
+     * The fields only holders of {@link #ACCOUNT_ADMIN_ACTION} across the organization may set, on
+     * anybody's record including their own. Holding {@link #PERSONNEL_ACTION} is not enough.
+     */
+    public static final Set<String> ACCOUNT_ADMIN_ONLY = Set.of("emailAddress");
 
     /**
      * The fields only holders of {@link #PERSONNEL_ACTION} across the organization may set, on anybody's
@@ -135,26 +157,38 @@ public final class EmployeePatchFieldScope {
      * @param keys The keys the update carries.
      * @param callerHoldsPersonnelRole Whether the caller holds {@link #PERSONNEL_ACTION} across
      *     the organization this request is scoped to.
-     * @throws AccessDeniedException if the caller holds neither role and the update names one of
-     *     {@link #PERSONNEL_ONLY}.
+     * @param callerManagesAccounts Whether the caller holds {@link #ACCOUNT_ADMIN_ACTION} across
+     *     the organization this request is scoped to.
+     * @throws AccessDeniedException if the update names one of {@link #PERSONNEL_ONLY} and the caller
+     *     does not hold the personnel action, or one of {@link #ACCOUNT_ADMIN_ONLY} and the caller does
+     *     not manage user accounts.
      */
     public static void refuseFieldsTheCallerMayNotSet(Collection<String> keys,
-                                                      boolean callerHoldsPersonnelRole) {
-        if (callerHoldsPersonnelRole) {
-            return;
-        }
+                                                      boolean callerHoldsPersonnelRole,
+                                                      boolean callerManagesAccounts) {
         List<String> refused = keys.stream()
-                .filter(PERSONNEL_ONLY::contains)
+                .filter(key -> (!callerHoldsPersonnelRole && PERSONNEL_ONLY.contains(key))
+                        || (!callerManagesAccounts && ACCOUNT_ADMIN_ONLY.contains(key)))
                 .sorted()
                 .toList();
         if (refused.isEmpty()) {
             return;
         }
+        String whom;
+        if (refused.stream().noneMatch(ACCOUNT_ADMIN_ONLY::contains)) {
+            whom = "Ask a system administrator or an HR administrator to change them.";
+        } else if (refused.stream().anyMatch(PERSONNEL_ONLY::contains)) {
+            whom = "Ask a system administrator or an HR administrator to change them; only a system "
+                    + "administrator changes an email address.";
+        } else {
+            whom = "Only a system administrator changes an email address; to sign in with a different "
+                    + "one, ask for a sign-in email change.";
+        }
         throw new AccessDeniedException(
                 "These fields are set by your organization rather than by you, so this update was "
                         + "not applied: " + String.join(", ", refused)
-                        + ". Ask a system administrator or an HR administrator to change them. You "
-                        + "can still change " + String.join(", ", SELF_EDITABLE.stream().sorted().toList())
+                        + ". " + whom + " You can still change "
+                        + String.join(", ", SELF_EDITABLE.stream().sorted().toList())
                         + " on your own record.");
     }
 }

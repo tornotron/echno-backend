@@ -29,7 +29,11 @@ import java.util.UUID;
 /**
  * Changing the address a person signs in with. Any member asks for their own change; deciding asks
  * for the team area's named {@code manage-user-accounts} action across the organization, which the
- * System Admin holds.
+ * System Admin alone holds from the starting grants. The System Admin is the role that administers one
+ * organization, the Organisation Admin of the product owner's decision of 30 Dec 2026 that only that
+ * administrator changes a person's email address. Platform staff have no path here: no
+ * {@code platform-admin} check admits them, and every request is read within the caller's organization.
+ * The address on the employee record answers to the same action ({@code EmployeePatchFieldScope}).
  */
 @RestController
 @RequestMapping("/api/v1/email-change-requests/web")

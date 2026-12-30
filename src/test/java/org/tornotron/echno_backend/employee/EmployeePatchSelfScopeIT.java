@@ -79,6 +79,9 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
 
     private static final double ORIGINAL_SALARY = 42_000.0;
 
+    /** What persistEmployee gives the subject. */
+    private static final String ORIGINAL_EMAIL = "ravi.worker@emp.test";
+
     @Autowired
     private EmployeeService employeeService;
 
@@ -244,13 +247,12 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("Self-service still works: contact details, name and date of birth")
+    @DisplayName("Self-service still works: phone number, name and date of birth")
     void selfCaller_stillMaintainsTheirOwnContactDetails() {
         authenticateAsSelfOnly();
 
         Map<String, Object> updates = new HashMap<>();
         updates.put("phoneNumber", "+91 90000 11111");
-        updates.put("emailAddress", "ravi.worker@echno.test");
         updates.put("employeeName", "Ravi Worker Jr");
         updates.put("dateOfBirth", "1991-02-03T00:00:00");
 
@@ -259,9 +261,46 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
 
         Employee reloaded = reloadSubject();
         assertThat(reloaded.getPhoneNumber()).isEqualTo("+91 90000 11111");
-        assertThat(reloaded.getEmailAddress()).isEqualTo("ravi.worker@echno.test");
         assertThat(reloaded.getEmployeeName()).isEqualTo("Ravi Worker Jr");
         assertThat(reloaded.getDateOfBirth()).isEqualTo(LocalDateTime.of(1991, 2, 3, 0, 0));
+    }
+
+    @Test
+    @DisplayName("A person editing their own record cannot change their email address")
+    void selfCaller_isRefusedEmailAddress() {
+        authenticateAsSelfOnly();
+
+        assertThatThrownBy(() -> employeeService.partialUpdateAnEmployee(
+                updates("emailAddress", "ravi.elsewhere@echno.test"), subjectId))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("emailAddress");
+
+        assertThat(reloadSubject().getEmailAddress()).isEqualTo(ORIGINAL_EMAIL);
+    }
+
+    @Test
+    @DisplayName("hr-admin sets pay but not an email address, which is the system admin's alone")
+    void hrAdmin_isRefusedEmailAddress() {
+        authenticateAsPersonnel("hr-admin");
+
+        assertThatThrownBy(() -> employeeService.partialUpdateAnEmployee(
+                updates("emailAddress", "ravi.elsewhere@echno.test"), subjectId))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("emailAddress");
+
+        assertThat(reloadSubject().getEmailAddress()).isEqualTo(ORIGINAL_EMAIL);
+    }
+
+    @Test
+    @DisplayName("system-admin changes an email address")
+    void systemAdmin_setsEmailAddress() {
+        authenticateAsPersonnel("system-admin");
+
+        assertThatCode(() -> employeeService.partialUpdateAnEmployee(
+                updates("emailAddress", "ravi.worker@echno.test"), subjectId))
+                .doesNotThrowAnyException();
+
+        assertThat(reloadSubject().getEmailAddress()).isEqualTo("ravi.worker@echno.test");
     }
 
     @Test
@@ -361,6 +400,8 @@ class EmployeePatchSelfScopeIT extends AbstractIntegrationTest {
 
     private void authenticateAsPersonnel(String role) {
         when(teamAccess.acrossOrganization("edit")).thenReturn(PERSONNEL.contains(role));
+        // Only the system admin manages user accounts across the organization from the starting grants.
+        when(teamAccess.acrossOrganization("manage-user-accounts")).thenReturn("system-admin".equals(role));
         authenticate(adminKeycloakId, List.of(
                 new SimpleGrantedAuthority("ORG_MEMBER_" + organizationId),
                 new SimpleGrantedAuthority("ORG_" + organizationId + "_ROLE_" + role)));
