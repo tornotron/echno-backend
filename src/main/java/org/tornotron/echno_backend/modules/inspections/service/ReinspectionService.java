@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -70,6 +72,7 @@ public class ReinspectionService {
     private final TenantEntityHelper tenantEntityHelper;
     private final ReinspectionMapper mapper;
     private final InspectionEventRecorder events;
+    private final ClientRemarkGate clientRemarkGate;
 
     @Transactional(readOnly = true)
     public ReinspectionDto findById(UUID id) {
@@ -119,6 +122,7 @@ public class ReinspectionService {
                     + "is reported resolved.");
         }
         Inspection original = defect.getInspection();
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, original.getId());
         int sequence = (int) reinspectionRepo.countByDefectIdAndOrganization_Id(defectId, orgId()) + 1;
         requireNoPendingAttempt(
                 reinspectionRepo.findByDefectIdAndOrganization_IdOrderBySequenceAsc(defectId, orgId()),

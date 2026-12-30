@@ -38,6 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserContextService;
 import org.tornotron.echno_backend.organization.dto.DatasetConsentDto;
+import org.tornotron.echno_backend.organization.dto.ClientRemarksSettingDto;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -474,6 +475,38 @@ public class OrganizationService {
         log.info("Dataset consent for organization {} set to {} (was {}) by {}",
                 id, datasetConsent, previous, actor);
         return new DatasetConsentDto(saved.getId(), saved.isDatasetConsent());
+    }
+
+    /**
+     * Reads whether an open client remark holds its item in the organization.
+     *
+     * @throws ResourceNotFoundException if no organization with the given ID is found.
+     */
+    @Transactional(readOnly = true)
+    public ClientRemarksSettingDto getClientRemarksSetting(Long id) {
+        Organization organization = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + id + " was not found"));
+        return new ClientRemarksSettingDto(organization.getId(), organization.isClientRemarksBlockChanges());
+    }
+
+    /**
+     * Sets whether an open client remark holds its item. Kept out of {@link #partialUpdateAnOrganization}
+     * for the reason dataset consent is: it is the organization admin's rule, not a field of the profile
+     * the HR admin edits. The change is logged with the actor.
+     *
+     * @throws ResourceNotFoundException if no organization with the given ID is found.
+     */
+    @Transactional
+    public ClientRemarksSettingDto setClientRemarksSetting(Long id, boolean blockChanges) {
+        String actor = consentActor();
+        Organization organization = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + id + " was not found"));
+        boolean previous = organization.isClientRemarksBlockChanges();
+        organization.setClientRemarksBlockChanges(blockChanges);
+        Organization saved = repository.save(organization);
+        log.info("Client remarks hold their items in organization {} set to {} (was {}) by {}",
+                id, blockChanges, previous, actor);
+        return new ClientRemarksSettingDto(saved.getId(), saved.isClientRemarksBlockChanges());
     }
 
     private String consentActor() {

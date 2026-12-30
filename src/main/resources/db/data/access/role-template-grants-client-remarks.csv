@@ -1,0 +1,8 @@
+id,template_id,permission_key,scope
+9010f864-985f-5c06-9564-5aa9f7e0a06a,cddea2e1-c211-506a-aded-1f1660e0dc20,client-remarks:create,ASSIGNED_PROJECTS
+3f261393-c329-5cd8-ab19-94051d659ad7,2e1db9db-3d7d-59a3-90b4-d05b10e5f687,client-remarks:read,ASSIGNED_PROJECTS
+17b1d37b-7f74-5469-9cc5-038ed5432d38,2e1db9db-3d7d-59a3-90b4-d05b10e5f687,client-remarks:resolve,ASSIGNED_PROJECTS
+1eee1dab-4dc8-5bbb-85fb-829be75bda48,ed34dfe6-5468-5f6e-b6ed-ef6eefccfce2,client-remarks:read,ALL
+2a773c80-df10-5f29-a67c-6c1b399deffa,ed34dfe6-5468-5f6e-b6ed-ef6eefccfce2,client-remarks:resolve,ALL
+dc2dd82c-05b1-51cc-8e7f-60942013d27f,72096a60-e745-5225-9939-2da6cf2a93f3,client-remarks:read,ALL
+e99399f9-cf62-511f-a7e2-e8d409fa5dd3,72096a60-e745-5225-9939-2da6cf2a93f3,client-remarks:resolve,ALL

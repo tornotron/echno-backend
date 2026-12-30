@@ -6758,6 +6758,162 @@
         },
         "type": "object"
       },
+      "ClientRemarkDto": {
+        "description": "A remark a client or owner left on an item they can see, and how it was resolved.",
+        "properties": {
+          "authorId": {
+            "description": "Employee id of the client who left the remark.",
+            "example": 31,
+            "format": "int64",
+            "type": "integer"
+          },
+          "authorName": {
+            "description": "Display name of the author.",
+            "example": "Priya Menon",
+            "type": "string"
+          },
+          "body": {
+            "description": "What the client asked to be addressed.",
+            "example": "The slab level looks lower than the drawing on grid C.",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When the remark was left.",
+            "example": "2026-12-30T10:15:00",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the remark.",
+            "example": "5f0c2b1e-8d3a-4c7b-9e1f-2a3b4c5d6e7f",
+            "format": "uuid",
+            "type": "string"
+          },
+          "itemId": {
+            "description": "Id of the item: a number for a task, a UUID for an inspection or a bill.",
+            "example": 42,
+            "type": "string"
+          },
+          "itemLabel": {
+            "description": "The item's name as it was when the remark was left.",
+            "example": "Pour the slab",
+            "type": "string"
+          },
+          "itemType": {
+            "description": "The kind of item the remark is about.",
+            "enum": [
+              "TASK",
+              "INSPECTION",
+              "BILL"
+            ],
+            "example": "TASK",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "Project the item sits on.",
+            "example": 12,
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolutionNote": {
+            "description": "How the remark was addressed. Null while it is open.",
+            "example": "Level corrected and rechecked on 2 Jan.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolvedAt": {
+            "description": "When it was resolved. Null while it is open.",
+            "example": "2027-01-02T16:30:00",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolvedById": {
+            "description": "Employee id of whoever resolved it. Null while it is open.",
+            "example": 7,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resolvedByName": {
+            "description": "Display name of whoever resolved it. Null while it is open.",
+            "example": "Ravi Kumar",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "routedToId": {
+            "description": "Employee id of the person the remark went to. Null when nobody could be named.",
+            "example": 7,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "routedToMe": {
+            "description": "Whether the remark went to the caller.",
+            "example": true,
+            "type": "boolean"
+          },
+          "routedToName": {
+            "description": "Display name of that person. Null when nobody could be named.",
+            "example": "Ravi Kumar",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Where the remark stands. An open remark holds its item while the organization's setting says so.",
+            "enum": [
+              "OPEN",
+              "RESOLVED"
+            ],
+            "example": "OPEN",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClientRemarksSettingDto": {
+        "description": "Whether an open client remark holds its item in this organization",
+        "properties": {
+          "blockChanges": {
+            "description": "True when staff cannot change or add to an item while it has an open client remark. On by default.",
+            "example": true,
+            "type": "boolean"
+          },
+          "organizationId": {
+            "description": "The organization the setting belongs to",
+            "example": 1,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ClientRemarksSettingUpdateDto": {
+        "description": "Sets whether an open client remark holds its item",
+        "properties": {
+          "blockChanges": {
+            "description": "True to hold an item while it has an open client remark, false to only record and route remarks",
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blockChanges"
+        ],
+        "type": "object"
+      },
       "ClockEventCreationDto": {
         "description": "A single corrected clock event submitted as part of a regularization request.",
         "properties": {
@@ -8958,6 +9114,41 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateClientRemarkRequest": {
+        "description": "Payload to leave a client remark on a task, inspection or bill.",
+        "properties": {
+          "body": {
+            "description": "What the client wants the responsible person to address. Required.",
+            "example": "The waterproofing on the east terrace looks incomplete in the photos.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "itemId": {
+            "description": "Id of the item: a number for a task, a UUID for an inspection or a bill.",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "itemType": {
+            "description": "The kind of item the remark is about.",
+            "enum": [
+              "TASK",
+              "INSPECTION",
+              "BILL"
+            ],
+            "example": "INSPECTION",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "itemId",
+          "itemType"
         ],
         "type": "object"
       },
@@ -21378,7 +21569,9 @@
               "EMAIL_CHANGE_REQUESTED",
               "EMAIL_CHANGE_APPROVED",
               "EMAIL_CHANGE_REJECTED",
-              "EMAIL_CHANGE_FAILED"
+              "EMAIL_CHANGE_FAILED",
+              "CLIENT_REMARK_RAISED",
+              "CLIENT_REMARK_RESOLVED"
             ],
             "example": "LEAVE_PENDING_APPROVAL",
             "type": "string"
@@ -23393,6 +23586,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/ChecklistTemplateDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageClientRemarkDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/ClientRemarkDto"
             },
             "type": "array"
           },
@@ -32464,6 +32706,22 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ResolveClientRemarkRequest": {
+        "description": "Payload to resolve a client remark, carrying the note that says how it was addressed.",
+        "properties": {
+          "note": {
+            "description": "How the remark was addressed. Required.",
+            "example": "Second coat applied on 2 Jan; photos added to the inspection.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
         "type": "object"
       },
       "Result": {
@@ -66144,6 +66402,738 @@
         "summary": "Replace a checklist template",
         "tags": [
           "Checklist templates (Mobile)"
+        ]
+      }
+    },
+    "/api/v1/client-remarks/web": {
+      "post": {
+        "description": "Records the remark on the named task, inspection or bill and notifies the person responsible for it. The author is taken from the session and needs client-remarks:create on the item's project; an item the caller cannot read is reported missing.\n\nAccess: requires the `client-remarks:create` permission on at least one project.",
+        "operationId": "ClientRemarkControllerWeb_createRemark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClientRemarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRemarkDto"
+                }
+              }
+            },
+            "description": "Remark recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A field failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not leave remarks on the item's project"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such item that the caller can see"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Leave a client remark on an item",
+        "tags": [
+          "Client Remarks"
+        ]
+      }
+    },
+    "/api/v1/client-remarks/web/items/{itemType}/{itemId}": {
+      "get": {
+        "description": "Returns a page of the remarks on one task, inspection or bill, newest first, optionally narrowed to one status. A reader on the item's project sees every remark on it; an author sees their own.\n\nAccess: requires the `client-remarks:read` permission on at least one project or the `client-remarks:create` permission on at least one project.",
+        "operationId": "ClientRemarkControllerWeb_listItemRemarks",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "INSPECTION",
+                "BILL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the item.",
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only remarks with this status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "OPEN",
+                "RESOLVED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageClientRemarkDto"
+                }
+              }
+            },
+            "description": "Page of remarks returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may neither read nor leave client remarks"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List an item's client remarks, paginated",
+        "tags": [
+          "Client Remarks"
+        ]
+      }
+    },
+    "/api/v1/client-remarks/web/projects/{projectId}": {
+      "get": {
+        "description": "Returns a page of the remarks on the project's items, newest first, optionally narrowed to one status and to those routed to the caller. A reader on the project sees every remark; an author sees their own.\n\nAccess: requires the `client-remarks:read` permission on this project or the `client-remarks:create` permission on this project.",
+        "operationId": "ClientRemarkControllerWeb_listProjectRemarks",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Id of the project.",
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only remarks with this status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "OPEN",
+                "RESOLVED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only remarks routed to the caller.",
+            "in": "query",
+            "name": "routedToMe",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageClientRemarkDto"
+                }
+              }
+            },
+            "description": "Page of remarks returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may neither read nor leave client remarks on the project"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List a project's client remarks, paginated",
+        "tags": [
+          "Client Remarks"
+        ]
+      }
+    },
+    "/api/v1/client-remarks/web/{id}": {
+      "get": {
+        "description": "Returns the remark if the caller wrote it or reads remarks on its project.\n\nAccess: requires the `client-remarks:read` permission on at least one project or the `client-remarks:create` permission on at least one project.",
+        "operationId": "ClientRemarkControllerWeb_getRemark",
+        "parameters": [
+          {
+            "description": "Id of the client remark.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRemarkDto"
+                }
+              }
+            },
+            "description": "Remark found"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may neither read nor leave client remarks"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No remark with the given id that the caller may read"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get a client remark by id",
+        "tags": [
+          "Client Remarks"
+        ]
+      }
+    },
+    "/api/v1/client-remarks/web/{id}/resolve": {
+      "post": {
+        "description": "Closes an open remark with a note on how it was addressed, which lifts its hold on the item, and tells the author. The caller needs client-remarks:resolve on the project and must be the person the remark went to or someone who may change the item.\n\nAccess: requires the `client-remarks:resolve` permission on at least one project.",
+        "operationId": "ClientRemarkControllerWeb_resolveRemark",
+        "parameters": [
+          {
+            "description": "Id of the client remark.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveClientRemarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRemarkDto"
+                }
+              }
+            },
+            "description": "Remark resolved"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The remark is already resolved, or the note is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not resolve this remark"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No remark with the given id that the caller may read"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Resolve a client remark",
+        "tags": [
+          "Client Remarks"
         ]
       }
     },
@@ -156464,6 +157454,242 @@
         ]
       }
     },
+    "/api/v1/organization/web/{id}/client-remarks-setting": {
+      "get": {
+        "description": "Whether an open client remark holds the task, inspection or bill it was left on, so staff cannot change or add to it until the remark is resolved. On by default.\n\nAccess: requires the `org-admin:read` permission in the named organization.",
+        "operationId": "OrganizationWebController_readClientRemarksSetting",
+        "parameters": [
+          {
+            "description": "Id of the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRemarksSettingDto"
+                }
+              }
+            },
+            "description": "The setting"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read the organization's administration in the organization the path names"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No organization with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Read the organization's client-remarks setting",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "put": {
+        "description": "True holds an item while it has an open client remark: staff writes to it are refused with 409 until the remark is resolved. False only records and routes remarks.\n\nAccess: requires the `org-admin:edit` permission in the named organization.",
+        "operationId": "OrganizationWebController_setClientRemarksSetting",
+        "parameters": [
+          {
+            "description": "Id of the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientRemarksSettingUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRemarksSettingDto"
+                }
+              }
+            },
+            "description": "The setting as stored"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The body carries no blockChanges value"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to the organization's administration in the organization the path names"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No organization with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Set the organization's client-remarks setting",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
     "/api/v1/organization/web/{id}/dataset-consent": {
       "get": {
         "description": "Whether the organization has consented, in writing, to its inspection evidence being exported into the construction image dataset. Off by default.\n\nAccess: requires the `org-admin:read` permission in the named organization.",
@@ -201636,6 +202862,10 @@
     {
       "description": "The tenant API path of the endpoints under /api/v1/checklist-templates/web, for the mobile client. Same handlers, request and response shapes and organization-role guards as the web endpoints; send X-Organization-Id to pick the organization.",
       "name": "Checklist templates (Mobile)"
+    },
+    {
+      "description": "Remarks a client or owner leaves on a task, inspection or bill they can see. A remark goes to the person responsible for the item: a task's assignee or else a project manager, an inspection's inspector or else a project manager, a bill's preparer or submitter or else a finance manager. Leaving one needs client-remarks:create on the item's project and a read of the item. While a remark is open, and the organization's client-remarks setting is on (the default), staff writes to the item are refused with 409 CLIENT_REMARK_OPEN. Resolving needs client-remarks:resolve on the project and a note, and the caller must be the person the remark went to or someone who may change the item. Lists are newest first.",
+      "name": "Client Remarks"
     },
     {
       "description": "Settings an app reads before signing in. No authentication.",

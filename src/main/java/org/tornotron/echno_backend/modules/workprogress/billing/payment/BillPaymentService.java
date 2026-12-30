@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,7 @@ public class BillPaymentService {
     private final UserContextService userContextService;
     private final PaymentAuthorizers authorizers;
     private final TransactionRetryTemplate retry;
+    private final ClientRemarkGate clientRemarkGate;
 
     /** Who authorizes payments on a project's bills. */
     public ProjectPaymentAuthorizerDto authorizer(Long projectId) {
@@ -56,6 +59,7 @@ public class BillPaymentService {
     }
 
     public BillPaymentsDto raise(UUID billId, RaiseBillPaymentRequest req) {
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.BILL, billId);
         store.raise(billId, req, reader());
         return store.view(billId, reader());
     }
@@ -67,6 +71,7 @@ public class BillPaymentService {
      * second attempt repeats nothing outside it.
      */
     public BillPaymentsDto authorize(UUID paymentId) {
+        holdWhileBillHasOpenRemark(paymentId);
         Long authorizer = reader();
         PaymentAuthorizers.Stamp startedUnder = store.authorizerStamp(paymentId);
         retry.executeWithoutResult("BillPaymentStore.authorize",
@@ -78,12 +83,21 @@ public class BillPaymentService {
         return store.view(step.billId(), reader());
     }
 
+    /**
+     * Raising, signing and recording a payment change the bill, so an open client remark on the bill
+     * holds them. Rejecting a payment only stops money and stays open, and so does the provider's sync.
+     */
+    private void holdWhileBillHasOpenRemark(UUID paymentId) {
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.BILL, store.step(paymentId).billId());
+    }
+
     public BillPaymentsDto reject(UUID paymentId, String reason) {
         store.reject(paymentId, reason, reader());
         return store.view(store.step(paymentId).billId(), reader());
     }
 
     public BillPaymentsDto record(UUID paymentId, RecordBillPaymentRequest req) {
+        holdWhileBillHasOpenRemark(paymentId);
         store.recordManual(paymentId, req, reader());
         return store.view(store.step(paymentId).billId(), reader());
     }

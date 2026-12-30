@@ -84,7 +84,7 @@ class IssueCreatorAttributionTest {
                 employeeRepository, currentEmployeeService,
                 new PayloadValidator(factory.getValidator()),
                 org.mockito.Mockito.mock(org.tornotron.echno_backend.project.ProjectRepository.class),
-                org.mockito.Mockito.mock(org.tornotron.echno_backend.category.CategoryRepository.class));
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.category.CategoryRepository.class), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         TenantContext.setCurrentOrgId(ORG_ID);
 
         Organization organization = new Organization();

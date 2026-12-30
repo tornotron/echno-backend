@@ -76,7 +76,7 @@ class IssueLinkRuleTest {
         factory = Validation.buildDefaultValidatorFactory();
         service = new IssueService(issueRepository, taskRepository, attachmentService, issueMapper,
                 employeeRepository, currentEmployeeService, new PayloadValidator(factory.getValidator()),
-                projectRepository, categoryRepository);
+                projectRepository, categoryRepository, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         TenantContext.setCurrentOrgId(ORG_ID);
 
         organization = new Organization();

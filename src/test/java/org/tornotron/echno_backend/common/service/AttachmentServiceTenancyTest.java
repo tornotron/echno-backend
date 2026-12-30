@@ -59,7 +59,7 @@ class AttachmentServiceTenancyTest {
     void setUp() {
         service = new AttachmentService(attachmentRepository, fileStorageService,
                 projectRepository, taskRepository, issueRepository, userRepository, attendanceRepository,
-                tenantEntityHelper, attachmentMapper);
+                tenantEntityHelper, attachmentMapper, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
     }
 
     @Test

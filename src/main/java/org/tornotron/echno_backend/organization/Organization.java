@@ -101,6 +101,15 @@ public class Organization {
     @Column(name = "document_number_include_month", nullable = false)
     private boolean documentNumberIncludeMonth = false;
 
+    /**
+     * Whether a client remark nobody has resolved yet holds its item: while one is open, staff cannot
+     * change or add to the task, inspection or bill it was left on. On by default; the organization's
+     * admin turns it off through the client-remarks setting endpoint, and remarks are then still
+     * recorded, routed and resolved.
+     */
+    @Column(name = "client_remarks_block_changes", nullable = false)
+    private boolean clientRemarksBlockChanges = true;
+
     /** The list of attachments associated with this organization. */
     @OneToMany(mappedBy = "organization")
     private List<Attachment> attachments;

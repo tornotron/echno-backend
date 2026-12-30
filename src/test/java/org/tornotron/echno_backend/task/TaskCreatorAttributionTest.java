@@ -85,7 +85,7 @@ class TaskCreatorAttributionTest {
                 categoryRepository, attachmentService, currentEmployeeService, taskMapper,
                 new PayloadValidator(factory.getValidator()),
                 org.mockito.Mockito.mock(org.tornotron.echno_backend.project.ProjectCompletion.class),
-                TaskAccessStubs.allowingEverything());
+                TaskAccessStubs.allowingEverything(), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         TenantContext.setCurrentOrgId(ORG_ID);
 
         Organization organization = new Organization();

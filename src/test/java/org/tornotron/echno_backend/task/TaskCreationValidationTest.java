@@ -67,7 +67,7 @@ class TaskCreationValidationTest {
                 categoryRepository, attachmentService, currentEmployeeService, taskMapper,
                 new PayloadValidator(validator),
                 org.mockito.Mockito.mock(org.tornotron.echno_backend.project.ProjectCompletion.class),
-                TaskAccessStubs.allowingEverything());
+                TaskAccessStubs.allowingEverything(), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
     }
 
     @AfterAll

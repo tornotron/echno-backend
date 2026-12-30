@@ -39,5 +39,11 @@ public enum NotificationType {
     EMAIL_CHANGE_REJECTED,
 
     /** An approved sign-in email change could not be made at the sign-in provider. Sent to the person. */
-    EMAIL_CHANGE_FAILED
+    EMAIL_CHANGE_FAILED,
+
+    /** A client or owner left a remark on a task, inspection or bill. Sent to the person responsible for it. */
+    CLIENT_REMARK_RAISED,
+
+    /** A client remark was resolved, with the note on how. Sent to the client who left it. */
+    CLIENT_REMARK_RESOLVED
 }

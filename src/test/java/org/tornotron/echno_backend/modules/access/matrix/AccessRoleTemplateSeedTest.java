@@ -66,7 +66,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-client-documents.csv",
             "db/data/access/role-template-grants-client-reports.csv",
             "db/data/access/role-template-grants-default-roles.csv",
-            "db/data/access/role-template-grants-payment-reversals.csv");
+            "db/data/access/role-template-grants-payment-reversals.csv",
+            "db/data/access/role-template-grants-client-remarks.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -206,7 +207,8 @@ class AccessRoleTemplateSeedTest {
                     "purchase-orders:read", "purchase-orders:approve", "goods-receipts:read",
                     "inventory:read", "inventory:read-ledger", "vendors:read", "finance:read", "payables:read",
                     "document-reversals:approve", "team:read", "leave:read", "leave-regularisation:read",
-                    "documents:read-reports", "payment-reversals:read", "payment-reversals:approve-multi-bill"),
+                    "documents:read-reports", "payment-reversals:read", "payment-reversals:approve-multi-bill",
+                    "client-remarks:read", "client-remarks:resolve"),
             "procurement-manager", allOf("material-consumption:read", "material-consumption:create",
                     "materials:read", "materials:create", "materials:edit", "assets:create", "assets:edit",
                     "storage-locations:read", "storage-locations:create", "storage-locations:edit",
@@ -226,7 +228,8 @@ class AccessRoleTemplateSeedTest {
                     "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
                     "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
                     "documents:read", "ASSIGNED_PROJECTS", "documents:read-reports", "ASSIGNED_PROJECTS",
-                    "assistant:read", "ALL", "assistant:ask", "ALL"));
+                    "assistant:read", "ALL", "assistant:ask", "ALL",
+                    "client-remarks:create", "ASSIGNED_PROJECTS"));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();
@@ -247,12 +250,36 @@ class AccessRoleTemplateSeedTest {
         // Reads only: plain reads and the named read of the report (access-039), and asking the Echno Bot
         // (access-041), which is held across the organization because the assistant area does not tell
         // projects apart; each of its answers goes through a provider with a guard of its own.
+        // Leaving a remark on an item it can see (access-044) is the one thing it writes, and it approves
+        // nothing.
         Set<String> bot = Set.of("assistant:read", "assistant:ask");
         assertThat(KEYS_BY_SLUG.get("client-owner"))
-                .allMatch(key -> key.endsWith(":read") || key.equals("documents:read-reports") || bot.contains(key));
+                .allMatch(key -> key.endsWith(":read") || key.equals("documents:read-reports") || bot.contains(key)
+                        || key.equals("client-remarks:create"))
+                .noneMatch(key -> key.contains("approve") || key.endsWith(":edit") || key.endsWith(":delete")
+                        || key.endsWith(":resolve"));
         SCOPE_BY_SLUG.get("client-owner").forEach((key, scope) ->
                 assertThat(scope).as(key).isEqualTo(bot.contains(key) ? "ALL" : "ASSIGNED_PROJECTS"));
         assertThat(DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE).containsExactly("client-owner");
+    }
+
+    @Test
+    void clientRemarksAreLeftByTheClientAndReadAndResolvedByStaff() {
+        // The product owner's rule of 30 Dec 2026 (access-044): the client or owner leaves a remark on its
+        // own projects; staff on a project read and resolve them through the baseline, and the system admin
+        // and management director across the organization.
+        assertThat(SCOPE_BY_SLUG.get("client-owner")).containsEntry("client-remarks:create", "ASSIGNED_PROJECTS");
+        assertThat(SCOPE_BY_SLUG.get(BASELINE)).containsEntry("client-remarks:read", "ASSIGNED_PROJECTS")
+                .containsEntry("client-remarks:resolve", "ASSIGNED_PROJECTS");
+        for (String slug : List.of("system-admin", "management-director")) {
+            assertThat(SCOPE_BY_SLUG.get(slug)).as(slug).containsEntry("client-remarks:read", "ALL")
+                    .containsEntry("client-remarks:resolve", "ALL");
+        }
+        KEYS_BY_SLUG.forEach((slug, keys) -> {
+            if (!slug.equals("client-owner")) {
+                assertThat(keys).as(slug).doesNotContain("client-remarks:create");
+            }
+        });
     }
 
     @Test

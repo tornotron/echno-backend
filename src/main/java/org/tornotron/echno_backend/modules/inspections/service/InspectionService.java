@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import jakarta.persistence.EntityManager;
@@ -132,6 +134,7 @@ public class InspectionService {
     private final ProjectRepository projectRepository;
     private final EntityManager entityManager;
     private final EmployeeRepository employeeRepository;
+    private final ClientRemarkGate clientRemarkGate;
     // Optional so the persistence test contexts, which carry no storage client, still build.
     // Reads then return no photo URLs; the photo endpoints need it and say so.
     private final ObjectProvider<FileStorageService> fileStorage;
@@ -478,6 +481,7 @@ public class InspectionService {
         Inspection inspection = inspectionRepo.findByIdScoped(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Inspection with ID " + id + " was not found"));
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
 
         requireCurrentVersion(inspection, req.version());
         requireSameProject(inspection, req.projectId());
@@ -563,6 +567,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto recordCheckItem(UUID id, UUID itemId, RecordCheckItemRequest req) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         requireCurrentVersion(inspection, req.version());
         InspectionCheckItem item = requireCheckItem(inspection, itemId);
         requireOpenForCheckItems(inspection);
@@ -601,6 +606,7 @@ public class InspectionService {
     @Transactional(readOnly = true)
     public List<PresignedUpload> presignPhotos(UUID id, List<UploadRequest> uploads) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         if (uploads == null || uploads.isEmpty()) {
             throw new InvalidRequestException("Declare at least one photo to upload.");
         }
@@ -637,6 +643,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto addCheckItemPhotos(UUID id, UUID itemId, InspectionPhotosRequest req) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         requireCurrentVersion(inspection, req.version());
         InspectionCheckItem item = requireCheckItem(inspection, itemId);
         requireOpenForCheckItems(inspection);
@@ -657,6 +664,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto removeCheckItemPhoto(UUID id, UUID itemId, String key, Long version) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         requireCurrentVersion(inspection, version);
         InspectionCheckItem item = requireCheckItem(inspection, itemId);
         requireOpenForCheckItems(inspection);
@@ -678,6 +686,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto addDefectPhotos(UUID id, UUID defectId, InspectionPhotosRequest req) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         requireCurrentVersion(inspection, req.version());
         InspectionDefect defect = requireDefect(inspection, defectId);
         requireNotCancelled(inspection);
@@ -695,6 +704,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto removeDefectPhoto(UUID id, UUID defectId, String key, Long version) {
         Inspection inspection = requireInspection(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
         requireCurrentVersion(inspection, version);
         InspectionDefect defect = requireDefect(inspection, defectId);
         requireNotCancelled(inspection);

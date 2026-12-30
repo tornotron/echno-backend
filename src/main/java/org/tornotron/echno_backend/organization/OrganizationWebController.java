@@ -16,6 +16,8 @@ import org.tornotron.echno_backend.organization.dto.DatasetConsentDto;
 import org.tornotron.echno_backend.organization.dto.DatasetConsentUpdateDto;
 import org.tornotron.echno_backend.organization.dto.DocumentNumberingDto;
 import org.tornotron.echno_backend.organization.dto.DocumentNumberingUpdateDto;
+import org.tornotron.echno_backend.organization.dto.ClientRemarksSettingDto;
+import org.tornotron.echno_backend.organization.dto.ClientRemarksSettingUpdateDto;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -293,6 +295,46 @@ public class OrganizationWebController {
     public ResponseEntity<DocumentNumberingDto> setDocumentNumbering(@PathVariable Long id,
                                                                      @Valid @RequestBody DocumentNumberingUpdateDto body) {
         return ResponseEntity.ok(documentNumbering.update(id, body.prefix(), body.includeMonth()));
+    }
+
+    /**
+     * Reads whether an open client remark holds its item in the organization.
+     */
+    @GetMapping("{id}/client-remarks-setting")
+    @PreAuthorize("@access.canIn(#id, 'org-admin', 'read')")
+    @Operation(
+            summary = "Read the organization's client-remarks setting",
+            description = "Whether an open client remark holds the task, inspection or bill it was left on, so "
+                    + "staff cannot change or add to it until the remark is resolved. On by default."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The setting"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the organization's administration in the organization the path names"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
+    })
+    public ResponseEntity<ClientRemarksSettingDto> readClientRemarksSetting(@PathVariable Long id) {
+        return ResponseEntity.ok(service.getClientRemarksSetting(id));
+    }
+
+    /**
+     * Sets whether an open client remark holds its item in the organization.
+     */
+    @PutMapping("{id}/client-remarks-setting")
+    @PreAuthorize("@access.canIn(#id, 'org-admin', 'edit')")
+    @Operation(
+            summary = "Set the organization's client-remarks setting",
+            description = "True holds an item while it has an open client remark: staff writes to it are refused "
+                    + "with 409 until the remark is resolved. False only records and routes remarks."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The setting as stored"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The body carries no blockChanges value"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration in the organization the path names"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
+    })
+    public ResponseEntity<ClientRemarksSettingDto> setClientRemarksSetting(@PathVariable Long id,
+                                                                           @Valid @RequestBody ClientRemarksSettingUpdateDto body) {
+        return ResponseEntity.ok(service.setClientRemarksSetting(id, body.blockChanges()));
     }
 
     /**

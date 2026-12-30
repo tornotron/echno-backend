@@ -94,7 +94,8 @@ class MaterialConsumptionServiceAccessTest {
         service = new MaterialConsumptionService(materialConsumptionRepository, materialRepository,
                 inventoryService, eventPublisher, materialConsumptionMapper, tenantEntityHelper,
                 employeeRepository, projectRepository, storageLocationRepository, taskRepository,
-                new MaterialConsumptionAccess(access, currentEmployee));
+                new MaterialConsumptionAccess(access, currentEmployee),
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         lenient().when(materialConsumptionRepository.findByIdAndOrganization_Id(ON_MY_PROJECT, ORG))
                 .thenReturn(Optional.of(consumption(ON_MY_PROJECT, MY_PROJECT)));
         lenient().when(materialConsumptionRepository.findByIdAndOrganization_Id(ELSEWHERE, ORG))

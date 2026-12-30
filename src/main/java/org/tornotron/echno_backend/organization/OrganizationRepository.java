@@ -110,4 +110,11 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
             """, nativeQuery = true)
     List<Object[]> summaryTotalsByOrganizationIds(
             @Param("organizationIds") Collection<Long> organizationIds);
+
+    /**
+     * Whether an open client remark holds its item in this organization. Read on its own so the write
+     * paths that ask do not load the whole organization.
+     */
+    @Query("SELECT o.clientRemarksBlockChanges FROM Organization o WHERE o.id = :id")
+    Optional<Boolean> findClientRemarksBlockChanges(@Param("id") Long id);
 }

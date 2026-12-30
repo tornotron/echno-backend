@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.materialConsumption;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -65,6 +67,7 @@ public class MaterialConsumptionService {
     private final EmployeeRepository employeeRepository;
     private final ProjectRepository projectRepository;
     private final StorageLocationRepository storageLocationRepository;
+    private final ClientRemarkGate clientRemarkGate;
     private final TaskRepository taskRepository;
     private final MaterialConsumptionAccess consumptionAccess;
 
@@ -78,7 +81,9 @@ public class MaterialConsumptionService {
                                       ProjectRepository projectRepository,
                                       StorageLocationRepository storageLocationRepository,
                                       TaskRepository taskRepository,
-                                      MaterialConsumptionAccess consumptionAccess) {
+                                      MaterialConsumptionAccess consumptionAccess,
+                                      ClientRemarkGate clientRemarkGate) {
+        this.clientRemarkGate = clientRemarkGate;
         this.materialConsumptionRepository = materialConsumptionRepository;
         this.materialRepository = materialRepository;
         this.inventoryService = inventoryService;
@@ -169,6 +174,8 @@ public class MaterialConsumptionService {
         if (creationDto.taskId() != null) {
             Task task = taskRepository.findByIdAndOrganization_Id(creationDto.taskId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException("Task with ID " + creationDto.taskId() + " was not found in this organization"));
+            // Stock drawn against a task is added to the task, so an open client remark holds it.
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, task.getId());
             // Validate task belongs to the same project
             if (!task.getProject().getId().equals(project.getId())) {
                 throw new IllegalArgumentException("Task with ID " + task.getId() +

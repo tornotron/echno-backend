@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -51,6 +53,7 @@ public class DefectAnnotationService {
     private final UserContextService userContextService;
     private final DefectPhotoAnnotationMapper mapper;
     private final TenantEntityHelper tenantEntityHelper;
+    private final ClientRemarkGate clientRemarkGate;
 
     /**
      * The marks on one inspection, one page at a time.
@@ -83,6 +86,7 @@ public class DefectAnnotationService {
     public List<DefectPhotoAnnotationDto> replaceForInspection(UUID inspectionId,
                                                                ReplaceAnnotationsRequest req) {
         Inspection inspection = requireInspection(inspectionId);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspectionId);
         Set<String> known = photosOf(inspection);
         List<DefectPhotoAnnotationRequest> requested =
                 req.annotations() == null ? List.of() : req.annotations();

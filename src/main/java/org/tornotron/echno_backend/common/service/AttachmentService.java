@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.common.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -57,6 +59,9 @@ public class AttachmentService {
     /** Ceiling on the expiring-documents read, so the response stays bounded as history grows. */
     private static final int MAX_EXPIRING_DOCUMENTS = 500;
 
+    /** The folder a task's files go in, which is how a task owner is told apart. */
+    private static final String TASK_FOLDER = "task";
+
     private final AttachmentRepository attachmentRepository;
     private final FileStorageService fileStorageService;
     private final ProjectRepository projectRepository;
@@ -66,6 +71,7 @@ public class AttachmentService {
     private final AttendanceRepository attendanceRepository;
     private final TenantEntityHelper tenantEntityHelper;
     private final AttachmentMapper attachmentMapper;
+    private final ClientRemarkGate clientRemarkGate;
 
     /** "Today" is a site date, so it is read in the sites' zone (#1109). */
     private Clock siteClock = SiteClockConfiguration.defaultClock();
@@ -76,8 +82,9 @@ public class AttachmentService {
         this.siteClock = siteClock;
     }
 
-    public AttachmentService(AttachmentRepository attachmentRepository, FileStorageService fileStorageService, ProjectRepository projectRepository, TaskRepository taskRepository, IssueRepository issueRepository, UserRepository userRepository, AttendanceRepository attendanceRepository, TenantEntityHelper tenantEntityHelper, AttachmentMapper attachmentMapper) {
+    public AttachmentService(AttachmentRepository attachmentRepository, FileStorageService fileStorageService, ProjectRepository projectRepository, TaskRepository taskRepository, IssueRepository issueRepository, UserRepository userRepository, AttendanceRepository attendanceRepository, TenantEntityHelper tenantEntityHelper, AttachmentMapper attachmentMapper, ClientRemarkGate clientRemarkGate) {
         this.attachmentMapper = attachmentMapper;
+        this.clientRemarkGate = clientRemarkGate;
         this.attachmentRepository = attachmentRepository;
         this.fileStorageService = fileStorageService;
         this.projectRepository = projectRepository;
@@ -115,6 +122,7 @@ public class AttachmentService {
         if (files == null || files.isEmpty()) {
             return List.of();
         }
+        holdWhileClientRemarkOpen(owner);
 
         validateNoDuplicateFiles(files);
         validateNoExistingAttachments(files, owner);
@@ -152,6 +160,7 @@ public class AttachmentService {
     @Transactional
     public Attachment uploadAttachment(MultipartFile file, String entityType, Long entityId, String folder) {
         AttachmentOwner owner = AttachmentOwner.of(entityType, entityId);
+        holdWhileClientRemarkOpen(owner);
         validateNoExistingAttachments(List.of(file), owner);
 
         StoredFile storedFile = fileStorageService.uploadFile(file, folder);
@@ -339,6 +348,9 @@ public class AttachmentService {
     @Transactional
     public void deleteAttachment(Long attachmentId) {
         attachmentRepository.findById(attachmentId).ifPresent(attachment -> {
+            if (attachment.getTask() != null) {
+                clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, attachment.getTask().getId());
+            }
             // Row first: a foreign key that refuses the delete must do so before the file is gone.
             attachmentRepository.delete(attachment);
             attachmentRepository.flush();
@@ -472,6 +484,17 @@ public class AttachmentService {
      * caller-supplied id and had its result overwritten immediately, so it changed nothing and
      * still had to be cleared as a suspect on every pass through this family. See issue #700.
      */
+    /**
+     * Refuses a file added to a task while the task has an open client remark. A task's files come
+     * through here from the attachment API as well as from the task's own update, so the check sits
+     * where both pass. Other records' writers ask the gate themselves.
+     */
+    private void holdWhileClientRemarkOpen(AttachmentOwner owner) {
+        if (TASK_FOLDER.equals(owner.folder()) && owner.entityId() != null) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, owner.entityId());
+        }
+    }
+
     private void linkToEntity(Attachment attachment, String folder, Long entityId) {
         switch (folder) {
             case "project", "projects" -> attachment.setProject(projectRepository.findById(entityId).orElse(null));
@@ -507,6 +530,7 @@ public class AttachmentService {
         if (requests == null || requests.isEmpty()) {
             return List.of();
         }
+        holdWhileClientRemarkOpen(owner);
 
         List<String> signatures = new ArrayList<>();
         List<PresignedUpload> presigned = new ArrayList<>();
@@ -554,6 +578,7 @@ public class AttachmentService {
         if (requests == null || requests.isEmpty()) {
             return List.of();
         }
+        holdWhileClientRemarkOpen(owner);
 
         List<Attachment> attachments = new ArrayList<>();
         for (RegisterUploadRequest request : requests) {
