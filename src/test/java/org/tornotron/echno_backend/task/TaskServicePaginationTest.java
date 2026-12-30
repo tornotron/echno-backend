@@ -58,6 +58,7 @@ class TaskServicePaginationTest {
         TaskAccessStubs.allowEverything(taskAccess);
     }
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks
     private TaskService service;
 

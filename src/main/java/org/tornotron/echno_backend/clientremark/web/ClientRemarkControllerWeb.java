@@ -82,7 +82,8 @@ public class ClientRemarkControllerWeb {
     })
     public ResponseEntity<PageResponse<ClientRemarkDto>> listItemRemarks(
             @Valid @ParameterObject PageQuery pageQuery,
-            @PathVariable ClientRemarkItemType itemType,
+            @Parameter(description = "The kind of item: TASK, INSPECTION or BILL.") @PathVariable
+            ClientRemarkItemType itemType,
             @PathVariable String itemId,
             @Parameter(description = "Only remarks with this status.")
             @RequestParam(required = false) ClientRemarkStatus status) {

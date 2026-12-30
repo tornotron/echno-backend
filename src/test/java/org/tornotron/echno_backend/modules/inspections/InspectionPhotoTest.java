@@ -83,6 +83,7 @@ class InspectionPhotoTest {
     @Mock private ObjectProvider<FileStorageService> fileStorage;
     @Mock private FileStorageService storage;
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks
     private InspectionService service;
 

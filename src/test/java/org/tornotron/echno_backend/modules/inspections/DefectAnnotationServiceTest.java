@@ -72,6 +72,7 @@ class DefectAnnotationServiceTest {
     @Mock
     private TenantEntityHelper tenantEntityHelper;
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks
     private DefectAnnotationService service;
 

@@ -190,6 +190,7 @@ class PartialUpdateNullBehaviourTest {
             org.tornotron.echno_backend.task.TaskAccessStubs.allowEverything(taskAccess);
         }
 
+        @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
         @InjectMocks private TaskService service;
 
         private Task task;
@@ -240,6 +241,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private CurrentEmployeeService currentEmployeeService;
         @Mock private PayloadValidator payloadValidator;
 
+        @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
         @InjectMocks private IssueService service;
 
         private Issue issue;

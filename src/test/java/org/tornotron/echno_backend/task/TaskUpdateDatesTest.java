@@ -54,6 +54,7 @@ class TaskUpdateDatesTest {
     @Mock private ProjectCompletion projectCompletion;
     @Mock private TaskAccess taskAccess;
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks private TaskService service;
 
     private Task task;

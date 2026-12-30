@@ -55,6 +55,7 @@ class TaskPartialUpdateDateTest {
         TaskAccessStubs.allowEverything(taskAccess);
     }
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks private TaskService service;
 
     private Task updateWith(Map<String, Object> updates) {
