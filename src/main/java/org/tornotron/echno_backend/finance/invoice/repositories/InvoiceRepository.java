@@ -33,6 +33,22 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")
     Optional<Invoice> findByIdWithLines(@Param("id") UUID id);
 
+    /**
+     * The highest invoice sequence the organization holds, in the earlier {@code INV-2026-000012}
+     * shape and the current GST {@code SCH/0012/2027} shape, or 0. The floor for the next invoice
+     * number. Digits go through DECIMAL, never straight to an integer, which CockroachDB can read
+     * as octal (see {@code LeaveRequestRepository#findHighestRequestSequence}).
+     */
+    @Query(value = "SELECT CAST(COALESCE(MAX(CAST(CASE "
+            + "WHEN invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$' THEN split_part(invoice_number, '-', 3) "
+            + "ELSE split_part(invoice_number, '/', 2) END AS DECIMAL)), 0) AS INT8) "
+            + "FROM invoices "
+            + "WHERE organization_id = :orgId "
+            + "AND (invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$' "
+            + "OR invoice_number ~ '^[A-Z0-9]{2,5}/[0-9]{1,18}/([0-9]{2}|[0-9]{4})$')",
+            nativeQuery = true)
+    long findHighestInvoiceSequence(@Param("orgId") Long organizationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")
     Optional<Invoice> findByIdForUpdate(@Param("id") UUID id);

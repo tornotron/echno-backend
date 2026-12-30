@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.configuration.MoneyUtils;
@@ -136,10 +137,25 @@ public class JournalPostingService {
      */
     @Transactional
     public JournalEntry postInternal(PostJournalRequest req, String sourceType, UUID sourceId) {
+        return postInternal(req, sourceType, sourceId, null);
+    }
+
+    /**
+     * {@link #postInternal(PostJournalRequest, String, UUID)} under a journal entry number the caller
+     * drew beforehand, for the entry's own date. A caller that holds a counter lock it cannot let go
+     * of (a gap-free invoice number) draws the entry number before taking that lock, because drawing
+     * it here opens a second transaction, and so asks the pool for a second connection, while the
+     * lock is held. A null number is drawn here as usual.
+     */
+    @Transactional
+    public JournalEntry postInternal(PostJournalRequest req, String sourceType, UUID sourceId,
+                                     @Nullable String entryNumber) {
         validateRequest(req);
 
         JournalEntry entry = new JournalEntry();
-        entry.setEntryNumber(numberGen.issue(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId(), req.entryDate()));
+        entry.setEntryNumber(entryNumber != null
+                ? entryNumber
+                : numberGen.issue(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId(), req.entryDate()));
         entry.setEntryDate(req.entryDate());
         entry.setDescription(req.description());
         entry.setReference(req.reference());

@@ -108,7 +108,7 @@ class ConstructionInvoiceSelfApprovalTest {
                 .withMessageContaining(inv.getInvoiceNumber())
                 .withMessageContaining("someone other than whoever raised the document");
 
-        verify(postingService, never()).postInternal(any(), anyString(), any());
+        verify(postingService, never()).postInternal(any(), anyString(), any(), any());
         assertThat(inv.getStatus()).isEqualTo(ConstructionInvoiceStatus.PENDING);
         assertThat(inv.getApprovedBy()).isNull();
     }
@@ -163,7 +163,7 @@ class ConstructionInvoiceSelfApprovalTest {
         JournalEntry je = new JournalEntry();
         je.setId(UUID.randomUUID());
         je.setEntryNumber("JE-2026-0100");
-        when(postingService.postInternal(any(PostJournalRequest.class), anyString(), any()))
+        when(postingService.postInternal(any(PostJournalRequest.class), anyString(), any(), any()))
                 .thenReturn(je);
     }
 

@@ -198,6 +198,24 @@ invoice, just before the row is saved, so the lock is short. On approval the loc
 invoice's journal posting, which is database work only (no outbound call). Different organizations
 never contend.
 
+While it holds the invoice counter, an approval must not ask the connection pool for a second
+connection. A journal entry number is drawn in a transaction of its own, which needs one, so with as
+many concurrent approvals as the pool has connections, the waiters would hold them all and the one
+holding the counter could never get its second. So `approve`, and a `submit` that approves at once,
+first read the invoice in a short transaction (refusing an approval that cannot go ahead), then draw
+the journal entry number with no transaction open, and only then start the approval transaction,
+which posts the entry under that number (`JournalPostingService.postInternal` and
+`InvoiceService.issue` take a number drawn beforehand). Each approval uses one connection at a time.
+A number drawn for a date the invoice no longer has (re-dated in between) is left unused, a gap the
+journal series allows, and the entry is numbered inside, still before the invoice counter is taken.
+
+The two invoice series also draw with a floor (`allocateAbove`): never at or below the highest
+sequence the organization already holds in that series, in either shape. A counter left behind the
+issued numbers (a partial restore, a start-up reconcile statement that failed and was only logged)
+would otherwise collide with a taken number on every create, and with the increment rolled back each
+time it could never move past it. With the floor it moves past on the next create. While the counter
+is level with the numbers, as it always is in normal running, the floor changes nothing.
+
 One ordering to keep in mind: a draw in the caller's transaction that has to store the organization's
 default prefix leaves the organization row locked until commit, and a number drawn later in that same
 transaction in a transaction of its own (a journal entry) reads that row and would wait on its own

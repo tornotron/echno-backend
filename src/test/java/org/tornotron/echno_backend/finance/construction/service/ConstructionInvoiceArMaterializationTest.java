@@ -118,7 +118,7 @@ class ConstructionInvoiceArMaterializationTest {
         assertThat(inv.getStatus()).isEqualTo(ConstructionInvoiceStatus.APPROVED);
         assertThat(inv.getArInvoiceId()).isEqualTo(arInvoiceId);
         assertThat(inv.getJournalEntryId()).isEqualTo(arJournalEntryId);
-        verify(postingService, never()).postInternal(any(), anyString(), any());
+        verify(postingService, never()).postInternal(any(), anyString(), any(), any());
 
         CreateInvoiceRequest req = capturedArRequest();
         assertThat(req.customerId()).isEqualTo(customerId);
@@ -162,7 +162,7 @@ class ConstructionInvoiceArMaterializationTest {
         assertThat(inv.getStatus()).isEqualTo(ConstructionInvoiceStatus.APPROVED);
         verify(invoiceService, never()).createDraft(any());
         verify(postingService).postInternal(any(PostJournalRequest.class), eq("CONSTRUCTION_INVOICE"),
-                eq(inv.getId()));
+                eq(inv.getId()), any());
     }
 
     @Test
@@ -177,7 +177,7 @@ class ConstructionInvoiceArMaterializationTest {
 
         assertThat(inv.getArInvoiceId()).isNull();
         verify(invoiceService, never()).createDraft(any());
-        verify(postingService).postInternal(any(PostJournalRequest.class), anyString(), any());
+        verify(postingService).postInternal(any(PostJournalRequest.class), anyString(), any(), any());
     }
 
     @Test
@@ -269,7 +269,7 @@ class ConstructionInvoiceArMaterializationTest {
         UUID draftId = UUID.randomUUID();
         when(invoiceService.createDraft(any(CreateInvoiceRequest.class)))
                 .thenReturn(arInvoiceDto(null, null, draftId));
-        when(invoiceService.issue(draftId)).thenReturn(arInvoiceDto(arJournalEntryId, null));
+        when(invoiceService.issue(eq(draftId), any())).thenReturn(arInvoiceDto(arJournalEntryId, null));
     }
 
     private void givenDirectPostingAccounts() {
@@ -278,7 +278,7 @@ class ConstructionInvoiceArMaterializationTest {
         JournalEntry je = new JournalEntry();
         je.setId(UUID.randomUUID());
         je.setEntryNumber("JE-2026-0100");
-        when(postingService.postInternal(any(PostJournalRequest.class), anyString(), any()))
+        when(postingService.postInternal(any(PostJournalRequest.class), anyString(), any(), any()))
                 .thenReturn(je);
     }
 

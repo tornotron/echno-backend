@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.approval.ApprovalParty;
@@ -53,6 +54,7 @@ import org.tornotron.echno_backend.user.UserNameLookup;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -156,8 +158,15 @@ public class ConstructionInvoiceService {
         applyLinesAndTotals(inv, req.lines());
 
         // Drawn last, once everything that can refuse the invoice has run, so the counter row is
-        // locked for as little of the transaction as possible.
-        inv.setInvoiceNumber(numberGen.issue(numberingFamily(req.type()), TenantContext.getCurrentOrgId(), req.issueDate()));
+        // locked for as little of the transaction as possible. An outward number is never at or
+        // below one already issued, so a counter left behind (a partial restore, a failed start-up
+        // reconcile) moves past the taken numbers instead of colliding with them on every create.
+        DocumentNumberType family = numberingFamily(req.type());
+        Long orgId = TenantContext.getCurrentOrgId();
+        inv.setInvoiceNumber(family == DocumentNumberType.CONSTRUCTION_INVOICE
+                ? numberGen.allocateAbove(family, orgId,
+                        () -> invoiceRepo.findHighestOutwardInvoiceSequence(orgId), req.issueDate())
+                : numberGen.issue(family, orgId, req.issueDate()));
         ConstructionInvoice saved = invoiceRepo.save(inv);
         log.info("Created construction invoice {}", saved.getInvoiceNumber());
         return toDto(saved);
@@ -256,11 +265,20 @@ public class ConstructionInvoiceService {
      * {@link #approve}, which requires a different person.
      */
     public ConstructionInvoiceDto submit(UUID id) {
-        // An auto-approval raises the AR invoice, whose gap-free number is drawn in this transaction.
-        return retryTemplate.execute("ConstructionInvoiceService.submit", () -> submitInTransaction(id));
+        // An auto-approval posts a journal entry, and on the AR route raises an AR invoice whose
+        // gap-free number is drawn in the submit transaction. The entry number is drawn first,
+        // before that transaction starts (see approve).
+        LocalDate entryDate = retryTemplate.execute("ConstructionInvoiceService.submit.check", () -> {
+            ConstructionInvoice inv = requireInvoice(id);
+            return inv.getStatus() == ConstructionInvoiceStatus.DRAFT && approvesOnSubmit(inv)
+                    ? inv.getIssueDate() : null;
+        });
+        EntryNumber entryNumber = drawEntryNumber(entryDate);
+        return retryTemplate.execute("ConstructionInvoiceService.submit",
+                () -> submitInTransaction(id, entryNumber));
     }
 
-    private ConstructionInvoiceDto submitInTransaction(UUID id) {
+    private ConstructionInvoiceDto submitInTransaction(UUID id, @Nullable EntryNumber entryNumber) {
         ConstructionInvoice inv = requireInvoice(id);
         if (inv.getStatus() != ConstructionInvoiceStatus.DRAFT) {
             throw new InvalidRequestException(
@@ -270,11 +288,10 @@ public class ConstructionInvoiceService {
         inv.setSubmittedBy(userContextService.getCurrentUserId());
         inv.setSubmittedAt(Instant.now());
 
-        BigDecimal threshold = effectiveApprovalThreshold(inv);
-        if (threshold != null && inv.getTotalAmount().compareTo(threshold) < 0) {
-            postAndApprove(inv);
+        if (approvesOnSubmit(inv)) {
+            postAndApprove(inv, entryNumber);
             log.info("Auto-approved construction invoice {} under threshold {} on submit",
-                    inv.getInvoiceNumber(), threshold);
+                    inv.getInvoiceNumber(), effectiveApprovalThreshold(inv));
             return toDto(inv);
         }
 
@@ -305,12 +322,31 @@ public class ConstructionInvoiceService {
      * The posted journal-entry id is stored on the invoice for drill-back and reversal.
      */
     public ConstructionInvoiceDto approve(UUID id) {
-        // Approval raises the AR invoice, whose gap-free number is drawn in this transaction.
-        return retryTemplate.execute("ConstructionInvoiceService.approve", () -> approveInTransaction(id));
+        // Approval posts a journal entry, and on the AR route raises an AR invoice whose gap-free
+        // number is drawn in the approval transaction and holds the invoice counter until it
+        // commits. The entry number is drawn in a transaction of its own, so drawing it inside would
+        // ask the pool for a second connection while that counter is held: enough concurrent
+        // approvals then hold every connection, waiting on the counter, and the holder can never
+        // get its second. It is drawn here instead, before the approval transaction starts, after a
+        // short read that refuses an approval that cannot go ahead without spending a number.
+        LocalDate entryDate = retryTemplate.execute("ConstructionInvoiceService.approve.check", () -> {
+            ConstructionInvoice inv = requireInvoice(id);
+            checkApprovable(inv);
+            return inv.getIssueDate();
+        });
+        EntryNumber entryNumber = drawEntryNumber(entryDate);
+        return retryTemplate.execute("ConstructionInvoiceService.approve",
+                () -> approveInTransaction(id, entryNumber));
     }
 
-    private ConstructionInvoiceDto approveInTransaction(UUID id) {
+    private ConstructionInvoiceDto approveInTransaction(UUID id, @Nullable EntryNumber entryNumber) {
         ConstructionInvoice inv = requireInvoice(id);
+        checkApprovable(inv);
+        postAndApprove(inv, entryNumber);
+        return toDto(inv);
+    }
+
+    private void checkApprovable(ConstructionInvoice inv) {
         if (inv.getStatus() != ConstructionInvoiceStatus.PENDING) {
             throw new InvalidRequestException(
                     "Only PENDING construction invoices can be approved; invoice "
@@ -320,8 +356,41 @@ public class ConstructionInvoiceService {
                 ApprovalParty.ofUser(inv.getSubmittedBy()),
                 ApprovalParty.ofUser(userContextService.getCurrentUserId()),
                 "Construction invoice " + inv.getInvoiceNumber());
-        postAndApprove(inv);
-        return toDto(inv);
+    }
+
+    /** Whether submitting the invoice approves it at once, being under the auto-approval threshold. */
+    private boolean approvesOnSubmit(ConstructionInvoice inv) {
+        BigDecimal threshold = effectiveApprovalThreshold(inv);
+        return threshold != null && inv.getTotalAmount().compareTo(threshold) < 0;
+    }
+
+    /**
+     * A journal entry number drawn before an approval's transaction starts, and the date it was
+     * drawn for. The approval uses it only for an entry of that date; otherwise (the invoice was
+     * re-dated in between) the entry is numbered inside, and this one is left as a gap, which the
+     * journal series allows.
+     */
+    private record EntryNumber(String number, LocalDate entryDate) {
+
+        @Nullable
+        String forDate(LocalDate date) {
+            return entryDate.equals(date) ? number : null;
+        }
+    }
+
+    /** Draws the entry number for an approval of this date, or null when none will be posted. */
+    @Nullable
+    private EntryNumber drawEntryNumber(@Nullable LocalDate entryDate) {
+        if (entryDate == null) {
+            return null;
+        }
+        String number = numberGen.issue(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId(), entryDate);
+        return number == null ? null : new EntryNumber(number, entryDate);
+    }
+
+    @Nullable
+    private static String entryNumberFor(@Nullable EntryNumber entryNumber, LocalDate entryDate) {
+        return entryNumber == null ? null : entryNumber.forDate(entryDate);
     }
 
     /**
@@ -351,11 +420,11 @@ public class ConstructionInvoiceService {
      * from the AR invoice raised for it. Everything else posts its own entry from the invoice
      * totals.
      */
-    private void postAndApprove(ConstructionInvoice inv) {
+    private void postAndApprove(ConstructionInvoice inv, @Nullable EntryNumber entryNumber) {
         if (isReceivableType(inv.getType())) {
             Customer client = resolveProjectClient(inv);
             if (client != null && !inv.getLines().isEmpty()) {
-                materializeArInvoice(inv, client);
+                materializeArInvoice(inv, client, entryNumber);
                 markApproved(inv);
                 log.info("Approved construction invoice {} through AR invoice {} for customer {}",
                         inv.getInvoiceNumber(), inv.getArInvoiceId(), client.getCode());
@@ -408,7 +477,8 @@ public class ConstructionInvoiceService {
                 inv.getInvoiceNumber(),
                 jeLines);
 
-        JournalEntry je = postingService.postInternal(jeReq, SOURCE_TYPE, inv.getId());
+        JournalEntry je = postingService.postInternal(jeReq, SOURCE_TYPE, inv.getId(),
+                entryNumberFor(entryNumber, inv.getIssueDate()));
         inv.setJournalEntryId(je.getId());
         markApproved(inv);
 
@@ -460,7 +530,7 @@ public class ConstructionInvoiceService {
      * revenue account, so the two totals agree to the paisa, and the receivable is then tracked
      * in one place: AR aging, customer statements, and ordinary receipts all see it.
      */
-    private void materializeArInvoice(ConstructionInvoice inv, Customer client) {
+    private void materializeArInvoice(ConstructionInvoice inv, Customer client, @Nullable EntryNumber entryNumber) {
         Account revenue = postingAccountResolver.resolve(PostingRole.DEFAULT_REVENUE);
 
         List<CreateInvoiceRequest.LineRequest> arLines = new ArrayList<>();
@@ -475,7 +545,13 @@ public class ConstructionInvoiceService {
                 "Raised from construction invoice " + inv.getInvoiceNumber(),
                 arLines);
 
-        InvoiceDto issued = invoiceService.issue(invoiceService.createDraft(req).id());
+        // The entry number is taken before the AR invoice locks the invoice counter (see approve).
+        String journalEntryNumber = entryNumberFor(entryNumber, inv.getIssueDate());
+        if (journalEntryNumber == null) {
+            journalEntryNumber = numberGen.issue(DocumentNumberType.JOURNAL_ENTRY,
+                    TenantContext.getCurrentOrgId(), inv.getIssueDate());
+        }
+        InvoiceDto issued = invoiceService.issue(invoiceService.createDraft(req).id(), journalEntryNumber);
         inv.setArInvoiceId(issued.id());
         inv.setJournalEntryId(issued.journalEntryId());
     }

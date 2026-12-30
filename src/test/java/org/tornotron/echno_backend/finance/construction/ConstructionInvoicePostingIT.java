@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +57,14 @@ import java.math.BigDecimal;
 import java.util.concurrent.atomic.AtomicLong;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Callable;
+import java.util.ArrayList;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,7 +96,15 @@ import static org.mockito.Mockito.when;
         org.tornotron.echno_backend.finance.settings.FinanceSettingsService.class,
         SelfApprovalPolicy.class, OrganizationSecurityService.class,
         org.tornotron.echno_backend.user.UserNameDirectory.class})
+// A small pool, so a test can run more concurrent approvals than there are connections, and a short
+// wait for one, so an approval that needs a second connection fails fast instead of stalling.
+@TestPropertySource(properties = {
+        "spring.datasource.hikari.maximum-pool-size=" + ConstructionInvoicePostingIT.POOL_SIZE,
+        "spring.datasource.hikari.minimum-idle=1",
+        "spring.datasource.hikari.connection-timeout=20000"})
 class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
+
+    static final int POOL_SIZE = 4;
 
     /** No caller here holds the self-approval permission, as no caller held the system-admin role. */
     @MockitoBean
@@ -308,6 +325,64 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
             assertThat(debit(je, "1200")).isEqualByComparingTo(approved.totalAmount());
             assertBalanced(je);
         });
+    }
+
+    /**
+     * Every approval on the AR route holds the organization's invoice counter until it commits, so
+     * concurrent approvals queue on it. None of them may then need a second connection: with more
+     * approvals than the pool has connections, the queue would hold every connection and the one
+     * holding the counter could never get its second. The journal entry number is drawn before the
+     * approval's transaction, so they all go through, numbered 1 to n with no gap.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void moreConcurrentApprovalsThanPooledConnections_allGoThrough() throws Exception {
+        Long projectId = seedClientProject();
+        int approvals = POOL_SIZE * 2;
+        List<UUID> invoiceIds = new ArrayList<>();
+        for (int i = 0; i < approvals; i++) {
+            ConstructionInvoiceDto created = service.create(clientRequest(projectId));
+            service.submit(created.id());
+            invoiceIds.add(created.id());
+        }
+        handOverToTheApprover();
+
+        CountDownLatch startLine = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(approvals);
+        List<Future<ConstructionInvoiceDto>> results = new ArrayList<>();
+        try {
+            for (UUID invoiceId : invoiceIds) {
+                Callable<ConstructionInvoiceDto> approval = () -> {
+                    TenantContext.setCurrentOrgId(orgId);
+                    try {
+                        startLine.await();
+                        return service.approve(invoiceId);
+                    } finally {
+                        TenantContext.clear();
+                    }
+                };
+                results.add(pool.submit(approval));
+            }
+            startLine.countDown();
+
+            for (Future<ConstructionInvoiceDto> result : results) {
+                assertThat(result.get(180, TimeUnit.SECONDS).status()).isEqualTo(ConstructionInvoiceStatus.APPROVED);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        List<Integer> sequences = new ArrayList<>();
+        inCommittedTx(() -> {
+            @SuppressWarnings("unchecked")
+            List<String> numbers = entityManager.createNativeQuery(
+                    "SELECT invoice_number FROM invoices WHERE organization_id = :org")
+                    .setParameter("org", orgId).getResultList();
+            numbers.forEach(number -> sequences.add(Integer.parseInt(number.split("/")[1])));
+        });
+        assertThat(sequences).hasSize(approvals);
+        assertThat(sequences.stream().sorted().toList())
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, approvals).boxed().toList());
     }
 
     @Test
