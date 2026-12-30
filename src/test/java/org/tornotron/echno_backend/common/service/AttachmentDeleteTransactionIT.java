@@ -72,7 +72,7 @@ class AttachmentDeleteTransactionIT extends AbstractIntegrationTest {
                 Mockito.mock(ProjectRepository.class), Mockito.mock(TaskRepository.class),
                 Mockito.mock(IssueRepository.class), Mockito.mock(UserRepository.class),
                 Mockito.mock(AttendanceRepository.class), Mockito.mock(TenantEntityHelper.class),
-                Mockito.mock(AttachmentMapper.class));
+                Mockito.mock(AttachmentMapper.class), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         transaction = new TransactionTemplate(transactionManager);
 
         String suffix = UUID.randomUUID().toString().substring(0, 8);

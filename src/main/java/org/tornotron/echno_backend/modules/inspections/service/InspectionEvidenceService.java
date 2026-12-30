@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -89,6 +91,7 @@ public class InspectionEvidenceService {
     private final InspectionEventRecorder events;
     private final ObservationRegionRepository regionRepo;
     private final EvidenceFileLookup evidenceFiles;
+    private final ClientRemarkGate clientRemarkGate;
 
     /**
      * The evidence filed against one inspection, oldest first, each with a short-lived download
@@ -115,6 +118,7 @@ public class InspectionEvidenceService {
     @Transactional
     public List<AttachmentDto> upload(UUID inspectionId, List<MultipartFile> files) {
         Inspection inspection = requireInspection(inspectionId);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspectionId);
         AttachmentOwner owner = InspectionEvidence.ownerOf(inspectionId);
         List<AttachmentDto> stored = attachmentService
                 .uploadAttachments(files, owner, owner.folder())
@@ -138,6 +142,7 @@ public class InspectionEvidenceService {
     @Transactional(readOnly = true)
     public List<PresignedUpload> presign(UUID inspectionId, List<UploadRequest> uploads) {
         requireInspection(inspectionId);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspectionId);
         AttachmentOwner owner = InspectionEvidence.ownerOf(inspectionId);
         return attachmentService.presignUploads(uploads, owner, owner.folder());
     }
@@ -153,6 +158,7 @@ public class InspectionEvidenceService {
     @Transactional
     public List<AttachmentDto> register(UUID inspectionId, List<RegisterUploadRequest> uploads) {
         Inspection inspection = requireInspection(inspectionId);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspectionId);
         AttachmentOwner owner = InspectionEvidence.ownerOf(inspectionId);
         List<AttachmentDto> stored = attachmentService
                 .registerUploads(uploads, owner, owner.folder())
@@ -179,6 +185,7 @@ public class InspectionEvidenceService {
     @Transactional
     public void delete(UUID inspectionId, Long attachmentId) {
         Inspection inspection = requireInspection(inspectionId);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspectionId);
         requireNoVerdictYet(inspection);
         List<UUID> drawnOnBy = regionRepo.findObservationIdsByAttachmentScoped(attachmentId);
         if (!drawnOnBy.isEmpty()) {

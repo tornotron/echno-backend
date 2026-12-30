@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.task;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 import org.tornotron.echno_backend.common.time.SiteClock;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,6 +109,7 @@ public class TaskService {
     private final PayloadValidator payloadValidator;
     private final ProjectCompletion projectCompletion;
     private final TaskAccess taskAccess;
+    private final ClientRemarkGate clientRemarkGate;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -132,6 +135,7 @@ public class TaskService {
      * @param payloadValidator   Runs the create payload's own constraints.
      * @param projectCompletion  Completes or reopens the project when its tasks change.
      * @param taskAccess         Which tasks the caller may read and change.
+     * @param clientRemarkGate   Holds a task against changes while it has an open client remark.
      */
     public TaskService(TaskRepository taskRepository,
                        EmployeeRepository employeeRepository,
@@ -142,7 +146,8 @@ public class TaskService {
                        TaskMapper taskMapper,
                        PayloadValidator payloadValidator,
                        ProjectCompletion projectCompletion,
-                       TaskAccess taskAccess) {
+                       TaskAccess taskAccess,
+                       ClientRemarkGate clientRemarkGate) {
         this.taskRepository = taskRepository;
         this.employeeRepository = employeeRepository;
         this.projectRepository = projectRepository;
@@ -153,6 +158,7 @@ public class TaskService {
         this.payloadValidator = payloadValidator;
         this.projectCompletion = projectCompletion;
         this.taskAccess = taskAccess;
+        this.clientRemarkGate = clientRemarkGate;
     }
 
     /**
@@ -465,6 +471,7 @@ public class TaskService {
     @Transactional
     public TaskSimpleDto partialUpdateATask(Map<String,Object> updates,Long id,List<MultipartFile> attachments, String entityType) {
         Task task = requireTask(id, AccessPermission.EDIT);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, task.getId());
         partialUpdateATask(updates, task);
         // An edit can change the assignees, and must not move the task out of what the caller may
         // edit.
@@ -713,6 +720,7 @@ public class TaskService {
                 .filter(task -> taskAccess.allows(AccessPermission.READ, TaskAccess.facts(task)))
                 .toList();
         tasks.forEach(task -> taskAccess.require(AccessPermission.EDIT, TaskAccess.facts(task)));
+        tasks.forEach(task -> clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, task.getId()));
 
         Map<Long, Task> taskMap = tasks.stream().collect(Collectors.toMap(Task::getId, task -> task));
 
@@ -741,6 +749,7 @@ public class TaskService {
     @Transactional
     public void deleteATask(Long id) {
         Task task = requireTask(id, AccessPermission.DELETE);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, task.getId());
         Project project = task.getProject();
         taskRepository.deleteByIdAndOrganization_Id(id,TenantContext.getCurrentOrgId());
         taskRepository.flush();

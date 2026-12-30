@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+      Client remarks (design note 2026-12-30-client-remarks.md). One row per remark a client or owner
+      leaves on a task, inspection or bill. The item is referenced by type and id; the id is text because
+      tasks are numbered and inspections and bills are UUIDs. People are employee ids. Organization scoped.
+      Numbered 166 because 155 to 165 are taken or claimed by work in flight.
+    -->
+    <changeSet id="166-01-client-remark" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="client_remark"/></not>
+        </preConditions>
+        <createTable tableName="client_remark">
+            <column name="id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_client_remark" nullable="false"/></column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_client_remark_organization" references="organization(id)"/>
+            </column>
+            <column name="project_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="entity_type" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <column name="entity_id" type="VARCHAR(64)"><constraints nullable="false"/></column>
+            <column name="entity_label" type="VARCHAR(300)"><constraints nullable="false"/></column>
+            <column name="author_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="body" type="VARCHAR(2000)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(20)" defaultValue="OPEN"><constraints nullable="false"/></column>
+            <column name="routed_to" type="BIGINT"/>
+            <column name="resolution_note" type="VARCHAR(2000)"/>
+            <column name="resolved_by" type="BIGINT"/>
+            <column name="resolved_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <!-- The gate's question on every staff write: is there an open remark on this item. -->
+        <createIndex tableName="client_remark" indexName="idx_client_remark_item">
+            <column name="organization_id"/>
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="status"/>
+        </createIndex>
+        <!-- A project's remarks, newest first. -->
+        <createIndex tableName="client_remark" indexName="idx_client_remark_project_created">
+            <column name="organization_id"/>
+            <column name="project_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+    </changeSet>
+
+    <!--
+      Whether an open client remark holds its item, per organization. On by default, so every existing
+      organization starts with the product owner's rule and its admin can turn it off.
+    -->
+    <changeSet id="166-02-organization-client-remarks-block-changes" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="organization" columnName="client_remarks_block_changes"/></not>
+        </preConditions>
+        <addColumn tableName="organization">
+            <column name="client_remarks_block_changes" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

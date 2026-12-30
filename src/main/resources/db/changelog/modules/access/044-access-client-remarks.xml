@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        client-remarks: remarks a client or owner leaves on a task, inspection or bill they can see, the
+        product owner's rule of 30 Dec 2026 (design note 2026-12-30-client-remarks.md). The client stays
+        view-only and approves nothing; it may only leave a remark, which goes to the person responsible
+        for the item and holds the item until it is resolved.
+          client or owner       client-remarks:create (assigned projects)
+          employee baseline     client-remarks:read, :resolve (assigned projects), so staff on a project
+                                read its remarks and the person a remark went to can resolve it
+          system admin          client-remarks:read, :resolve (all)
+          management director   client-remarks:read, :resolve (all)
+        Resolving also needs the caller to be the person the remark went to or someone who may change the
+        item; the permission is what lets an organization take resolving away from a role. The client
+        withholds the baseline, so it gets neither read nor resolve from it.
+
+        The first changeset adds the grants to the templates. The second records them as already given to
+        every customized role made from those templates (access-028, as access-041 does), so the reconciler
+        carries them on the next boot only to organizations that have not changed these roles. A
+        customized role stays as its organization set it.
+
+        A file of its own because 008 loads role-template-grants.csv with no runOnChange. Numbered 044
+        because access-040 and access-043 are left to work in flight.
+    -->
+
+    <changeSet id="access-044-client-remarks" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM access_role_template_grant
+                WHERE permission_key LIKE 'client-remarks:%'
+            </sqlCheck>
+        </preConditions>
+        <loadData tableName="access_role_template_grant" file="db/data/access/role-template-grants-client-remarks.csv" separator=",">
+            <column name="id" type="UUID"/>
+            <column name="template_id" type="UUID"/>
+            <column name="permission_key" type="STRING"/>
+            <column name="scope" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+    <changeSet id="access-044-client-remarks-leave-customized" author="abhijith">
+        <sql>
+            INSERT INTO access_role_template_grant_applied (id, organization_id, role_id, permission_key, scope)
+            SELECT gen_random_uuid(), r.organization_id, r.id, g.permission_key, g.scope
+            FROM access_role r
+            JOIN access_role_template t ON t.slug = r.slug
+            JOIN access_role_template_grant g ON g.template_id = t.id
+            WHERE r.customized AND r.created_by IS NULL
+              AND t.slug IN ('client-owner', 'employee', 'system-admin', 'management-director')
+              AND g.permission_key LIKE 'client-remarks:%'
+            ON CONFLICT DO NOTHING
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

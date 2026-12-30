@@ -77,7 +77,8 @@ class MaterialConsumptionStockScopeTest {
         service = new MaterialConsumptionService(materialConsumptionRepository, materialRepository,
                 inventoryService, eventPublisher, materialConsumptionMapper, tenantEntityHelper,
                 employeeRepository, projectRepository, storageLocationRepository, taskRepository,
-                MaterialConsumptionAccessStubs.allowingEverything());
+                MaterialConsumptionAccessStubs.allowingEverything(),
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
 
         Material material = new Material();
         material.setId(MATERIAL);

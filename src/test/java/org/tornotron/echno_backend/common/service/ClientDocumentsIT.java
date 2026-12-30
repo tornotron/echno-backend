@@ -90,7 +90,7 @@ class ClientDocumentsIT extends AbstractIntegrationTest {
         ReflectionTestUtils.setField(mapper, "fileStorageService", storage);
         attachments = new AttachmentService(repository, storage, mock(ProjectRepository.class),
                 mock(TaskRepository.class), mock(IssueRepository.class), mock(UserRepository.class),
-                mock(AttendanceRepository.class), mock(TenantEntityHelper.class), mapper);
+                mock(AttendanceRepository.class), mock(TenantEntityHelper.class), mapper, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         documents = new ClientDocuments(attachments, repository, mapper, access);
 
         file(PROJECT_FILES, theirs, null, "drawings.pdf", true);

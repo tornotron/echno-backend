@@ -553,4 +553,6 @@
     <!-- v4.0 - Document numbers as number/year under an organization prefix, one running counter per type.
          155, 156, 158 and 159 are left for branches in flight (see the file's header). -->
     <include file="db/changelog/v4.0/160-document-number-format.xml"/>
+    <!-- v4.0 - Remarks a client or owner leaves on a task, inspection or bill, and the setting that lets one hold its item -->
+    <include file="db/changelog/v4.0/166-client-remark.xml"/>
 </databaseChangeLog>

@@ -47,6 +47,10 @@ public final class AccessCatalog {
             // manager raise or change an issue, so comments are an area of their own.
             area("issues", "Issues", "Projects"),
             area("issue-comments", "Issue Comments", "Projects"),
+            // Remarks a client or owner leaves on a task, inspection or bill they can see. The client
+            // creates; staff read and resolve. Resolving lifts the remark's hold on the item, and an
+            // organization may give it to some roles only, so it is a named action.
+            new Area("client-remarks", "Client Remarks", "Projects", List.of("resolve")),
             area("bim", "3D Models & Site Layout", "Projects"),
             // Labour is the workforce register, which HR and the system admin keep, while every member
             // reads the subcontracts, so the two are areas of their own.

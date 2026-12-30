@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -80,7 +81,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // The same configuration as BillPaymentServiceIT, so the two share one cached context.
-@Import({BillPaymentService.class, BillPaymentStore.class, PaymentAuthorizers.class, ContractBillService.class, ContractBillingService.class, BillingAccess.class,
+@Import({ClientRemarkGate.class, BillPaymentService.class, BillPaymentStore.class, PaymentAuthorizers.class, ContractBillService.class, ContractBillingService.class, BillingAccess.class,
         BillingSupport.class, ContractBillingRecords.class, PayableService.class, PayableMapperImpl.class,
         SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class,
         ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,

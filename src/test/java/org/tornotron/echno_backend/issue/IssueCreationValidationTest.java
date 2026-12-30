@@ -62,7 +62,7 @@ class IssueCreationValidationTest {
                 issueMapper, employeeRepository, currentEmployeeService,
                 new PayloadValidator(validator),
                 org.mockito.Mockito.mock(org.tornotron.echno_backend.project.ProjectRepository.class),
-                org.mockito.Mockito.mock(org.tornotron.echno_backend.category.CategoryRepository.class));
+                org.mockito.Mockito.mock(org.tornotron.echno_backend.category.CategoryRepository.class), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
     }
 
     @AfterAll

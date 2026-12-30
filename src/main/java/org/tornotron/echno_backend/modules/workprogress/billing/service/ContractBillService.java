@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.modules.access.api.ProjectReach;
@@ -100,6 +102,7 @@ public class ContractBillService {
     static final String SELF_APPROVAL_AREA = "org-admin";
     static final String SELF_APPROVAL_ACTION = "approve-own-documents";
 
+    private final ClientRemarkGate clientRemarkGate;
     private final ContractBillRepository bills;
     private final ContractBoqItemRepository boqItems;
     private final ContractDeductionRuleRepository rules;
@@ -126,7 +129,8 @@ public class ContractBillService {
                                EmployeeRepository employees, PayableService payables,
                                AttachmentService attachmentService, CallerAccess access,
                                BillingAccess billingAccess, TenantEntityHelper tenantEntityHelper, UserContextService userContextService,
-                               @WorkProgressClock Clock clock) {
+                               @WorkProgressClock Clock clock, ClientRemarkGate clientRemarkGate) {
+        this.clientRemarkGate = clientRemarkGate;
         this.bills = bills;
         this.boqItems = boqItems;
         this.rules = rules;
@@ -299,7 +303,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto update(UUID id, UpdateBillRequest req) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (!bill.getStatus().isEditable()) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; its claim can be changed only while it is a draft or returned for correction");
@@ -363,7 +367,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto submit(UUID id) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (!bill.getStatus().isEditable()) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; only a draft or returned bill can be submitted");
@@ -386,7 +390,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto cancel(UUID id) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (!bill.getStatus().isEditable()) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; only a draft or returned bill can be cancelled");
@@ -402,7 +406,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto saveMeasurement(UUID id, MeasurementRequest req) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (bill.getStatus() != BillStatus.SUBMITTED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; the joint measurement is recorded while it is submitted");
@@ -451,7 +455,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto verify(UUID id) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (bill.getStatus() != BillStatus.SUBMITTED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; only a submitted bill can be verified");
@@ -495,7 +499,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto returnForCorrection(UUID id, BillCommentRequest req) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         BillStatus from = bill.getStatus();
         if (from != BillStatus.SUBMITTED && from != BillStatus.VERIFIED && from != BillStatus.CERTIFIED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
@@ -530,7 +534,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto replaceManualAdjustments(UUID id, ManualAdjustmentsRequest req) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (bill.getStatus().isCertified() || bill.getStatus() == BillStatus.CANCELLED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; its adjustments can be changed only before certification");
@@ -555,7 +559,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto certify(UUID id) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (bill.getStatus() != BillStatus.VERIFIED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; only a verified bill can be certified");
@@ -608,7 +612,7 @@ public class ContractBillService {
 
     @Transactional
     public BillDto approve(UUID id) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         if (bill.getStatus() != BillStatus.CERTIFIED) {
             throw new InvalidRequestException("Bill " + bill.getBillNumber() + " is " + statusText(bill)
                     + "; only a certified bill can be approved");
@@ -659,7 +663,7 @@ public class ContractBillService {
 
     @Transactional
     public BillEventDto addNote(UUID id, BillCommentRequest req) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         ContractBillEvent event = record(bill, BillEventType.NOTE, null, null, req.text().trim());
         return new BillEventDto(event.getId(), event.getType(), null, null, event.getNote(), event.getActorName(),
                 event.getCreatedAt());
@@ -673,14 +677,14 @@ public class ContractBillService {
 
     @Transactional(readOnly = true)
     public List<PresignedUpload> presignDocuments(UUID id, List<UploadRequest> uploads) {
-        requireOpenForDocuments(require(id));
+        requireOpenForDocuments(requireForWrite(id));
         return attachmentService.presignUploads(uploads, ContractBillDocument.ownerOf(id),
                 ContractBillDocument.folderFor(id));
     }
 
     @Transactional
     public List<AttachmentDto> registerDocuments(UUID id, String documentType, List<RegisterUploadRequest> uploads) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         requireOpenForDocuments(bill);
         String type = documentType == null || documentType.isBlank() ? ContractBillDocument.OTHER : documentType.trim();
         if (!ContractBillDocument.TYPES.contains(type)) {
@@ -713,7 +717,7 @@ public class ContractBillService {
 
     @Transactional
     public void deleteDocument(UUID id, Long attachmentId) {
-        ContractBill bill = require(id);
+        ContractBill bill = requireForWrite(id);
         requireOpenForDocuments(bill);
         attachmentService.deleteAttachmentOf(ContractBillDocument.ownerOf(id), attachmentId);
         record(bill, BillEventType.DOCUMENT_REMOVED, null, null, "Document " + attachmentId + " removed");
@@ -825,6 +829,16 @@ public class ContractBillService {
             }
         }
         return certified;
+    }
+
+    /**
+     * The bill for a write: refused while it has an open client remark, when the organization lets one
+     * hold its item. Every write on an existing bill loads it through here.
+     */
+    private ContractBill requireForWrite(UUID id) {
+        ContractBill bill = require(id);
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.BILL, bill.getId());
+        return bill;
     }
 
     private ContractBill require(UUID id) {

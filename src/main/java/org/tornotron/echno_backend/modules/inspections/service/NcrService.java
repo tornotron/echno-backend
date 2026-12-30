@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Tuple;
@@ -99,6 +101,7 @@ public class NcrService {
     private final ReinspectionRepository reinspectionRepo;
     private final ObservationService observations;
     private final ProjectRepository projectRepository;
+    private final ClientRemarkGate clientRemarkGate;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -334,6 +337,8 @@ public class NcrService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Inspection with ID " + req.inspectionId() + " was not found"));
         requireDefectBelongsToInspection(inspection, req.defectId());
+        // An NCR raised from an inspection is added to it, so an open client remark holds it.
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
 
         Ncr ncr = new Ncr();
         ncr.setNcrNumber(numberGen.issue(DocumentNumberType.NCR, TenantContext.getCurrentOrgId()));

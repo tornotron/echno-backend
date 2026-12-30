@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.issue;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,6 +83,7 @@ public class IssueService {
 
     private final IssueRepository issueRepository;
     private final TaskRepository taskRepository;
+    private final ClientRemarkGate clientRemarkGate;
     private final AttachmentService attachmentService;
     private final IssueMapper issueMapper;
     private final EmployeeRepository employeeRepository;
@@ -102,8 +105,10 @@ public class IssueService {
      * @param payloadValidator   Runs the create payload's own constraints.
      * @param projectRepository  Resolves the project an issue belongs to.
      * @param categoryRepository Resolves the work category that is an issue's domain.
+     * @param clientRemarkGate   Holds a task against new issues while it has an open client remark.
      */
-    public IssueService(IssueRepository issueRepository, TaskRepository taskRepository, AttachmentService attachmentService, IssueMapper issueMapper, EmployeeRepository employeeRepository, CurrentEmployeeService currentEmployeeService, PayloadValidator payloadValidator, ProjectRepository projectRepository, CategoryRepository categoryRepository) {
+    public IssueService(IssueRepository issueRepository, TaskRepository taskRepository, AttachmentService attachmentService, IssueMapper issueMapper, EmployeeRepository employeeRepository, CurrentEmployeeService currentEmployeeService, PayloadValidator payloadValidator, ProjectRepository projectRepository, CategoryRepository categoryRepository, ClientRemarkGate clientRemarkGate) {
+        this.clientRemarkGate = clientRemarkGate;
         this.issueRepository = issueRepository;
         this.taskRepository = taskRepository;
         this.attachmentService = attachmentService;
@@ -321,9 +326,12 @@ public class IssueService {
         if (taskId == null) {
             return null;
         }
-        return taskRepository.findByIdAndOrganization_Id(taskId, TenantContext.getCurrentOrgId())
+        Task task = taskRepository.findByIdAndOrganization_Id(taskId, TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Task with ID " + taskId + " was not found in this organization"));
+        // An issue raised against a task, or moved onto one, is the task's comment thread growing.
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, task.getId());
+        return task;
     }
 
     private Project resolveProject(Long projectId) {

@@ -129,7 +129,7 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
         Employee current = new Employee();
         current.setId(me.getId());
         when(caller.currentEmployee()).thenReturn(Optional.of(current));
-        TaskService service = new TaskService(tasks, null, null, null, null, caller, null, null, null, access);
+        TaskService service = new TaskService(tasks, null, null, null, null, caller, null, null, null, access, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         ReflectionTestUtils.setField(service, "entityManager", em);
         Long org = mine.getId();
         Task onFirst = em.find(Task.class, idOf("On first"));
@@ -165,7 +165,7 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
     void statsCountATaskAtFullProgressAsCompletedAndNeverAsOverdue() {
         TaskAccess access = mock(TaskAccess.class);
         TaskService service = new TaskService(tasks, null, null, null, null, mock(CurrentEmployeeService.class),
-                null, null, null, access);
+                null, null, null, access, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         ReflectionTestUtils.setField(service, "entityManager", em);
         when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(mine.getId()));
         // Status completed; full progress only; both; part done; no progress recorded.

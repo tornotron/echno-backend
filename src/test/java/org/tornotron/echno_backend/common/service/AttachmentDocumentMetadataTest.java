@@ -64,7 +64,7 @@ class AttachmentDocumentMetadataTest {
         TenantContext.setCurrentOrgId(ORG);
         service = new AttachmentService(attachmentRepository, fileStorageService,
                 projectRepository, taskRepository, issueRepository, userRepository, attendanceRepository,
-                tenantEntityHelper, attachmentMapper);
+                tenantEntityHelper, attachmentMapper, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         lenient().when(attachmentRepository.save(any(Attachment.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(attachmentMapper.toDto(any(Attachment.class))).thenAnswer(inv -> {
             Attachment attachment = inv.getArgument(0);
