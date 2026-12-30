@@ -34,9 +34,7 @@ import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserRepository;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * Records material consumption and exposes queries over past consumption.
@@ -215,23 +213,13 @@ public class MaterialConsumptionService {
      */
     @Transactional(readOnly = true)
     public Page<MaterialConsumptionDto> getAllMaterialConsumptions(int pageNo, int pageSize) {
-        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.DESC, "consumptionDate"));
+        Pageable pageable = PageRequest.of(pageNo, pageSize,
+                Sort.by(Sort.Direction.DESC, "consumptionDate").and(Sort.by(Sort.Direction.DESC, "id")));
         return visiblePage(() -> materialConsumptionRepository.findAll(pageable), null, pageable);
     }
 
     /**
-     * Lists consumption records for a given material.
-     *
-     * @param materialId The material whose consumptions to return.
-     * @return The matching consumption records as DTOs.
-     */
-    @Transactional(readOnly = true)
-    public List<MaterialConsumptionDto> getConsumptionsByMaterial(Long materialId) {
-        return visibleList(() -> materialConsumptionRepository.findByMaterialId(materialId), ofMaterial(materialId));
-    }
-
-    /**
-     * One page of the same rows, latest consumption first, with the id as tie-break.
+     * One page of the consumptions of a material the caller may read, latest consumption first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -245,18 +233,7 @@ public class MaterialConsumptionService {
     }
 
     /**
-     * Lists consumption records of a given consumption type.
-     *
-     * @param consumptionType The consumption type to filter by.
-     * @return The matching consumption records as DTOs.
-     */
-    @Transactional(readOnly = true)
-    public List<MaterialConsumptionDto> getConsumptionsByType(MaterialConsumptionType consumptionType) {
-        return visibleList(() -> materialConsumptionRepository.findByConsumptionType(consumptionType), ofType(consumptionType));
-    }
-
-    /**
-     * One page of the same rows, latest consumption first, with the id as tie-break.
+     * One page of the consumptions of one type the caller may read, latest consumption first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -270,20 +247,7 @@ public class MaterialConsumptionService {
     }
 
     /**
-     * Lists consumption records within an inclusive date range.
-     *
-     * @param startDate Start of the consumption-date range.
-     * @param endDate End of the consumption-date range.
-     * @return The matching consumption records as DTOs.
-     */
-    @Transactional(readOnly = true)
-    public List<MaterialConsumptionDto> getConsumptionsByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
-        return visibleList(() -> materialConsumptionRepository.findByConsumptionDateBetween(startDate, endDate),
-                consumedBetween(startDate, endDate));
-    }
-
-    /**
-     * One page of the same rows, latest consumption first, with the id as tie-break.
+     * One page of the consumptions within a date range, inclusive, that the caller may read, latest consumption first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -298,18 +262,7 @@ public class MaterialConsumptionService {
     }
 
     /**
-     * Lists consumption records attributed to a given task.
-     *
-     * @param taskId The task whose consumptions to return.
-     * @return The matching consumption records as DTOs.
-     */
-    @Transactional(readOnly = true)
-    public List<MaterialConsumptionDto> getConsumptionsByTask(Long taskId) {
-        return visibleList(() -> materialConsumptionRepository.findByTaskId(taskId), againstTask(taskId));
-    }
-
-    /**
-     * One page of the same rows, latest consumption first, with the id as tie-break.
+     * One page of the consumptions of a task the caller may read, latest consumption first, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -338,21 +291,6 @@ public class MaterialConsumptionService {
                 ? unnarrowed.get()
                 : materialConsumptionRepository.findAll(narrowed(condition, visible), pageable);
         return consumptions.map(consumption -> materialConsumptionMapper.toDto(consumption));
-    }
-
-    /** The unpaged list of the consumptions the caller may read, narrowed the same way. */
-    private List<MaterialConsumptionDto> visibleList(Supplier<List<MaterialConsumption>> unnarrowed,
-                                                     Specification<MaterialConsumption> condition) {
-        AccessFilter visible = consumptionAccess.filter(AccessPermission.READ);
-        if (visible.isEmpty()) {
-            return List.of();
-        }
-        List<MaterialConsumption> consumptions = visible.everything()
-                ? unnarrowed.get()
-                : materialConsumptionRepository.findAll(narrowed(condition, visible));
-        return consumptions.stream()
-                .map(consumption -> materialConsumptionMapper.toDto(consumption))
-                .collect(Collectors.toList());
     }
 
     private static Specification<MaterialConsumption> narrowed(Specification<MaterialConsumption> condition,

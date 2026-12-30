@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.materialConsumption;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
@@ -154,18 +155,13 @@ class MaterialConsumptionServiceAccessTest {
     @SuppressWarnings("unchecked")
     void theListsAreNarrowedInTheQuery() {
         when(materialConsumptionRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
-        when(materialConsumptionRepository.findAll(any(Specification.class))).thenReturn(List.of());
         LocalDateTime from = LocalDateTime.of(2026, 1, 1, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 12, 31, 0, 0);
 
         service.getAllMaterialConsumptions(0, 10);
-        service.getConsumptionsByMaterial(MATERIAL);
         service.getConsumptionsByMaterial(MATERIAL, 0, 10);
-        service.getConsumptionsByType(MaterialConsumptionType.USED_FROM_STOCK);
         service.getConsumptionsByType(MaterialConsumptionType.USED_FROM_STOCK, 0, 10);
-        service.getConsumptionsByDateRange(from, to);
         service.getConsumptionsByDateRange(from, to, 0, 10);
-        service.getConsumptionsByTask(3L);
         service.getConsumptionsByTask(3L, 0, 10);
 
         verify(materialConsumptionRepository, never()).findAll(any(Pageable.class));
@@ -185,10 +181,12 @@ class MaterialConsumptionServiceAccessTest {
         access.everything = true;
         when(materialConsumptionRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        service.getAllMaterialConsumptions(0, 10);
-        service.getConsumptionsByTask(3L);
+        when(materialConsumptionRepository.findByTaskId(eq(3L), any(Pageable.class))).thenReturn(Page.empty());
 
-        verify(materialConsumptionRepository).findByTaskId(3L);
+        service.getAllMaterialConsumptions(0, 10);
+        service.getConsumptionsByTask(3L, 0, 10);
+
+        verify(materialConsumptionRepository).findByTaskId(eq(3L), any(Pageable.class));
         verify(materialConsumptionRepository, never()).findAll(any(Specification.class), any(Pageable.class));
         verify(materialConsumptionRepository, never()).findAll(any(Specification.class));
     }
@@ -201,9 +199,9 @@ class MaterialConsumptionServiceAccessTest {
         LocalDateTime to = LocalDateTime.of(2026, 12, 31, 0, 0);
 
         assertThat(service.getAllMaterialConsumptions(0, 10)).isEmpty();
-        assertThat(service.getConsumptionsByMaterial(MATERIAL)).isEmpty();
+        assertThat(service.getConsumptionsByMaterial(MATERIAL, 0, 10)).isEmpty();
         assertThat(service.getConsumptionsByType(MaterialConsumptionType.TRANSFERRED, 0, 10)).isEmpty();
-        assertThat(service.getConsumptionsByDateRange(from, to)).isEmpty();
+        assertThat(service.getConsumptionsByDateRange(from, to, 0, 10)).isEmpty();
         assertThat(service.getConsumptionsByTask(3L, 0, 10)).isEmpty();
         verify(materialConsumptionRepository, never()).findAll(any(Pageable.class));
         verify(materialConsumptionRepository, never()).findAll(any(Specification.class));

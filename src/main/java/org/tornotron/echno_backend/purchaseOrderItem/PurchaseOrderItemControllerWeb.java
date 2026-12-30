@@ -11,14 +11,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.pagination.PageQuery20;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemCreationDto;
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemResponseDto;
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemUpdateDto;
 
-import java.util.List;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 @RestController
 @RequestMapping("/api/v1/purchase-order-items/web")
@@ -74,15 +73,16 @@ public class PurchaseOrderItemControllerWeb {
     @PreAuthorize("@access.can('purchase-orders', 'read')")
     @Operation(
             summary = "List all purchase order items",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the purchase order items one page at a time, paged in the database, oldest line first. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Purchase order items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<List<PurchaseOrderItemResponseDto>> getAllPurchaseOrderItems() {
-        return UnpagedResultCap.respond(
-                purchaseOrderItemService.getAllPurchaseOrderItems(UnpagedResultCap.firstPage()));
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getAllPurchaseOrderItems(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getPurchaseOrderItemsPaginated(
+                page.getPageNo(), page.getPageSize())));
     }
 
     /**
@@ -116,33 +116,38 @@ public class PurchaseOrderItemControllerWeb {
     @PreAuthorize("@access.can('purchase-orders', 'read')")
     @Operation(
             summary = "List items for a purchase order",
-            description = "Returns every line item belonging to the given purchase order, for example all "
-                    + "items on PO-2026-0042."
+            description = "Returns the line items belonging to the given purchase order, for example all "
+                    + "items on PO-2026-0042, in the order they were added."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Purchase order items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<List<PurchaseOrderItemResponseDto>> getItemsByPurchaseOrderId(
-            @PathVariable Long purchaseOrderId) {
-        List<PurchaseOrderItemResponseDto> items = purchaseOrderItemService.getItemsByPurchaseOrderId(purchaseOrderId);
-        return ResponseEntity.ok(items);
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getItemsByPurchaseOrderId(
+            @PathVariable Long purchaseOrderId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getItemsByPurchaseOrderId(
+                purchaseOrderId, page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/material/{materialId}")
     @PreAuthorize("@access.can('purchase-orders', 'read')")
     @Operation(
             summary = "List items for a material",
-            description = "Returns every purchase order line item that orders the given material, across "
-                    + "all purchase orders."
+            description = "Returns the purchase order line items that order the given material, across "
+                    + "all purchase orders, oldest line first."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Purchase order items returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
     })
-    public ResponseEntity<List<PurchaseOrderItemResponseDto>> getItemsByMaterialId(@PathVariable Long materialId) {
-        List<PurchaseOrderItemResponseDto> items = purchaseOrderItemService.getItemsByMaterialId(materialId);
-        return ResponseEntity.ok(items);
+    public ResponseEntity<PageResponse<PurchaseOrderItemResponseDto>> getItemsByMaterialId(
+            @PathVariable Long materialId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(purchaseOrderItemService.getItemsByMaterialId(
+                materialId, page.getPageNo(), page.getPageSize())));
     }
 
     @PatchMapping

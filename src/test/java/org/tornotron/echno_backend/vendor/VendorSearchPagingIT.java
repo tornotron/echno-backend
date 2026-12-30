@@ -127,6 +127,20 @@ class VendorSearchPagingIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void theWholeListPagesVendorsOfOneNameByIdWithoutRepeatsOrGaps() {
+        List<Long> walked = new ArrayList<>();
+        Page<VendorDto> page;
+        int pageNo = 0;
+        do {
+            page = service.getAllVendors(pageNo++, 2);
+            page.forEach(vendor -> walked.add(vendor.id()));
+        } while (page.hasNext());
+
+        // The eight seeded vendors, Steel Yard last by name.
+        assertThat(walked).hasSize(8).doesNotHaveDuplicates().containsSubsequence(expectedOrder);
+    }
+
+    @Test
     void theFirstPageCarriesTheTotalsAndSaysMoreFollow() {
         Page<VendorDto> first = service.searchVendorsByName("cement", 0, 3);
 

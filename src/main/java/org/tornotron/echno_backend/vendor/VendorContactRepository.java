@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public interface VendorContactRepository extends JpaRepository<VendorContact, Long> {
 
-    List<VendorContact> findByVendor_Id(Long vendorId);
+    List<VendorContact> findByVendor_IdOrderByIdAsc(Long vendorId);
 
     Optional<VendorContact> findByIdAndOrganization_Id(Long id, Long organizationId);
 

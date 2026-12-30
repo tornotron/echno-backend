@@ -14,14 +14,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionCreationDto;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionDto;
 import org.tornotron.echno_backend.materialConsumption.enums.MaterialConsumptionType;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 @RestController
 @RequestMapping("/api/v1/material-consumptions")
@@ -85,15 +84,16 @@ public class MaterialConsumptionController {
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List all material consumptions",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the consumption records one page at a time, paged in the database, latest first. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getAllMaterialConsumptions() {
-        return UnpagedResultCap.respond(
-                materialConsumptionService.getAllMaterialConsumptions(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getAllMaterialConsumptions(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getAllMaterialConsumptions(
+                page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/all")

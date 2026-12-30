@@ -206,7 +206,7 @@ class CappedWebListingTest {
         when(materialConsumptionService.getAllMaterialConsumptions(anyInt(), anyInt()))
                 .thenReturn(Page.empty());
 
-        new MaterialConsumptionControllerWeb(materialConsumptionService).getAllMaterialConsumptions();
+        new MaterialConsumptionControllerWeb(materialConsumptionService).getAllMaterialConsumptions(new PageQueryLookup());
 
         verify(materialConsumptionService).getAllMaterialConsumptions(0, UnpagedResultCap.MAX_ROWS);
     }
@@ -251,7 +251,7 @@ class CappedWebListingTest {
     void storageLocationsReadTheFirstCappedPage() {
         when(storageLocationService.getAllStorageLocations(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        new StorageLocationControllerWeb(storageLocationService).getAllStorageLocations();
+        new StorageLocationControllerWeb(storageLocationService).getAllStorageLocations(new PageQueryLookup());
 
         verify(storageLocationService).getAllStorageLocations(0, UnpagedResultCap.MAX_ROWS);
     }
@@ -271,7 +271,7 @@ class CappedWebListingTest {
     void vendorsReadTheFirstCappedPage() {
         when(vendorService.getAllVendors(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        new VendorControllerWeb(vendorService, null).getAllVendors();
+        new VendorControllerWeb(vendorService, null).getAllVendors(new PageQueryLookup());
 
         verify(vendorService).getAllVendors(0, UnpagedResultCap.MAX_ROWS);
     }

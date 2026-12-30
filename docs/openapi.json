@@ -26395,6 +26395,104 @@
         },
         "type": "object"
       },
+      "PageVendorBankAccountDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/VendorBankAccountDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageVendorContactDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageVendorDto": {
         "description": "One page of a list.",
         "properties": {
@@ -26402,6 +26500,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/VendorDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageVendorTaxIdentifierDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/VendorTaxIdentifierDto"
             },
             "type": "array"
           },
@@ -140340,17 +140487,69 @@
     },
     "/api/v1/material-consumptions": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records one page at a time, paged in the database, latest first. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionController_getAllMaterialConsumptions",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -141393,17 +141592,69 @@
     },
     "/api/v1/material-consumptions/web": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records one page at a time, paged in the database, latest first. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionControllerWeb_getAllMaterialConsumptions",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -141765,7 +142016,7 @@
     },
     "/api/v1/material-consumptions/web/date-range": {
       "get": {
-        "description": "Returns every consumption record whose consumption date falls between startDate and endDate, inclusive.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records whose consumption date falls between startDate and endDate, inclusive. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionControllerWeb_getConsumptionsByDateRange",
         "parameters": [
           {
@@ -141787,6 +142038,59 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -141794,10 +142098,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -141892,7 +142193,7 @@
     },
     "/api/v1/material-consumptions/web/material/{materialId}": {
       "get": {
-        "description": "Returns every consumption record for the given material, such as all draws of TMT Bar 12mm across every project.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records for the given material, such as all draws of TMT Bar 12mm across every project. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionControllerWeb_getConsumptionsByMaterial",
         "parameters": [
           {
@@ -141904,6 +142205,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -141911,10 +142265,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -142009,7 +142360,7 @@
     },
     "/api/v1/material-consumptions/web/task/{taskId}": {
       "get": {
-        "description": "Returns every consumption record linked to the given task.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records linked to the given task. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionControllerWeb_getConsumptionsByTask",
         "parameters": [
           {
@@ -142021,6 +142372,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -142028,10 +142432,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -142126,7 +142527,7 @@
     },
     "/api/v1/material-consumptions/web/type/{consumptionType}": {
       "get": {
-        "description": "Returns every consumption record of the given consumption type, such as wastage or normal usage.\n\nAccess: requires the `material-consumption:read` permission.",
+        "description": "Returns the consumption records of the given consumption type, such as wastage or normal usage. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `material-consumption:read` permission.",
         "operationId": "MaterialConsumptionControllerWeb_getConsumptionsByType",
         "parameters": [
           {
@@ -142141,6 +142542,59 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -142148,10 +142602,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialConsumptionDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageMaterialConsumptionDto"
                 }
               }
             },
@@ -167662,17 +168113,69 @@
     },
     "/api/v1/purchase-order-items": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the purchase order items one page at a time, paged in the database, oldest line first. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemController_getAllPurchaseOrderItems",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -167987,7 +168490,7 @@
     },
     "/api/v1/purchase-order-items/material/{materialId}": {
       "get": {
-        "description": "Returns every purchase order line item that orders the given material, across all purchase orders.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the purchase order line items that order the given material, across all purchase orders, oldest line first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemController_getItemsByMaterialId",
         "parameters": [
           {
@@ -167999,6 +168502,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -168006,10 +168562,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -168428,7 +168981,7 @@
     },
     "/api/v1/purchase-order-items/purchase-order/{purchaseOrderId}": {
       "get": {
-        "description": "Returns every line item belonging to the given purchase order, for example all items on PO-2026-0042.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the line items belonging to the given purchase order, for example all items on PO-2026-0042, in the order they were added. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemController_getItemsByPurchaseOrderId",
         "parameters": [
           {
@@ -168440,6 +168993,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -168447,10 +169053,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -168712,17 +169315,69 @@
     },
     "/api/v1/purchase-order-items/web": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the purchase order items one page at a time, paged in the database, oldest line first. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemControllerWeb_getAllPurchaseOrderItems",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -169037,7 +169692,7 @@
     },
     "/api/v1/purchase-order-items/web/material/{materialId}": {
       "get": {
-        "description": "Returns every purchase order line item that orders the given material, across all purchase orders.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the purchase order line items that order the given material, across all purchase orders, oldest line first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemControllerWeb_getItemsByMaterialId",
         "parameters": [
           {
@@ -169049,6 +169704,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -169056,10 +169764,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -169311,7 +170016,7 @@
     },
     "/api/v1/purchase-order-items/web/purchase-order/{purchaseOrderId}": {
       "get": {
-        "description": "Returns every line item belonging to the given purchase order, for example all items on PO-2026-0042.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "description": "Returns the line items belonging to the given purchase order, for example all items on PO-2026-0042, in the order they were added. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `purchase-orders:read` permission.",
         "operationId": "PurchaseOrderItemControllerWeb_getItemsByPurchaseOrderId",
         "parameters": [
           {
@@ -169323,6 +170028,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -169330,10 +170088,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderItemResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagePurchaseOrderItemResponseDto"
                 }
               }
             },
@@ -180273,17 +181028,69 @@
     },
     "/api/v1/storage-locations": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `storage-locations:read` permission.",
+        "description": "Returns the storage locations one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `storage-locations:read` permission.",
         "operationId": "StorageLocationController_getAllStorageLocations",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/StorageLocationDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageStorageLocationDto"
                 }
               }
             },
@@ -180986,17 +181793,69 @@
     },
     "/api/v1/storage-locations/web": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `storage-locations:read` permission.",
+        "description": "Returns the storage locations one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `storage-locations:read` permission.",
         "operationId": "StorageLocationControllerWeb_getAllStorageLocations",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/StorageLocationDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageStorageLocationDto"
                 }
               }
             },
@@ -181358,7 +182217,7 @@
     },
     "/api/v1/storage-locations/web/project/{projectId}": {
       "get": {
-        "description": "Returns the storage locations linked to the given project id, for example the site stores serving a particular construction site.\n\nAccess: requires the `storage-locations:read` permission.",
+        "description": "Returns the storage locations linked to the given project id, for example the site stores serving a particular construction site. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `storage-locations:read` permission.",
         "operationId": "StorageLocationControllerWeb_getStorageLocationsByProject",
         "parameters": [
           {
@@ -181370,6 +182229,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -181377,10 +182289,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/StorageLocationDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageStorageLocationDto"
                 }
               }
             },
@@ -181475,7 +182384,7 @@
     },
     "/api/v1/storage-locations/web/type/{locationType}": {
       "get": {
-        "description": "Returns the storage locations of the given type, for example all WAREHOUSE locations across the organization.\n\nAccess: requires the `storage-locations:read` permission.",
+        "description": "Returns the storage locations of the given type, for example all WAREHOUSE locations across the organization. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `storage-locations:read` permission.",
         "operationId": "StorageLocationControllerWeb_getStorageLocationsByType",
         "parameters": [
           {
@@ -181494,6 +182403,59 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -181501,10 +182463,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/StorageLocationDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageStorageLocationDto"
                 }
               }
             },
@@ -190308,17 +191267,69 @@
     },
     "/api/v1/vendors": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `vendors:read` permission.",
+        "description": "Returns the vendors one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `vendors:read` permission.",
         "operationId": "VendorController_getAllVendors",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorDto"
                 }
               }
             },
@@ -190846,17 +191857,69 @@
     },
     "/api/v1/vendors/web": {
       "get": {
-        "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `vendors:read` permission.",
+        "description": "Returns the vendors one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest.\n\nAccess: requires the `vendors:read` permission.",
         "operationId": "VendorControllerWeb_getAllVendors",
+        "parameters": [
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorDto"
                 }
               }
             },
@@ -191218,7 +192281,7 @@
     },
     "/api/v1/vendors/web/search": {
       "get": {
-        "description": "Returns vendors whose name matches the given search term.\n\nAccess: requires the `vendors:read` permission.",
+        "description": "Returns vendors whose name matches the given search term, ordered by name. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read` permission.",
         "operationId": "VendorControllerWeb_searchVendors",
         "parameters": [
           {
@@ -191229,6 +192292,59 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -191236,10 +192352,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorDto"
                 }
               }
             },
@@ -191682,7 +192795,7 @@
     },
     "/api/v1/vendors/web/{vendorId}/bank-accounts": {
       "get": {
-        "description": "Returns the bank accounts recorded for the given vendor.\n\nAccess: requires the `vendors:read-financials` permission.",
+        "description": "Returns the bank accounts recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read-financials` permission.",
         "operationId": "VendorControllerWeb_getBankAccounts",
         "parameters": [
           {
@@ -191694,6 +192807,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -191701,10 +192867,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorBankAccountDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorBankAccountDto"
                 }
               }
             },
@@ -192177,7 +193340,7 @@
     },
     "/api/v1/vendors/web/{vendorId}/contacts": {
       "get": {
-        "description": "Returns the contacts recorded for the given vendor.\n\nAccess: requires the `vendors:read` permission.",
+        "description": "Returns the contacts recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read` permission.",
         "operationId": "VendorControllerWeb_getContacts",
         "parameters": [
           {
@@ -192189,6 +193352,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -192196,10 +193412,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorContactDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorContactDto"
                 }
               }
             },
@@ -193134,7 +194347,7 @@
     },
     "/api/v1/vendors/web/{vendorId}/tax-identifiers": {
       "get": {
-        "description": "Returns the tax identifiers recorded for the given vendor.\n\nAccess: requires the `vendors:read-financials` permission.",
+        "description": "Returns the tax identifiers recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read-financials` permission.",
         "operationId": "VendorControllerWeb_getTaxIdentifiers",
         "parameters": [
           {
@@ -193146,6 +194359,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -193153,10 +194419,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorTaxIdentifierDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorTaxIdentifierDto"
                 }
               }
             },
@@ -193977,7 +195240,7 @@
     },
     "/api/v1/vendors/{vendorId}/bank-accounts": {
       "get": {
-        "description": "Returns the bank accounts recorded for the given vendor.\n\nAccess: requires the `vendors:read-financials` permission.",
+        "description": "Returns the bank accounts recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read-financials` permission.",
         "operationId": "VendorController_getBankAccounts",
         "parameters": [
           {
@@ -193989,6 +195252,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -193996,10 +195312,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorBankAccountDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorBankAccountDto"
                 }
               }
             },
@@ -194472,7 +195785,7 @@
     },
     "/api/v1/vendors/{vendorId}/contacts": {
       "get": {
-        "description": "Returns the contacts recorded for the given vendor.\n\nAccess: requires the `vendors:read` permission.",
+        "description": "Returns the contacts recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read` permission.",
         "operationId": "VendorController_getContacts",
         "parameters": [
           {
@@ -194484,6 +195797,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -194491,10 +195857,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorContactDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorContactDto"
                 }
               }
             },
@@ -195429,7 +196792,7 @@
     },
     "/api/v1/vendors/{vendorId}/tax-identifiers": {
       "get": {
-        "description": "Returns the tax identifiers recorded for the given vendor.\n\nAccess: requires the `vendors:read-financials` permission.",
+        "description": "Returns the tax identifiers recorded for the given vendor, oldest first. One page at a time; with no page size named, a page holds up to 500 rows.\n\nAccess: requires the `vendors:read-financials` permission.",
         "operationId": "VendorController_getTaxIdentifiers",
         "parameters": [
           {
@@ -195441,6 +196804,59 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -195448,10 +196864,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/VendorTaxIdentifierDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageVendorTaxIdentifierDto"
                 }
               }
             },

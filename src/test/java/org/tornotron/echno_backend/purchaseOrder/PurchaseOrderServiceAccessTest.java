@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.purchaseOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -229,15 +230,14 @@ class PurchaseOrderServiceAccessTest {
         when(purchaseOrderRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
         when(purchaseOrderRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(purchaseOrderItemRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
-        when(purchaseOrderItemRepository.findAll(any(Specification.class))).thenReturn(List.of());
 
         orders.getAllPurchaseOrders(0, 10);
         orders.getPurchaseOrdersByVendor(5L);
         orders.getPurchaseOrdersByIndent(6L);
         orders.getPurchaseOrdersByStatus(PurchaseOrderStatus.DRAFT);
         lines.getPurchaseOrderItemsPaginated(0, 10);
-        lines.getItemsByPurchaseOrderId(ON_MY_PROJECT);
-        lines.getItemsByMaterialId(11L);
+        lines.getItemsByPurchaseOrderId(ON_MY_PROJECT, 0, 10);
+        lines.getItemsByMaterialId(11L, 0, 10);
 
         verify(purchaseOrderRepository, never()).findAll(any(Pageable.class));
         verify(purchaseOrderRepository, never()).findByVendorId(any());
@@ -255,13 +255,16 @@ class PurchaseOrderServiceAccessTest {
         when(purchaseOrderRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
         when(purchaseOrderItemRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
+        when(purchaseOrderItemRepository.findByPurchaseOrderId(eq(ON_MY_PROJECT), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
         orders.getAllPurchaseOrders(0, 10);
         orders.getPurchaseOrdersByVendor(5L);
         lines.getPurchaseOrderItemsPaginated(0, 10);
-        lines.getItemsByPurchaseOrderId(ON_MY_PROJECT);
+        lines.getItemsByPurchaseOrderId(ON_MY_PROJECT, 0, 10);
 
         verify(purchaseOrderRepository).findByVendorId(5L);
-        verify(purchaseOrderItemRepository).findByPurchaseOrderId(ON_MY_PROJECT);
+        verify(purchaseOrderItemRepository).findByPurchaseOrderId(eq(ON_MY_PROJECT), any(Pageable.class));
         verify(purchaseOrderRepository, never()).findAll(any(Specification.class), any(Pageable.class));
         verify(purchaseOrderRepository, never()).findAll(any(Specification.class));
         verify(purchaseOrderItemRepository, never()).findAll(any(Specification.class), any(Pageable.class));
@@ -277,8 +280,8 @@ class PurchaseOrderServiceAccessTest {
         assertThat(orders.getPurchaseOrdersByIndent(6L)).isEmpty();
         assertThat(orders.getPurchaseOrdersByStatus(PurchaseOrderStatus.DRAFT)).isEmpty();
         assertThat(lines.getPurchaseOrderItemsPaginated(0, 10)).isEmpty();
-        assertThat(lines.getItemsByPurchaseOrderId(ON_MY_PROJECT)).isEmpty();
-        assertThat(lines.getItemsByMaterialId(11L)).isEmpty();
+        assertThat(lines.getItemsByPurchaseOrderId(ON_MY_PROJECT, 0, 10)).isEmpty();
+        assertThat(lines.getItemsByMaterialId(11L, 0, 10)).isEmpty();
         verify(purchaseOrderRepository, never()).findAll(any(Pageable.class));
         verify(purchaseOrderRepository, never()).findByVendorId(any());
         verify(purchaseOrderItemRepository, never()).findAll(any(Pageable.class));

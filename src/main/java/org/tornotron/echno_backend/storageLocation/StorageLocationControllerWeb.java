@@ -12,15 +12,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationCreationDto;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationDto;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationUpdateDto;
 import org.tornotron.echno_backend.storageLocation.enums.StorageLocationType;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/storage-locations/web")
@@ -84,15 +83,16 @@ public class StorageLocationControllerWeb {
     @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List all storage locations",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the storage locations one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<List<StorageLocationDto>> getAllStorageLocations() {
-        return UnpagedResultCap.respond(
-                storageLocationService.getAllStorageLocations(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<StorageLocationDto>> getAllStorageLocations(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(storageLocationService.getAllStorageLocations(
+                page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/all")
@@ -118,14 +118,17 @@ public class StorageLocationControllerWeb {
             summary = "List storage locations for a project",
             description = "Returns the storage locations linked to the given project id, for example the "
                     + "site stores serving a particular construction site."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<List<StorageLocationDto>> getStorageLocationsByProject(@PathVariable Long projectId) {
-        List<StorageLocationDto> storageLocations = storageLocationService.getStorageLocationsByProject(projectId);
-        return ResponseEntity.ok(storageLocations);
+    public ResponseEntity<PageResponse<StorageLocationDto>> getStorageLocationsByProject(
+            @PathVariable Long projectId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(storageLocationService.getStorageLocationsByProject(
+                projectId, page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/type/{locationType}")
@@ -134,16 +137,18 @@ public class StorageLocationControllerWeb {
             summary = "List storage locations by type",
             description = "Returns the storage locations of the given type, for example all WAREHOUSE "
                     + "locations across the organization."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "locationType is not a recognized storage location type"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<List<StorageLocationDto>> getStorageLocationsByType(
-            @PathVariable StorageLocationType locationType) {
-        List<StorageLocationDto> storageLocations = storageLocationService.getStorageLocationsByType(locationType);
-        return ResponseEntity.ok(storageLocations);
+    public ResponseEntity<PageResponse<StorageLocationDto>> getStorageLocationsByType(
+            @PathVariable StorageLocationType locationType,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(storageLocationService.getStorageLocationsByType(
+                locationType, page.getPageNo(), page.getPageSize())));
     }
 
     @PatchMapping("/{id}")

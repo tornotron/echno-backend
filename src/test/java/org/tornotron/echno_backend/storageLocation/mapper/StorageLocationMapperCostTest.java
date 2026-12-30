@@ -107,10 +107,10 @@ class StorageLocationMapperCostTest {
 
     @Test
     void listingByProjectCostsOneCount() {
-        when(storageLocationRepository.findByProjectId(anyLong()))
-                .thenReturn(List.of(location(1L), location(2L), location(3L)));
+        when(storageLocationRepository.findByProjectId(anyLong(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(location(1L), location(2L), location(3L))));
 
-        List<StorageLocationDto> dtos = storageLocationService.getStorageLocationsByProject(12L);
+        List<StorageLocationDto> dtos = storageLocationService.getStorageLocationsByProject(12L, 0, 50).getContent();
 
         assertThat(dtos).hasSize(3);
         // Was three.

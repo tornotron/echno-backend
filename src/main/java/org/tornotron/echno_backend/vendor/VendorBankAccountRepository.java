@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface VendorBankAccountRepository extends JpaRepository<VendorBankAccount, Long> {
 
-    List<VendorBankAccount> findByVendor_Id(Long vendorId);
+    List<VendorBankAccount> findByVendor_IdOrderByIdAsc(Long vendorId);
 }
