@@ -143,9 +143,17 @@ public class PaymentService {
                     MoneyUtils.normalize(ar.allocatedAmount()), BigDecimal::add);
         }
 
+        // Locked in ascending id order, the order a payment reversal locks them in, so recording a
+        // receipt and reversing another one on the same invoices cannot each wait on the other.
+        // Checked and applied in the order the request gave them, as before.
+        Map<UUID, Invoice> lockedById = new HashMap<>();
+        for (UUID invoiceId : new TreeSet<>(allocByInvoice.keySet())) {
+            lockedById.put(invoiceId, invoiceRepo.findByIdForUpdate(invoiceId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Invoice with ID " + invoiceId + " was not found")));
+        }
+
         for (var e : allocByInvoice.entrySet()) {
-            Invoice inv = invoiceRepo.findByIdForUpdate(e.getKey())
-                    .orElseThrow(() -> new ResourceNotFoundException("Invoice with ID " + e.getKey() + " was not found"));
+            Invoice inv = lockedById.get(e.getKey());
             if (!inv.getCustomer().getId().equals(customer.getId())) {
                 throw new InvalidJournalException(
                         "Invoice " + inv.getInvoiceNumber() + " does not belong to customer " + customer.getCode());

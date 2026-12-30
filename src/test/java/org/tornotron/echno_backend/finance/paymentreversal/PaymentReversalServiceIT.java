@@ -15,6 +15,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.common.approval.ApprovalParty;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
@@ -144,6 +145,9 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
     private Employee headOfAccounts;
     private Employee siteManagerOfA;
     private Employee outsider;
+    /** Holds every reversal permission and the break-glass permission to approve their own documents. */
+    private Employee breakGlass;
+    private SelfApprovalPolicy selfApproval;
 
     @BeforeEach
     void seed() {
@@ -163,6 +167,10 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
             AccessRole md = role(fixtures, org, "management-director",
                     PaymentReversalArea.READ, PaymentReversalArea.APPROVE_MULTI_BILL);
             AccessRole hoa = role(fixtures, org, "head-of-accounts", PaymentReversalArea.READ);
+            AccessRole controller = role(fixtures, org, "finance-controller", PaymentReversalArea.READ,
+                    PaymentReversalArea.CREATE, PaymentReversalArea.APPROVE, PaymentReversalArea.APPROVE_MULTI_BILL);
+            controller.grant(AccessPermission.of(SelfApprovalPolicy.BREAK_GLASS_AREA + ":"
+                    + SelfApprovalPolicy.BREAK_GLASS_ACTION), AccessScope.ALL);
             AccessRole otherFm = role(fixtures, other, "finance-manager",
                     PaymentReversalArea.READ, PaymentReversalArea.CREATE, PaymentReversalArea.APPROVE,
                     PaymentReversalArea.APPROVE_MULTI_BILL);
@@ -175,6 +183,7 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
             // A project manager whose role reaches project A only.
             siteManagerOfA = person(fixtures, org, "pm-a", pm, a.getId());
             outsider = person(fixtures, other, "outsider", otherFm, null);
+            breakGlass = person(fixtures, org, "controller", controller, null);
 
             Customer customer = new Customer();
             customer.setCode("CUST-" + run.substring(run.length() - 6));
@@ -214,8 +223,9 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
         AccessGuard guard = new AccessGuard(
                 new CurrentAccessSubject(new CurrentEmployeeService(userContext, employeeRepository)),
                 accessService, area -> area.equals(AREA));
+        selfApproval = new SelfApprovalPolicy(guard);
         service = new PaymentReversalService(reversalRepository, new PaymentReversalMapperImpl(),
-                sources, tenantEntityHelper, userContext, new SelfApprovalPolicy(guard), guard,
+                sources, tenantEntityHelper, userContext, selfApproval, guard,
                 new UserNameDirectory(userRepository));
         TenantContext.setCurrentOrgId(orgId);
     }
@@ -418,11 +428,43 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> as(financeManager, () -> service.approve(id)))
-                .withMessageContaining("same person");
+                .withMessageContaining("so you cannot approve it");
         assertThat(paymentStatus(payment.id())).isEqualTo("POSTED");
 
         assertThat(as(secondFinanceManager, () -> service.approve(id)).status())
                 .isEqualTo(PaymentReversalStatus.APPROVED);
+    }
+
+    @Test
+    void breakGlassDoesNotLetTheRequesterApproveTheirOwnReversalAtEitherStage() {
+        Long own = breakGlass.getUser().getId();
+        // The break-glass grant is live: on any other document it would let this person approve their own.
+        assertThat(as(breakGlass, () -> selfApproval.checkSelfApproval(ApprovalParty.ofUser(own),
+                ApprovalParty.ofUser(own), "an invoice"))).isTrue();
+
+        PaymentDto single = receive(issueInvoice("100").id(), "100");
+        UUID oneBill = as(breakGlass, () -> service.request(receipt(single))).id();
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(breakGlass, () -> service.approve(oneBill)))
+                .withMessageContaining("so you cannot approve it");
+
+        InvoiceDto first = issueInvoice("100");
+        InvoiceDto second = issueInvoice("100");
+        PaymentDto multi = receive(customerId, "200",
+                List.of(allocation(first.id(), "100"), allocation(second.id(), "100")));
+        UUID severalBills = as(breakGlass, () -> service.request(receipt(multi))).id();
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(breakGlass, () -> service.approve(severalBills)))
+                .withMessageContaining("so you cannot approve it");
+        as(financeManager, () -> service.approve(severalBills));
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> as(breakGlass, () -> service.secondApprove(severalBills)))
+                .withMessageContaining("cannot give its second approval");
+
+        assertThat(paymentStatus(single.id())).isEqualTo("POSTED");
+        assertThat(paymentStatus(multi.id())).isEqualTo("POSTED");
+        assertThat(as(financeManager, () -> service.getById(severalBills)).status())
+                .isEqualTo(PaymentReversalStatus.AWAITING_SECOND_APPROVAL);
     }
 
     @Test

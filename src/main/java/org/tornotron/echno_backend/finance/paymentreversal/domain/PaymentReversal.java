@@ -58,7 +58,8 @@ public class PaymentReversal implements TenantScopedEntity {
     @Column(name = "payment_id", nullable = false)
     private UUID paymentId;
 
-    @Column(name = "payment_number", nullable = false, length = 100)
+    /** Up to 150: a contractor bill payment is named by its bill number, " / " and a 100-character bank reference. */
+    @Column(name = "payment_number", nullable = false, length = 150)
     private String paymentNumber;
 
     /** The project the payment is charged to; null for a customer receipt, which sits on none. */
