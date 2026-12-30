@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Document numbers move to number/year (optionally number/month/year) under a per-organization
+        prefix, from one running counter per organization and document type that no longer restarts
+        in January or April. Design: docs/specs/2026-12-26-single-document-numbering.md, section
+        "Format from 30 Dec 2026".
+
+        Numbering: 155 and 156 are taken by the people-module PR (#1250), 157 by the payment
+        reversal PR (#1257) and 163 by the leave draft PR (#1258); 158 and 159 are left free on
+        purpose, as a gap for whichever of those branches needs another changeset before it lands.
+    -->
+
+    <changeSet id="160-organization-document-numbering" author="abhijith">
+        <comment>
+            Each organization chooses the prefix that opens its document numbers (SCH in
+            SCH-PO-0042/2027) and whether the document date's month goes between the sequence and the
+            year. The prefix is left null here: the application gives every existing organization the
+            default its name suggests on its next start (DocumentNumberPrefixBackfill), since that
+            derivation lives in Java, and until then the allocator derives the same default on the fly.
+            The month is off by default.
+        </comment>
+
+        <addColumn tableName="organization">
+            <column name="document_number_prefix" type="VARCHAR(5)"/>
+            <column name="document_number_include_month" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <sql>
+            ALTER TABLE organization ADD CONSTRAINT ck_organization_document_number_prefix
+                CHECK (document_number_prefix IS NULL OR document_number_prefix ~ '^[A-Z0-9]{2,5}$');
+        </sql>
+
+        <rollback>
+            <sql>ALTER TABLE organization DROP CONSTRAINT IF EXISTS ck_organization_document_number_prefix;</sql>
+            <dropColumn tableName="organization" columnName="document_number_include_month"/>
+            <dropColumn tableName="organization" columnName="document_number_prefix"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="160-create-document-counter" author="abhijith">
+        <comment>
+            One running counter per organization and document type. Unlike document_number_sequence
+            there is no year in the key: the year in a number is the document date's, printed as a
+            label, so the counter never restarts and a number is never issued twice under any year.
+
+            Deleting an organization deletes its counters, which mean nothing without it.
+        </comment>
+
+        <createTable tableName="document_counter">
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="document_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_allocated" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="document_counter" columnNames="organization_id, document_type"
+                       constraintName="pk_document_counter"/>
+
+        <addForeignKeyConstraint baseTableName="document_counter"
+                                 baseColumnNames="organization_id"
+                                 constraintName="fk_document_counter_organization"
+                                 referencedTableName="organization"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <rollback>
+            <dropTable tableName="document_counter"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="160-seed-document-counter" author="abhijith">
+        <comment>
+            Starts every running counter at the highest number already issued for that organization
+            and type in any year, so no sequence is ever handed out twice. Two sources, and the higher
+            wins: the per-year counters in document_number_sequence (which 151 already raised above
+            the old document_sequence and the table contents), and the numbers in each document table
+            in the earlier PREFIX-YYYY-NNNNNN shape, read the same way 151 reads them (through DECIMAL,
+            capped at 18 digits). No document row is touched; existing numbers keep their shape.
+
+            Re-runnable: ON CONFLICT keeps whichever value is higher, so a rerun, or a counter the
+            running application already advanced, is left alone. Safe on an empty database.
+
+            document_number_sequence is no longer written but is kept for one release, so a rollback
+            to the previous image resumes from it. That image issues numbers in the earlier shape,
+            which cannot equal a number in the new shape.
+        </comment>
+
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id, document_type, MAX(last_allocated),
+                   current_timestamp, current_timestamp
+            FROM document_number_sequence
+            GROUP BY organization_id, document_type
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'EXPENSE',
+                   MAX(CAST(CAST(split_part(expense_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM expenses
+            WHERE organization_id IS NOT NULL
+              AND expense_number ~ '^EXP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'RECEIPT',
+                   MAX(CAST(CAST(split_part(receipt_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM receipts
+            WHERE organization_id IS NOT NULL
+              AND receipt_number ~ '^RCP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INVOICE',
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'PAYMENT',
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^PAY-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'JOURNAL_ENTRY',
+                   MAX(CAST(CAST(split_part(entry_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM journal_entries
+            WHERE organization_id IS NOT NULL
+              AND entry_number ~ '^JE-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_INVOICE',
+                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_invoices
+            WHERE organization_id IS NOT NULL
+              AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'CONSTRUCTION_PAYMENT',
+                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM construction_payments
+            WHERE organization_id IS NOT NULL
+              AND payment_number ~ '^CPMT-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INSPECTION',
+                   MAX(CAST(CAST(split_part(inspection_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM inspections
+            WHERE organization_id IS NOT NULL
+              AND inspection_number ~ '^INSP-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'NCR',
+                   MAX(CAST(CAST(split_part(ncr_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM ncrs
+            WHERE organization_id IS NOT NULL
+              AND ncr_number ~ '^NCR-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'PURCHASE_ORDER',
+                   MAX(CAST(CAST(split_part(po_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM purchase_order
+            WHERE organization_id IS NOT NULL
+              AND po_number ~ '^PO-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'SITE_TRANSFER',
+                   MAX(CAST(CAST(split_part(transfer_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM site_transfer
+            WHERE organization_id IS NOT NULL
+              AND transfer_number ~ '^TRF-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'INDENT',
+                   MAX(CAST(CAST(split_part(indent_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM indent
+            WHERE organization_id IS NOT NULL
+              AND indent_number ~ '^IND-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'GOODS_RECEIVED_NOTE',
+                   MAX(CAST(CAST(split_part(grn_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM goods_received_note
+            WHERE organization_id IS NOT NULL
+              AND grn_number ~ '^GRN-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id,
+                   'LEAVE_REQUEST',
+                   MAX(CAST(CAST(split_part(request_number, '-', 3) AS DECIMAL) AS INT8)),
+                   current_timestamp, current_timestamp
+            FROM leave_request
+            WHERE organization_id IS NOT NULL
+              AND request_number ~ '^LR-[0-9]{4}-[0-9]{1,18}$'
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+
+        <rollback>
+            DELETE FROM document_counter;
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

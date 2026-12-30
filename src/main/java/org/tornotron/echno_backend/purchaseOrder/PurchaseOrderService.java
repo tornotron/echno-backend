@@ -194,7 +194,7 @@ public class PurchaseOrderService {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder();
         purchaseOrder.setPoNumber(
-                documentNumberAllocator.allocate(DocumentNumberType.PURCHASE_ORDER, TenantContext.getCurrentOrgId()));
+                documentNumberAllocator.issue(DocumentNumberType.PURCHASE_ORDER, TenantContext.getCurrentOrgId()));
         purchaseOrder.setVendor(vendor);
         purchaseOrder.setIndent(indent);
         purchaseOrder.setStatus(PurchaseOrderStatus.DRAFT);

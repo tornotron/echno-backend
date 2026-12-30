@@ -659,18 +659,17 @@ public class LeaveRequestService {
 
     /**
      * Issues the request number from the shared document counter, starting above the highest
-     * number the organization already holds this year. Restored or seeded rows used to sit
-     * ahead of the old per-year counter, and because a collision rolled the counter back with
-     * the rest of the create, every later attempt proposed the same taken number.
+     * sequence the organization already holds. Restored or seeded rows used to sit ahead of the
+     * counter, and because a collision rolled the counter back with the rest of the create, every
+     * later attempt proposed the same taken number.
      */
     private String generateRequestNumber(Organization organization) {
         Long organizationId = organization.getId();
         return documentNumberAllocator.allocateAbove(
                 DocumentNumberType.LEAVE_REQUEST,
                 organizationId,
-                year -> requestRepository.findHighestRequestSequence(
-                        organizationId,
-                        DocumentNumberAllocator.yearPrefix(DocumentNumberType.LEAVE_REQUEST, year)));
+                () -> requestRepository.findHighestRequestSequence(organizationId),
+                null);
     }
 
     private void updatePendingBalance(LeaveRequest request, boolean add) {

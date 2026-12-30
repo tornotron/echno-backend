@@ -124,7 +124,7 @@ class GoodsReceivedNoteServiceTest {
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(org);
         lenient().when(goodsReceivedNoteRepository.save(any(GoodsReceivedNote.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(documentNumberAllocator.allocate(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG))
+        lenient().when(documentNumberAllocator.issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG))
                 .thenReturn("GRN-2026-000042");
     }
 
@@ -187,7 +187,7 @@ class GoodsReceivedNoteServiceTest {
         ArgumentCaptor<GoodsReceivedNote> captor = ArgumentCaptor.forClass(GoodsReceivedNote.class);
         verify(goodsReceivedNoteRepository).save(captor.capture());
         assertThat(captor.getValue().getGrnNumber()).isEqualTo("GRN-2026-000042");
-        verify(documentNumberAllocator).allocate(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG);
+        verify(documentNumberAllocator).issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG);
     }
 
     @Test

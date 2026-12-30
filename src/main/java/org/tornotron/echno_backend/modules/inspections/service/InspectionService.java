@@ -413,7 +413,7 @@ public class InspectionService {
     @Transactional
     public InspectionDto create(CreateInspectionRequest req) {
         Inspection inspection = new Inspection();
-        inspection.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
+        inspection.setInspectionNumber(numberGen.issue(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
         inspection.setTitle(req.title());
         inspection.setType(req.type());
         inspection.setCategory(categoryFor(req.category(), req.type()));

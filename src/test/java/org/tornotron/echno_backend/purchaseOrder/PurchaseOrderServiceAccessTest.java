@@ -213,7 +213,7 @@ class PurchaseOrderServiceAccessTest {
                 null);
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> orders.createPurchaseOrder(order));
-        verify(documentNumberAllocator, never()).allocate(any(), anyLong());
+        verify(documentNumberAllocator, never()).issue(any(), anyLong());
         verify(purchaseOrderRepository, never()).save(any());
     }
 

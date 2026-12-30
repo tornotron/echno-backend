@@ -60,7 +60,7 @@ public class ReceiptService {
         Organization organization = tenantEntityHelper.resolveCurrentOrganization();
         Receipt receipt = new Receipt();
         receipt.setOrganization(organization);
-        receipt.setReceiptNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, TenantContext.getCurrentOrgId()));
+        receipt.setReceiptNumber(numberGenerator.issue(DocumentNumberType.RECEIPT, TenantContext.getCurrentOrgId(), creationDto.receiptDate()));
         applyFields(receipt, creationDto.type(), creationDto.status(), creationDto.amount(),
                 creationDto.currency(), creationDto.receiptDate(), creationDto.paymentMethod(),
                 creationDto.transactionId(), creationDto.referenceNumber(), creationDto.receivedFrom(),

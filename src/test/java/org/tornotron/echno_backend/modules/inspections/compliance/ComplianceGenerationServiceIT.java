@@ -218,7 +218,7 @@ class ComplianceGenerationServiceIT extends AbstractIntegrationTest {
             assertThat(dto.status()).isEqualTo(InspectionStatus.SUGGESTED);
             assertThat(dto.origin()).isEqualTo(InspectionOrigin.AI_GENERATED);
             assertThat(dto.projectId()).isEqualTo(projectId);
-            assertThat(dto.inspectionNumber()).startsWith("INSP-");
+            assertThat(dto.inspectionNumber()).contains("-INSP-");
             assertThat(dto.riskLevel()).isEqualTo(ComplianceRiskLevel.CRITICAL);
         });
         assertThat(created).extracting(InspectionDto::complianceRuleRef)

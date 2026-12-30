@@ -184,7 +184,7 @@ class ConstructionPaymentServiceIT extends AbstractIntegrationTest {
         // create - status forced to PENDING, number generated, amount stored
         ConstructionPaymentDto created = service.create(createReq);
         assertThat(created.status()).isEqualTo(ConstructionPaymentVoucherStatus.PENDING);
-        assertThat(created.paymentNumber()).startsWith("CPMT-");
+        assertThat(created.paymentNumber()).contains("-CPMT-");
         assertThat(created.amount()).isEqualByComparingTo(bd("15000.50"));
         assertThat(created.currency()).isEqualTo("INR");
         assertThat(created.type()).isEqualTo(ConstructionPaymentType.INVOICE);

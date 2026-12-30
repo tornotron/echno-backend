@@ -165,7 +165,7 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
         ConstructionInvoiceDto created = service.create(createReq);
         assertThat(created.status()).isEqualTo(ConstructionInvoiceStatus.DRAFT);
         assertThat(created.paymentStatus()).isEqualTo(ConstructionPaymentStatus.UNPAID);
-        assertThat(created.invoiceNumber()).startsWith("CINV-");
+        assertThat(created.invoiceNumber()).matches("[A-Z0-9]{2,5}/C\\d{4,}/\\d{4}");
         assertThat(created.lines()).hasSize(2);
         assertThat(created.subtotal()).isEqualByComparingTo(bd("250"));
         assertThat(created.discountAmount()).isEqualByComparingTo(bd("5"));

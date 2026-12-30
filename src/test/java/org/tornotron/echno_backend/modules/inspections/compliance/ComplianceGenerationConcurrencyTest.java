@@ -105,7 +105,7 @@ class ComplianceGenerationConcurrencyTest {
         when(complianceAiService.suggestCompliances(any(Project.class), anyString(), any(), any()))
                 .thenReturn(List.of(suggestion()));
         when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(new Organization());
-        when(numberGen.allocateInOwnTransaction(any(), any())).thenReturn("INSP-0001");
+        when(numberGen.issue(any(), any())).thenReturn("INSP-0001");
     }
 
     private static ComplianceRule rule() {

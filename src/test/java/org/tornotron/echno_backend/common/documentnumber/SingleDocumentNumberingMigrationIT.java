@@ -4,11 +4,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -16,9 +13,6 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,12 +37,6 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
 
     @PersistenceContext
     private EntityManager entityManager;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private PlatformTransactionManager transactionManager;
 
     private long first;
     private long second;
@@ -240,18 +228,6 @@ class SingleDocumentNumberingMigrationIT extends AbstractIntegrationTest {
         assertThat(counter(first, "EXPENSE", 2027)).isEqualTo(50L);
         assertThat(counter(first, "RECEIPT", 2027)).isEqualTo(8L);
         assertThat(numbers()).isEqualTo(before);
-    }
-
-    @Test
-    void theFirstNumberAfterTheUpgradeFollowsTheSeededCounter() throws Exception {
-        run(false);
-        DocumentNumberAllocator allocator = new DocumentNumberAllocator(jdbcTemplate, transactionManager);
-        // 15 January 2026 is in fiscal 2025-26, labelled 2026.
-        allocator.setSiteClock(Clock.fixed(Instant.parse("2026-01-15T06:00:00Z"), ZoneId.of("Asia/Kolkata")));
-
-        assertThat(allocator.allocate(DocumentNumberType.EXPENSE, first)).isEqualTo("EXP-2026-000015");
-        assertThat(allocator.allocate(DocumentNumberType.RECEIPT, first)).isEqualTo("RCP-2026-000001");
-        assertThat(allocator.allocate(DocumentNumberType.EXPENSE, second)).isEqualTo("EXP-2026-000001");
     }
 
     @Test

@@ -152,7 +152,7 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
                 )));
 
         assertThat(dto.status()).isEqualTo(InvoiceStatus.DRAFT);
-        assertThat(dto.invoiceNumber()).startsWith("INV");
+        assertThat(dto.invoiceNumber()).matches("[A-Z0-9]{2,5}/\\d{4,}/\\d{4}");
         assertThat(dto.lines()).hasSize(2);
         assertThat(dto.subtotal()).isEqualByComparingTo("250");
         assertThat(dto.taxTotal()).isEqualByComparingTo("45");

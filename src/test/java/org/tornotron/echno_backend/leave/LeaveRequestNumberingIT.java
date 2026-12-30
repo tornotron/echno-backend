@@ -102,8 +102,9 @@ class LeaveRequestNumberingIT extends AbstractIntegrationTest {
         service.createRequest(creationDto(restored.policyId()), restored.employeeId());
         service.createRequest(creationDto(restored.policyId()), restored.employeeId());
 
+        // The running counter continues above the restored number, in the new shape.
         assertThat(numbersOf(restored.orgId())).containsExactlyInAnyOrder(
-                first, "LR-%d-000002".formatted(year), "LR-%d-000003".formatted(year));
+                first, "LEA-LR-0002/%d".formatted(year), "LEA-LR-0003/%d".formatted(year));
         assertThat(numbersOf(other.orgId())).containsExactly(first);
     }
 
@@ -129,7 +130,28 @@ class LeaveRequestNumberingIT extends AbstractIntegrationTest {
         service.createRequest(creationDto(tenant.policyId()), tenant.employeeId());
 
         assertThat(numbersOf(tenant.orgId()))
-                .containsExactlyInAnyOrder(eighth, tenth, "LR-%d-000011".formatted(year));
+                .containsExactlyInAnyOrder(eighth, tenth, "LEA-LR-0011/%d".formatted(year));
+    }
+
+    /**
+     * Rows restored in the current shape, under any prefix and with or without the month, also set
+     * the floor: the next number continues above the highest of them.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void createsAboveARestoredNumberInTheCurrentShape() {
+        int year = LocalDate.now(ZoneId.of("Asia/Kolkata")).getYear();
+        Tenant tenant = new TransactionTemplate(txManager).execute(status ->
+                persistTenantHolding("OLD-LR-0040/2026", "LEA-LR-0041/03/2026", "LR-2025-000039"));
+
+        when(leaveAccess.allowsFor(anyString(), anyLong())).thenReturn(true);
+        when(leaveRequestValidator.charge(any(), any(), any(), any(), any()))
+                .thenReturn(new LeaveCharge(2.0, 2.0, 0, WeekendHolidayTreatment.CHARGE_ALL_DAYS));
+
+        TenantContext.setCurrentOrgId(tenant.orgId());
+        service.createRequest(creationDto(tenant.policyId()), tenant.employeeId());
+
+        assertThat(numbersOf(tenant.orgId())).contains("LEA-LR-0042/%d".formatted(year));
     }
 
     private List<String> numbersOf(Long orgId) {

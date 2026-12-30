@@ -179,7 +179,7 @@ public class IndentService {
         indent.setCreatedBy(employee);
         indent.setProject(project);
         indent.setIndentNumber(
-                documentNumberAllocator.allocate(DocumentNumberType.INDENT, TenantContext.getCurrentOrgId()));
+                documentNumberAllocator.issue(DocumentNumberType.INDENT, TenantContext.getCurrentOrgId()));
         indent.setStatus(IndentStatus.valueOf(indentCreationDto.status()));
         indent.setExpectedOn(indentCreationDto.expectedOn());
         indent.setRemarks(indentCreationDto.remarks());

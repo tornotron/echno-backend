@@ -125,7 +125,7 @@ public class ConstructionInvoiceService {
         }
 
         ConstructionInvoice inv = new ConstructionInvoice();
-        inv.setInvoiceNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.CONSTRUCTION_INVOICE, TenantContext.getCurrentOrgId()));
+        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.CONSTRUCTION_INVOICE, TenantContext.getCurrentOrgId(), req.issueDate()));
         inv.setType(req.type());
         inv.setStatus(ConstructionInvoiceStatus.DRAFT);
         inv.setPaymentStatus(ConstructionPaymentStatus.UNPAID);

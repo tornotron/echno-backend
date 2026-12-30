@@ -336,7 +336,7 @@ public class NcrService {
         requireDefectBelongsToInspection(inspection, req.defectId());
 
         Ncr ncr = new Ncr();
-        ncr.setNcrNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.NCR, TenantContext.getCurrentOrgId()));
+        ncr.setNcrNumber(numberGen.issue(DocumentNumberType.NCR, TenantContext.getCurrentOrgId()));
         ncr.setType(NcrType.forCategory(inspection.getCategory()));
         ncr.setInspectionId(inspection.getId());
         ncr.setDefectId(req.defectId());

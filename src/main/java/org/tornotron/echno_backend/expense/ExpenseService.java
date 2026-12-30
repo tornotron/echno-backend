@@ -56,7 +56,7 @@ public class ExpenseService {
         Organization organization = tenantEntityHelper.resolveCurrentOrganization();
         Expense expense = new Expense();
         expense.setOrganization(organization);
-        expense.setExpenseNumber(numberGenerator.allocateInOwnTransaction(DocumentNumberType.EXPENSE, TenantContext.getCurrentOrgId()));
+        expense.setExpenseNumber(numberGenerator.issue(DocumentNumberType.EXPENSE, TenantContext.getCurrentOrgId(), creationDto.expenseDate()));
         applyFields(expense, creationDto.type(), creationDto.category(), creationDto.status(),
                 creationDto.description(), creationDto.amount(), creationDto.currency(),
                 creationDto.expenseDate(), creationDto.paymentMethod(), creationDto.notes(),

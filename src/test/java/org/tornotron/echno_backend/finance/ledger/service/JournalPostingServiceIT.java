@@ -122,7 +122,7 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
                 "MANUAL", null);
 
         assertThat(saved.getStatus()).isEqualTo(JournalStatus.POSTED);
-        assertThat(saved.getEntryNumber()).startsWith("JE");
+        assertThat(saved.getEntryNumber()).contains("-JE-");
         assertThat(saved.getOrganization().getId()).isEqualTo(orgId);
         assertThat(saved.getLines()).hasSize(2);
 

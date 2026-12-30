@@ -4,6 +4,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberPrefix;
 import org.tornotron.echno_backend.modules.access.api.AccessStartingRoles;
 import org.tornotron.echno_backend.organization.dto.OrganizationCreationDto;
 
@@ -47,6 +48,8 @@ public class OrganizationProvisioning {
         organization.setOrganizationLogo(details.organizationLogo());
         organization.setCreatorId(creatorUserId == null ? null : creatorUserId.intValue());
         organization.setIsActive(true);
+        organization.setDocumentNumberPrefix(DocumentNumberPrefix.deriveFrom(
+                details.organizationName(), repository::existsByDocumentNumberPrefix));
         Organization saved = repository.save(organization);
         startingRoles.ensureStartingRoles(saved.getId());
         // Seeded after this transaction commits, so a seed failure is logged and skipped rather than

@@ -151,7 +151,7 @@ public class InvoiceService {
         for (Account a : accountRepo.findAllById(accountIds)) accountMap.put(a.getId(), a);
 
         Invoice inv = new Invoice();
-        inv.setInvoiceNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId()));
+        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId(), req.invoiceDate()));
         inv.setCustomer(customer);
         inv.setInvoiceDate(req.invoiceDate());
         inv.setDueDate(req.dueDate());

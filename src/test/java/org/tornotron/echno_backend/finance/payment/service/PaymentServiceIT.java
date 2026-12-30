@@ -149,7 +149,7 @@ class PaymentServiceIT extends AbstractIntegrationTest {
     void record_fullAllocation_settlesInvoiceAndPostsJournal() {
         PaymentDto dto = inTx(() -> service.record(request(bd("295"), alloc(issuedInvoiceId, "295")), null));
 
-        assertThat(dto.paymentNumber()).startsWith("PAY");
+        assertThat(dto.paymentNumber()).contains("-PAY-");
         assertThat(dto.amount()).isEqualByComparingTo("295");
         assertThat(dto.journalEntryId()).isNotNull();
         assertThat(dto.allocations()).hasSize(1);

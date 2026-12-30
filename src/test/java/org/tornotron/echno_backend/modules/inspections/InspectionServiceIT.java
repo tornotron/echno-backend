@@ -277,7 +277,7 @@ class InspectionServiceIT extends AbstractIntegrationTest {
         assertThat(created.tradeId()).isNotNull();
         assertThat(created.tradeName()).isEqualTo("RCC");
         assertThat(created.result()).isNull();
-        assertThat(created.inspectionNumber()).startsWith("INSP-");
+        assertThat(created.inspectionNumber()).contains("-INSP-");
         assertThat(created.checkItems()).hasSize(3);
         assertThat(created.defects()).hasSize(1);
         assertThat(created.defects().getFirst().severity()).isEqualTo(DefectSeverity.MINOR);

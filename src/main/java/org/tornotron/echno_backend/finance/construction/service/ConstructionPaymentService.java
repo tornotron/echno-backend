@@ -118,7 +118,7 @@ public class ConstructionPaymentService {
     @Transactional
     public ConstructionPaymentDto create(CreateConstructionPaymentRequest req) {
         ConstructionPayment payment = new ConstructionPayment();
-        payment.setPaymentNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.CONSTRUCTION_PAYMENT, TenantContext.getCurrentOrgId()));
+        payment.setPaymentNumber(numberGen.issue(DocumentNumberType.CONSTRUCTION_PAYMENT, TenantContext.getCurrentOrgId(), req.paymentDate()));
         payment.setType(req.type());
         payment.setStatus(ConstructionPaymentVoucherStatus.PENDING);
         payment.setMethod(req.method());

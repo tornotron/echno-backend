@@ -1,5 +1,9 @@
 # One document numbering scheme
 
+> The number format and the per-year counters described in the first part of this note were
+> replaced on 30 Dec 2026. See "Format from 30 Dec 2026" at the end. The single allocator, the
+> single upsert and the two transaction modes still stand.
+
 Document numbers only (the printed `PREFIX-YEAR-NNNNNN` identifiers). Primary keys, and the move of
 the remaining counted ids to UUIDs, are a separate piece of work and are not touched here.
 
@@ -99,7 +103,7 @@ old container before the new one starts, so they have no window.
   the table maximum and the old counter, an advanced counter kept, malformed and unowned rows ignored,
   no document number altered, rerun idempotent, first number after the upgrade, and the rollback.
 
-## Open questions
+## Open questions (answered 30 Dec 2026, see below)
 
 - Should finance documents (invoices in particular) be gap-free within a fiscal year? Indian GST
   invoices need consecutive serial numbers per fiscal year. Today, as before this change, a rolled
@@ -108,3 +112,47 @@ old container before the new one starts, so they have no window.
 - Should procurement and leave numbers move to the fiscal year too, so every document follows one
   year? It would change the year printed on new TRF/PO/IND/GRN/LR numbers from January to March.
 - Should the prefix be configurable per organization (for example a client code in front)?
+
+## Format from 30 Dec 2026
+
+Product decisions (Anand, 30 Dec 2026), which answer the open questions above.
+
+**Shape.** `<org prefix>-<code>-<sequence>/<year>`, or `<org prefix>-<code>-<sequence>/<MM>/<year>`
+when the organization includes the month: `SCH-PO-0042/2027`, `SCH-PO-0042/03/2027`. The sequence
+is padded to four digits and grows past them. The year and month are those of the document date
+(invoice date, payment date, entry date, expense or receipt date, construction invoice issue date);
+families with no date of their own on create (procurement, leave, inspections, NCRs) use today's
+site date.
+
+**Running counters.** One counter per organization and document type in `document_counter`, with no
+year in its key, so nothing restarts on 1 January or 1 April and the calendar versus fiscal split is
+gone. The year in the number is a label. `document_number_sequence` is no longer written and is kept
+for one release so a rollback has somewhere to resume from.
+
+**Organization prefix.** 2 to 5 uppercase letters or digits, on the organization row with the
+include-month flag. Default: three letters from the first meaningful word of the name (`Schreiner
+Interiors` gives `SCH`), avoiding a prefix another organization already uses where the name allows,
+and skipping a short list of unfortunate triples; collisions across organizations are allowed, since a
+number only has to be unique within its organization. Set by the org admin through
+`GET/PUT /api/v1/organization/web/{id}/document-numbering` (`org-admin:read`/`edit`). Organizations
+from before this change get their default from a startup backfill; until it runs the allocator
+derives the same default. A change applies to the next number only.
+
+**GST tax documents.** GST caps an invoice number at 16 characters. Invoices use
+`<prefix>/<series><sequence>/<year>`: `SCH/0123/2027` for AR invoices, `SCH/C0123/2027` for
+construction invoices (their counter is separate, so the `C` keeps the two series from printing the
+same number). The month is never included. Past a sequence of 9999 under a five-character prefix the
+year is written with two digits; a number that still cannot fit (a sequence of a million under a
+long prefix) is refused rather than issued. `DocumentNumberFormatTest` holds every GST type to 16
+characters.
+
+**Migration (changeset 160).** Adds the two organization columns and `document_counter`, then seeds
+each counter from the highest number already issued for that organization and type in any year: the
+per-year counters and the old-shape numbers in each table, read as in 151. Existing documents keep
+their numbers. A rollback to the previous image resumes from `document_number_sequence` and issues
+old-shape numbers, which cannot equal a new-shape one.
+
+**Gap-free invoices (not built).** Each type names its `Drawing` mode, and create flows call
+`DocumentNumberAllocator.issue`, so moving `INVOICE` and `CONSTRUCTION_INVOICE` to
+`CALLERS_TRANSACTION` (and wrapping their create flows in `TransactionRetryTemplate`) is the whole
+change. Awaiting the accounting confirmation.
