@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -635,6 +636,19 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         assertThat(reversals.describe(id).blocker()).contains("already been reversed");
         assertThatThrownBy(() -> reversals.reverse(id, "again", financeUserId))
                 .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void aPaymentReversalRequestIsToldWhichBillThePaymentPays() {
+        BillDto bill = approvedBill();
+        UUID id = only(payments.raise(bill.id(), request("100.00"))).id();
+        ContractBillPaymentReversals reversals = new ContractBillPaymentReversals(store);
+
+        assertThat(reversals.billIdsOf(java.util.List.of(id, UUID.randomUUID())))
+                .containsExactly(entry(id, bill.id()));
+        assertThat(reversals.billIdsOf(java.util.List.of())).isEmpty();
+        // Another organization's session finds no bill for it.
+        assertThat(asTenant(orgBId, () -> reversals.billIdsOf(java.util.List.of(id)))).isEmpty();
     }
 
     @Test

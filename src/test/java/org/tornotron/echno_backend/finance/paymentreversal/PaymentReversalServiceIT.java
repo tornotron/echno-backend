@@ -56,6 +56,7 @@ import org.tornotron.echno_backend.finance.paymentreversal.dtos.RequestPaymentRe
 import org.tornotron.echno_backend.finance.paymentreversal.mapper.PaymentReversalMapperImpl;
 import org.tornotron.echno_backend.finance.paymentreversal.repositories.PaymentReversalRepository;
 import org.tornotron.echno_backend.finance.paymentreversal.service.PaymentReversalService;
+import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePayment;
 import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePaymentSource;
 import org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
@@ -77,8 +78,12 @@ import org.tornotron.echno_backend.user.UserRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -148,6 +153,7 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
     /** Holds every reversal permission and the break-glass permission to approve their own documents. */
     private Employee breakGlass;
     private SelfApprovalPolicy selfApproval;
+    private AccessGuard accessGuard;
 
     @BeforeEach
     void seed() {
@@ -224,6 +230,7 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
                 new CurrentAccessSubject(new CurrentEmployeeService(userContext, employeeRepository)),
                 accessService, area -> area.equals(AREA));
         selfApproval = new SelfApprovalPolicy(guard);
+        accessGuard = guard;
         service = new PaymentReversalService(reversalRepository, new PaymentReversalMapperImpl(),
                 sources, tenantEntityHelper, userContext, selfApproval, guard,
                 new UserNameDirectory(userRepository));
@@ -609,8 +616,92 @@ class PaymentReversalServiceIT extends AbstractIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------
+    // The bill a contractor bill payment pays
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void aContractBillReversalNamesItsBillAndTheOtherKindsNameNone() {
+        UUID billPayment = UUID.randomUUID();
+        UUID bill = UUID.randomUUID();
+        PaymentReversalService withBills = serviceWith(new StubBillPayments(projectA, Map.of(billPayment, bill)));
+        PaymentDto receipt = receive(issueInvoice("100").id(), "40");
+        UUID voucher = voucher(projectA, ConstructionPaymentVoucherStatus.COMPLETED);
+
+        PaymentReversalDto onBill = as(projectManager, () -> withBills.request(new RequestPaymentReversalRequest(
+                PaymentReversalType.CONTRACT_BILL_PAYMENT, billPayment, "Paid against the wrong bill")));
+        PaymentReversalDto onReceipt = as(projectManager, () -> withBills.request(receipt(receipt)));
+        PaymentReversalDto onVoucher = as(projectManager, () -> withBills.request(voucherRequest(voucher)));
+
+        assertThat(onBill.billId()).isEqualTo(bill);
+        assertThat(onReceipt.billId()).isNull();
+        assertThat(onVoucher.billId()).isNull();
+        assertThat(as(financeManager, () -> withBills.getById(onBill.id())).billId()).isEqualTo(bill);
+        assertThat(as(financeManager, () -> withBills.approve(onBill.id())).billId()).isEqualTo(bill);
+
+        Map<UUID, UUID> listed = new java.util.HashMap<>();
+        as(financeManager, () -> withBills.list(0, 20, null, null, null)).getContent()
+                .forEach(row -> listed.put(row.id(), row.billId()));
+        assertThat(listed).hasSize(3)
+                .containsEntry(onBill.id(), bill)
+                .containsEntry(onReceipt.id(), null)
+                .containsEntry(onVoucher.id(), null);
+    }
+
+    @Test
+    void withNoContractBillSourceNoRequestNamesABill() {
+        PaymentDto receipt = receive(issueInvoice("100").id(), "40");
+        PaymentReversalDto onReceipt = as(projectManager, () -> service.request(receipt(receipt)));
+
+        assertThat(onReceipt.billId()).isNull();
+        assertThat(as(financeManager, () -> service.list(0, 20, null, null, null)).getContent())
+                .extracting(PaymentReversalDto::billId).containsOnlyNulls();
+    }
+
+    // ---------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------
+
+    /** The service with a contractor bill payment source added to the two real ones. */
+    private PaymentReversalService serviceWith(ReversiblePaymentSource extra) {
+        List<ReversiblePaymentSource> all = new ArrayList<>(sources);
+        all.add(extra);
+        return new PaymentReversalService(reversalRepository, new PaymentReversalMapperImpl(),
+                all, tenantEntityHelper, userContext, selfApproval, accessGuard,
+                new UserNameDirectory(userRepository));
+    }
+
+    /**
+     * Contractor bill payments as the work-progress module answers for them, without the module:
+     * every payment is settled on one project and pays the bill the map names.
+     */
+    private record StubBillPayments(Long projectId, Map<UUID, UUID> billOf) implements ReversiblePaymentSource {
+
+        @Override
+        public PaymentReversalType type() {
+            return PaymentReversalType.CONTRACT_BILL_PAYMENT;
+        }
+
+        @Override
+        public ReversiblePayment describe(UUID paymentId) {
+            return new ReversiblePayment(type(), paymentId, "BILL-7", projectId, new BigDecimal("400.00"), 1, null);
+        }
+
+        @Override
+        public ReversiblePayment lockAndDescribe(UUID paymentId) {
+            return describe(paymentId);
+        }
+
+        @Override
+        public Map<UUID, UUID> billIdsOf(Collection<UUID> paymentIds) {
+            return paymentIds.stream().filter(billOf::containsKey)
+                    .collect(Collectors.toMap(id -> id, billOf::get));
+        }
+
+        @Override
+        public UUID reverse(UUID paymentId, String reason, Long actor) {
+            return null;
+        }
+    }
 
     private AccessRole role(AccessFixtures fixtures, Organization org, String slug, String... actions) {
         AccessRole role = fixtures.newRole(org, slug + "-" + run);

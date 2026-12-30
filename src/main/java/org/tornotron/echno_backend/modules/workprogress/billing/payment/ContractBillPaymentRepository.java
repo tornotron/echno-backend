@@ -40,6 +40,17 @@ public interface ContractBillPaymentRepository extends JpaRepository<ContractBil
     long countInStatusIn(@Param("orgId") Long orgId, @Param("statuses") Collection<BillPaymentStatus> statuses,
                          @Param("projectIds") Collection<Long> projectIds);
 
+    // The bill each payment pays, for a page of payment reversal requests. Bounded by the ids passed in.
+    @Query("SELECT p.id AS paymentId, p.billId AS billId FROM ContractBillPayment p "
+            + "WHERE p.organization.id = :orgId AND p.id IN :ids")
+    List<PaymentBill> findBillIds(@Param("orgId") Long orgId, @Param("ids") Collection<UUID> ids);
+
+    interface PaymentBill {
+        UUID getPaymentId();
+
+        UUID getBillId();
+    }
+
     // The organization a payment belongs to, for an event that arrives with no session. The id comes
     // from a signed provider event and the caller pins the tenant to the answer.
     @Query("SELECT p.organization.id FROM ContractBillPayment p WHERE p.id = :id")

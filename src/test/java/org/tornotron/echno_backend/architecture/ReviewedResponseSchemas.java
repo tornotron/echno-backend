@@ -554,7 +554,7 @@ final class ReviewedResponseSchemas {
                         PaymentReversalDto.class,
                         Set.of("projectId", "firstApprovedBy", "firstApprovedByName", "firstApprovedAt",
                                 "decidedBy", "decidedByName", "decidedAt", "decisionNote",
-                                "reversalJournalEntryId"),
+                                "reversalJournalEntryId", "billId"),
                         Set.of("id", "organizationId", "paymentType", "paymentId", "paymentNumber", "amount",
                                 "billCount", "needsSecondApproval", "status", "reason", "requestedBy",
                                 "requestedByName", "requestedAt", "createdAt", "updatedAt")),

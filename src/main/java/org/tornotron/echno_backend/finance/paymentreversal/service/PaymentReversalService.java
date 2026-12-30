@@ -386,7 +386,8 @@ public class PaymentReversalService {
         }
         Page<PaymentReversal> rows = reversalRepository.findAll(spec, page);
         UserNameLookup names = namesFor(rows.getContent());
-        return rows.map(row -> mapper.toDto(row, names));
+        Map<UUID, UUID> billIds = billIdsFor(rows.getContent());
+        return rows.map(row -> mapper.toDto(row, names, billIds));
     }
 
     // ---------------------------------------------------------------------------------------
@@ -449,7 +450,25 @@ public class PaymentReversalService {
     }
 
     private PaymentReversalDto toDto(PaymentReversal reversal) {
-        return mapper.toDto(reversal, namesFor(List.of(reversal)));
+        List<PaymentReversal> one = List.of(reversal);
+        return mapper.toDto(reversal, namesFor(one), billIdsFor(one));
+    }
+
+    /**
+     * The bill each contractor bill payment among these requests pays, in one read. Only that kind
+     * pays a single bill, so the other kinds are not asked and their requests carry no bill id.
+     */
+    private Map<UUID, UUID> billIdsFor(Collection<PaymentReversal> reversals) {
+        ReversiblePaymentSource bills = sources.get(PaymentReversalType.CONTRACT_BILL_PAYMENT);
+        if (bills == null) {
+            return Map.of();
+        }
+        List<UUID> paymentIds = reversals.stream()
+                .filter(r -> r.getPaymentType() == PaymentReversalType.CONTRACT_BILL_PAYMENT)
+                .map(PaymentReversal::getPaymentId)
+                .distinct()
+                .toList();
+        return paymentIds.isEmpty() ? Map.of() : bills.billIdsOf(paymentIds);
     }
 
     private UserNameLookup namesFor(Collection<PaymentReversal> reversals) {
