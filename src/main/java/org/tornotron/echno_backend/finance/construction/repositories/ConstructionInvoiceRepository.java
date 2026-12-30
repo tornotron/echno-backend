@@ -29,6 +29,22 @@ public interface ConstructionInvoiceRepository
      * At most one invoice can adopt an AR invoice: each approval raises its own. Used by the
      * AR module to refuse cancelling an invoice whose lifecycle another document owns.
      */
+    /**
+     * The highest outward (GST {@code C}) sequence the organization holds, or 0: the current
+     * {@code SCH/C0012/2027} shape, and every earlier {@code CINV-2026-000012} number whatever its
+     * type, as the outward series continues above all of them. The floor for the next outward
+     * invoice number. Digits go through DECIMAL, never straight to an integer.
+     */
+    @Query(value = "SELECT CAST(COALESCE(MAX(CAST(CASE "
+            + "WHEN invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$' THEN split_part(invoice_number, '-', 3) "
+            + "ELSE substring(split_part(invoice_number, '/', 2), 2) END AS DECIMAL)), 0) AS INT8) "
+            + "FROM construction_invoices "
+            + "WHERE organization_id = :orgId "
+            + "AND (invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$' "
+            + "OR invoice_number ~ '^[A-Z0-9]{2,5}/C[0-9]{1,18}/([0-9]{2}|[0-9]{4})$')",
+            nativeQuery = true)
+    long findHighestOutwardInvoiceSequence(@Param("orgId") Long organizationId);
+
     @Query("SELECT ci FROM ConstructionInvoice ci WHERE ci.arInvoiceId = :arInvoiceId")
     Optional<ConstructionInvoice> findByArInvoiceId(@Param("arInvoiceId") UUID arInvoiceId);
 }

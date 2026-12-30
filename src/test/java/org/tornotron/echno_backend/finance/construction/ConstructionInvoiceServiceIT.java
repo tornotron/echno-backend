@@ -369,6 +369,22 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
         }
     }
 
+    /** An outward counter left behind the numbers already issued moves past them on the next create. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void anOutwardCounterLeftBehindTheIssuedNumbers_movesPastThem() {
+        service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+        service.create(createRequest(ConstructionInvoiceType.SERVICE, LocalDate.of(2027, 1, 5)));
+        inCommittedTx(() -> entityManager.createNativeQuery(
+                "UPDATE document_counter SET last_allocated = 0 WHERE organization_id = :org "
+                        + "AND document_type = 'CONSTRUCTION_INVOICE'")
+                .setParameter("org", orgAId).executeUpdate());
+
+        ConstructionInvoiceDto next = service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+
+        assertThat(next.invoiceNumber()).isEqualTo("ORGA/C0003/2027");
+    }
+
     /** An outward create that passes every check and fails only when the row is written at commit. */
     private CreateConstructionInvoiceRequest failingAtCommit() {
         LocalDate issueDate = LocalDate.of(2027, 1, 5);

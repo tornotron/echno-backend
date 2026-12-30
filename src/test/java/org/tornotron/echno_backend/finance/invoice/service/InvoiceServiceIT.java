@@ -483,6 +483,27 @@ class InvoiceServiceIT extends AbstractIntegrationTest {
         }
     }
 
+    /**
+     * A counter left behind the numbers already issued (a partial restore, a start-up reconcile
+     * statement that failed) must not turn every create into a duplicate-key failure: the next
+     * number starts above the highest one taken.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aCounterLeftBehindTheIssuedNumbers_movesPastThem() {
+        service.createDraft(oneLine(customerId, revenueAId));
+        InvoiceDto second = service.createDraft(oneLine(customerId, revenueAId));
+        inCommittedTx(() -> entityManager.createNativeQuery(
+                "UPDATE document_counter SET last_allocated = 0 WHERE organization_id = :org "
+                        + "AND document_type = 'INVOICE'")
+                .setParameter("org", orgId).executeUpdate());
+
+        InvoiceDto next = service.createDraft(oneLine(customerId, revenueAId));
+
+        assertThat(sequenceOf(second.invoiceNumber())).isEqualTo(2);
+        assertThat(sequenceOf(next.invoiceNumber())).isEqualTo(3);
+    }
+
     /** A create that passes every check and fails only when the row is written at commit. */
     private CreateInvoiceRequest failingAtCommit() {
         return new CreateInvoiceRequest(customerId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31),

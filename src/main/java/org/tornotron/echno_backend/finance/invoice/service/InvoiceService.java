@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tornotron.echno_backend.common.configuration.MoneyUtils;
@@ -209,8 +210,12 @@ public class InvoiceService {
         inv.setTotal(MoneyUtils.normalize(subtotal.add(taxTotal)));
 
         // Drawn last, once everything that can refuse the invoice has run, so the counter row is
-        // locked for as little of the transaction as possible.
-        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.INVOICE, TenantContext.getCurrentOrgId(), req.invoiceDate()));
+        // locked for as little of the transaction as possible. Never at or below a number already
+        // issued, so a counter left behind (a partial restore, a failed start-up reconcile) moves
+        // past the taken numbers on the next create instead of colliding with them on every one.
+        Long orgId = TenantContext.getCurrentOrgId();
+        inv.setInvoiceNumber(numberGen.allocateAbove(DocumentNumberType.INVOICE, orgId,
+                () -> invoiceRepo.findHighestInvoiceSequence(orgId), req.invoiceDate()));
         Invoice saved = invoiceRepo.save(inv);
         log.info("Created draft invoice {}", saved.getInvoiceNumber());
         return mapper.toDto(saved);
@@ -231,6 +236,17 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDto issue(UUID invoiceId) {
+        return issue(invoiceId, null);
+    }
+
+    /**
+     * {@link #issue(UUID)} with its journal entry posted under a number the caller drew beforehand
+     * (see {@link JournalPostingService#postInternal(PostJournalRequest, String, UUID, String)}).
+     * A construction invoice approval uses it: the AR invoice it raises holds the invoice counter
+     * until the approval commits, so the entry number is drawn before that. Null draws it here.
+     */
+    @Transactional
+    public InvoiceDto issue(UUID invoiceId, @Nullable String journalEntryNumber) {
         Invoice inv = invoiceRepo.findByIdWithLines(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice with ID " + invoiceId + " was not found"));
         if (inv.getStatus() != InvoiceStatus.DRAFT) {
@@ -273,7 +289,7 @@ public class InvoiceService {
                 jeLines
         );
 
-        JournalEntry je = postingService.postInternal(jeReq, "INVOICE", inv.getId());
+        JournalEntry je = postingService.postInternal(jeReq, "INVOICE", inv.getId(), journalEntryNumber);
         inv.setJournalEntryId(je.getId());
         inv.setStatus(InvoiceStatus.ISSUED);
 
