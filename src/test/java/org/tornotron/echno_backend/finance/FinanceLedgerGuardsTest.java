@@ -58,7 +58,8 @@ class FinanceLedgerGuardsTest {
             Map.entry("FinanceSettingsControllerWeb#update", "configure"),
             Map.entry("ReportControllerWeb#trialBalance", "read"),
             Map.entry("ReportControllerWeb#profitAndLoss", "read"),
-            Map.entry("ReportControllerWeb#balanceSheet", "read"));
+            Map.entry("ReportControllerWeb#balanceSheet", "read"),
+            Map.entry("ReportControllerWeb#documentsIssued", "read"));
 
     @Test
     void everyHandlerNeedsTheFinanceActionItPerforms() {

@@ -68,7 +68,8 @@ class FinanceLedgerAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("FinanceSettingsControllerWeb#update", ADMIN),
             entry("ReportControllerWeb#trialBalance", ADMIN_OR_PM),
             entry("ReportControllerWeb#profitAndLoss", ADMIN_OR_PM),
-            entry("ReportControllerWeb#balanceSheet", ADMIN_OR_PM));
+            entry("ReportControllerWeb#balanceSheet", ADMIN_OR_PM),
+            entry("ReportControllerWeb#documentsIssued", ADMIN_OR_PM));
 
     @Autowired
     private AccessService access;
