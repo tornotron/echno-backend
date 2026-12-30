@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.workprogress.billing.payment;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -65,6 +67,9 @@ public class BillPaymentStore {
     private final BillingSupport support;
     private final PaymentAuthorizers authorizers;
     private final Clock clock;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public BillPaymentStore(ContractBillPaymentRepository payments, ContractBillRepository bills,
                             ContractBillEventRepository events, PayableRepository payableRepository,
@@ -325,7 +330,7 @@ public class BillPaymentStore {
     @Transactional
     public void applyOutcome(UUID paymentId, PayoutResult result) {
         Long orgId = TenantContext.getCurrentOrgId();
-        ContractBillPayment payment = lock(paymentId, orgId);
+        ContractBillPayment payment = lockFresh(paymentId, orgId);
         if (result.amountPaise() != null
                 && result.amountPaise() != BillPaymentAmounts.toPaise(payment.getAmount())) {
             log.error("Bill payment {}: the provider reports {} paise, the payment is for {}; ignoring its answer",
@@ -445,12 +450,28 @@ public class BillPaymentStore {
     @Transactional(readOnly = true)
     public Optional<ReversalFacts> reversalFacts(UUID paymentId) {
         Long orgId = TenantContext.getCurrentOrgId();
-        return payments.findScoped(paymentId, orgId).map(payment -> {
-            ContractBill bill = requireBill(payment.getBillId(), orgId);
-            BigDecimal amount = payment.getAppliedAmount() != null ? payment.getAppliedAmount() : payment.getAmount();
-            return new ReversalFacts(payment.getId(), bill.getBillNumber(), bill.getProjectId(), amount,
-                    payment.getBankReference(), payment.getStatus());
+        return payments.findScoped(paymentId, orgId).map(payment -> factsOf(payment, orgId));
+    }
+
+    /**
+     * The same, read under the payment's row lock, which a provider's answer ({@link #applyOutcome})
+     * also takes first. An approval deciding on these facts and a bank return therefore run one
+     * after the other, and the later one sees what the earlier one did.
+     */
+    @Transactional
+    public Optional<ReversalFacts> lockedReversalFacts(UUID paymentId) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        return payments.lockScoped(paymentId, orgId).map(payment -> {
+            entityManager.refresh(payment);
+            return factsOf(payment, orgId);
         });
+    }
+
+    private ReversalFacts factsOf(ContractBillPayment payment, Long orgId) {
+        ContractBill bill = requireBill(payment.getBillId(), orgId);
+        BigDecimal amount = payment.getAppliedAmount() != null ? payment.getAppliedAmount() : payment.getAmount();
+        return new ReversalFacts(payment.getId(), bill.getBillNumber(), bill.getProjectId(), amount,
+                payment.getBankReference(), payment.getStatus());
     }
 
     /**
@@ -462,7 +483,7 @@ public class BillPaymentStore {
     @Transactional
     public void reverseOnRequest(UUID paymentId, String reason, Long actor) {
         Long orgId = TenantContext.getCurrentOrgId();
-        ContractBillPayment payment = lock(paymentId, orgId);
+        ContractBillPayment payment = lockFresh(paymentId, orgId);
         if (payment.getStatus() != BillPaymentStatus.SETTLED) {
             throw new InvalidRequestException(label(payment) + " " + paymentId + " is " + statusText(payment)
                     + "; only a settled payment can be reversed");
@@ -480,6 +501,17 @@ public class BillPaymentStore {
     private ContractBillPayment lock(UUID id, Long orgId) {
         return payments.lockScoped(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + id));
+    }
+
+    /**
+     * The payment under its row lock, read again even where this transaction already loaded it: the
+     * lock query hands back a copy already in the persistence context as it stands, which is stale
+     * if another transaction changed the row before the lock was granted.
+     */
+    private ContractBillPayment lockFresh(UUID id, Long orgId) {
+        ContractBillPayment payment = lock(id, orgId);
+        entityManager.refresh(payment);
+        return payment;
     }
 
     private ContractBill requireBill(UUID id, Long orgId) {

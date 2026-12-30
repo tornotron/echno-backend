@@ -33,6 +33,7 @@ import org.tornotron.echno_backend.user.UserNameDirectory;
 import org.tornotron.echno_backend.user.UserNameLookup;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
@@ -187,12 +188,10 @@ public class PaymentReversalService {
         selfApprovalPolicy.checkSelfApproval(ApprovalParty.ofUser(reversal.getRequestedBy()),
                 ApprovalParty.ofUser(approver), label(reversal));
 
-        ReversiblePayment payment = source(reversal.getPaymentType()).describe(reversal.getPaymentId());
-        if (payment.blocker() != null) {
-            throw new InvalidRequestException(payment.blocker());
-        }
+        ReversiblePayment payment = confirmPayment(reversal, PaymentReversalArea.APPROVE,
+                "You may not approve reversals of payment " + reversal.getPaymentNumber());
         LocalDateTime now = LocalDateTime.now();
-        if (payment.touchesSeveralBills() || reversal.getBillCount() > 1) {
+        if (payment.touchesSeveralBills()) {
             reversal.setStatus(PaymentReversalStatus.AWAITING_SECOND_APPROVAL);
             reversal.setFirstApprovedBy(approver);
             reversal.setFirstApprovedAt(now);
@@ -230,6 +229,8 @@ public class PaymentReversalService {
             throw new InvalidRequestException(label(reversal) + " had its first approval from you. The second "
                     + "approval of a reversal touching several bills has to come from someone else.");
         }
+        confirmPayment(reversal, PaymentReversalArea.APPROVE_MULTI_BILL,
+                "You may not give the second approval on reversals of payments touching several bills");
         return execute(reversal, approver, LocalDateTime.now());
     }
 
@@ -276,6 +277,39 @@ public class PaymentReversalService {
         reversal.setDecidedAt(LocalDateTime.now());
         reversal.setDecisionNote("Withdrawn by the requester.");
         return toDto(reversalRepository.saveAndFlush(reversal));
+    }
+
+    /**
+     * The payment as an approval decides on it: locked and read fresh, still the payment the request
+     * described, within the approver's reach on the project it is on now, and still reversible.
+     *
+     * <p>The request keeps the project, amount and bill count it was raised on, and the approver
+     * reads those. A payment that has since moved to another project, changed amount or been applied
+     * to different bills is refused, because the approval would otherwise execute on figures nobody
+     * asked for or checked, and could be given by someone without reach of the payment's project.
+     */
+    private ReversiblePayment confirmPayment(PaymentReversal reversal, String action, String refusal) {
+        ReversiblePayment payment = source(reversal.getPaymentType()).lockAndDescribe(reversal.getPaymentId());
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(payment.projectId(), reversal.getProjectId())) {
+            changed.add("its project");
+        }
+        if (payment.amount().compareTo(reversal.getAmount()) != 0) {
+            changed.add("its amount");
+        }
+        if (payment.billCount() != reversal.getBillCount()) {
+            changed.add("the number of bills it is applied to");
+        }
+        if (!changed.isEmpty()) {
+            throw new InvalidRequestException(payment.describe() + " changed after " + label(reversal)
+                    + " was raised (" + String.join(", ", changed) + "), so the request no longer describes it. "
+                    + "Reject or withdraw this request and raise a new one on the payment as it stands.");
+        }
+        requireReach(payment.projectId(), action, refusal);
+        if (payment.blocker() != null) {
+            throw new InvalidRequestException(payment.blocker());
+        }
+        return payment;
     }
 
     private PaymentReversalDto execute(PaymentReversal reversal, Long approver, LocalDateTime now) {
