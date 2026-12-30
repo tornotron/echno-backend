@@ -7,7 +7,8 @@ import java.util.List;
  * Where each running counter's issued numbers can be found, and the statements that raise the
  * counters to the highest of them. Changeset {@code 160-seed-document-counter} ran the same statements
  * once at upgrade, and {@link DocumentCounterReconcile} runs these on every start. A test holds this
- * list to every per-table statement of that changeset; the first statement, which reads
+ * list to every per-table statement of that changeset (families added since have a statement here
+ * only); the first statement, which reads
  * {@code document_number_sequence}, may go when that table is dropped.
  *
  * <p>Every statement is upward only ({@code greatest} on conflict), so running it while numbers are
@@ -62,6 +63,9 @@ public final class DocumentCounterSources {
                         "invoice_number", "'^[A-Z0-9]{2,5}/C[0-9]{1,18}/([0-9]{2}|[0-9]{4})$'", "")));
         bill(statements, DocumentNumberType.CONSTRUCTION_PURCHASE_BILL, "PURCHASE");
         bill(statements, DocumentNumberType.CONSTRUCTION_EXPENSE_BILL, "EXPENSE");
+        // Added after changeset 160, so it has no statement there and needs none: the family's
+        // first number was drawn after the counter table existed.
+        standard(statements, DocumentNumberType.LINKED_RECEIVABLE, "invoices", "invoice_number");
         return statements;
     }
 

@@ -72,6 +72,21 @@ class DocumentsIssuedSummaryTest {
     }
 
     @Test
+    void receivableRecordsGetARowOfTheirOwnWithNothingCounted() {
+        List<SeriesRow> rows = DocumentsIssuedReportService.summarise(Series.INVOICE, List.of(
+                new NumberedDocument("SCH/0001/2027", "ISSUED"),
+                new NumberedDocument("SCH-AR-0001/2027", "ISSUED", true),
+                new NumberedDocument("SCH-AR-0002/2027", "CANCELLED", true)));
+
+        assertThat(rows).extracting(SeriesRow::seriesLabel, SeriesRow::numberShape, SeriesRow::totalIssued,
+                        SeriesRow::excludedLinkedCount)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Customer invoices", "SCH/NNNN/YYYY", 1L, 0L),
+                        org.assertj.core.groups.Tuple.tuple("Receivable records of construction invoices",
+                                "SCH-AR-NNNN/YYYY", 0L, 2L));
+    }
+
+    @Test
     void noDocumentsNoRows() {
         assertThat(DocumentsIssuedReportService.summarise(Series.INVOICE, List.of())).isEmpty();
     }

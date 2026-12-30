@@ -323,8 +323,8 @@ public class ConstructionInvoiceService {
      */
     public ConstructionInvoiceDto approve(UUID id) {
         // Approval posts a journal entry, and on the AR route raises an AR invoice whose gap-free
-        // number is drawn in the approval transaction and holds the invoice counter until it
-        // commits. The entry number is drawn in a transaction of its own, so drawing it inside would
+        // number (the receivable-record series, SCH-AR-0001/2027) is drawn in the approval
+        // transaction and holds that counter until it commits. The entry number is drawn in a transaction of its own, so drawing it inside would
         // ask the pool for a second connection while that counter is held: enough concurrent
         // approvals then hold every connection, waiting on the counter, and the holder can never
         // get its second. It is drawn here instead, before the approval transaction starts, after a
@@ -545,13 +545,16 @@ public class ConstructionInvoiceService {
                 "Raised from construction invoice " + inv.getInvoiceNumber(),
                 arLines);
 
-        // The entry number is taken before the AR invoice locks the invoice counter (see approve).
+        // The entry number is taken before the AR invoice locks its counter (see approve).
         String journalEntryNumber = entryNumberFor(entryNumber, inv.getIssueDate());
         if (journalEntryNumber == null) {
             journalEntryNumber = numberGen.issue(DocumentNumberType.JOURNAL_ENTRY,
                     TenantContext.getCurrentOrgId(), inv.getIssueDate());
         }
-        InvoiceDto issued = invoiceService.issue(invoiceService.createDraft(req).id(), journalEntryNumber);
+        // Numbered as a receivable record (SCH-AR-0001/2027), not in the GST invoice series: the
+        // construction invoice is the customer's tax invoice, and the invoice series stays gap-free.
+        InvoiceDto issued = invoiceService.issue(invoiceService.createLinkedReceivableDraft(req).id(),
+                journalEntryNumber);
         inv.setArInvoiceId(issued.id());
         inv.setJournalEntryId(issued.journalEntryId());
     }

@@ -100,7 +100,11 @@ public class ReportControllerWeb {
                     + "Each number shape has its own row: the current shape per organization prefix, and the "
                     + "earlier INV-2026-000012 and CINV-2026-000004 numbers per year label, since their "
                     + "counters restarted each year. Purchase and expense bills are not outward documents and "
-                    + "are left out."
+                    + "are left out. The AR invoice raised when a sales or service construction invoice is "
+                    + "approved is only that invoice's receivable record: it is left out of every count and "
+                    + "reported as excludedLinkedCount. Such records are now numbered SCH-AR-0001/2027 and get "
+                    + "a row of their own with nothing counted; ranges from before that change may show gaps in "
+                    + "the customer invoice series where records took numbers from it."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Summary computed and returned; rows is empty when "

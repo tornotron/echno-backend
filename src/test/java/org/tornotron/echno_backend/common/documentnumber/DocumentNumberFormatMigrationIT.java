@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.finance.invoice.repositories.InvoiceRepository;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -21,9 +22,11 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +46,16 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
 
     private static final String CHANGELOG = "db/changelog/v4.0/160-document-number-format.xml";
     private static final String SEED = "160-seed-document-counter";
+
+    /**
+     * Families added after changeset 160, which is frozen: they have a reconcile statement and no
+     * seed statement, since their first number was drawn after the counter table existed.
+     */
+    private static final Set<DocumentNumberType> ADDED_AFTER_SEED = EnumSet.of(DocumentNumberType.LINKED_RECEIVABLE);
+    private static final int SEEDED_TYPES = DocumentNumberType.values().length - ADDED_AFTER_SEED.size();
+
+    @Autowired
+    private InvoiceRepository invoiceRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -80,7 +93,7 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
                     assertThat(statements).hasSize(2);
                     return statements;
                 }
-                assertThat(statements).hasSize(1 + DocumentNumberType.values().length);
+                assertThat(statements).hasSize(1 + SEEDED_TYPES);
                 return statements;
             }
         }
@@ -264,7 +277,7 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
                 .filter(statement -> !statement.contains("FROM document_number_sequence"))
                 .toList();
 
-        assertThat(perTable).hasSize(DocumentNumberType.values().length);
+        assertThat(perTable).hasSize(SEEDED_TYPES);
         assertThat(reconcile).containsAll(perTable);
     }
 
@@ -288,6 +301,45 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
         assertThat(counter(second, "RECEIPT")).isEqualTo(19L);
         assertThat(counter(second, "EXPENSE")).isEqualTo(500L);
         assertThat(counter(first, "CONSTRUCTION_PURCHASE_BILL")).isEqualTo(12L);
+    }
+
+    /**
+     * Receivable records raised from construction invoices have a series of their own. The reconcile
+     * raises its counter, and neither counter reads the other's numbers.
+     */
+    @Test
+    void theStartupReconcileRaisesTheLinkedReceivableCounterApartFromTheInvoiceCounter() {
+        invoice(first, "NUM/0003/2027");
+        invoice(first, "NUM-AR-0007/2027");
+        invoice(first, "NUM-AR-0008/03/2027");
+        entityManager.flush();
+        TransactionRetryTemplate inline = Mockito.mock(TransactionRetryTemplate.class);
+        Mockito.when(inline.execute(ArgumentMatchers.anyString(), ArgumentMatchers.<Supplier<Object>>any()))
+                .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get());
+
+        assertThat(new DocumentCounterReconcile(jdbcTemplate, inline).run()).isZero();
+
+        assertThat(counter(first, "LINKED_RECEIVABLE")).isEqualTo(8L);
+        assertThat(counter(first, "INVOICE")).isEqualTo(3L);
+    }
+
+    /**
+     * The invoice floor reads the GST and earlier shapes only, which includes receivable records
+     * numbered in the invoice series before their own series existed, so none of those numbers is
+     * issued again. The receivable-record floor reads its own shape only.
+     */
+    @Test
+    void theInvoiceFloorIgnoresTheReceivableRecordShape_andTheirFloorReadsOnlyIt() {
+        invoice(first, "NUM/0040/2027");
+        invoice(first, "INV-2026-000052");
+        invoice(first, "NUM-AR-0090/2027");
+        invoice(first, "NUM-AR-0091/03/2027");
+        invoice(second, "NUM-AR-0500/2027");
+        entityManager.flush();
+
+        assertThat(invoiceRepository.findHighestInvoiceSequence(first)).isEqualTo(52L);
+        assertThat(invoiceRepository.findHighestLinkedReceivableSequence(first)).isEqualTo(91L);
+        assertThat(invoiceRepository.findHighestLinkedReceivableSequence(second)).isEqualTo(500L);
     }
 
     @Test
