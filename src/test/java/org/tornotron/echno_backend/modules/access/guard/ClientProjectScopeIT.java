@@ -82,6 +82,32 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
     }
 
     @Test
+    void aClientGivenTheRoleAcrossTheOrganizationAsksTheEchnoBotAndItsProvidersStillRefuse() {
+        // The Echno Bot cell of the default roles (access-041). The assistant area does not tell
+        // projects apart, so the grant is organization-wide; the bot's providers keep their own guards.
+        Employee client = employee("client-bot");
+        assignments.assignAsSystem(client.getId(), roleId("client-owner"), null);
+        member(theirs, client);
+        AccessGuard guard = guardFor(client);
+
+        assertThat(guard.can("assistant", "ask")).isTrue();
+        assertThat(guard.can("assistant", "admin")).isFalse();
+        assertThat(guard.can("tasks", "read")).isFalse();
+        assertThat(guard.can("team", "read")).isFalse();
+    }
+
+    @Test
+    void aClientGivenTheRoleOnOneProjectDoesNotReachTheEchnoBot() {
+        // A grant held through a project-limited assignment counts only on an area told apart by
+        // project, which the assistant is not.
+        Employee client = employee("client-bot-project");
+        assignments.assignAsSystem(client.getId(), roleId("client-owner"), theirs.getId());
+        member(theirs, client);
+
+        assertThat(guardFor(client).can("assistant", "ask")).isFalse();
+    }
+
+    @Test
     void aClientOnNoProjectReadsNothing() {
         Employee client = employee("client-none");
         assignments.assignAsSystem(client.getId(), roleId("client-owner"), null);

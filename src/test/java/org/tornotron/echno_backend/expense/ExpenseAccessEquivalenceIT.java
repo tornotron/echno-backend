@@ -88,16 +88,26 @@ class ExpenseAccessEquivalenceIT extends RoleAssignmentITSupport {
         assertReachesExactlyWhatTheOldGuardsGave(person, oldRoles);
     }
 
-    // The starting roles left out here hold grants of their own in this area (access-031), or, for the
+    // The starting roles left out here hold grants of their own in this area (access-041), or, for the
     // client or owner, no baseline.
     @ParameterizedTest
-    @ValueSource(strings = {"management-director", "procurement-manager", "finance-manager"})
+    @ValueSource(strings = {"management-director", "procurement-manager"})
     void aStartingRoleWithNoCounterpartReachesWhatAnyMemberDid(String slug) {
         Employee person = employee("expense-eq-" + slug);
         assignments.assignAsSystem(person.getId(), roleId(slug), null);
 
         assertThat(legacyRowsOf(person)).isEmpty();
         assertReachesExactlyWhatTheOldGuardsGave(person, Set.of());
+    }
+
+    @Test
+    void theFinanceManagerReachesEveryHandler() {
+        // Finance is "Full" for the finance manager in the default roles the product owner confirmed
+        // on 30 Dec 2026 (access-041), expenses and receipts included.
+        Employee person = employee("expense-eq-finance-manager");
+        assignments.assignAsSystem(person.getId(), roleId("finance-manager"), null);
+
+        assertReachesExactlyWhatTheOldGuardsGave(person, ADMIN_OR_PM);
     }
 
     @Test

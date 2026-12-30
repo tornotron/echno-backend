@@ -94,7 +94,7 @@ The matrix keeps detailed rows for the checks. In the UI they're grouped under t
 | Chat | `chat` |
 | Setup | `org-admin` |
 
-`dashboard`, `reports` and `echno-bot` aren't areas. The dashboard and reports show data from the areas above and follow those areas' permissions. Echno Bot is a feature switch. Its permissions sit in the `assistant` area its module declares: every staff member holds `assistant:read` and `assistant:ask` through the employee baseline (access-033), and the module stays off until `echno.modules.assistant.enabled` is set.
+`dashboard`, `reports` and `echno-bot` aren't areas. The dashboard and reports show data from the areas above and follow those areas' permissions. Echno Bot is a feature switch. Its permissions sit in the `assistant` area its module declares: every staff member holds `assistant:read` and `assistant:ask` through the employee baseline (access-033), the client or owner holds both across the organization (access-041), and the module stays off until `echno.modules.assistant.enabled` is set.
 
 ### Backend package to matrix module
 

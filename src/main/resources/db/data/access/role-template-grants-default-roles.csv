@@ -1,0 +1,6 @@
+id,template_id,permission_key,scope
+f9badf3d-aebb-55e4-bfa1-ae46e781751e,f5fd45ee-efab-5d36-b1be-3afe82d391a4,expenses:create,ALL
+9d7da15d-9a7b-52af-90b0-7930eb1e8986,f5fd45ee-efab-5d36-b1be-3afe82d391a4,expenses:edit,ALL
+143317ce-d42d-57da-9c01-4c5224108931,f5fd45ee-efab-5d36-b1be-3afe82d391a4,expenses:delete,ALL
+7ba48a0c-5c8a-5352-ab3d-13afef98380f,cddea2e1-c211-506a-aded-1f1660e0dc20,assistant:read,ALL
+b0571512-038a-5159-8961-8c2c766de8ac,cddea2e1-c211-506a-aded-1f1660e0dc20,assistant:ask,ALL
