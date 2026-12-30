@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="163-retire-unused-default-sick-leave" author="abhijith">
+        <comment>
+            Sick Leave is no longer a default leave type: Casual Leave covers illness, and any
+            other type is the organization's own to add. LeavePolicyDefaultsSeeder stopped seeding
+            it; this retires the copy earlier versions seeded, in the organizations that never
+            used it.
+
+            A Sick Leave policy is deactivated only when all of these hold:
+            1. It is the seeded one, untouched: code SL and every configurable column still equal
+               to what the seeder wrote (name, description, quota, leave year, accrual, carry,
+               request limits, attachment rule, approver, eligibility, half day, paid, order).
+               Any difference means an administrator configured it, and it is left alone.
+            2. It is active. A policy an administrator already deactivated is already retired.
+            3. No leave request of any status was raised under it.
+            4. No balance under it has a ledger entry other than the automatic ones (monthly
+               accrual, carry-forward, expiry). An adjustment, an opening balance, a deduction or
+               a reversal means someone used it.
+
+            Deactivated, never deleted: the row and its balances stay, and an administrator can
+            reactivate it on the Leave Policies screen. A used or configured Sick Leave stays
+            active and keeps working as before.
+
+            Forward-only. After it runs, a deactivation written here cannot be told apart from one
+            an administrator makes later, so a rollback that reactivated these rows could undo an
+            administrator's choice.
+        </comment>
+
+        <sql>
+            UPDATE leave_policy
+            SET is_active = false, updated_at = CURRENT_TIMESTAMP
+            WHERE leave_type_code = 'SL'
+              AND is_active = true
+              AND leave_type_name = 'Sick Leave'
+              AND description IS NOT DISTINCT FROM 'Leave for illness or medical care.'
+              AND annual_quota = 12
+              AND leave_year_start_month = 1
+              AND accrual_rate_per_month IS NULL
+              AND carry_forward_limit IS NULL
+              AND carry_forward_expiry_months IS NULL
+              AND min_days_per_request IS NOT DISTINCT FROM 0.5
+              AND max_days_per_request IS NULL
+              AND advance_notice_days IS NOT DISTINCT FROM 0
+              AND requires_attachment IS NOT DISTINCT FROM false
+              AND attachment_required_after_days IS NULL
+              AND supporting_document_note IS NULL
+              AND accrual_method = 'MONTHLY'
+              AND weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+              AND approver_role = 'REPORTING_MANAGER'
+              AND applicable_genders IS NOT DISTINCT FROM 'ALL'
+              AND min_service_months IS NOT DISTINCT FROM 0
+              AND allow_half_day IS NOT DISTINCT FROM true
+              AND is_paid IS NOT DISTINCT FROM true
+              AND display_order IS NOT DISTINCT FROM 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM leave_request r WHERE r.leave_policy_id = leave_policy.id)
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM leave_transaction t
+                  JOIN leave_balance b ON b.id = t.leave_balance_id
+                  WHERE b.leave_policy_id = leave_policy.id
+                    AND t.transaction_type NOT IN ('ACCRUAL', 'CARRY_FORWARD', 'EXPIRY'))
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="163-casual-leave-calendar-year" author="abhijith">
+        <comment>
+            Every default leave type now resets on 31 December: the leave year is the calendar
+            year. From 16 Dec 2026 LeavePolicyDefaultsSeeder gave Casual Leave a December to
+            November cycle (leave_year_start_month 12); every other default already ran January to
+            December.
+
+            Moves that Casual Leave to the calendar year, and gives it the description that says it
+            covers illness, only where:
+            1. it is the seeded one, untouched: code CL, cycle starting in December, carry limit 0,
+               and every other configurable column still what the seeder wrote; and
+            2. nothing is recorded under it yet: no leave request and no balance row.
+            Balance rows are keyed by the year a cycle ends in, so a policy that already has
+            balances or requests keeps its cycle; changing it would re-key what is recorded.
+            leave_year_start_month is not editable in the app for the same reason.
+
+            Forward-only: after it runs these rows cannot be told apart from ones created on the
+            calendar year.
+        </comment>
+
+        <sql>
+            UPDATE leave_policy
+            SET leave_year_start_month = 1,
+                description = 'Short-notice leave for personal matters or illness.',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE leave_type_code = 'CL'
+              AND leave_year_start_month = 12
+              AND carry_forward_limit = 0
+              AND leave_type_name = 'Casual Leave'
+              AND description IS NOT DISTINCT FROM 'Short-notice leave for personal matters.'
+              AND annual_quota = 12
+              AND accrual_rate_per_month IS NULL
+              AND carry_forward_expiry_months IS NULL
+              AND min_days_per_request IS NOT DISTINCT FROM 0.5
+              AND max_days_per_request IS NULL
+              AND advance_notice_days IS NOT DISTINCT FROM 0
+              AND requires_attachment IS NOT DISTINCT FROM false
+              AND attachment_required_after_days IS NULL
+              AND supporting_document_note IS NULL
+              AND accrual_method = 'MONTHLY'
+              AND weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+              AND approver_role = 'REPORTING_MANAGER'
+              AND applicable_genders IS NOT DISTINCT FROM 'ALL'
+              AND min_service_months IS NOT DISTINCT FROM 0
+              AND allow_half_day IS NOT DISTINCT FROM true
+              AND is_paid IS NOT DISTINCT FROM true
+              AND display_order IS NOT DISTINCT FROM 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM leave_request r WHERE r.leave_policy_id = leave_policy.id)
+              AND NOT EXISTS (
+                  SELECT 1 FROM leave_balance b WHERE b.leave_policy_id = leave_policy.id)
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="163-casual-leave-no-carry" author="abhijith">
+        <comment>
+            Earned Leave is the only default leave type that carries forward. Casual Leave seeded
+            before 16 Dec 2026 has no carry-forward limit, which carries its whole unused balance
+            into the next year.
+
+            Gives that Casual Leave a limit of zero, and the description that says it covers
+            illness, where it is the seeded one, untouched: code CL, calendar-year cycle, no limit,
+            and every other configurable column still what the seeder wrote. A limit an
+            administrator entered, or any other configured field, leaves the row alone. Usage does
+            not matter here, as with changeset 148: the limit is read when the next leave year is
+            opened, and nothing already recorded changes.
+
+            Forward-only, for the reason 148 gives: a zero written here cannot be told apart from
+            one an administrator enters later.
+        </comment>
+
+        <sql>
+            UPDATE leave_policy
+            SET carry_forward_limit = 0,
+                description = 'Short-notice leave for personal matters or illness.',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE leave_type_code = 'CL'
+              AND leave_year_start_month = 1
+              AND carry_forward_limit IS NULL
+              AND leave_type_name = 'Casual Leave'
+              AND description IS NOT DISTINCT FROM 'Short-notice leave for personal matters.'
+              AND annual_quota = 12
+              AND accrual_rate_per_month IS NULL
+              AND carry_forward_expiry_months IS NULL
+              AND min_days_per_request IS NOT DISTINCT FROM 0.5
+              AND max_days_per_request IS NULL
+              AND advance_notice_days IS NOT DISTINCT FROM 0
+              AND requires_attachment IS NOT DISTINCT FROM false
+              AND attachment_required_after_days IS NULL
+              AND supporting_document_note IS NULL
+              AND accrual_method = 'MONTHLY'
+              AND weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+              AND approver_role = 'REPORTING_MANAGER'
+              AND applicable_genders IS NOT DISTINCT FROM 'ALL'
+              AND min_service_months IS NOT DISTINCT FROM 0
+              AND allow_half_day IS NOT DISTINCT FROM true
+              AND is_paid IS NOT DISTINCT FROM true
+              AND display_order IS NOT DISTINCT FROM 0
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
+</databaseChangeLog>

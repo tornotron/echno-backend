@@ -12,20 +12,31 @@ import org.tornotron.echno_backend.organization.Organization;
 import java.util.List;
 
 /**
- * The leave types a freshly created organization starts with: Casual, Sick, Earned, Maternity
- * and Paternity.
+ * The leave types a freshly created organization starts with: Casual, Earned, Maternity and
+ * Paternity.
  *
  * <p>Idempotent per leave-type code, so a rerun for an organization that already holds a code
  * changes nothing and never overwrites what the organization has since configured. Nothing here
  * ran for organizations created before it existed; the one type back-filled for those is
  * Paternity, by changeset 123, keyed the same way. The defaults are a starting point an
- * administrator edits on the Leave Policies screen, which is why the quotas are the common
- * Indian ones and every rule is the policy's declared default unless the type itself demands
- * otherwise: maternity and paternity are credited in full once the employee qualifies, apply to
- * one gender, need a supporting document, and carry nothing into the next leave year. A policy
- * with no carry-forward limit carries its whole unused balance, which for a 182-day entitlement
- * credited in full each year would stack a second entitlement on top of the first. Changeset 148
- * applies the same limit to the maternity and paternity policies organizations already hold.
+ * administrator edits on the Leave Policies screen, so they are kept minimal and any other type
+ * is the organization's own to add.
+ *
+ * <p>Every default runs on the calendar year: the leave year starts in January and resets on
+ * 31 December. The cycle is each policy's {@code leaveYearStartMonth}, so an organization that
+ * runs another cycle sets it on the type when it creates one.
+ *
+ * <p>Casual Leave also covers illness; there is no separate Sick Leave type. Earned Leave is the
+ * only default that carries its unused balance into the next leave year: it has no carry-forward
+ * limit, and every other default has a limit of zero. The carry rule is read from that limit, not
+ * from the type's code or name. Maternity and Paternity are credited in full once the employee
+ * qualifies, apply to one gender, and need a supporting document ({@code requiresAttachment}), so
+ * a request under either cannot be submitted without proof. A policy with no carry-forward limit
+ * carries its whole unused balance, which for a 182-day entitlement credited in full each year
+ * would stack a second entitlement on top of the first. Changeset 148 applies the same limit to
+ * the maternity and paternity policies organizations already hold. Changeset 163 brings the
+ * copies earlier versions seeded in line where nobody configured them: it retires an unused Sick
+ * Leave, and moves Casual Leave to the calendar year with no carry-forward.
  */
 @Slf4j
 @Service
@@ -62,19 +73,18 @@ public class LeavePolicyDefaultsSeeder {
         return created;
     }
 
-    /** The five default policies, fresh instances each call so a save cannot alias a template. */
+    /** The four default policies, fresh instances each call so a save cannot alias a template. */
     static List<LeavePolicy> defaults() {
-        LeavePolicy casual = policy("CL", "Casual Leave", "Short-notice leave for personal matters.", 12.0, 0);
-        casual.setLeaveYearStartMonth(12);
+        LeavePolicy casual = policy("CL", "Casual Leave",
+                "Short-notice leave for personal matters or illness.", 12.0, 0);
         casual.setCarryForwardLimit(0.0);
         return List.of(
                 casual,
-                policy("SL", "Sick Leave", "Leave for illness or medical care.", 12.0, 1),
-                policy("EL", "Earned Leave", "Planned leave earned with service.", 15.0, 2),
+                policy("EL", "Earned Leave", "Planned leave earned with service.", 15.0, 1),
                 entitlement("ML", "Maternity Leave", "Leave for childbirth and recovery.", 182.0, "FEMALE",
-                        "Medical certificate or hospital discharge summary", 3),
+                        "Medical certificate or hospital discharge summary", 2),
                 entitlement(PATERNITY_CODE, PATERNITY_NAME, "Leave for a father around the birth of a child.",
-                        7.0, "MALE", "Birth certificate or hospital discharge summary", 4));
+                        7.0, "MALE", "Birth certificate or hospital discharge summary", 3));
     }
 
     private static LeavePolicy policy(String code, String name, String description, double quota, int order) {

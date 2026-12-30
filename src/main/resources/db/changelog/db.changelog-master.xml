@@ -561,4 +561,6 @@
     <include file="db/changelog/v4.0/156-attendance-auto-marked.xml"/>
     <!-- v4.0 - Leave calendar days left behind by leaves cancelled before cancelling removed them -->
     <include file="db/changelog/v4.0/158-remove-cancelled-leave-calendar.xml"/>
+    <!-- v4.0 - Simplified default leave types: retire unused Sick Leave; untouched Casual Leave on the calendar year with no carry-forward -->
+    <include file="db/changelog/v4.0/163-simplify-default-leave-types.xml"/>
 </databaseChangeLog>

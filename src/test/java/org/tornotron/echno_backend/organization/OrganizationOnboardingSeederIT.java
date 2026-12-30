@@ -107,7 +107,7 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
         // Finance-settings row materialized for the org.
         assertThat(financeSettingsRepo.findByOrganization_Id(orgId)).isPresent();
         // The five default leave types, paternity among them (#838).
-        assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(5);
+        assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(4);
         assertThat(leavePolicyRepo.existsByOrganizationIdAndLeaveTypeCode(orgId, "PL")).isTrue();
         // The standard construction work categories, so the task form's dropdown is not empty.
         assertThat(workCategoryCount()).isEqualTo(28);
@@ -131,7 +131,7 @@ class OrganizationOnboardingSeederIT extends AbstractIntegrationTest {
 
         assertThat(categoryRepo.findByActiveTrueOrderByNameAscIdAsc()).hasSize(5);
         assertThat(accountRepo.count()).isEqualTo(accountsAfterFirst);
-        assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(5);
+        assertThat(leavePolicyRepo.findByOrganizationId(orgId)).hasSize(4);
         assertThat(workCategoryCount()).isEqualTo(28);
         assertThat(workSubcategoryCount()).isEqualTo(215);
         assertThat(attendanceSettingsRepo.findByOrganizationIdAndIsActiveTrue(orgId)).hasSize(1);
