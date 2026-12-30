@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="158-remove-cancelled-leave-calendar" author="echno">
+        <comment>
+            Cancelling an approved leave used to leave its days on the leave calendar. The
+            auto-absent sweep and the People dashboard read that table as approved leave, so an
+            employee whose leave was cancelled would never be marked absent and would count as on
+            leave. Cancelling now removes the days; this removes the ones left behind before that.
+
+            Forward-only. The rows are a copy of the request's own dates, and the cancelled
+            request itself is kept, so nothing is lost that a rollback would need to restore.
+        </comment>
+
+        <sql>
+            DELETE FROM leave_calendar
+            WHERE leave_request_id IN (
+                SELECT id FROM leave_request WHERE status = 'CANCELLED'
+            )
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
+</databaseChangeLog>

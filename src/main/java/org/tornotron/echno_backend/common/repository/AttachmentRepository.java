@@ -20,6 +20,17 @@ import java.util.UUID;
 public interface AttachmentRepository extends JpaRepository<Attachment, Long>, JpaSpecificationExecutor<Attachment> {
 
     List<Attachment> findByEntityTypeAndEntityId(String entityType, Long entityId);
+
+    /**
+     * Every file filed against a numerically keyed record, oldest first. A list a caller pages
+     * through needs this one: without an order, a page can repeat or skip a file.
+     *
+     * @param entityType The type of entity
+     * @param entityId   The ID of the entity
+     * @return The attachments, in the order they were recorded
+     */
+    List<Attachment> findByEntityTypeAndEntityIdOrderByIdAsc(String entityType, Long entityId);
+
     /**
      * Deletes all attachments for a specific entity.
      *

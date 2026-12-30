@@ -40,7 +40,7 @@ public class ClientDocuments {
         if (reach.everything()) {
             return attachments.getAttachments(entityType, entityId);
         }
-        return repository.findByEntityTypeAndEntityId(entityType, entityId).stream()
+        return repository.findByEntityTypeAndEntityIdOrderByIdAsc(entityType, entityId).stream()
                 .filter(file -> file.isSharedWithClient() && reach.admits(projectOf(file)))
                 .map(mapper::toDto)
                 .toList();
