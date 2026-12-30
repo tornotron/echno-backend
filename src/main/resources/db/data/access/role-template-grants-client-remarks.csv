@@ -6,3 +6,4 @@ id,template_id,permission_key,scope
 2a773c80-df10-5f29-a67c-6c1b399deffa,ed34dfe6-5468-5f6e-b6ed-ef6eefccfce2,client-remarks:resolve,ALL
 dc2dd82c-05b1-51cc-8e7f-60942013d27f,72096a60-e745-5225-9939-2da6cf2a93f3,client-remarks:read,ALL
 e99399f9-cf62-511f-a7e2-e8d409fa5dd3,72096a60-e745-5225-9939-2da6cf2a93f3,client-remarks:resolve,ALL
+f526e99d-a9bb-57e4-9bad-31058fc9ec6f,cddea2e1-c211-506a-aded-1f1660e0dc20,tasks:read,ASSIGNED_PROJECTS
