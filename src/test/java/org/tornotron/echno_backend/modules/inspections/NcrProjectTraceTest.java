@@ -68,6 +68,7 @@ class NcrProjectTraceTest {
     @Mock private ObservationService observations;
     @Mock private ProjectRepository projectRepository;
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks
     private NcrService service;
 

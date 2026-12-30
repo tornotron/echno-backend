@@ -50,6 +50,7 @@ class TaskSubCategoryTest {
         TaskAccessStubs.allowEverything(taskAccess);
     }
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks private TaskService service;
 
     private Task updateWith(String startingValue, Map<String, Object> updates) {

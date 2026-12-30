@@ -66576,6 +66576,7 @@
             }
           },
           {
+            "description": "The kind of item: TASK, INSPECTION or BILL.",
             "in": "path",
             "name": "itemType",
             "required": true,

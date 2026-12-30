@@ -67,6 +67,9 @@ class OrgAdminAccessEquivalenceIT extends RoleAssignmentITSupport {
             // New with document numbering; held to the same system-admin guard as dataset consent.
             entry("OrganizationWebController#readDocumentNumbering", SYSTEM_ADMIN),
             entry("OrganizationWebController#setDocumentNumbering", SYSTEM_ADMIN),
+            // New with client remarks; held by whoever holds the dataset consent switch.
+            entry("OrganizationWebController#readClientRemarksSetting", SYSTEM_ADMIN),
+            entry("OrganizationWebController#setClientRemarksSetting", SYSTEM_ADMIN),
             entry("OrganizationWebController#deleteOrganization", SYSTEM_ADMIN));
 
     @Autowired

@@ -86,6 +86,7 @@ class InspectionProjectImmutabilityTest {
     @Mock
     private org.springframework.beans.factory.ObjectProvider<org.tornotron.echno_backend.common.service.FileStorageService> fileStorage;
 
+    @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
     @InjectMocks
     private InspectionService service;
 
