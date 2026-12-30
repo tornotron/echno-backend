@@ -27,10 +27,10 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The two Casual Leave changesets of 163 against a real CockroachDB, read out of the changelog
+ * The three Casual Leave changesets of 163 against a real CockroachDB, read out of the changelog
  * file: an untouched December-cycle Casual Leave with nothing recorded moves to the calendar year,
- * an untouched calendar-year one with no carry limit stops carrying, and a configured or already
- * used one keeps what it has.
+ * an untouched calendar-year one with no carry limit stops carrying, untouched copies are renamed
+ * Casual/Sick Leave, and a configured one keeps what it has.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -98,6 +98,7 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
 
     private static final String CALENDAR_YEAR = "163-casual-leave-calendar-year";
     private static final String NO_CARRY = "163-casual-leave-no-carry";
+    private static final String RENAME = "163-casual-sick-leave-name";
     private static final String OLD = "Short-notice leave for personal matters.";
     private static final String NEW = "Short-notice leave for personal matters or illness.";
 
@@ -185,9 +186,11 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         entityManager.clear();
     }
 
-    private void runBoth() throws Exception {
+    /** The three in changelog order. */
+    private void runAll() throws Exception {
         run(CALENDAR_YEAR);
         run(NO_CARRY);
+        run(RENAME);
     }
 
     private void nextOrganization() {
@@ -198,10 +201,12 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
     void anUntouchedDecemberCasualLeaveWithNothingRecordedMovesToTheCalendarYear() throws Exception {
         LeavePolicy casual = decemberCasual(p -> { });
 
-        runBoth();
+        runAll();
 
         assertThat(startMonth(casual)).isEqualTo(1);
         assertThat(carryLimit(casual)).isZero();
+        assertThat(column(casual, "leave_type_name")).isEqualTo("Casual/Sick Leave");
+        assertThat(column(casual, "leave_type_code")).isEqualTo("CL");
         assertThat(column(casual, "description")).isEqualTo(NEW);
     }
 
@@ -213,11 +218,13 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         LeavePolicy withRequest = decemberCasual(p -> { });
         request(withRequest);
 
-        runBoth();
+        runAll();
 
         assertThat(startMonth(withBalance)).isEqualTo(12);
         assertThat(startMonth(withRequest)).isEqualTo(12);
-        assertThat(column(withBalance, "description")).isEqualTo(OLD);
+        // The name is only a label, so a used copy is still renamed.
+        assertThat(column(withBalance, "leave_type_name")).isEqualTo("Casual/Sick Leave");
+        assertThat(column(withRequest, "leave_type_name")).isEqualTo("Casual/Sick Leave");
     }
 
     @Test
@@ -228,11 +235,12 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         request(used);
         balance(used);
 
-        runBoth();
+        runAll();
 
         assertThat(carryLimit(unused)).isZero();
         assertThat(carryLimit(used)).isZero();
         assertThat(startMonth(used)).isEqualTo(1);
+        assertThat(column(used, "leave_type_name")).isEqualTo("Casual/Sick Leave");
         assertThat(column(used, "description")).isEqualTo(NEW);
     }
 
@@ -246,12 +254,24 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         nextOrganization();
         LeavePolicy ownOrder = decemberCasual(p -> p.setDisplayOrder(3));
 
-        runBoth();
+        runAll();
 
         assertThat(carryLimit(ownLimit)).isEqualTo(5.0);
         assertThat(carryLimit(ownQuota)).isNull();
         assertThat(startMonth(ownWording)).isEqualTo(12);
         assertThat(startMonth(ownOrder)).isEqualTo(12);
+        assertThat(List.of(ownLimit, ownQuota, ownWording, ownOrder))
+                .allSatisfy(p -> assertThat(column(p, "leave_type_name")).isEqualTo("Casual Leave"));
+    }
+
+    @Test
+    void aNameTheOrganizationChoseIsKept() throws Exception {
+        LeavePolicy ownName = decemberCasual(p -> p.setLeaveTypeName("Personal Leave"));
+
+        runAll();
+
+        assertThat(column(ownName, "leave_type_name")).isEqualTo("Personal Leave");
+        assertThat(column(ownName, "description")).isEqualTo(OLD);
     }
 
     @Test
@@ -265,7 +285,7 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         earned.setDisplayOrder(2);
         entityManager.persist(earned);
 
-        runBoth();
+        runAll();
 
         assertThat(carryLimit(earned)).as("Earned Leave keeps carrying").isNull();
     }
@@ -275,9 +295,9 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         LeavePolicy december = decemberCasual(p -> { });
         nextOrganization();
         LeavePolicy calendar = calendarCasual(p -> { });
-        runBoth();
+        runAll();
 
-        runBoth();
+        runAll();
 
         assertThat(startMonth(december)).isEqualTo(1);
         assertThat(carryLimit(december)).isZero();

@@ -12,37 +12,41 @@ import org.tornotron.echno_backend.organization.Organization;
 import java.util.List;
 
 /**
- * The leave types a freshly created organization starts with: Casual, Earned, Maternity and
- * Paternity.
+ * The leave types a freshly created organization starts with: Casual/Sick, Earned, Maternity
+ * and Paternity.
  *
  * <p>Idempotent per leave-type code, so a rerun for an organization that already holds a code
  * changes nothing and never overwrites what the organization has since configured. Nothing here
  * ran for organizations created before it existed; the one type back-filled for those is
  * Paternity, by changeset 123, keyed the same way. The defaults are a starting point an
- * administrator edits on the Leave Policies screen, so they are kept minimal and any other type
- * is the organization's own to add.
+ * administrator edits on the Leave Policies screen: the organization sets its own rules, and
+ * these are kept minimal. Any other type is the organization's own to add.
  *
  * <p>Every default runs on the calendar year: the leave year starts in January and resets on
  * 31 December. The cycle is each policy's {@code leaveYearStartMonth}, so an organization that
  * runs another cycle sets it on the type when it creates one.
  *
- * <p>Casual Leave also covers illness; there is no separate Sick Leave type. Earned Leave is the
- * only default that carries its unused balance into the next leave year: it has no carry-forward
- * limit, and every other default has a limit of zero. The carry rule is read from that limit, not
- * from the type's code or name. Maternity and Paternity are credited in full once the employee
+ * <p>Casual/Sick Leave (code CL) covers short-notice leave and illness alike; there is no separate
+ * Sick Leave type. Earned Leave is the only default that carries its unused balance into the
+ * next leave year: it has no carry-forward limit, and every other default has a limit of zero. The carry rule is read from that limit, not
+ * from the type's code or name. Carried Earned Leave does not expire: no default sets
+ * {@code carryForwardExpiryMonths}. Maternity and Paternity are credited in full once the employee
  * qualifies, apply to one gender, and need a supporting document ({@code requiresAttachment}), so
  * a request under either cannot be submitted without proof. A policy with no carry-forward limit
  * carries its whole unused balance, which for a 182-day entitlement credited in full each year
  * would stack a second entitlement on top of the first. Changeset 148 applies the same limit to
  * the maternity and paternity policies organizations already hold. Changeset 163 brings the
  * copies earlier versions seeded in line where nobody configured them: it retires an unused Sick
- * Leave, and moves Casual Leave to the calendar year with no carry-forward.
+ * Leave, moves Casual Leave to the calendar year with no carry-forward, and renames it
+ * Casual/Sick Leave.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class LeavePolicyDefaultsSeeder {
 
+    /** One type for short-notice leave and sickness alike. The code stays CL. */
+    public static final String CASUAL_NAME = "Casual/Sick Leave";
     public static final String PATERNITY_CODE = "PL";
     public static final String PATERNITY_NAME = "Paternity Leave";
 
@@ -75,7 +79,7 @@ public class LeavePolicyDefaultsSeeder {
 
     /** The four default policies, fresh instances each call so a save cannot alias a template. */
     static List<LeavePolicy> defaults() {
-        LeavePolicy casual = policy("CL", "Casual Leave",
+        LeavePolicy casual = policy("CL", CASUAL_NAME,
                 "Short-notice leave for personal matters or illness.", 12.0, 0);
         casual.setCarryForwardLimit(0.0);
         return List.of(
