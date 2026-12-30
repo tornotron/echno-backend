@@ -132,7 +132,7 @@ class EmployeeMobileGuardTest {
     }
 
     private void listingsAnswer() {
-        Page<EmployeeDto> page = new PageImpl<>(List.of(new EmployeeDto()));
+        Page<EmployeeDto> page = new PageImpl<>(List.of(EmployeeDto.builder().build()));
         // any() rather than anyString(): the controller passes null for all three filters, and
         // anyString() does not match a null argument.
         when(employeeService.displayAllEmployees(anyInt(), anyInt(), any(), any(), any()))

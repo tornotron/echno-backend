@@ -67,11 +67,12 @@ class OrganizationServiceOnboardingTest {
     }
 
     private OrganizationCreationDto creationDto() {
-        OrganizationCreationDto dto = new OrganizationCreationDto();
-        dto.setOrganizationName("Acme Builders");
-        dto.setOrganizationEmail("acme@example.test");
-        dto.setOrganizationAddress("1 Site Road");
-        dto.setOrganizationPhone("0000000000");
+        OrganizationCreationDto dto = OrganizationCreationDto.builder()
+                .organizationName("Acme Builders")
+                .organizationEmail("acme@example.test")
+                .organizationAddress("1 Site Road")
+                .organizationPhone("0000000000")
+                .build();
         return dto;
     }
 
@@ -88,8 +89,9 @@ class OrganizationServiceOnboardingTest {
             return toSave;
         });
 
-        EmployeeDto creatorEmployee = new EmployeeDto();
-        creatorEmployee.setId(CREATOR_EMPLOYEE_ID);
+        EmployeeDto creatorEmployee = EmployeeDto.builder()
+                .id(CREATOR_EMPLOYEE_ID)
+                .build();
         when(employeeService.joinOrganization(eq(CREATOR_USER_ID), eq(NEW_ORG_ID), any()))
                 .thenReturn(creatorEmployee);
         when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));

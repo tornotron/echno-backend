@@ -238,7 +238,7 @@ class StockAdjustmentRejectionTest {
     void aRejectedAdjustmentCannotBeEdited() {
         rejectedAdjustment();
 
-        StockAdjustmentCreationDto edit = new StockAdjustmentCreationDto();
+        StockAdjustmentCreationDto edit = StockAdjustmentCreationDto.builder().build();
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.update(ADJUSTMENT, edit))
                 .withMessageContaining("cannot be edited");

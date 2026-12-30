@@ -141,7 +141,7 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
             List<EmployeeDto> employees = userService.getEmployeesForUser(userId);
 
             assertThat(employees).as("scoped to organization %s", current)
-                    .extracting(EmployeeDto::getOrganizationId)
+                    .extracting(EmployeeDto::organizationId)
                     .containsExactlyInAnyOrder(orgAId, orgBId);
             assertThat(TenantContext.isBypassed()).as("the bypass ends with the call").isFalse();
         }
@@ -152,7 +152,7 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
         TenantContext.declareUnscoped("the caller named no organization yet");
 
         assertThat(userService.getEmployeesForUser(userId))
-                .extracting(EmployeeDto::getOrganizationId)
+                .extracting(EmployeeDto::organizationId)
                 .containsExactlyInAnyOrder(orgAId, orgBId);
     }
 
@@ -162,11 +162,11 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
 
         List<OrganizationDto> organizations = userService.getOwnOrganizations(userId);
 
-        assertThat(organizations).extracting(OrganizationDto::getId).containsExactlyInAnyOrder(orgAId, orgBId);
-        assertThat(organizations).filteredOn(org -> org.getId().equals(orgAId))
-                .singleElement().extracting(OrganizationDto::getIsActive).isEqualTo(true);
-        assertThat(organizations).filteredOn(org -> org.getId().equals(orgBId))
-                .singleElement().extracting(OrganizationDto::getIsActive).isEqualTo(false);
+        assertThat(organizations).extracting(OrganizationDto::id).containsExactlyInAnyOrder(orgAId, orgBId);
+        assertThat(organizations).filteredOn(org -> org.id().equals(orgAId))
+                .singleElement().extracting(OrganizationDto::isActive).isEqualTo(true);
+        assertThat(organizations).filteredOn(org -> org.id().equals(orgBId))
+                .singleElement().extracting(OrganizationDto::isActive).isEqualTo(false);
     }
 
     @Test
@@ -176,7 +176,7 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
         TenantContext.setCurrentOrgId(orgAId);
 
         assertThat(userService.getOrganizationsForCurrentUser(userId))
-                .extracting(OrganizationDto::getId)
+                .extracting(OrganizationDto::id)
                 .containsExactly(orgAId);
     }
 
@@ -188,12 +188,12 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
         Page<OrganizationDto> second = userService.getOwnOrganizations(userId, PageRequest.of(1, 1));
 
         assertThat(first.getTotalElements()).isEqualTo(2);
-        assertThat(first.getContent()).extracting(OrganizationDto::getId)
+        assertThat(first.getContent()).extracting(OrganizationDto::id)
                 .containsExactly(Math.min(orgAId, orgBId));
-        assertThat(second.getContent()).extracting(OrganizationDto::getId)
+        assertThat(second.getContent()).extracting(OrganizationDto::id)
                 .containsExactly(Math.max(orgAId, orgBId));
         assertThat(List.of(first.getContent().getFirst(), second.getContent().getFirst()))
-                .allSatisfy(org -> assertThat(org.getIsActive()).isEqualTo(org.getId().equals(orgBId)));
+                .allSatisfy(org -> assertThat(org.isActive()).isEqualTo(org.id().equals(orgBId)));
         assertThat(TenantContext.isBypassed()).as("the bypass ends with the call").isFalse();
     }
 
@@ -204,15 +204,16 @@ class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
         Page<OrganizationDto> page = userService.getOrganizationsForCurrentUser(userId, PageRequest.of(0, 10));
 
         assertThat(page.getTotalElements()).isEqualTo(1);
-        assertThat(page.getContent()).extracting(OrganizationDto::getId).containsExactly(orgAId);
+        assertThat(page.getContent()).extracting(OrganizationDto::id).containsExactly(orgAId);
     }
 
     /** Marks the full mapping with isActive true and the membership one with false, to tell them apart. */
     private static OrganizationDto organizationDto(Organization organization, boolean full) {
-        OrganizationDto dto = new OrganizationDto();
-        dto.setId(organization.getId());
-        dto.setOrganizationName(organization.getOrganizationName());
-        dto.setIsActive(full);
+        OrganizationDto dto = OrganizationDto.builder()
+                .id(organization.getId())
+                .organizationName(organization.getOrganizationName())
+                .isActive(full)
+                .build();
         return dto;
     }
 

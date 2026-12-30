@@ -96,9 +96,9 @@ public class MovementRecordService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Employee with ID " + employeeId + " was not found in this organization"));
 
-        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.getAttendanceId(),TenantContext.getCurrentOrgId())
+        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.attendanceId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Attendance record with ID " + dto.getAttendanceId() + " was not found"));
+                        "Attendance record with ID " + dto.attendanceId() + " was not found"));
 
         if (!attendance.getEmployeeId().equals(employeeId)) {
             requireActorMayRecordFor(attendance.getEmployeeId());
@@ -111,7 +111,7 @@ public class MovementRecordService {
         }
 
         if (settings.getMovementGeolocationRequired()
-                && (dto.getStartLatitude() == null || dto.getStartLongitude() == null)) {
+                && (dto.startLatitude() == null || dto.startLongitude() == null)) {
             throw new ValidationException("Latitude and longitude are required for movement records in this project");
         }
 
@@ -119,25 +119,25 @@ public class MovementRecordService {
                 .attendance(attendance)
                 .employeeId(employee.getId())
                 .employeeName(employee.getEmployeeName())
-                .movementType(dto.getMovementType())
-                .fromLocation(dto.getFromLocation())
-                .toLocation(dto.getToLocation())
-                .startTime(dto.getStartTime())
-                .endTime(dto.getEndTime())
-                .purpose(dto.getPurpose())
-                .remarks(dto.getRemarks())
-                .startLatitude(dto.getStartLatitude())
-                .startLongitude(dto.getStartLongitude())
-                .endLatitude(dto.getEndLatitude())
-                .endLongitude(dto.getEndLongitude())
-                .distanceKm(dto.getDistanceKm())
-                .attachments(movementRecordMapper.serializeAttachments(dto.getAttachments()))
+                .movementType(dto.movementType())
+                .fromLocation(dto.fromLocation())
+                .toLocation(dto.toLocation())
+                .startTime(dto.startTime())
+                .endTime(dto.endTime())
+                .purpose(dto.purpose())
+                .remarks(dto.remarks())
+                .startLatitude(dto.startLatitude())
+                .startLongitude(dto.startLongitude())
+                .endLatitude(dto.endLatitude())
+                .endLongitude(dto.endLongitude())
+                .distanceKm(dto.distanceKm())
+                .attachments(movementRecordMapper.serializeAttachments(dto.attachments()))
                 .isVerified(false)
                 .organization(org)
                 .build();
 
-        if (dto.getEndTime() != null) {
-            long minutes = Duration.between(dto.getStartTime(), dto.getEndTime()).toMinutes();
+        if (dto.endTime() != null) {
+            long minutes = Duration.between(dto.startTime(), dto.endTime()).toMinutes();
             record.setDurationMinutes((int) minutes);
         }
 

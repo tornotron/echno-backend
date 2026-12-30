@@ -91,7 +91,7 @@ class InspectionEvidenceServiceTest {
         inspectionWith(InspectionStatus.IN_PROGRESS);
         when(attachmentService.uploadAttachments(any(), any(AttachmentOwner.class), anyString()))
                 .thenReturn(List.of(new Attachment()));
-        when(attachmentMapper.toDto(any())).thenReturn(new AttachmentDto());
+        when(attachmentMapper.toDto(any())).thenReturn(AttachmentDto.builder().build());
 
         service.upload(inspectionId, List.of(aFile()));
 
@@ -107,7 +107,7 @@ class InspectionEvidenceServiceTest {
         inspectionWith(InspectionStatus.PASSED);
         when(attachmentService.uploadAttachments(any(), any(AttachmentOwner.class), anyString()))
                 .thenReturn(List.of(new Attachment()));
-        when(attachmentMapper.toDto(any())).thenReturn(new AttachmentDto());
+        when(attachmentMapper.toDto(any())).thenReturn(AttachmentDto.builder().build());
 
         // The certificate a compliance inspection stands in for routinely arrives after the work
         // was signed off. Freezing additions at the verdict would make the record unfinishable.
@@ -167,7 +167,7 @@ class InspectionEvidenceServiceTest {
     void readingEvidenceAsksForTheInspectionsOwnFiles() {
         inspectionWith(InspectionStatus.COMPLETED);
         when(attachmentService.getAttachments("INSPECTION_EVIDENCE", inspectionId))
-                .thenReturn(List.of(new AttachmentDto()));
+                .thenReturn(List.of(AttachmentDto.builder().build()));
 
         assertThat(service.list(inspectionId)).hasSize(1);
         verify(attachmentService).getAttachments("INSPECTION_EVIDENCE", inspectionId);

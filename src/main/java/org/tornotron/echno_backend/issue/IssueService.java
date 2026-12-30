@@ -146,23 +146,23 @@ public class IssueService {
     @Transactional
     public IssueSimpleDto addIssue(IssueCreationDto issueCreationDto, List<MultipartFile> attachments) {
         payloadValidator.requireValid(issueCreationDto);
-        requireCreatableStatus(issueCreationDto.getStatus());
+        requireCreatableStatus(issueCreationDto.status());
         Employee creator = currentEmployeeService.requireCurrentEmployee("raise an issue");
         Issue issue = new Issue();
-        issue.setTitle(issueCreationDto.getTitle());
-        issue.setDescription(issueCreationDto.getDescription());
-        issue.setType(parseIssueType(issueCreationDto.getType()));
+        issue.setTitle(issueCreationDto.title());
+        issue.setDescription(issueCreationDto.description());
+        issue.setType(parseIssueType(issueCreationDto.type()));
         issue.setStatus(CREATION_STATUS);
-        issue.setPriority(issueCreationDto.getPriority());
+        issue.setPriority(issueCreationDto.priority());
         issue.setCreatedBy(creator);
-        applyLinks(issue, resolveTask(issueCreationDto.getTaskId()),
-                resolveProject(issueCreationDto.getProjectId()),
-                resolveCategory(issueCreationDto.getCategoryId()));
+        applyLinks(issue, resolveTask(issueCreationDto.taskId()),
+                resolveProject(issueCreationDto.projectId()),
+                resolveCategory(issueCreationDto.categoryId()));
         issue.setOrganization(organizationOf(issue, creator));
 
-        if (issueCreationDto.getAssignedToId() != null) {
-            Employee assignee = employeeRepository.findByIdAndOrganizationId(issueCreationDto.getAssignedToId(), TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Assignee (employee) with ID " + issueCreationDto.getAssignedToId() + " was not found in this organization"));
+        if (issueCreationDto.assignedToId() != null) {
+            Employee assignee = employeeRepository.findByIdAndOrganizationId(issueCreationDto.assignedToId(), TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Assignee (employee) with ID " + issueCreationDto.assignedToId() + " was not found in this organization"));
             issue.setAssignedTo(assignee);
         }
 

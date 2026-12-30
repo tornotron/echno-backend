@@ -134,16 +134,20 @@ class SiteTransferCreateStatusTest {
     }
 
     private SiteTransferCreationDto dto(SiteTransferStatus status) {
-        SiteTransferCreationDto dto = new SiteTransferCreationDto();
-        dto.setIssueDate(LocalDateTime.now());
-        dto.setSendingPerson(SENDER);
-        dto.setSendingProjectId(SENDING_PROJECT);
-        dto.setReceivingProjectId(RECEIVING_PROJECT);
-        dto.setStatus(status);
-        SiteTransferItemDto item = new SiteTransferItemDto();
-        item.setMaterialId(MATERIAL);
-        item.setSentQuantity(4);
-        dto.setItems(List.of(item));
+        SiteTransferCreationDto dto = SiteTransferCreationDto.builder()
+                .issueDate(LocalDateTime.now())
+                .sendingPerson(SENDER)
+                .sendingProjectId(SENDING_PROJECT)
+                .receivingProjectId(RECEIVING_PROJECT)
+                .status(status)
+                .build();
+        SiteTransferItemDto item = SiteTransferItemDto.builder()
+                .materialId(MATERIAL)
+                .sentQuantity(4)
+                .build();
+        dto = dto.toBuilder()
+                .items(List.of(item))
+                .build();
         return dto;
     }
 

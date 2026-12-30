@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.project;
 
+import org.tornotron.echno_backend.task.dto.TaskDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 import org.tornotron.echno_backend.common.time.SiteClock;
@@ -197,42 +198,42 @@ public class ProjectService {
     @Transactional
     public ProjectSimpleDto addProject(ProjectCreationDto projectDto,List<MultipartFile> attachments) {
             payloadValidator.requireValid(projectDto);
-            requireNotApprovedOnCreate(projectDto.getStatus());
-            requireMayCompleteByHand(projectDto.getStatus(), null);
+            requireNotApprovedOnCreate(projectDto.status());
+            requireMayCompleteByHand(projectDto.status(), null);
             Long orgId = TenantContext.getCurrentOrgId();
             Organization organization = organizationRepository.findById(orgId)
                     .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
-            if(repository.existsProjectByProjectName(projectDto.getProjectName())){
-                throw new DuplicateResourceException("Project with name '" + projectDto.getProjectName() + "' already exists");
+            if(repository.existsProjectByProjectName(projectDto.projectName())){
+                throw new DuplicateResourceException("Project with name '" + projectDto.projectName() + "' already exists");
             }
             User actor = userContextService.getCurrentUser();
             LocalDateTime now = LocalDateTime.now();
 
             Project project = new Project();
-            project.setProjectName(projectDto.getProjectName());
-            project.setDescription(trimToNull(projectDto.getDescription()));
-            project.setProjectAddress(projectDto.getProjectAddress());
-            project.setProjectCity(trimToNull(projectDto.getProjectCity()));
-            project.setProjectState(canonicalState(projectDto.getProjectState()));
-            project.setProjectPostalCode(trimToNull(projectDto.getProjectPostalCode()));
+            project.setProjectName(projectDto.projectName());
+            project.setDescription(trimToNull(projectDto.description()));
+            project.setProjectAddress(projectDto.projectAddress());
+            project.setProjectCity(trimToNull(projectDto.projectCity()));
+            project.setProjectState(canonicalState(projectDto.projectState()));
+            project.setProjectPostalCode(trimToNull(projectDto.projectPostalCode()));
             project.setCreatedAt(now);
             project.setCreatedBy(actor != null ? actor.getId() : null);
             project.setUpdatedAt(now);
             project.setUpdatedBy(actor != null ? actor.getId() : null);
-            project.setProjectLatitude(projectDto.getProjectLatitude());
-            project.setProjectLongitude(projectDto.getProjectLongitude());
-            project.setStatus(projectDto.getStatus() != null
-                    ? projectDto.getStatus()
+            project.setProjectLatitude(projectDto.projectLatitude());
+            project.setProjectLongitude(projectDto.projectLongitude());
+            project.setStatus(projectDto.status() != null
+                    ? projectDto.status()
                     : DEFAULT_CREATION_STATUS);
             // A new project has no tasks, so a completed one can only be a system admin's call.
             project.setCompletedManually(project.getStatus() == ProjectCreationStatus.completed);
-            if (projectDto.getProjectType() != null && !projectDto.getProjectType().isBlank()) {
-                project.setProjectType(ProjectType.valueOf(projectDto.getProjectType()));
+            if (projectDto.projectType() != null && !projectDto.projectType().isBlank()) {
+                project.setProjectType(ProjectType.valueOf(projectDto.projectType()));
             }
-            project.setCustomerId(requireCustomerInTenant(projectDto.getCustomerId()));
+            project.setCustomerId(requireCustomerInTenant(projectDto.customerId()));
             project.setOrganization(organization);
-            project.setStartDate(projectDto.getStartDate());
-            project.setEndDate(projectDto.getEndDate());
+            project.setStartDate(projectDto.startDate());
+            project.setEndDate(projectDto.endDate());
             
             // Save the project first to get the ID
             Project savedProject = repository.save(project);
@@ -464,12 +465,15 @@ public class ProjectService {
         if (documents.everything()) {
             return dto;
         }
-        dto.setAttachments(ClientDocuments.visible(dto.getAttachments(), dto.getId(), documents));
-        if (dto.getTasks() != null) {
-            dto.getTasks().forEach(task ->
-                    task.setAttachments(ClientDocuments.visible(task.getAttachments(), dto.getId(), documents)));
-        }
-        return dto;
+        List<TaskDto> tasks = dto.tasks() == null ? null : dto.tasks().stream()
+                .map(task -> task.toBuilder()
+                        .attachments(ClientDocuments.visible(task.attachments(), dto.id(), documents))
+                        .build())
+                .toList();
+        return dto.toBuilder()
+                .attachments(ClientDocuments.visible(dto.attachments(), dto.id(), documents))
+                .tasks(tasks)
+                .build();
     }
 
     /**

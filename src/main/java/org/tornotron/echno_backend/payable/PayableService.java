@@ -119,7 +119,7 @@ public class PayableService {
 
     /** A new payable from the details, validated and linked within the current organization, not yet saved. */
     private Payable build(PayableCreationDto creationDto) {
-        BigDecimal amountRecorded = creationDto.getAmountRecorded();
+        BigDecimal amountRecorded = creationDto.amountRecorded();
         if (amountRecorded == null || amountRecorded.signum() <= 0) {
             throw new InvalidRequestException("Amount recorded must be greater than zero");
         }
@@ -128,7 +128,7 @@ public class PayableService {
         // later payment. Without it a payable can be created already past its recorded
         // amount, and since no payment may push the paid total any higher and the module has
         // no update or delete endpoint, that negative balance would stand for good.
-        BigDecimal openingPaid = creationDto.getAmountPaid() != null ? creationDto.getAmountPaid() : BigDecimal.ZERO;
+        BigDecimal openingPaid = creationDto.amountPaid() != null ? creationDto.amountPaid() : BigDecimal.ZERO;
         if (openingPaid.signum() < 0) {
             throw new InvalidRequestException("Amount paid cannot be negative");
         }
@@ -138,36 +138,36 @@ public class PayableService {
         }
 
         // Check for duplicate payable number
-        if (payableRepository.existsByPayableNumberAndOrganization_Id(creationDto.getPayableNumber(),TenantContext.getCurrentOrgId())) {
-            throw new DuplicateResourceException("Payable with number " + creationDto.getPayableNumber() + " already exists");
+        if (payableRepository.existsByPayableNumberAndOrganization_Id(creationDto.payableNumber(),TenantContext.getCurrentOrgId())) {
+            throw new DuplicateResourceException("Payable with number " + creationDto.payableNumber() + " already exists");
         }
 
 
-        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.getCreatedBy(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.getCreatedBy() + " was not found in this organization"));
+        Employee createdBy = employeeRepository.findByIdAndOrganizationId(creationDto.createdBy(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + creationDto.createdBy() + " was not found in this organization"));
 
         // Validate project
-        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.getProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.getProjectId() + " was not found in this organization"));
+        Project project = projectRepository.findByIdAndOrganization_Id(creationDto.projectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + creationDto.projectId() + " was not found in this organization"));
 
         // Validate vendor if provided
         Vendor vendor = null;
-        if (creationDto.getVendorId() != null) {
-            vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.getVendorId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.getVendorId() + " was not found in this organization"));
+        if (creationDto.vendorId() != null) {
+            vendor = vendorRepository.findByIdAndOrganization_Id(creationDto.vendorId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + creationDto.vendorId() + " was not found in this organization"));
         }
 
         // Validate GRN if provided
         GoodsReceivedNote grn = null;
-        if (creationDto.getGoodsReceivedNoteId() != null) {
-            grn = goodsReceivedNoteRepository.findByIdAndOrganization_Id(creationDto.getGoodsReceivedNoteId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Goods received note with ID " + creationDto.getGoodsReceivedNoteId() + " was not found in this organization"));
+        if (creationDto.goodsReceivedNoteId() != null) {
+            grn = goodsReceivedNoteRepository.findByIdAndOrganization_Id(creationDto.goodsReceivedNoteId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Goods received note with ID " + creationDto.goodsReceivedNoteId() + " was not found in this organization"));
         }
 
         Payable payable = new Payable();
-        payable.setPayableNumber(creationDto.getPayableNumber());
-        payable.setContractorName(creationDto.getContractorName());
-        payable.setContractType(ContractType.valueOf(creationDto.getContractType()));
+        payable.setPayableNumber(creationDto.payableNumber());
+        payable.setContractorName(creationDto.contractorName());
+        payable.setContractType(ContractType.valueOf(creationDto.contractType()));
         payable.setAmountRecorded(amountRecorded);
         payable.setAmountPaid(openingPaid);
         payable.setVendor(vendor);

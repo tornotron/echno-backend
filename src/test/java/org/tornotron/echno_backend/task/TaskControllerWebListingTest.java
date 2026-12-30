@@ -55,9 +55,10 @@ class TaskControllerWebListingTest {
     private static List<TaskDto> tasks(int count) {
         return IntStream.rangeClosed(1, count)
                 .mapToObj(i -> {
-                    TaskDto dto = new TaskDto();
-                    dto.setId((long) i);
-                    dto.setTitle("Task " + i);
+                    TaskDto dto = TaskDto.builder()
+                            .id((long) i)
+                            .title("Task " + i)
+                            .build();
                     return dto;
                 })
                 .toList();
@@ -103,7 +104,7 @@ class TaskControllerWebListingTest {
                 .as("the tasks a project owns are not necessarily the lowest ids in the tenant")
                 .hasSize(400)
                 .last()
-                .extracting(TaskDto::getId)
+                .extracting(TaskDto::id)
                 .isEqualTo(400L);
     }
 

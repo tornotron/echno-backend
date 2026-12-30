@@ -219,45 +219,34 @@ public class InventoryTransactionService {
             String taskTitle = txn.getTask().getTitle();
             Long materialId = txn.getMaterial().getId();
 
-            TaskMaterialUsageDto taskDto = taskMap.computeIfAbsent(taskId, k -> {
-                TaskMaterialUsageDto dto = new TaskMaterialUsageDto();
-                dto.setTaskId(taskId);
-                dto.setTaskTitle(taskTitle);
-                dto.setMaterials(new ArrayList<>());
-                dto.setTotalQuantityUsed(0.0);
-                dto.setTotalCost(BigDecimal.ZERO);
-                return dto;
-            });
+            TaskMaterialUsageDto taskDto = taskMap.computeIfAbsent(taskId, k ->
+                    new TaskMaterialUsageDto(taskId, taskTitle, new ArrayList<>(), 0.0, BigDecimal.ZERO));
 
             // Find or create material usage item
-            TaskMaterialUsageDto.MaterialUsageItem materialItem = taskDto.getMaterials().stream()
-                    .filter(m -> m.getMaterialId().equals(materialId))
-                    .findFirst()
-                    .orElseGet(() -> {
-                        TaskMaterialUsageDto.MaterialUsageItem item = new TaskMaterialUsageDto.MaterialUsageItem();
-                        item.setMaterialId(materialId);
-                        item.setMaterialName(txn.getMaterial().getMaterialName());
-                        item.setUnit(txn.getMaterial().getUnit());
-                        item.setTotalQuantityUsed(0.0);
-                        item.setTotalCost(BigDecimal.ZERO);
-                        taskDto.getMaterials().add(item);
-                        return item;
-                    });
+            List<TaskMaterialUsageDto.MaterialUsageItem> materials = taskDto.materials();
+            int index = 0;
+            while (index < materials.size() && !materials.get(index).materialId().equals(materialId)) {
+                index++;
+            }
+            if (index == materials.size()) {
+                materials.add(new TaskMaterialUsageDto.MaterialUsageItem(materialId,
+                        txn.getMaterial().getMaterialName(), txn.getMaterial().getUnit(), 0.0, BigDecimal.ZERO));
+            }
+            TaskMaterialUsageDto.MaterialUsageItem item = materials.get(index);
 
             // Accumulate quantities (USE transactions have negative quantityChanged, so we use abs)
             Double absQuantity = Math.abs(txn.getQuantityChanged());
-            materialItem.setTotalQuantityUsed(materialItem.getTotalQuantityUsed() + absQuantity);
-            if (txn.getUnitCost() != null) {
-                BigDecimal cost = txn.getUnitCost().multiply(BigDecimal.valueOf(absQuantity));
-                materialItem.setTotalCost(materialItem.getTotalCost().add(cost));
-            }
+            BigDecimal cost = txn.getUnitCost() != null
+                    ? txn.getUnitCost().multiply(BigDecimal.valueOf(absQuantity))
+                    : null;
+            materials.set(index, new TaskMaterialUsageDto.MaterialUsageItem(item.materialId(),
+                    item.materialName(), item.unit(), item.totalQuantityUsed() + absQuantity,
+                    cost != null ? item.totalCost().add(cost) : item.totalCost()));
 
             // Update task totals
-            taskDto.setTotalQuantityUsed(taskDto.getTotalQuantityUsed() + absQuantity);
-            if (txn.getUnitCost() != null) {
-                BigDecimal cost = txn.getUnitCost().multiply(BigDecimal.valueOf(absQuantity));
-                taskDto.setTotalCost(taskDto.getTotalCost().add(cost));
-            }
+            taskMap.put(taskId, new TaskMaterialUsageDto(taskId, taskDto.taskTitle(), materials,
+                    taskDto.totalQuantityUsed() + absQuantity,
+                    cost != null ? taskDto.totalCost().add(cost) : taskDto.totalCost()));
         }
 
         return new ArrayList<>(taskMap.values());

@@ -132,16 +132,16 @@ public class EmployeeService {
      * @return The DTO of the saved employee.
      */
     private EmployeeDto EmployeeObjectMapper(EmployeeCreationDto employeeCreationDto, Employee employee, Organization organization) {
-        employee.setEmployeeName(employeeCreationDto.getEmployeeName());
-        employee.setGender(employeeCreationDto.getGender());
-        employee.setAddress(employeeCreationDto.getAddress());
-        employee.setPhoneNumber(employeeCreationDto.getPhoneNumber());
-        employee.setEmailAddress(employeeCreationDto.getEmailAddress());
-        employee.setDateOfBirth(employeeCreationDto.getDateOfBirth());
+        employee.setEmployeeName(employeeCreationDto.employeeName());
+        employee.setGender(employeeCreationDto.gender());
+        employee.setAddress(employeeCreationDto.address());
+        employee.setPhoneNumber(employeeCreationDto.phoneNumber());
+        employee.setEmailAddress(employeeCreationDto.emailAddress());
+        employee.setDateOfBirth(employeeCreationDto.dateOfBirth());
         employee.setOrganization(organization);
-        employee.setManager(resolveManagerForNewEmployee(employeeCreationDto.getManagerId(), organization));
+        employee.setManager(resolveManagerForNewEmployee(employeeCreationDto.managerId(), organization));
 
-        employee.setShiftTiming(resolveShiftTiming(employeeCreationDto.getShiftTimingId(), organization));
+        employee.setShiftTiming(resolveShiftTiming(employeeCreationDto.shiftTimingId(), organization));
 
         return employeeMapper.toDto(employeeRepository.save(employee));
     }
@@ -175,16 +175,16 @@ public class EmployeeService {
         employee.setUser(user);
         employee.setOrganization(org);
 
-        employee.setDesignation(employeeJoinOrgDto.getDesignation());
-        employee.setDepartment(employeeJoinOrgDto.getDepartment());
-        employee.setJoiningDate(employeeJoinOrgDto.getJoiningDate());
-        employee.setSalary(employeeJoinOrgDto.getSalary());
-        employee.setEmployeeId(employeeJoinOrgDto.getEmployeeId());
+        employee.setDesignation(employeeJoinOrgDto.designation());
+        employee.setDepartment(employeeJoinOrgDto.department());
+        employee.setJoiningDate(employeeJoinOrgDto.joiningDate());
+        employee.setSalary(employeeJoinOrgDto.salary());
+        employee.setEmployeeId(employeeJoinOrgDto.employeeId());
 
-        employee.setManager(resolveManagerForNewEmployee(employeeJoinOrgDto.getManagerId(), org));
+        employee.setManager(resolveManagerForNewEmployee(employeeJoinOrgDto.managerId(), org));
 
-        employee.setShiftTiming(resolveShiftTiming(employeeJoinOrgDto.getShiftTimingId(), org));
-        employee.setStatus(EmployeeStatus.valueOf(employeeJoinOrgDto.getStatus()));
+        employee.setShiftTiming(resolveShiftTiming(employeeJoinOrgDto.shiftTimingId(), org));
+        employee.setStatus(EmployeeStatus.valueOf(employeeJoinOrgDto.status()));
 
         employee.setEmployeeName(user.getName());
         employee.setGender(user.getGender());
@@ -265,9 +265,9 @@ public class EmployeeService {
     @Transactional
     public EmployeeDto addEmployee(EmployeeCreationDto employeeCreationDto) {
         Employee employee = new Employee();
-        Organization organization = organizationRepository.findOrganizationByOrganizationName(employeeCreationDto.getOrganizationName())
+        Organization organization = organizationRepository.findOrganizationByOrganizationName(employeeCreationDto.organizationName())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Organization with name '" + employeeCreationDto.getOrganizationName() + "' was not found"));
+                        "Organization with name '" + employeeCreationDto.organizationName() + "' was not found"));
         return EmployeeObjectMapper(employeeCreationDto, employee, organization);
     }
 

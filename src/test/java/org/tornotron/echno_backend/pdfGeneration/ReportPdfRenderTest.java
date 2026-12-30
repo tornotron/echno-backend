@@ -135,8 +135,9 @@ class ReportPdfRenderTest {
 
     @Test
     void aTaskWithNoProgressRecorded_isShownAsZeroPercent() throws Exception {
-        TaskDto unstarted = task(1L, "Blockwork, block C", null);
-        unstarted.setProgress(null);
+        TaskDto unstarted = task(1L, "Blockwork, block C", null).toBuilder()
+                .progress(null)
+                .build();
         given(List.of(unstarted), List.of());
 
         String text = textOf(controller.pdfReport(null).getBody());
@@ -189,9 +190,10 @@ class ReportPdfRenderTest {
     }
 
     private EmployeeDto employee(String name) {
-        EmployeeDto employee = new EmployeeDto();
-        employee.setId(4L);
-        employee.setEmployeeName(name);
+        EmployeeDto employee = EmployeeDto.builder()
+                .id(4L)
+                .employeeName(name)
+                .build();
         return employee;
     }
 
@@ -206,23 +208,25 @@ class ReportPdfRenderTest {
     }
 
     private TaskDto task(Long id, String title, CategoryDto category) {
-        TaskDto task = new TaskDto();
-        task.setId(id);
-        task.setTitle(title);
-        task.setProgress(45.0);
-        task.setCategory(category);
-        task.setUpdatedAt(LocalDateTime.of(2026, 8, 20, 9, 30));
+        TaskDto task = TaskDto.builder()
+                .id(id)
+                .title(title)
+                .progress(45.0)
+                .category(category)
+                .updatedAt(LocalDateTime.of(2026, 8, 20, 9, 30))
+                .build();
         return task;
     }
 
     private IndentDto indent(Long id, String number, IndentStatus status, EmployeeDto createdBy) {
-        IndentDto indent = new IndentDto();
-        indent.setId(id);
-        indent.setIndentNumber(number);
-        indent.setStatus(status);
-        indent.setCreatedBy(createdBy);
-        indent.setProjectId(5L);
-        indent.setCreatedAt(LocalDateTime.of(2026, 8, 18, 11, 0));
+        IndentDto indent = IndentDto.builder()
+                .id(id)
+                .indentNumber(number)
+                .status(status)
+                .createdBy(createdBy)
+                .projectId(5L)
+                .createdAt(LocalDateTime.of(2026, 8, 18, 11, 0))
+                .build();
         return indent;
     }
 }

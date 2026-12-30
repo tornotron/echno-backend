@@ -175,27 +175,27 @@ public class TaskService {
     @Transactional
     public TaskSimpleDto addTask(TaskCreationDto taskCreationDto, List<MultipartFile> attachments) {
         payloadValidator.requireValid(taskCreationDto);
-        requireDateOrder(taskCreationDto.getStartDate(), taskCreationDto.getEndDate());
+        requireDateOrder(taskCreationDto.startDate(), taskCreationDto.endDate());
         Task task = new Task();
-        task.setTitle(taskCreationDto.getTitle());
-        task.setStartDate(taskCreationDto.getStartDate());
-        task.setDescription(taskCreationDto.getDescription());
-        task.setEndDate(taskCreationDto.getEndDate());
-        task.setProgress(taskCreationDto.getProgress());
-        task.setStatus(TaskStatus.valueOf(taskCreationDto.getStatus()));
+        task.setTitle(taskCreationDto.title());
+        task.setStartDate(taskCreationDto.startDate());
+        task.setDescription(taskCreationDto.description());
+        task.setEndDate(taskCreationDto.endDate());
+        task.setProgress(taskCreationDto.progress());
+        task.setStatus(TaskStatus.valueOf(taskCreationDto.status()));
 
         task.setCreator(currentEmployeeService.requireCurrentEmployee("create a task"));
-        if (taskCreationDto.getProjectId() != null) {
-            var project = projectRepository.findByIdAndOrganization_Id(taskCreationDto.getProjectId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + taskCreationDto.getProjectId() + " was not found in this organization"));
+        if (taskCreationDto.projectId() != null) {
+            var project = projectRepository.findByIdAndOrganization_Id(taskCreationDto.projectId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + taskCreationDto.projectId() + " was not found in this organization"));
             task.setProject(project);
             task.setOrganization(project.getOrganization());
         } else {
             throw new InvalidRequestException("A projectId is required to create a task");
         }
 
-        if(taskCreationDto.getAssigneeIds() != null && !taskCreationDto.getAssigneeIds().isEmpty()) {
-            Set<Long> employeeIdsInTaskDto = new HashSet<>(taskCreationDto.getAssigneeIds());
+        if(taskCreationDto.assigneeIds() != null && !taskCreationDto.assigneeIds().isEmpty()) {
+            Set<Long> employeeIdsInTaskDto = new HashSet<>(taskCreationDto.assigneeIds());
             Organization organization = task.getProject().getOrganization();
             List<Employee> employeesInOrganization = employeeRepository.findEmployeesByOrganization_Id(organization.getId());
 
@@ -215,17 +215,17 @@ public class TaskService {
 
         }
 
-        if(taskCreationDto.getCategoryId() != null) {
-            task.setCategory(categoryRepository.findByIdAndOrganization_Id(taskCreationDto.getCategoryId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category with ID " + taskCreationDto.getCategoryId() + " was not found in this organization")));
+        if(taskCreationDto.categoryId() != null) {
+            task.setCategory(categoryRepository.findByIdAndOrganization_Id(taskCreationDto.categoryId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Category with ID " + taskCreationDto.categoryId() + " was not found in this organization")));
         } else {
             throw new InvalidRequestException("A categoryId is required to create a task");
         }
 
-        task.setSubCategory(cleanSubCategory(taskCreationDto.getSubCategory()));
+        task.setSubCategory(cleanSubCategory(taskCreationDto.subCategory()));
 
-        if(taskCreationDto.getTags() != null && !taskCreationDto.getTags().isEmpty()) {
-            List<String> cleanedTags = taskCreationDto.getTags().stream()
+        if(taskCreationDto.tags() != null && !taskCreationDto.tags().isEmpty()) {
+            List<String> cleanedTags = taskCreationDto.tags().stream()
                     .filter(tag -> tag != null && !tag.trim().isEmpty())
                     .map(String::trim)
                     .distinct()

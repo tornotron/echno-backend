@@ -323,13 +323,13 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
 
             assertThat(summary.progress())
                     .as("project %d must report the same progress on both views", project.getId())
-                    .isEqualTo(full.getProgress());
+                    .isEqualTo(full.progress());
             assertThat(summary.taskCount())
                     .as("project %d must count the tasks the full view lists", project.getId())
-                    .isEqualTo(full.getTasks().size());
+                    .isEqualTo(full.tasks().size());
             assertThat(summary.memberCount())
                     .as("project %d must count the team the full view lists", project.getId())
-                    .isEqualTo(full.getEmployees().size());
+                    .isEqualTo(full.employees().size());
         }
 
         assertThat(projects).extracting(Project::getId).contains(childless.getId());
@@ -355,24 +355,24 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
         ProjectDto full = projectMapper.toDto(project);
         ProjectSummaryDto summary = projectMapper.toSummaryDto(project, totalsFor(List.of(project)));
 
-        assertThat(summary.id()).isEqualTo(full.getId());
-        assertThat(summary.projectName()).isEqualTo(full.getProjectName());
-        assertThat(summary.projectAddress()).isEqualTo(full.getProjectAddress());
-        assertThat(summary.projectCity()).isEqualTo(full.getProjectCity());
-        assertThat(summary.projectState()).isEqualTo(full.getProjectState());
-        assertThat(summary.projectPostalCode()).isEqualTo(full.getProjectPostalCode());
-        assertThat(summary.createdAt()).isEqualTo(full.getCreatedAt());
-        assertThat(summary.createdBy()).isEqualTo(full.getCreatedBy());
-        assertThat(summary.updatedAt()).isEqualTo(full.getUpdatedAt());
-        assertThat(summary.updatedBy()).isEqualTo(full.getUpdatedBy());
-        assertThat(summary.status()).isEqualTo(full.getStatus());
-        assertThat(summary.projectType()).isEqualTo(full.getProjectType());
-        assertThat(summary.customerId()).isEqualTo(full.getCustomerId());
-        assertThat(summary.projectLatitude()).isEqualTo(full.getProjectLatitude());
-        assertThat(summary.projectLongitude()).isEqualTo(full.getProjectLongitude());
-        assertThat(summary.startDate()).isEqualTo(full.getStartDate());
-        assertThat(summary.endDate()).isEqualTo(full.getEndDate());
-        assertThat(summary.progress()).isEqualTo(full.getProgress());
+        assertThat(summary.id()).isEqualTo(full.id());
+        assertThat(summary.projectName()).isEqualTo(full.projectName());
+        assertThat(summary.projectAddress()).isEqualTo(full.projectAddress());
+        assertThat(summary.projectCity()).isEqualTo(full.projectCity());
+        assertThat(summary.projectState()).isEqualTo(full.projectState());
+        assertThat(summary.projectPostalCode()).isEqualTo(full.projectPostalCode());
+        assertThat(summary.createdAt()).isEqualTo(full.createdAt());
+        assertThat(summary.createdBy()).isEqualTo(full.createdBy());
+        assertThat(summary.updatedAt()).isEqualTo(full.updatedAt());
+        assertThat(summary.updatedBy()).isEqualTo(full.updatedBy());
+        assertThat(summary.status()).isEqualTo(full.status());
+        assertThat(summary.projectType()).isEqualTo(full.projectType());
+        assertThat(summary.customerId()).isEqualTo(full.customerId());
+        assertThat(summary.projectLatitude()).isEqualTo(full.projectLatitude());
+        assertThat(summary.projectLongitude()).isEqualTo(full.projectLongitude());
+        assertThat(summary.startDate()).isEqualTo(full.startDate());
+        assertThat(summary.endDate()).isEqualTo(full.endDate());
+        assertThat(summary.progress()).isEqualTo(full.progress());
     }
 
     // ------------------------------------------------------------------ organizations
@@ -396,7 +396,7 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
 
         Cost full = measure(() -> {
             OrganizationDto dto = organizationMapper.toDto(em.find(Organization.class, organizationId));
-            assertThat(dto.getProjects()).hasSize(4);
+            assertThat(dto.projects()).hasSize(4);
         });
 
         Cost summary = measure(() -> {
@@ -475,7 +475,7 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
                     .map(indent -> indentMapper.toDto(indent, MaterialStockLookup.none()))
                     .toList();
             assertThat(dtos).hasSize(PAGE);
-            assertThat(dtos.get(0).getItems()).hasSize(10);
+            assertThat(dtos.get(0).items()).hasSize(10);
         });
 
         Cost summary = measure(() -> {
@@ -530,18 +530,18 @@ class ListProjectionCostIT extends AbstractIntegrationTest {
 
             assertThat(summary.itemCount())
                     .as("indent %d must count the lines the full view lists", indent.getId())
-                    .isEqualTo(full.getItems().size());
+                    .isEqualTo(full.items().size());
             assertThat(summary.convertedItemCount())
                     .as("indent %d must count the converted lines the full view flags", indent.getId())
-                    .isEqualTo(full.getItems().stream()
+                    .isEqualTo(full.items().stream()
                             .filter(item -> Boolean.TRUE.equals(item.convertedToPurchaseOrder()))
                             .count());
-            assertThat(summary.indentNumber()).isEqualTo(full.getIndentNumber());
-            assertThat(summary.projectId()).isEqualTo(full.getProjectId());
-            assertThat(summary.projectName()).isEqualTo(full.getProjectName());
-            assertThat(summary.status()).isEqualTo(full.getStatus());
-            assertThat(summary.createdById()).isEqualTo(full.getCreatedBy().getId());
-            assertThat(summary.createdByName()).isEqualTo(full.getCreatedBy().getEmployeeName());
+            assertThat(summary.indentNumber()).isEqualTo(full.indentNumber());
+            assertThat(summary.projectId()).isEqualTo(full.projectId());
+            assertThat(summary.projectName()).isEqualTo(full.projectName());
+            assertThat(summary.status()).isEqualTo(full.status());
+            assertThat(summary.createdById()).isEqualTo(full.createdBy().id());
+            assertThat(summary.createdByName()).isEqualTo(full.createdBy().employeeName());
         }
 
         assertThat(counts.itemCountOf(empty.getId()))

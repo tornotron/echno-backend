@@ -217,8 +217,8 @@ public class OrganizationService {
     @Transactional
     public OrganizationSimpleDto addOrganization(OrganizationCreationDto organizationCreationDto, List<MultipartFile> attachments) {
         payloadValidator.requireValid(organizationCreationDto);
-        if(repository.existsByOrganizationEmail(organizationCreationDto.getOrganizationEmail())){
-            throw new DuplicateResourceException("Organization with email '" + organizationCreationDto.getOrganizationEmail() + "' already exists");
+        if(repository.existsByOrganizationEmail(organizationCreationDto.organizationEmail())){
+            throw new DuplicateResourceException("Organization with email '" + organizationCreationDto.organizationEmail() + "' already exists");
         }
         User currentUser = userContextService.getCurrentUser();
         if (currentUser == null) {
@@ -235,7 +235,7 @@ public class OrganizationService {
         );
         identityLinks.linkOrganization(providerOrganization, savedOrganization.getId());
 
-        EmployeeJoinOrgDto joinOrgDto = new EmployeeJoinOrgDto();
+        EmployeeJoinOrgDto joinOrgDto = EmployeeJoinOrgDto.builder().build();
         EmployeeDto employeeDto = employeeService.joinOrganization(currentUser.getId(), savedOrganization.getId(), joinOrgDto);
         TenantContext.setCurrentOrgId(savedOrganization.getId());
 
@@ -244,7 +244,7 @@ public class OrganizationService {
         // with it, give them ORG_{id}_ROLE_system-admin on their next request, so they can administer
         // their own org. It runs in this transaction, so a failure rolls the creation back and the
         // caller sees the error rather than an org whose creator cannot manage it.
-        employeeService.assignOrgRoleAsSystem(employeeDto.getId(), OrgRole.SYSTEM_ADMIN);
+        employeeService.assignOrgRoleAsSystem(employeeDto.id(), OrgRole.SYSTEM_ADMIN);
 
         if (attachments != null && !attachments.isEmpty()) {
             attachmentService.uploadAttachments(attachments, "ORGANIZATION", savedOrganization.getId(), ORGANIZATION_FOLDER);

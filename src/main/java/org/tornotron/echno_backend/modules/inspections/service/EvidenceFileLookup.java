@@ -95,10 +95,10 @@ public class EvidenceFileLookup implements EvidenceFiles {
     private void publishImages(List<AttachmentDto> stored, Function<Attachment, EvidenceFile> toFile) {
         Long orgId = TenantContext.getCurrentOrgId();
         for (AttachmentDto dto : stored) {
-            if (!isImage(dto.getContentType())) {
+            if (!isImage(dto.contentType())) {
                 continue;
             }
-            attachments.findByIdAndOrganization_Id(dto.getId(), orgId)
+            attachments.findByIdAndOrganization_Id(dto.id(), orgId)
                     .ifPresent(a -> publisher.publishEvent(new EvidenceImageRegistered(toFile.apply(a))));
         }
     }

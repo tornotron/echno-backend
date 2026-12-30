@@ -136,7 +136,7 @@ class MobileListPagingContractTest {
     @Test
     void aListAnswersWithThePageAndItsTotals() throws Exception {
         when(leaveRequestService.getPendingApprovals(1, 2))
-                .thenReturn(middleOfFive(new LeaveRequestDto(), new LeaveRequestDto()));
+                .thenReturn(middleOfFive(LeaveRequestDto.builder().build(), LeaveRequestDto.builder().build()));
 
         mockMvc.perform(get("/api/v1/leave-requests/pending-approvals")
                         .param("pageNo", "1").param("pageSize", "2")
@@ -152,7 +152,7 @@ class MobileListPagingContractTest {
     @Test
     void theLastPageSaysItIsTheLast() throws Exception {
         when(leaveRequestService.getRequestsByOrganization(2, 2))
-                .thenReturn(new PageImpl<>(List.of(new LeaveRequestDto()), PageRequest.of(2, 2), 5));
+                .thenReturn(new PageImpl<>(List.of(LeaveRequestDto.builder().build()), PageRequest.of(2, 2), 5));
 
         mockMvc.perform(get("/api/v1/leave-requests/organization-id/100")
                         .param("pageNo", "2").param("pageSize", "2")

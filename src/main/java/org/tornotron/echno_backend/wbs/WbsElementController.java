@@ -63,7 +63,7 @@ public class WbsElementController {
             @PathVariable Long projectId,
             @Valid @RequestBody WbsElementCreationDto dto) {
         WbsElementDto created = service.createWbsElement(projectId, dto);
-        logger.info("WBS element created with id: {}", created.getId());
+        logger.info("WBS element created with id: {}", created.id());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

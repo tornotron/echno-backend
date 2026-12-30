@@ -69,8 +69,8 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aPartlyDoneRecordUpdatesTheActivityAndRollsUpWithoutTouchingThePlan() {
-        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).getId();
-        Long footings = activity(projectAId, "1.1", parent, SEP_1, SEP_30).getId();
+        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).id();
+        Long footings = activity(projectAId, "1.1", parent, SEP_1, SEP_30).id();
         activity(projectAId, "1.2", parent, SEP_1, SEP_30);
 
         ProgressInspectionDto recorded = service.record(new RecordProgressInspectionRequest(footings, TODAY,
@@ -81,19 +81,19 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
         assertThat(recorded.plannedFinishDate()).isEqualTo(SEP_30);
         assertThat(recorded.wbsCode()).isEqualTo("1.1");
         WbsElementDto after = wbs.getWbsElementById(footings);
-        assertThat(after.getProgress()).isEqualTo(50.0);
-        assertThat(after.getStatus()).isEqualTo(WbsStatus.IN_PROGRESS);
-        assertThat(after.getActualStartDate()).isEqualTo(SEP_1.plusDays(4));
-        assertThat(after.getEndDate()).isEqualTo(SEP_30);
-        assertThat(wbs.getWbsElementById(parent).getProgress()).isEqualTo(25.0);
+        assertThat(after.progress()).isEqualTo(50.0);
+        assertThat(after.status()).isEqualTo(WbsStatus.IN_PROGRESS);
+        assertThat(after.actualStartDate()).isEqualTo(SEP_1.plusDays(4));
+        assertThat(after.endDate()).isEqualTo(SEP_30);
+        assertThat(wbs.getWbsElementById(parent).progress()).isEqualTo(25.0);
         assertThat(service.list(projectAId, footings, 0, 10).getContent()).extracting(ProgressInspectionDto::id)
                 .containsExactly(recorded.id());
     }
 
     @Test
     void aLateActivityNeedsAReasonAndGetsAForecastWhileItsSuccessorKeepsItsDates() {
-        Long footings = activity(projectAId, "1", null, SEP_1, SEP_10).getId();
-        Long columns = activity(projectAId, "2", null, SEP_10.plusDays(1), SEP_30).getId();
+        Long footings = activity(projectAId, "1", null, SEP_1, SEP_10).id();
+        Long columns = activity(projectAId, "2", null, SEP_10.plusDays(1), SEP_30).id();
         wbs.addDependency(projectAId, new WbsDependencyCreationDto(footings, columns, null, 0));
 
         assertThatThrownBy(() -> service.record(new RecordProgressInspectionRequest(footings, TODAY,
@@ -108,17 +108,17 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
         assertThat(recorded.delayDays()).isEqualTo(15);
         assertThat(recorded.percentComplete()).isEqualByComparingTo(BigDecimal.ZERO);
         WbsElementDto late = wbs.getWbsElementById(footings);
-        assertThat(late.getForecastEndDate()).isEqualTo(SEP_10.plusDays(15));
-        assertThat(late.getEndDate()).isEqualTo(SEP_10);
-        assertThat(late.getStatus()).isEqualTo(WbsStatus.NOT_STARTED);
+        assertThat(late.forecastEndDate()).isEqualTo(SEP_10.plusDays(15));
+        assertThat(late.endDate()).isEqualTo(SEP_10);
+        assertThat(late.status()).isEqualTo(WbsStatus.NOT_STARTED);
         WbsElementDto successor = wbs.getWbsElementById(columns);
-        assertThat(successor.getStartDate()).isEqualTo(SEP_10.plusDays(1));
-        assertThat(successor.getEndDate()).isEqualTo(SEP_30);
+        assertThat(successor.startDate()).isEqualTo(SEP_10.plusDays(1));
+        assertThat(successor.endDate()).isEqualTo(SEP_30);
     }
 
     @Test
     void aDoneRecordCompletesTheActivityAndClosesItToFurtherRecords() {
-        Long footings = activity(projectAId, "1", null, SEP_1, SEP_10).getId();
+        Long footings = activity(projectAId, "1", null, SEP_1, SEP_10).id();
 
         ProgressInspectionDto done = service.record(new RecordProgressInspectionRequest(footings, TODAY,
                 ProgressOutcome.DONE, null, SEP_1, SEP_10.plusDays(2), null, DelayReason.WEATHER, null, null, null));
@@ -126,9 +126,9 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
         assertThat(done.delayDays()).isEqualTo(2);
         assertThat(done.percentComplete()).isEqualByComparingTo("100");
         WbsElementDto after = wbs.getWbsElementById(footings);
-        assertThat(after.getStatus()).isEqualTo(WbsStatus.COMPLETED);
-        assertThat(after.getProgress()).isEqualTo(100.0);
-        assertThat(after.getActualEndDate()).isEqualTo(SEP_10.plusDays(2));
+        assertThat(after.status()).isEqualTo(WbsStatus.COMPLETED);
+        assertThat(after.progress()).isEqualTo(100.0);
+        assertThat(after.actualEndDate()).isEqualTo(SEP_10.plusDays(2));
         assertThatThrownBy(() -> service.record(new RecordProgressInspectionRequest(footings, TODAY,
                 ProgressOutcome.DONE, null, null, SEP_10.plusDays(2), null, DelayReason.WEATHER, null, null, null)))
                 .isInstanceOf(InvalidRequestException.class);
@@ -136,14 +136,15 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void theOutcomeFixesThePercentAndTheDates() {
-        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).getId();
-        Long leaf = activity(projectAId, "1.1", parent, SEP_1, SEP_30).getId();
-        WbsElementCreationDto point = new WbsElementCreationDto();
-        point.setWbsCode("M1");
-        point.setTitle("Slab cast");
-        point.setIsMilestone(true);
-        point.setEndDate(SEP_30);
-        Long milestone = wbs.createWbsElement(projectAId, point).getId();
+        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).id();
+        Long leaf = activity(projectAId, "1.1", parent, SEP_1, SEP_30).id();
+        WbsElementCreationDto point = WbsElementCreationDto.builder()
+                .wbsCode("M1")
+                .title("Slab cast")
+                .isMilestone(true)
+                .endDate(SEP_30)
+                .build();
+        Long milestone = wbs.createWbsElement(projectAId, point).id();
 
         assertThatThrownBy(() -> record(leaf, ProgressOutcome.PARTIAL, null, SEP_1, null))
                 .as("partly done needs a percent").isInstanceOf(InvalidRequestException.class);
@@ -172,7 +173,7 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aRecordCannotBeDatedBeforeTheActivitysLatestInspection() {
-        Long leaf = activity(projectAId, "1", null, SEP_1, SEP_30).getId();
+        Long leaf = activity(projectAId, "1", null, SEP_1, SEP_30).id();
         record(leaf, ProgressOutcome.PARTIAL, BigDecimal.valueOf(30), SEP_1, null);
 
         assertThatThrownBy(() -> service.record(new RecordProgressInspectionRequest(leaf, TODAY.minusDays(1),
@@ -182,9 +183,9 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aReaderLimitedToOneProjectSeesOnlyThatProjectsRecords() {
-        UUID mine = record(activity(projectAId, "1", null, SEP_1, SEP_30).getId(),
+        UUID mine = record(activity(projectAId, "1", null, SEP_1, SEP_30).id(),
                 ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null).id();
-        UUID other = record(activity(projectA2Id, "1", null, SEP_1, SEP_30).getId(),
+        UUID other = record(activity(projectA2Id, "1", null, SEP_1, SEP_30).id(),
                 ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null).id();
         when(access.projectsReached("progress", "read")).thenReturn(new ProjectReach(false, Set.of(projectAId)));
 
@@ -204,11 +205,11 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
     @Test
     void anotherTenantsActivityAndRecordsReadAsAbsent() {
         UUID foreignRecord = asTenant(orgBId, () -> {
-            Long foreignActivity = activity(projectBId, "1", null, SEP_1, SEP_30).getId();
+            Long foreignActivity = activity(projectBId, "1", null, SEP_1, SEP_30).id();
             return service.record(new RecordProgressInspectionRequest(foreignActivity, TODAY, ProgressOutcome.PARTIAL,
                     BigDecimal.TEN, SEP_1, null, null, null, null, null, null)).id();
         });
-        Long foreignActivity = asTenant(orgBId, () -> wbs.getSchedule(projectBId).activities().get(0).getId());
+        Long foreignActivity = asTenant(orgBId, () -> wbs.getSchedule(projectBId).activities().get(0).id());
 
         assertThatThrownBy(() -> service.get(foreignRecord)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.listEvidence(foreignRecord)).isInstanceOf(ResourceNotFoundException.class);
@@ -219,9 +220,9 @@ class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void anInspectedActivityIsPartOfTheRecordAndCannotBeDeleted() {
-        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).getId();
-        Long footings = activity(projectAId, "1.1", parent, SEP_1, SEP_30).getId();
-        Long untouched = activity(projectAId, "2", null, SEP_1, SEP_30).getId();
+        Long parent = activity(projectAId, "1", null, SEP_1, SEP_30).id();
+        Long footings = activity(projectAId, "1.1", parent, SEP_1, SEP_30).id();
+        Long untouched = activity(projectAId, "2", null, SEP_1, SEP_30).id();
         record(footings, ProgressOutcome.PARTIAL, BigDecimal.TEN, SEP_1, null);
 
         assertThatThrownBy(() -> wbs.deleteWbsElement(projectAId, footings)).isInstanceOf(InvalidRequestException.class);

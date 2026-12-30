@@ -78,23 +78,25 @@ class TaskCreationValidationTest {
     }
 
     private TaskCreationDto validDto() {
-        TaskCreationDto dto = new TaskCreationDto();
-        dto.setTitle("Pour foundation slab, block A");
-        dto.setStatus("upcoming");
-        dto.setProjectId(42L);
-        dto.setCategoryId(3L);
-        dto.setProgress(0.0);
-        dto.setAssigneeIds(List.of(7L));
-        dto.setTags(List.of("concrete"));
-        dto.setStartDate(java.time.LocalDateTime.of(2026, 9, 5, 8, 0));
-        dto.setEndDate(java.time.LocalDateTime.of(2026, 9, 7, 17, 0));
+        TaskCreationDto dto = TaskCreationDto.builder()
+                .title("Pour foundation slab, block A")
+                .status("upcoming")
+                .projectId(42L)
+                .categoryId(3L)
+                .progress(0.0)
+                .assigneeIds(List.of(7L))
+                .tags(List.of("concrete"))
+                .startDate(java.time.LocalDateTime.of(2026, 9, 5, 8, 0))
+                .endDate(java.time.LocalDateTime.of(2026, 9, 7, 17, 0))
+                .build();
         return dto;
     }
 
     @Test
     void addTask_rejectsAMissingStartDate() {
-        TaskCreationDto dto = validDto();
-        dto.setStartDate(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .startDate(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -103,8 +105,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsAMissingEndDate() {
-        TaskCreationDto dto = validDto();
-        dto.setEndDate(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .endDate(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -112,8 +115,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsAnEndBeforeTheStart() {
-        TaskCreationDto dto = validDto();
-        dto.setEndDate(java.time.LocalDateTime.of(2026, 9, 1, 17, 0));
+        TaskCreationDto dto = validDto().toBuilder()
+                .endDate(java.time.LocalDateTime.of(2026, 9, 1, 17, 0))
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class)
@@ -123,8 +127,10 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_acceptsAOneDayTask() {
-        TaskCreationDto dto = validDto();
-        dto.setEndDate(dto.getStartDate());
+        TaskCreationDto valid = validDto();
+        TaskCreationDto dto = valid.toBuilder()
+                .endDate(valid.startDate())
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class)
@@ -133,8 +139,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsABlankTitle_beforeTouchingTheRepository() {
-        TaskCreationDto dto = validDto();
-        dto.setTitle("  ");
+        TaskCreationDto dto = validDto().toBuilder()
+                .title("  ")
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -144,8 +151,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsATitleUnderThreeCharacters() {
-        TaskCreationDto dto = validDto();
-        dto.setTitle("ab");
+        TaskCreationDto dto = validDto().toBuilder()
+                .title("ab")
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -153,8 +161,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsATitleOverTheColumnWidth() {
-        TaskCreationDto dto = validDto();
-        dto.setTitle("x".repeat(256));
+        TaskCreationDto dto = validDto().toBuilder()
+                .title("x".repeat(256))
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -162,8 +171,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsAMissingProjectId() {
-        TaskCreationDto dto = validDto();
-        dto.setProjectId(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .projectId(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -171,8 +181,9 @@ class TaskCreationValidationTest {
 
     @Test
     void addTask_rejectsAMissingCategoryId() {
-        TaskCreationDto dto = validDto();
-        dto.setCategoryId(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .categoryId(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -182,8 +193,9 @@ class TaskCreationValidationTest {
     void addTask_rejectsAMissingStatus() {
         // Without this the status went straight into TaskStatus.valueOf and raised a
         // NullPointerException, which the handler reports as a 500.
-        TaskCreationDto dto = validDto();
-        dto.setStatus(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .status(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -194,9 +206,10 @@ class TaskCreationValidationTest {
         // Both were @NotNull, which contradicted the service's own handling: it has always
         // skipped an absent or empty list. Failing past validation means it reached the tenant
         // lookup, which is mocked empty here; what matters is that it is not a constraint failure.
-        TaskCreationDto dto = validDto();
-        dto.setAssigneeIds(null);
-        dto.setTags(null);
+        TaskCreationDto dto = validDto().toBuilder()
+                .assigneeIds(null)
+                .tags(null)
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);
@@ -206,8 +219,9 @@ class TaskCreationValidationTest {
     void addTask_acceptsATitleOfTwoHundredAndFiftyFiveCharacters() {
         // The old cap was 50 while the column has always been VARCHAR(255), and the cap never
         // ran, so titles longer than 50 have been accepted for as long as the endpoint existed.
-        TaskCreationDto dto = validDto();
-        dto.setTitle("x".repeat(255));
+        TaskCreationDto dto = validDto().toBuilder()
+                .title("x".repeat(255))
+                .build();
 
         assertThatThrownBy(() -> service.addTask(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);

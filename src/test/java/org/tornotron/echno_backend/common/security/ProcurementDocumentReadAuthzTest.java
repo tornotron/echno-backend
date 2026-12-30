@@ -119,7 +119,7 @@ class ProcurementDocumentReadAuthzTest {
     @Test
     void aProjectManagerOpensTheTransferAStockAdjustmentNames() throws Exception {
         aProjectManager();
-        when(siteTransferService.getSiteTransferById(anyLong())).thenReturn(new SiteTransferDto());
+        when(siteTransferService.getSiteTransferById(anyLong())).thenReturn(SiteTransferDto.builder().build());
 
         mockMvc.perform(get("/api/v1/site-transfers/web/31").with(jwt()))
                 .andExpect(status().isOk());

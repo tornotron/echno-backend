@@ -1,8 +1,8 @@
 package org.tornotron.echno_backend.chat.dto;
 
+import lombok.Builder;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Data;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
 
 import java.time.LocalDateTime;
@@ -15,53 +15,60 @@ import java.util.List;
  * {@code replyToId}.
  */
 @Schema(description = "A chat message with its author, content, edit state and rich content.")
-@Data
-public class ChatMessageDto {
+@Builder(toBuilder = true)
+public record ChatMessageDto(
+        @Schema(description = "Message id.", example = "1201")
+        Long id,
 
-    @Schema(description = "Message id.", example = "1201")
-    private Long id;
+        @Schema(description = "Id of the room the message belongs to.", example = "17")
+        Long roomId,
 
-    @Schema(description = "Id of the room the message belongs to.", example = "17")
-    private Long roomId;
+        @Schema(description = "Employee id of the message author.", example = "9")
+        Long senderId,
 
-    @Schema(description = "Employee id of the message author.", example = "9")
-    private Long senderId;
+        @Schema(description = "Message body.", example = "Concrete pour on block C is done.")
+        String content,
 
-    @Schema(description = "Message body.", example = "Concrete pour on block C is done.")
-    private String content;
+        @Schema(description = "Id of the message this one replies to, if any.", example = "1198")
+        Long replyToId,
 
-    @Schema(description = "Id of the message this one replies to, if any.", example = "1198")
-    private Long replyToId;
+        @Schema(description = "Preview of the replied-to message; null when this is not a reply.", nullable = true)
+        ChatMessageReplyDto replyTo,
 
-    @Schema(description = "Preview of the replied-to message; null when this is not a reply.", nullable = true)
-    private ChatMessageReplyDto replyTo;
+        @Schema(description = "Whether the message has been edited.", example = "false")
+        @JsonProperty("isEdited")
+        boolean edited,
 
-    @Schema(description = "Whether the message has been edited.", example = "false")
-    @JsonProperty("isEdited")
-    private boolean edited;
+        @Schema(description = "When the message was edited; null if never.", example = "2026-08-22T14:20:00", nullable = true)
+        LocalDateTime editedAt,
 
-    @Schema(description = "When the message was edited; null if never.", example = "2026-08-22T14:20:00", nullable = true)
-    private LocalDateTime editedAt;
+        @Schema(description = "Whether the message has been deleted.", example = "false")
+        @JsonProperty("isDeleted")
+        boolean deleted,
 
-    @Schema(description = "Whether the message has been deleted.", example = "false")
-    @JsonProperty("isDeleted")
-    private boolean deleted;
+        @Schema(description = "Employee ids mentioned in the message body.")
+        List<Long> mentions,
 
-    @Schema(description = "Employee ids mentioned in the message body.")
-    private List<Long> mentions = List.of();
+        @Schema(description = "Task, issue or project references in the message body.")
+        List<ChatEntityMentionDto> entityMentions,
 
-    @Schema(description = "Task, issue or project references in the message body.")
-    private List<ChatEntityMentionDto> entityMentions = List.of();
+        @Schema(description = "Emoji reactions on the message, grouped by emoji.")
+        List<ChatReactionDto> reactions,
 
-    @Schema(description = "Emoji reactions on the message, grouped by emoji.")
-    private List<ChatReactionDto> reactions = List.of();
+        @Schema(description = "File attachments on the message, each with a presigned download URL.")
+        List<AttachmentDto> attachments,
 
-    @Schema(description = "File attachments on the message, each with a presigned download URL.")
-    private List<AttachmentDto> attachments = List.of();
+        @Schema(description = "When the message was created.", example = "2026-08-20T09:00:00")
+        LocalDateTime createdAt,
 
-    @Schema(description = "When the message was created.", example = "2026-08-20T09:00:00")
-    private LocalDateTime createdAt;
-
-    @Schema(description = "When the message was last updated.", example = "2026-08-22T14:20:00")
-    private LocalDateTime updatedAt;
+        @Schema(description = "When the message was last updated.", example = "2026-08-22T14:20:00")
+        LocalDateTime updatedAt
+) {
+    /** A list nobody filled is served as empty. */
+    public ChatMessageDto {
+        mentions = mentions == null ? List.of() : mentions;
+        entityMentions = entityMentions == null ? List.of() : entityMentions;
+        reactions = reactions == null ? List.of() : reactions;
+        attachments = attachments == null ? List.of() : attachments;
+    }
 }

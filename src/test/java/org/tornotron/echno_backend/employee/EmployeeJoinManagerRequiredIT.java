@@ -99,8 +99,8 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
 
         EmployeeDto result = employeeService.joinOrganization(founder.getId(), orgAId, joinDto());
 
-        assertThat(result.getManagerId()).isNull();
-        assertThat(employeeRepository.findById(result.getId()).orElseThrow().getManager()).isNull();
+        assertThat(result.managerId()).isNull();
+        assertThat(employeeRepository.findById(result.id()).orElseThrow().getManager()).isNull();
     }
 
     @Test
@@ -125,13 +125,14 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
         User second = persistUser("second");
         em.flush();
 
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setManagerId(founderId);
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .managerId(founderId)
+                .build();
 
         EmployeeDto result = employeeService.joinOrganization(second.getId(), orgAId, dto);
 
-        assertThat(result.getManagerId()).isEqualTo(founderId);
-        assertThat(employeeRepository.findById(result.getId()).orElseThrow().getManager().getId())
+        assertThat(result.managerId()).isEqualTo(founderId);
+        assertThat(employeeRepository.findById(result.id()).orElseThrow().getManager().getId())
                 .isEqualTo(founderId);
     }
 
@@ -141,8 +142,9 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
         User joiner = persistUser("joiner");
         em.flush();
 
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setManagerId(orgBFounderId);
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .managerId(orgBFounderId)
+                .build();
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> employeeService.joinOrganization(joiner.getId(), orgAId, dto));
@@ -159,8 +161,9 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
         User second = persistUser("second");
         em.flush();
 
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setManagerId(leaverId);
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .managerId(leaverId)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> employeeService.joinOrganization(second.getId(), orgAId, dto))
@@ -178,7 +181,7 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
 
         EmployeeDto result = employeeService.joinOrganization(second.getId(), orgAId, joinDto());
 
-        assertThat(result.getManagerId()).isNull();
+        assertThat(result.managerId()).isNull();
     }
 
     @Test
@@ -186,14 +189,15 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
         Long founderId = joinAsFirstEmployee("founder");
         User second = persistUser("second");
         em.flush();
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setManagerId(founderId);
-        Long secondId = employeeService.joinOrganization(second.getId(), orgAId, dto).getId();
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .managerId(founderId)
+                .build();
+        Long secondId = employeeService.joinOrganization(second.getId(), orgAId, dto).id();
 
         TenantContext.setCurrentOrgId(orgAId);
         EmployeeDto cleared = employeeService.removeManager(secondId);
 
-        assertThat(cleared.getManagerId()).isNull();
+        assertThat(cleared.managerId()).isNull();
     }
 
     private Long joinAsFirstEmployee(String name) {
@@ -203,22 +207,24 @@ class EmployeeJoinManagerRequiredIT extends AbstractIntegrationTest {
     private Long joinAs(String name, Long managerId) {
         User user = persistUser(name);
         em.flush();
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setManagerId(managerId);
-        return employeeService.joinOrganization(user.getId(), orgAId, dto).getId();
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .managerId(managerId)
+                .build();
+        return employeeService.joinOrganization(user.getId(), orgAId, dto).id();
     }
 
     private Long joinAsFirstEmployee(String name, Long orgId) {
         User user = persistUser(name);
         em.flush();
-        return employeeService.joinOrganization(user.getId(), orgId, joinDto()).getId();
+        return employeeService.joinOrganization(user.getId(), orgId, joinDto()).id();
     }
 
     private EmployeeJoinOrgDto joinDto() {
-        EmployeeJoinOrgDto dto = new EmployeeJoinOrgDto();
-        dto.setDesignation("Site Engineer");
-        dto.setDepartment("Civil");
-        dto.setStatus("active");
+        EmployeeJoinOrgDto dto = EmployeeJoinOrgDto.builder()
+                .designation("Site Engineer")
+                .department("Civil")
+                .status("active")
+                .build();
         return dto;
     }
 

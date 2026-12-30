@@ -41,7 +41,7 @@ class ProjectMapperProgressTest {
 
         ProjectSimpleDto dto = mapper.toSimpleDto(project);
 
-        assertThat(dto.getProgress())
+        assertThat(dto.progress())
                 .as("a create or an update reports the same derived figure the read shape does")
                 .isEqualTo(50.0);
     }
@@ -52,7 +52,7 @@ class ProjectMapperProgressTest {
 
         ProjectSimpleDto dto = mapper.toSimpleDto(project);
 
-        assertThat(dto.getProgress())
+        assertThat(dto.progress())
                 .as("a project that has just been created has nothing to average, and zero is the "
                         + "honest answer; null becomes zero in the client anyway, silently")
                 .isEqualTo(0.0);
@@ -66,7 +66,7 @@ class ProjectMapperProgressTest {
 
         ProjectSimpleDto dto = mapper.toSimpleDto(project);
 
-        assertThat(dto.getProgress()).isEqualTo(0.0);
+        assertThat(dto.progress()).isEqualTo(0.0);
     }
 
     @Test
@@ -76,7 +76,7 @@ class ProjectMapperProgressTest {
 
         ProjectSimpleDto dto = mapper.toSimpleDto(project);
 
-        assertThat(dto.getProgress())
+        assertThat(dto.progress())
                 .as("the column is dead: nothing writes it, so a value left in it must not reach "
                         + "a response in preference to the derived figure")
                 .isEqualTo(50.0);
@@ -88,7 +88,7 @@ class ProjectMapperProgressTest {
 
         ProjectSimpleDto dto = mapper.toSimpleDto(project);
 
-        assertThat(dto.getProgress()).isEqualTo(70.0);
+        assertThat(dto.progress()).isEqualTo(70.0);
     }
 
     @Test
@@ -100,7 +100,7 @@ class ProjectMapperProgressTest {
         ProjectSimpleDto simple = mapper.toSimpleDto(project);
         ProjectSummaryDto summary = mapper.toSummaryDto(project, lookup);
 
-        assertThat(simple.getProgress())
+        assertThat(simple.progress())
                 .as("the field means one thing across the shapes, whichever endpoint answered")
                 .isEqualTo(summary.progress());
     }

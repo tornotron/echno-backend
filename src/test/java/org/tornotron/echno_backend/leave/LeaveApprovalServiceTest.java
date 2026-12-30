@@ -256,7 +256,7 @@ class LeaveApprovalServiceTest {
                 .thenReturn(Optional.of(pending));
         lenient().when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(anyLong(), anyLong(), anyInt()))
                 .thenReturn(Optional.empty());
-        when(leaveRequestMapper.toDto(request)).thenReturn(new LeaveRequestDto());
+        when(leaveRequestMapper.toDto(request)).thenReturn(LeaveRequestDto.builder().build());
         when(currentEmployeeService.requireCurrentEmployee(anyString())).thenReturn(approver);
 
         service.approve(REQUEST_ID, new LeaveApprovalActionDto(null, null));

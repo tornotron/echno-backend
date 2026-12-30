@@ -49,7 +49,7 @@ class AttendanceTimestampContractTest {
 
         AttendanceCheckInDto dto = objectMapper.readValue(json, AttendanceCheckInDto.class);
 
-        assertThat(dto.getEventTimestamp()).isEqualTo(LocalDateTime.of(2026, 8, 27, 9, 0, 0));
+        assertThat(dto.eventTimestamp()).isEqualTo(LocalDateTime.of(2026, 8, 27, 9, 0, 0));
     }
 
     @Test
@@ -90,6 +90,6 @@ class AttendanceTimestampContractTest {
 
         AttendanceCheckInDto dto = objectMapper.readValue(json, AttendanceCheckInDto.class);
 
-        assertThat(dto.getEventTimestamp().toLocalDate()).isEqualTo(java.time.LocalDate.of(2026, 8, 27));
+        assertThat(dto.eventTimestamp().toLocalDate()).isEqualTo(java.time.LocalDate.of(2026, 8, 27));
     }
 }

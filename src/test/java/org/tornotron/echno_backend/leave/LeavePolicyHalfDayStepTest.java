@@ -70,13 +70,14 @@ class LeavePolicyHalfDayStepTest {
     @ParameterizedTest
     @ValueSource(strings = {"annualQuota", "carryForwardLimit", "minDaysPerRequest", "maxDaysPerRequest"})
     void createRefusesADayCountOffTheHalfDayStep(String field) {
-        LeavePolicyCreationDto dto = policy();
+        LeavePolicyCreationDto.LeavePolicyCreationDtoBuilder payload = policy().toBuilder();
         switch (field) {
-            case "annualQuota" -> dto.setAnnualQuota(10.3);
-            case "carryForwardLimit" -> dto.setCarryForwardLimit(2.25);
-            case "minDaysPerRequest" -> dto.setMinDaysPerRequest(0.3);
-            default -> dto.setMaxDaysPerRequest(2.25);
+            case "annualQuota" -> payload.annualQuota(10.3);
+            case "carryForwardLimit" -> payload.carryForwardLimit(2.25);
+            case "minDaysPerRequest" -> payload.minDaysPerRequest(0.3);
+            default -> payload.maxDaysPerRequest(2.25);
         }
+        LeavePolicyCreationDto dto = payload.build();
 
         assertThatThrownBy(() -> service.createPolicy(dto))
                 .isInstanceOf(InvalidRequestException.class)
@@ -87,11 +88,12 @@ class LeavePolicyHalfDayStepTest {
 
     @Test
     void createAcceptsWholeAndHalfDays() {
-        LeavePolicyCreationDto dto = policy();
-        dto.setAnnualQuota(10.5);
-        dto.setCarryForwardLimit(5.0);
-        dto.setMinDaysPerRequest(0.5);
-        dto.setMaxDaysPerRequest(2.5);
+        LeavePolicyCreationDto dto = policy().toBuilder()
+                .annualQuota(10.5)
+                .carryForwardLimit(5.0)
+                .minDaysPerRequest(0.5)
+                .maxDaysPerRequest(2.5)
+                .build();
 
         assertThatCode(() -> service.createPolicy(dto)).doesNotThrowAnyException();
         verify(policyRepository).save(any(LeavePolicy.class));
@@ -119,10 +121,11 @@ class LeavePolicyHalfDayStepTest {
     }
 
     private static LeavePolicyCreationDto policy() {
-        LeavePolicyCreationDto dto = new LeavePolicyCreationDto();
-        dto.setLeaveTypeCode("CASUAL");
-        dto.setLeaveTypeName("Casual leave");
-        dto.setAnnualQuota(12.0);
+        LeavePolicyCreationDto dto = LeavePolicyCreationDto.builder()
+                .leaveTypeCode("CASUAL")
+                .leaveTypeName("Casual leave")
+                .annualQuota(12.0)
+                .build();
         return dto;
     }
 

@@ -212,7 +212,7 @@ public class RegularizationCalendarService {
                     "The attendance for " + date + " on this project already has the clock events "
                             + "asked for, so there is nothing to regularize");
         }
-        List<String> missing = corrected.stream().map(e -> e.getEventType().name()).toList();
+        List<String> missing = corrected.stream().map(e -> e.eventType().name()).toList();
 
         Attendance attendance = existing.orElseGet(() -> createPlaceholder(employee, project, date, org));
         Actor requester = actorResolver.resolveCurrentActor();
@@ -349,10 +349,11 @@ public class RegularizationCalendarService {
     }
 
     private static ClockEventCreationDto event(ClockEventType type, LocalDateTime at, Long projectId) {
-        ClockEventCreationDto e = new ClockEventCreationDto();
-        e.setEventType(type);
-        e.setEventTimestamp(at);
-        e.setProjectId(projectId);
+        ClockEventCreationDto e = ClockEventCreationDto.builder()
+                .eventType(type)
+                .eventTimestamp(at)
+                .projectId(projectId)
+                .build();
         return e;
     }
 

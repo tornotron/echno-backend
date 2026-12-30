@@ -75,7 +75,7 @@ class EmployeeManagerListingIT extends AbstractIntegrationTest {
 
         List<EmployeeDto> managers = hierarchyService.readAllTheManagersByOrganizationId(org.getId());
 
-        assertThat(managers).extracting(EmployeeDto::getEmployeeName)
+        assertThat(managers).extracting(EmployeeDto::employeeName)
                 .containsExactlyInAnyOrder("Priya Manager", "Sam Admin");
     }
 
@@ -90,7 +90,7 @@ class EmployeeManagerListingIT extends AbstractIntegrationTest {
 
         List<EmployeeDto> managers = hierarchyService.readAllTheManagersByOrganizationId(mine.getId());
 
-        assertThat(managers).extracting(EmployeeDto::getEmployeeName)
+        assertThat(managers).extracting(EmployeeDto::employeeName)
                 .containsExactly("My Manager");
     }
 
@@ -113,11 +113,11 @@ class EmployeeManagerListingIT extends AbstractIntegrationTest {
 
         // The two listings answer the same question and disagreed for as long as one of
         // them read the flag instead of the role.
-        assertThat(scoped).extracting(EmployeeDto::getEmployeeName)
+        assertThat(scoped).extracting(EmployeeDto::employeeName)
                 .containsExactlyInAnyOrderElementsOf(
                         unscoped.stream()
-                                .filter(e -> org.getId().equals(e.getOrganizationId()))
-                                .map(EmployeeDto::getEmployeeName)
+                                .filter(e -> org.getId().equals(e.organizationId()))
+                                .map(EmployeeDto::employeeName)
                                 .toList());
         assertThat(scoped).isNotEmpty();
     }

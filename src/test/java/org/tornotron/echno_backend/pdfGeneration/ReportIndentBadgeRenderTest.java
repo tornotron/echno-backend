@@ -264,26 +264,29 @@ class ReportIndentBadgeRenderTest {
     }
 
     private TaskDto task(Long id, String title, Double progress) {
-        TaskDto task = new TaskDto();
-        task.setId(id);
-        task.setTitle(title);
-        task.setProgress(progress);
-        task.setUpdatedAt(LocalDateTime.of(2026, 8, 20, 9, 30));
+        TaskDto task = TaskDto.builder()
+                .id(id)
+                .title(title)
+                .progress(progress)
+                .updatedAt(LocalDateTime.of(2026, 8, 20, 9, 30))
+                .build();
         return task;
     }
 
     private IndentDto indent(IndentStatus status) {
-        EmployeeDto createdBy = new EmployeeDto();
-        createdBy.setId(4L);
-        createdBy.setEmployeeName("Echno Admin");
+        EmployeeDto createdBy = EmployeeDto.builder()
+                .id(4L)
+                .employeeName("Echno Admin")
+                .build();
 
-        IndentDto indent = new IndentDto();
-        indent.setId(1L);
-        indent.setIndentNumber("IND-2026-000001");
-        indent.setStatus(status);
-        indent.setCreatedBy(createdBy);
-        indent.setProjectId(5L);
-        indent.setCreatedAt(LocalDateTime.of(2026, 8, 18, 11, 0));
+        IndentDto indent = IndentDto.builder()
+                .id(1L)
+                .indentNumber("IND-2026-000001")
+                .status(status)
+                .createdBy(createdBy)
+                .projectId(5L)
+                .createdAt(LocalDateTime.of(2026, 8, 18, 11, 0))
+                .build();
         return indent;
     }
 }

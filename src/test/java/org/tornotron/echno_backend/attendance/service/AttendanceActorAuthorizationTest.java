@@ -138,28 +138,31 @@ class AttendanceActorAuthorizationTest {
     }
 
     private AttendanceCheckInDto checkInDto(Long employeeId) {
-        AttendanceCheckInDto dto = new AttendanceCheckInDto();
-        dto.setEmployeeId(employeeId);
-        dto.setProjectId(12L);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 8, 31, 9, 2));
+        AttendanceCheckInDto dto = AttendanceCheckInDto.builder()
+                .employeeId(employeeId)
+                .projectId(12L)
+                .eventTimestamp(LocalDateTime.of(2026, 8, 31, 9, 2))
+                .build();
         return dto;
     }
 
     private AttendanceClockEventDto clockEventDto() {
-        AttendanceClockEventDto dto = new AttendanceClockEventDto();
-        dto.setAttendanceId(ATTENDANCE_ID);
-        dto.setEventType(ClockEventType.LUNCH_BREAK_START);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 8, 31, 13, 0));
+        AttendanceClockEventDto dto = AttendanceClockEventDto.builder()
+                .attendanceId(ATTENDANCE_ID)
+                .eventType(ClockEventType.LUNCH_BREAK_START)
+                .eventTimestamp(LocalDateTime.of(2026, 8, 31, 13, 0))
+                .build();
         return dto;
     }
 
     private MovementRecordCreationDto movementDto() {
-        MovementRecordCreationDto dto = new MovementRecordCreationDto();
-        dto.setAttendanceId(ATTENDANCE_ID);
-        dto.setMovementType(MovementType.SITE_TRAVEL);
-        dto.setFromLocation("Block A");
-        dto.setStartTime(LocalDateTime.of(2026, 8, 31, 11, 0));
-        dto.setPurpose("Material delivery");
+        MovementRecordCreationDto dto = MovementRecordCreationDto.builder()
+                .attendanceId(ATTENDANCE_ID)
+                .movementType(MovementType.SITE_TRAVEL)
+                .fromLocation("Block A")
+                .startTime(LocalDateTime.of(2026, 8, 31, 11, 0))
+                .purpose("Material delivery")
+                .build();
         return dto;
     }
 

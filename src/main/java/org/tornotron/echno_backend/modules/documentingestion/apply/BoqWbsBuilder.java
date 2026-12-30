@@ -183,14 +183,15 @@ public class BoqWbsBuilder {
 
     private Long create(Long projectId, String code, String title, String description, Long parentId, int order,
                         BigDecimal budget, Long userId) {
-        WbsElementCreationDto dto = new WbsElementCreationDto();
-        dto.setWbsCode(code);
-        dto.setTitle(title);
-        dto.setDescription(description);
-        dto.setParentId(parentId);
-        dto.setSortOrder(order);
-        dto.setBudgetedCost(budget);
-        return wbs.createWbsElement(projectId, dto).getId();
+        WbsElementCreationDto dto = WbsElementCreationDto.builder()
+                .wbsCode(code)
+                .title(title)
+                .description(description)
+                .parentId(parentId)
+                .sortOrder(order)
+                .budgetedCost(budget)
+                .build();
+        return wbs.createWbsElement(projectId, dto).id();
     }
 
     private void recordProvenance(Long elementId, SectionPlan section, Long userId) {

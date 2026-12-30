@@ -68,13 +68,13 @@ class AttachmentDocumentMetadataTest {
         lenient().when(attachmentRepository.save(any(Attachment.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(attachmentMapper.toDto(any(Attachment.class))).thenAnswer(inv -> {
             Attachment attachment = inv.getArgument(0);
-            AttachmentDto dto = new AttachmentDto();
-            dto.setId(attachment.getId());
-            dto.setDocumentType(attachment.getDocumentType());
-            dto.setIssuedOn(attachment.getIssuedOn());
-            dto.setExpiresOn(attachment.getExpiresOn());
+            AttachmentDto.AttachmentDtoBuilder dto = AttachmentDto.builder()
+                    .id(attachment.getId())
+                    .documentType(attachment.getDocumentType())
+                    .issuedOn(attachment.getIssuedOn())
+                    .expiresOn(attachment.getExpiresOn());
             AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now());
-            return dto;
+            return dto.build();
         });
     }
 
@@ -103,7 +103,7 @@ class AttachmentDocumentMetadataTest {
         AttachmentDto dto = service.updateDocumentMetadata(ATTACHMENT, metadata("insurance", expiry));
 
         assertThat(attachment.getDocumentType()).isEqualTo("insurance");
-        assertThat(dto.getExpiresOn()).isEqualTo(expiry);
+        assertThat(dto.expiresOn()).isEqualTo(expiry);
         verify(attachmentRepository).save(attachment);
         // Resolved through the tenant-scoped finder, not the unscoped findById.
         verify(attachmentRepository).findByIdAndOrganization_Id(ATTACHMENT, ORG);
@@ -121,28 +121,31 @@ class AttachmentDocumentMetadataTest {
 
     @Test
     void aDocumentThatHasLapsedReadsAsExpired() {
-        AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(TODAY.minusDays(7), dto, TODAY);
+        AttachmentDto.AttachmentDtoBuilder filled = AttachmentDto.builder();
+        AttachmentMapper.fillExpiry(TODAY.minusDays(7), filled, TODAY);
+        AttachmentDto dto = filled.build();
 
-        assertThat(dto.getExpired()).isTrue();
-        assertThat(dto.getDaysUntilExpiry()).isEqualTo(-7L);
+        assertThat(dto.expired()).isTrue();
+        assertThat(dto.daysUntilExpiry()).isEqualTo(-7L);
     }
 
     @Test
     void aDocumentExpiringTodayHasNotLapsedYet() {
-        AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(TODAY, dto, TODAY);
+        AttachmentDto.AttachmentDtoBuilder filled = AttachmentDto.builder();
+        AttachmentMapper.fillExpiry(TODAY, filled, TODAY);
+        AttachmentDto dto = filled.build();
 
-        assertThat(dto.getExpired()).isFalse();
-        assertThat(dto.getDaysUntilExpiry()).isZero();
+        assertThat(dto.expired()).isFalse();
+        assertThat(dto.daysUntilExpiry()).isZero();
     }
 
     @Test
     void aFileWithNoExpiryCarriesNoExpiryFlagsRatherThanFalseOnes() {
-        AttachmentDto dto = new AttachmentDto();
-        AttachmentMapper.fillExpiry(null, dto, TODAY);
+        AttachmentDto.AttachmentDtoBuilder filled = AttachmentDto.builder();
+        AttachmentMapper.fillExpiry(null, filled, TODAY);
+        AttachmentDto dto = filled.build();
 
-        assertThat(dto.getExpired()).isNull();
-        assertThat(dto.getDaysUntilExpiry()).isNull();
+        assertThat(dto.expired()).isNull();
+        assertThat(dto.daysUntilExpiry()).isNull();
     }
 }

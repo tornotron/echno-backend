@@ -448,9 +448,9 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
     @Test
     void aDraftFromInspectionsClaimsWhatTheLinkedActivityShowsBeyondWhatIsCertified() {
         var activity = activity(projectAId, "1.1", null, AUG_1, AUG_31);
-        entityManager.find(WbsElement.class, activity.getId()).setProgress(40.0);
+        entityManager.find(WbsElement.class, activity.id()).setProgress(40.0);
         BoqItemDto linked = billing.addBoqItem(subContractAId, new BoqItemRequest("CP-01", "RCC", "m3",
-                new BigDecimal("500"), new BigDecimal("100"), activity.getId(), null));
+                new BigDecimal("500"), new BigDecimal("100"), activity.id(), null));
         BoqItemDto unlinked = billing.addBoqItem(subContractAId, boq("BR-01", "100", "10"));
 
         BillDto first = bills.create(new CreateBillRequest(subContractAId, BillingModel.RUNNING_ACCOUNT, AUG_1, AUG_31,
@@ -468,13 +468,13 @@ class ContractBillServiceIT extends ScheduleIntegrationSupport {
         as(userAId);
         bills.approve(first.id());
 
-        entityManager.find(WbsElement.class, activity.getId()).setProgress(50.0);
+        entityManager.find(WbsElement.class, activity.id()).setProgress(50.0);
         BillDto second = bills.create(new CreateBillRequest(subContractAId, BillingModel.RUNNING_ACCOUNT, SEP_1, SEP_30,
                 null, null, null, null, null, true));
         assertThat(byCode(second).get("CP-01").previousQuantity()).isEqualByComparingTo("150");
         assertThat(byCode(second).get("CP-01").claimedQuantity()).as("250 by progress less 150 certified")
                 .isEqualByComparingTo("100");
-        assertThat(linked.wbsElementId()).isEqualTo(activity.getId());
+        assertThat(linked.wbsElementId()).isEqualTo(activity.id());
         assertThat(unlinked.wbsElementId()).isNull();
     }
 

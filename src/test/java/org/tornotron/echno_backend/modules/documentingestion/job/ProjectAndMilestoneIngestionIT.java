@@ -262,8 +262,9 @@ class ProjectAndMilestoneIngestionIT extends AbstractIntegrationTest {
         when(access.can(anyString(), anyString())).thenReturn(true);
         when(reviewAccess.mayReview(any())).thenReturn(true);
         when(projectMapper.toSimpleDto(any())).thenAnswer(inv -> {
-            ProjectSimpleDto dto = new ProjectSimpleDto();
-            dto.setId(inv.<Project>getArgument(0).getId());
+            ProjectSimpleDto dto = ProjectSimpleDto.builder()
+                    .id(inv.<Project>getArgument(0).getId())
+                    .build();
             return dto;
         });
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("pm", "n/a", "ROLE_USER"));

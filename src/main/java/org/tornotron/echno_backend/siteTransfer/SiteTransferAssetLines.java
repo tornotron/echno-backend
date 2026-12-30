@@ -102,24 +102,24 @@ public class SiteTransferAssetLines {
         Set<Long> seen = new HashSet<>();
         List<Asset> assets = new ArrayList<>(assetLines.size());
         for (SiteTransferItemDto line : assetLines) {
-            if (line.getAssetId() == null) {
+            if (line.assetId() == null) {
                 throw new InvalidRequestException("An ASSET line must name the asset it moves in assetId.");
             }
-            if (line.getMaterialId() != null) {
+            if (line.materialId() != null) {
                 throw new InvalidRequestException("An ASSET line moves one asset and cannot also name a "
                         + "material. Send the material as a MATERIAL line of its own.");
             }
-            if (line.getSentQuantity() == null || line.getSentQuantity() != 1) {
+            if (line.sentQuantity() == null || line.sentQuantity() != 1) {
                 throw new InvalidRequestException("An ASSET line always sends one unit, because an asset is "
                         + "one machine. Send sentQuantity 1, and add a line for each asset.");
             }
-            if (!seen.add(line.getAssetId())) {
-                throw new InvalidRequestException("Asset with ID " + line.getAssetId() + " appears on more "
+            if (!seen.add(line.assetId())) {
+                throw new InvalidRequestException("Asset with ID " + line.assetId() + " appears on more "
                         + "than one line of this transfer. An asset can only be sent once.");
             }
-            Asset asset = assetRepository.lockByIdAndOrganizationId(line.getAssetId(), orgId)
+            Asset asset = assetRepository.lockByIdAndOrganizationId(line.assetId(), orgId)
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Asset with ID " + line.getAssetId() + " was not found in this organization"));
+                            "Asset with ID " + line.assetId() + " was not found in this organization"));
             requireSendable(asset, sendingProject, sendingLocation);
             assets.add(asset);
         }

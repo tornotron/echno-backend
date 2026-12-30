@@ -116,8 +116,9 @@ class OrganizationLimitTest {
             toSave.setId(NEW_ORG_ID);
             return toSave;
         });
-        EmployeeDto employee = new EmployeeDto();
-        employee.setId(5L);
+        EmployeeDto employee = EmployeeDto.builder()
+                .id(5L)
+                .build();
         when(employeeService.joinOrganization(eq(CREATOR_USER_ID), eq(NEW_ORG_ID), any())).thenReturn(employee);
         when(organizationMapper.toSimpleDto(any())).thenReturn(new OrganizationSimpleDto(null, null, null, null, null, null, null, null, null, null, null, null, null));
     }
@@ -127,11 +128,12 @@ class OrganizationLimitTest {
     }
 
     private static OrganizationCreationDto creationDto() {
-        OrganizationCreationDto dto = new OrganizationCreationDto();
-        dto.setOrganizationName("Acme Builders");
-        dto.setOrganizationEmail("acme@example.test");
-        dto.setOrganizationAddress("1 Site Road");
-        dto.setOrganizationPhone("0000000000");
+        OrganizationCreationDto dto = OrganizationCreationDto.builder()
+                .organizationName("Acme Builders")
+                .organizationEmail("acme@example.test")
+                .organizationAddress("1 Site Road")
+                .organizationPhone("0000000000")
+                .build();
         return dto;
     }
 

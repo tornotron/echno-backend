@@ -159,7 +159,7 @@ public class IdentityLinkService {
             EmployeeDto employee = employees.joinOrganization(userId, candidate.organization(), details);
             jdbc.queryForList("SELECT role_id, project_id FROM invitation_role WHERE invitation_id = ? AND organization_id = ?",
                     candidate.id(), candidate.organization())
-                    .forEach(role -> assignments.assignAsSystem(employee.getId(), (UUID) role.get("role_id"),
+                    .forEach(role -> assignments.assignAsSystem(employee.id(), (UUID) role.get("role_id"),
                             role.get("project_id") == null ? null : ((Number) role.get("project_id")).longValue()));
             jdbc.update("""
                     UPDATE invitation SET status = 'ACCEPTED', accepted_at = now(), accepted_user_id = ?, updated_at = now()
@@ -167,9 +167,9 @@ public class IdentityLinkService {
                     """, userId, candidate.id());
             changes.record(candidate.organization(), userId, ACCEPTED, InvitationService.TARGET,
                     candidate.id().toString(), Map.of("status", InvitationStage.PENDING.name()),
-                    Map.of("status", InvitationStage.ACCEPTED.name(), "employee", employee.getId()));
+                    Map.of("status", InvitationStage.ACCEPTED.name(), "employee", employee.id()));
             log.info("Invitation {} accepted: user {} joined organization {} as employee {}",
-                    candidate.id(), userId, candidate.organization(), employee.getId());
+                    candidate.id(), userId, candidate.organization(), employee.id());
             return Optional.of(userId);
         } finally {
             TenantContext.setCurrentOrgId(previousOrganization);

@@ -194,15 +194,15 @@ class AttendanceMapperConversionTest {
         // The photos taken with the punch are the attachments; the DTO has no photo URL of its
         // own, and no verification stamp, because nothing ever wrote either (echno-backend#728).
         assertThat(dto.attachments()).hasSize(1);
-        assertThat(dto.attachments().get(0).getId()).isEqualTo(88L);
-        assertThat(dto.attachments().get(0).getUrl()).isEqualTo(SIGNED_URL);
-        assertThat(dto.attachments().get(0).getEntityType()).isEqualTo("CLOCK_EVENT");
-        assertThat(dto.attachments().get(0).getContentType()).isEqualTo("image/jpeg");
-        assertThat(dto.attachments().get(0).getFileSize()).isEqualTo(2048L);
-        assertThat(dto.attachments().get(0).getFileName()).isEqualTo("checkin.jpg");
-        assertThat(dto.attachments().get(0).getCreatedAt())
+        assertThat(dto.attachments().get(0).id()).isEqualTo(88L);
+        assertThat(dto.attachments().get(0).url()).isEqualTo(SIGNED_URL);
+        assertThat(dto.attachments().get(0).entityType()).isEqualTo("CLOCK_EVENT");
+        assertThat(dto.attachments().get(0).contentType()).isEqualTo("image/jpeg");
+        assertThat(dto.attachments().get(0).fileSize()).isEqualTo(2048L);
+        assertThat(dto.attachments().get(0).fileName()).isEqualTo("checkin.jpg");
+        assertThat(dto.attachments().get(0).createdAt())
                 .isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 5).toString());
-        assertThat(dto.attachments().get(0).getUpdatedAt())
+        assertThat(dto.attachments().get(0).updatedAt())
                 .isEqualTo(LocalDateTime.of(2026, 3, 4, 9, 6).toString());
     }
 
@@ -213,11 +213,11 @@ class AttendanceMapperConversionTest {
         // hanging off anything else. Delegating to the shared mapper settles that.
         ClockEventDto dto = clockEventMapper.toDto(clockEvent());
 
-        assertThat(dto.attachments().get(0).getDocumentType()).isEqualTo("site-photo");
-        assertThat(dto.attachments().get(0).getIssuedOn()).isEqualTo(LocalDate.of(2026, 3, 1));
-        assertThat(dto.attachments().get(0).getExpiresOn()).isEqualTo(LocalDate.of(2030, 3, 1));
-        assertThat(dto.attachments().get(0).getExpired()).isFalse();
-        assertThat(dto.attachments().get(0).getDaysUntilExpiry()).isPositive();
+        assertThat(dto.attachments().get(0).documentType()).isEqualTo("site-photo");
+        assertThat(dto.attachments().get(0).issuedOn()).isEqualTo(LocalDate.of(2026, 3, 1));
+        assertThat(dto.attachments().get(0).expiresOn()).isEqualTo(LocalDate.of(2030, 3, 1));
+        assertThat(dto.attachments().get(0).expired()).isFalse();
+        assertThat(dto.attachments().get(0).daysUntilExpiry()).isPositive();
     }
 
     @Test
@@ -335,14 +335,15 @@ class AttendanceMapperConversionTest {
 
     @Test
     void regularization_roundTripsTheCorrectedEventsItStoresUntilApproval() {
-        ClockEventCreationDto correction = new ClockEventCreationDto();
-        correction.setEventType(ClockEventType.EVENING_CLOCK_OUT);
+        ClockEventCreationDto correction = ClockEventCreationDto.builder()
+                .eventType(ClockEventType.EVENING_CLOCK_OUT)
+                .build();
 
         String stored = regularizationMapper.serializeRequestedEvents(List.of(correction));
         assertThat(stored).isNotNull();
         assertThat(regularizationMapper.deserializeRequestedEvents(stored))
                 .singleElement()
-                .satisfies(read -> assertThat(read.getEventType()).isEqualTo(ClockEventType.EVENING_CLOCK_OUT));
+                .satisfies(read -> assertThat(read.eventType()).isEqualTo(ClockEventType.EVENING_CLOCK_OUT));
 
         assertThat(regularizationMapper.serializeRequestedEvents(List.of())).isNull();
         assertThat(regularizationMapper.serializeRequestedEvents(null)).isNull();

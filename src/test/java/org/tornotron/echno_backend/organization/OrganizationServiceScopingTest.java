@@ -62,13 +62,14 @@ class OrganizationServiceScopingTest {
         owned.setId(7L);
         when(repository.findAllByUserEmail("member@echno.com")).thenReturn(List.of(owned));
 
-        OrganizationDto dto = new OrganizationDto();
-        dto.setId(7L);
+        OrganizationDto dto = OrganizationDto.builder()
+                .id(7L)
+                .build();
         when(organizationMapper.toDto(owned)).thenReturn(dto);
 
         List<OrganizationDto> result = service.getAllOrganization();
 
-        assertThat(result).extracting(OrganizationDto::getId).containsExactly(7L);
+        assertThat(result).extracting(OrganizationDto::id).containsExactly(7L);
         // The filter is the caller's identity. Nothing here lists organizations wholesale,
         // so relaxing the endpoint guard cannot widen the result set.
         verify(repository).findAllByUserEmail("member@echno.com");

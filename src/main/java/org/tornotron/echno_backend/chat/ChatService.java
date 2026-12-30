@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.chat;
 
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -366,17 +367,20 @@ public class ChatService {
     private ChatRoomDto toRoomDto(ChatRoom room, Long viewerEmployeeId) {
         ChatRoomDto dto = chatMapper.toDto(room);
 
-        messageRepository.findFirstByRoom_IdAndDeletedFalseOrderByCreatedAtDesc(room.getId())
-                .ifPresent(last -> dto.setLastMessage(toMessageDto(last)));
+        ChatMessageDto lastMessage = messageRepository
+                .findFirstByRoom_IdAndDeletedFalseOrderByCreatedAtDesc(room.getId())
+                .map(this::toMessageDto)
+                .orElse(dto.lastMessage());
 
         LocalDateTime lastReadAt = participantRepository
                 .findByRoom_IdAndEmployeeId(room.getId(), viewerEmployeeId)
                 .map(ChatParticipant::getLastReadAt)
                 .orElse(null);
         long unread = messageRepository.countUnread(room.getId(), viewerEmployeeId, lastReadAt);
-        dto.setUnreadCount((int) unread);
-
-        return dto;
+        return dto.toBuilder()
+                .lastMessage(lastMessage)
+                .unreadCount((int) unread)
+                .build();
     }
 
     /**
@@ -386,16 +390,17 @@ public class ChatService {
      */
     private ChatMessageDto toMessageDto(ChatMessage message) {
         ChatMessageDto dto = chatMapper.toDto(message);
-        dto.setReactions(groupReactions(message.getId()));
+        ChatMessageDto.ChatMessageDtoBuilder enriched = dto.toBuilder()
+                .reactions(groupReactions(message.getId()));
 
         List<AttachmentDto> attachments =
                 attachmentService.getAttachments(ATTACHMENT_ENTITY_TYPE, message.getId());
-        dto.setAttachments(attachments);
+        enriched.attachments(attachments);
 
         if (message.getReplyToId() != null) {
-            dto.setReplyTo(buildReplyPreview(message.getReplyToId()));
+            enriched.replyTo(buildReplyPreview(message.getReplyToId()));
         }
-        return dto;
+        return enriched.build();
     }
 
     /**
@@ -403,18 +408,14 @@ public class ChatService {
      * and the employee ids who reacted. Insertion order of first appearance is preserved.
      */
     private List<ChatReactionDto> groupReactions(Long messageId) {
-        Map<String, ChatReactionDto> byEmoji = new LinkedHashMap<>();
+        Map<String, List<Long>> byEmoji = new LinkedHashMap<>();
         for (ChatReaction reaction : reactionRepository.findByMessage_Id(messageId)) {
-            ChatReactionDto group = byEmoji.computeIfAbsent(reaction.getEmoji(), emoji -> {
-                ChatReactionDto d = new ChatReactionDto();
-                d.setEmoji(emoji);
-                d.setEmployeeIds(new ArrayList<>());
-                return d;
-            });
-            group.getEmployeeIds().add(reaction.getEmployeeId());
-            group.setCount(group.getEmployeeIds().size());
+            byEmoji.computeIfAbsent(reaction.getEmoji(), emoji -> new ArrayList<>())
+                    .add(reaction.getEmployeeId());
         }
-        return new ArrayList<>(byEmoji.values());
+        return byEmoji.entrySet().stream()
+                .map(group -> new ChatReactionDto(group.getKey(), group.getValue().size(), group.getValue()))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     /**

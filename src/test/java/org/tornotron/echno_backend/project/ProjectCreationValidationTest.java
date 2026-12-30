@@ -82,17 +82,19 @@ class ProjectCreationValidationTest {
     }
 
     private ProjectCreationDto validDto() {
-        ProjectCreationDto dto = new ProjectCreationDto();
-        dto.setProjectName("Riverside Tower");
-        dto.setProjectAddress("12 Mount Road, Mylapore");
-        dto.setStatus(ProjectCreationStatus.upcoming);
+        ProjectCreationDto dto = ProjectCreationDto.builder()
+                .projectName("Riverside Tower")
+                .projectAddress("12 Mount Road, Mylapore")
+                .status(ProjectCreationStatus.upcoming)
+                .build();
         return dto;
     }
 
     @Test
     void addProject_rejectsAMissingName_beforeTouchingTheRepository() {
-        ProjectCreationDto dto = validDto();
-        dto.setProjectName("  ");
+        ProjectCreationDto dto = validDto().toBuilder()
+                .projectName("  ")
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -102,8 +104,9 @@ class ProjectCreationValidationTest {
 
     @Test
     void addProject_rejectsAnAddressOverTheLimit() {
-        ProjectCreationDto dto = validDto();
-        dto.setProjectAddress("x".repeat(256));
+        ProjectCreationDto dto = validDto().toBuilder()
+                .projectAddress("x".repeat(256))
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -112,8 +115,9 @@ class ProjectCreationValidationTest {
     @Test
     void addProject_rejectsAnImpossibleLatitude() {
         // The create path had no range check at all; only the patch path did.
-        ProjectCreationDto dto = validDto();
-        dto.setProjectLatitude(120f);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .projectLatitude(120f)
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -121,8 +125,9 @@ class ProjectCreationValidationTest {
 
     @Test
     void addProject_rejectsAPostalCodeOverTheLimit() {
-        ProjectCreationDto dto = validDto();
-        dto.setProjectPostalCode("6000041234567890123");
+        ProjectCreationDto dto = validDto().toBuilder()
+                .projectPostalCode("6000041234567890123")
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -133,8 +138,9 @@ class ProjectCreationValidationTest {
         // The old cap was 50, which had no room for a street, a city and a state on one line.
         // Failing past validation means it got through to the tenant lookup, which is mocked
         // empty here; what matters is that it is not a constraint failure.
-        ProjectCreationDto dto = validDto();
-        dto.setProjectAddress("x".repeat(255));
+        ProjectCreationDto dto = validDto().toBuilder()
+                .projectAddress("x".repeat(255))
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);

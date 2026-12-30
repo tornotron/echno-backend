@@ -95,23 +95,23 @@ public class WbsElementService {
         Project project = projectRepository.findByIdAndOrganization_Id(projectId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project with ID " + projectId + " was not found in this organization"));
 
-        if (wbsElementRepository.existsByProjectIdAndWbsCode(projectId, dto.getWbsCode())) {
-            throw new DuplicateResourceException("WBS code '" + dto.getWbsCode() + "' already exists in this project");
+        if (wbsElementRepository.existsByProjectIdAndWbsCode(projectId, dto.wbsCode())) {
+            throw new DuplicateResourceException("WBS code '" + dto.wbsCode() + "' already exists in this project");
         }
 
         WbsElement element = new WbsElement();
-        element.setWbsCode(dto.getWbsCode());
-        element.setTitle(dto.getTitle());
-        element.setDescription(dto.getDescription());
+        element.setWbsCode(dto.wbsCode());
+        element.setTitle(dto.title());
+        element.setDescription(dto.description());
         element.setProject(project);
         element.setOrganization(project.getOrganization());
 
-        if (dto.getParentId() != null) {
-            WbsElement parent = wbsElementRepository.findByIdAndOrganization_Id(dto.getParentId(), orgId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Parent WBS element with ID " + dto.getParentId() + " was not found in this organization"));
+        if (dto.parentId() != null) {
+            WbsElement parent = wbsElementRepository.findByIdAndOrganization_Id(dto.parentId(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent WBS element with ID " + dto.parentId() + " was not found in this organization"));
 
             if (!parent.getProject().getId().equals(projectId)) {
-                throw new InvalidRequestException("Parent WBS element with ID " + dto.getParentId() + " does not belong to project with ID " + projectId);
+                throw new InvalidRequestException("Parent WBS element with ID " + dto.parentId() + " does not belong to project with ID " + projectId);
             }
 
             element.setParent(parent);
@@ -125,35 +125,35 @@ public class WbsElementService {
             element.setLevel(0);
         }
 
-        element.setSortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 0);
+        element.setSortOrder(dto.sortOrder() != null ? dto.sortOrder() : 0);
 
-        if (dto.getStatus() != null) {
-            element.setStatus(WbsStatus.valueOf(dto.getStatus()));
+        if (dto.status() != null) {
+            element.setStatus(WbsStatus.valueOf(dto.status()));
         }
 
-        element.setStartDate(dto.getStartDate());
-        element.setEndDate(dto.getEndDate());
-        element.setIsMilestone(Boolean.TRUE.equals(dto.getIsMilestone()));
+        element.setStartDate(dto.startDate());
+        element.setEndDate(dto.endDate());
+        element.setIsMilestone(Boolean.TRUE.equals(dto.isMilestone()));
         applyMilestoneDates(element);
         requirePlannedOrder(element);
-        element.setResponsibleEmployeeId(requireResponsibleEmployee(dto.getResponsibleEmployeeId(), orgId));
+        element.setResponsibleEmployeeId(requireResponsibleEmployee(dto.responsibleEmployeeId(), orgId));
         element.setResponsibleSubContractId(
-                requireResponsibleSubContract(dto.getResponsibleSubContractId(), projectId, orgId));
-        element.setScheduleId(requireFreeScheduleId(blankToNull(dto.getScheduleId()), projectId, null));
-        element.setWorkPackage(blankToNull(dto.getWorkPackage()));
-        element.setDoneBy(blankToNull(dto.getDoneBy()));
+                requireResponsibleSubContract(dto.responsibleSubContractId(), projectId, orgId));
+        element.setScheduleId(requireFreeScheduleId(blankToNull(dto.scheduleId()), projectId, null));
+        element.setWorkPackage(blankToNull(dto.workPackage()));
+        element.setDoneBy(blankToNull(dto.doneBy()));
 
-        if (dto.getBudgetedCost() != null) {
-            element.setBudgetedCost(dto.getBudgetedCost());
+        if (dto.budgetedCost() != null) {
+            element.setBudgetedCost(dto.budgetedCost());
         }
 
-        if (dto.getWeight() != null) {
-            element.setWeight(dto.getWeight());
+        if (dto.weight() != null) {
+            element.setWeight(dto.weight());
         }
 
-        if (dto.getCreatedBy() != null) {
-            Employee creator = employeeRepository.findByIdAndOrganizationId(dto.getCreatedBy(), orgId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Creator (employee) with ID " + dto.getCreatedBy() + " was not found in this organization"));
+        if (dto.createdBy() != null) {
+            Employee creator = employeeRepository.findByIdAndOrganizationId(dto.createdBy(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Creator (employee) with ID " + dto.createdBy() + " was not found in this organization"));
             element.setCreatedBy(creator);
         }
 
@@ -280,71 +280,71 @@ public class WbsElementService {
 
         WbsElement element = requireInProject(elementId, projectId, orgId);
 
-        if (dto.getTitle() != null) {
-            element.setTitle(dto.getTitle());
+        if (dto.title() != null) {
+            element.setTitle(dto.title());
         }
-        if (dto.getDescription() != null) {
-            element.setDescription(dto.getDescription());
+        if (dto.description() != null) {
+            element.setDescription(dto.description());
         }
-        if (dto.getStatus() != null) {
-            element.setStatus(WbsStatus.valueOf(dto.getStatus()));
+        if (dto.status() != null) {
+            element.setStatus(WbsStatus.valueOf(dto.status()));
         }
-        if (dto.getStartDate() != null) {
-            element.setStartDate(dto.getStartDate());
+        if (dto.startDate() != null) {
+            element.setStartDate(dto.startDate());
         }
-        if (dto.getEndDate() != null) {
-            element.setEndDate(dto.getEndDate());
+        if (dto.endDate() != null) {
+            element.setEndDate(dto.endDate());
         }
-        if (dto.getActualStartDate() != null) {
-            element.setActualStartDate(dto.getActualStartDate());
+        if (dto.actualStartDate() != null) {
+            element.setActualStartDate(dto.actualStartDate());
         }
-        if (dto.getActualEndDate() != null) {
-            element.setActualEndDate(dto.getActualEndDate());
+        if (dto.actualEndDate() != null) {
+            element.setActualEndDate(dto.actualEndDate());
         }
-        if (dto.getBudgetedCost() != null) {
-            element.setBudgetedCost(dto.getBudgetedCost());
+        if (dto.budgetedCost() != null) {
+            element.setBudgetedCost(dto.budgetedCost());
         }
-        if (dto.getWeight() != null) {
-            element.setWeight(dto.getWeight());
+        if (dto.weight() != null) {
+            element.setWeight(dto.weight());
         }
-        if (dto.getSortOrder() != null) {
-            element.setSortOrder(dto.getSortOrder());
+        if (dto.sortOrder() != null) {
+            element.setSortOrder(dto.sortOrder());
         }
-        if (dto.getForecastEndDate() != null) {
-            element.setForecastEndDate(dto.getForecastEndDate());
+        if (dto.forecastEndDate() != null) {
+            element.setForecastEndDate(dto.forecastEndDate());
         }
-        if (dto.getIsMilestone() != null) {
-            element.setIsMilestone(dto.getIsMilestone());
+        if (dto.isMilestone() != null) {
+            element.setIsMilestone(dto.isMilestone());
         }
         // Checked only when the update touches the plan, so an older row with odd dates can
         // still have its title or owner changed.
-        if (dto.getStartDate() != null || dto.getEndDate() != null || dto.getIsMilestone() != null) {
+        if (dto.startDate() != null || dto.endDate() != null || dto.isMilestone() != null) {
             applyMilestoneDates(element);
             requirePlannedOrder(element);
         }
-        if (dto.getResponsibleEmployeeId() != null) {
-            element.setResponsibleEmployeeId(requireResponsibleEmployee(dto.getResponsibleEmployeeId(), orgId));
+        if (dto.responsibleEmployeeId() != null) {
+            element.setResponsibleEmployeeId(requireResponsibleEmployee(dto.responsibleEmployeeId(), orgId));
         }
-        if (dto.getResponsibleSubContractId() != null) {
+        if (dto.responsibleSubContractId() != null) {
             element.setResponsibleSubContractId(requireResponsibleSubContract(
-                    dto.getResponsibleSubContractId(), element.getProject().getId(), orgId));
+                    dto.responsibleSubContractId(), element.getProject().getId(), orgId));
         }
         // A bean cannot tell absent from null, so an empty string is how these three are cleared.
-        if (dto.getScheduleId() != null) {
-            element.setScheduleId(requireFreeScheduleId(blankToNull(dto.getScheduleId()),
+        if (dto.scheduleId() != null) {
+            element.setScheduleId(requireFreeScheduleId(blankToNull(dto.scheduleId()),
                     element.getProject().getId(), element.getId()));
         }
-        if (dto.getWorkPackage() != null) {
-            element.setWorkPackage(blankToNull(dto.getWorkPackage()));
+        if (dto.workPackage() != null) {
+            element.setWorkPackage(blankToNull(dto.workPackage()));
         }
-        if (dto.getDoneBy() != null) {
-            element.setDoneBy(blankToNull(dto.getDoneBy()));
+        if (dto.doneBy() != null) {
+            element.setDoneBy(blankToNull(dto.doneBy()));
         }
-        if (dto.getProgress() != null) {
+        if (dto.progress() != null) {
             if (!element.getIsLeaf()) {
                 throw new InvalidRequestException("WBS element " + elementId + " is not a leaf element; progress can only be set directly on leaf WBS elements");
             }
-            element.setProgress(dto.getProgress());
+            element.setProgress(dto.progress());
             recalculateParentProgress(element.getParent());
         }
 
@@ -553,12 +553,12 @@ public class WbsElementService {
         LocalDate today = LocalDate.now(clock);
         List<WbsElementDto> activities = new ArrayList<>(elements.size());
         for (WbsElement element : elements) {
-            WbsElementDto dto = wbsElementMapper.toDto(element);
-            dto.setDelayDays(WbsDelay.delayDays(element.getEndDate(), element.getActualEndDate(),
-                    element.getForecastEndDate(), today));
-            dto.setResponsibleEmployeeName(employeeNames.get(element.getResponsibleEmployeeId()));
-            dto.setResponsibleSubContractorName(contractorNames.get(element.getResponsibleSubContractId()));
-            activities.add(dto);
+            activities.add(wbsElementMapper.toDto(element).toBuilder()
+                    .delayDays(WbsDelay.delayDays(element.getEndDate(), element.getActualEndDate(),
+                            element.getForecastEndDate(), today))
+                    .responsibleEmployeeName(employeeNames.get(element.getResponsibleEmployeeId()))
+                    .responsibleSubContractorName(contractorNames.get(element.getResponsibleSubContractId()))
+                    .build());
         }
         List<WbsDependencyDto> dependencies = dependencyRepository.findByProject(projectId, orgId).stream()
                 .map(WbsElementService::toDependencyDto)
@@ -778,11 +778,11 @@ public class WbsElementService {
     }
 
     private static WbsElementDto withDelay(WbsElementDto dto, LocalDate today) {
-        dto.setDelayDays(WbsDelay.delayDays(dto.getEndDate(), dto.getActualEndDate(), dto.getForecastEndDate(), today));
-        if (dto.getChildren() != null) {
-            dto.getChildren().forEach(child -> withDelay(child, today));
-        }
-        return dto;
+        return dto.toBuilder()
+                .delayDays(WbsDelay.delayDays(dto.endDate(), dto.actualEndDate(), dto.forecastEndDate(), today))
+                .children(dto.children() == null ? null
+                        : dto.children().stream().map(child -> withDelay(child, today)).toList())
+                .build();
     }
 
     private void recalculateParentProgress(WbsElement parent) {

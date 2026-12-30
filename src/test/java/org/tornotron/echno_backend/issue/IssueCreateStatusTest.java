@@ -101,18 +101,20 @@ class IssueCreateStatusTest {
     }
 
     private IssueCreationDto validDto() {
-        IssueCreationDto dto = new IssueCreationDto();
-        dto.setTitle("Honeycombing on the block A raft");
-        dto.setDescription("Voids visible along the north edge of the pour after stripping.");
-        dto.setType("quality");
-        dto.setTaskId(11L);
+        IssueCreationDto dto = IssueCreationDto.builder()
+                .title("Honeycombing on the block A raft")
+                .description("Voids visible along the north edge of the pour after stripping.")
+                .type("quality")
+                .taskId(11L)
+                .build();
         return dto;
     }
 
     @Test
     void addIssue_refusesAnIssueRaisedAlreadyResolved() {
-        IssueCreationDto dto = validDto();
-        dto.setStatus(IssueStatus.resolved);
+        IssueCreationDto dto = validDto().toBuilder()
+                .status(IssueStatus.resolved)
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(InvalidRequestException.class)
@@ -123,8 +125,9 @@ class IssueCreateStatusTest {
 
     @Test
     void addIssue_refusesAnIssueRaisedAlreadyClosed() {
-        IssueCreationDto dto = validDto();
-        dto.setStatus(IssueStatus.closed);
+        IssueCreationDto dto = validDto().toBuilder()
+                .status(IssueStatus.closed)
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(InvalidRequestException.class)
@@ -141,8 +144,9 @@ class IssueCreateStatusTest {
             if (status == IssueStatus.open) {
                 continue;
             }
-            IssueCreationDto dto = validDto();
-            dto.setStatus(status);
+            IssueCreationDto dto = validDto().toBuilder()
+                    .status(status)
+                    .build();
 
             assertThatThrownBy(() -> service.addIssue(dto, null))
                     .isInstanceOf(InvalidRequestException.class);
@@ -153,8 +157,9 @@ class IssueCreateStatusTest {
 
     @Test
     void addIssue_raisesTheIssueOpenWhenThePayloadNamesNoStatus() {
-        IssueCreationDto dto = validDto();
-        dto.setStatus(null);
+        IssueCreationDto dto = validDto().toBuilder()
+                .status(null)
+                .build();
 
         service.addIssue(dto, null);
 
@@ -163,8 +168,9 @@ class IssueCreateStatusTest {
 
     @Test
     void addIssue_raisesTheIssueOpenWhenThePayloadAsksForOpen() {
-        IssueCreationDto dto = validDto();
-        dto.setStatus(IssueStatus.open);
+        IssueCreationDto dto = validDto().toBuilder()
+                .status(IssueStatus.open)
+                .build();
 
         service.addIssue(dto, null);
 

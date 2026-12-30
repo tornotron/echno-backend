@@ -230,8 +230,9 @@ public class LeaveRequestService {
         // question instead answers empty, which is what an unresolvable name should look like.
         // See issue #741.
         if (request.getHandoverToId() != null) {
-            employeeRepository.findByIdAndOrganizationId(request.getHandoverToId(), TenantContext.getCurrentOrgId())
-                    .ifPresent(emp -> dto.setHandoverToName(emp.getEmployeeName()));
+            return employeeRepository.findByIdAndOrganizationId(request.getHandoverToId(), TenantContext.getCurrentOrgId())
+                    .map(emp -> dto.toBuilder().handoverToName(emp.getEmployeeName()).build())
+                    .orElse(dto);
         }
         return dto;
     }

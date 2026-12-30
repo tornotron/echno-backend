@@ -168,12 +168,12 @@ class RegularizationCalendarServiceTest {
         assertThat(created.getAttendanceDate()).isEqualTo(DAY);
         assertThat(created.getProjectId()).isEqualTo(PROJECT);
         assertThat(created.getShiftTiming()).isSameAs(employee.getShiftTiming());
-        assertThat(events).extracting(ClockEventCreationDto::getEventType)
+        assertThat(events).extracting(ClockEventCreationDto::eventType)
                 .containsExactly(ClockEventType.MORNING_CLOCK_IN, ClockEventType.EVENING_CLOCK_OUT);
-        assertThat(events).extracting(ClockEventCreationDto::getEventTimestamp)
+        assertThat(events).extracting(ClockEventCreationDto::eventTimestamp)
                 .containsExactly(LocalDateTime.of(DAY, LocalTime.of(9, 5)),
                         LocalDateTime.of(DAY, LocalTime.of(18, 10)));
-        assertThat(events).allMatch(e -> PROJECT.equals(e.getProjectId()));
+        assertThat(events).allMatch(e -> PROJECT.equals(e.projectId()));
     }
 
     @Test
@@ -187,7 +187,7 @@ class RegularizationCalendarServiceTest {
         ArgumentCaptor<Attendance> attendance = ArgumentCaptor.forClass(Attendance.class);
         List<ClockEventCreationDto> events = filedEvents(attendance);
         assertThat(attendance.getValue()).isSameAs(existing);
-        assertThat(events).extracting(ClockEventCreationDto::getEventType)
+        assertThat(events).extracting(ClockEventCreationDto::eventType)
                 .containsExactly(ClockEventType.EVENING_CLOCK_OUT);
         verify(attendanceRepository, never()).save(any());
     }
@@ -214,7 +214,7 @@ class RegularizationCalendarServiceTest {
         service.submitByDate(request(TODAY, LocalTime.of(9, 0), null));
 
         ArgumentCaptor<Attendance> attendance = ArgumentCaptor.forClass(Attendance.class);
-        assertThat(filedEvents(attendance)).extracting(ClockEventCreationDto::getEventType)
+        assertThat(filedEvents(attendance)).extracting(ClockEventCreationDto::eventType)
                 .containsExactly(ClockEventType.MORNING_CLOCK_IN);
     }
 

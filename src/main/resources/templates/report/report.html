@@ -54,14 +54,14 @@
 <div th:each="task : ${tasks}">
     <div class="task-block" th:classappend="${task.status?.name() == 'completed' or task.progress >= 100 ? 'completed' : (task.status?.name() == 'onGoing' or task.progress > 0 ? 'inprogress' : 'notstarted')}">
         <div class="section-heading">
-            Task Created: <span th:text="${dateConverter.convertDateToString(task.getUpdatedAt())}"></span>
+            Task Created: <span th:text="${dateConverter.convertDateToString(task.updatedAt())}"></span>
             <span class="category-span">Category: <span th:text="${task.category?.name ?: '-'}"></span></span>
         </div>
 
         <table class="task-table">
             <tr>
                 <td class="task-left">
-                    <div class="task-name"><span th:text="${task.getId()}"></span>: <span th:text="${task.getTitle()}"></span></div>
+                    <div class="task-name"><span th:text="${task.id}"></span>: <span th:text="${task.title}"></span></div>
 <!--                    <div class="muted">Total Planned Quantity: <span th:text="${task.totalPlanned} + ' %'"></span></div>-->
 <!--                    <div class="muted">Start: <span th:text="${task.getCreatedAt()}">DD/MM/YYYY</span> &#160; End: <span th:text="${task.endDate}">DD/MM/YYYY</span></div>-->
 <!--                    <div class="muted">Latest Update By: <span th:text="${task.latestUpdateBy}"></span> on <span th:text="${task.latestUpdateDate}"></span></div>-->
@@ -78,7 +78,7 @@
                         -->
                         <div class="label">Progress Till Date<span class="progress-value" th:text="${task.progress ?: 0} + '%'">0%</span></div>
                         <div class="progress-bar-container">
-                            <div class="progress-bar" th:classappend="${task.getProgress() == 100 ? 'completed' : ''}" th:style="'width: ' + ${task.progress ?: 0} + '%;'"></div>
+                            <div class="progress-bar" th:classappend="${task.progress == 100 ? 'completed' : ''}" th:style="'width: ' + ${task.progress ?: 0} + '%;'"></div>
                         </div>
                     </div>
                     <!--                    <div class="valbox"><div class="label">Today's Update</div><div class="value" th:text="${task.progressPercent} + '%'">0%</div></div>-->

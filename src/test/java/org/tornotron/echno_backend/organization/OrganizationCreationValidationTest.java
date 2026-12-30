@@ -82,18 +82,20 @@ class OrganizationCreationValidationTest {
     }
 
     private OrganizationCreationDto validDto() {
-        OrganizationCreationDto dto = new OrganizationCreationDto();
-        dto.setOrganizationName("Meridian Builders");
-        dto.setOrganizationAddress("Plot 47, Sector 18, Gurugram");
-        dto.setOrganizationEmail("site@meridianbuilders.com");
-        dto.setOrganizationPhone("+919876543210");
+        OrganizationCreationDto dto = OrganizationCreationDto.builder()
+                .organizationName("Meridian Builders")
+                .organizationAddress("Plot 47, Sector 18, Gurugram")
+                .organizationEmail("site@meridianbuilders.com")
+                .organizationPhone("+919876543210")
+                .build();
         return dto;
     }
 
     @Test
     void addOrganization_rejectsABlankName_beforeTouchingTheRepository() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationName("  ");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationName("  ")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -103,8 +105,9 @@ class OrganizationCreationValidationTest {
 
     @Test
     void addOrganization_rejectsAMalformedEmail() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationEmail("site-at-meridianbuilders");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationEmail("site-at-meridianbuilders")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -114,8 +117,9 @@ class OrganizationCreationValidationTest {
 
     @Test
     void addOrganization_rejectsAMissingEmail() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationEmail(null);
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationEmail(null)
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -123,8 +127,9 @@ class OrganizationCreationValidationTest {
 
     @Test
     void addOrganization_rejectsABlankAddress() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationAddress("");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationAddress("")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -132,8 +137,9 @@ class OrganizationCreationValidationTest {
 
     @Test
     void addOrganization_rejectsAMissingPhone() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationPhone(null);
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationPhone(null)
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -141,8 +147,9 @@ class OrganizationCreationValidationTest {
 
     @Test
     void addOrganization_rejectsAWebsiteOverTheLimit() {
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationWebsite("https://" + "x".repeat(250) + ".com");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationWebsite("https://" + "x".repeat(250) + ".com")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -153,8 +160,9 @@ class OrganizationCreationValidationTest {
         // The old minimum of three refused "3M", "HP" and "GE"; the form has never had one.
         // Failing past validation means it reached the duplicate-email check, which is mocked
         // here; what matters is that it is not a constraint failure.
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationName("3M");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationName("3M")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);
@@ -163,9 +171,10 @@ class OrganizationCreationValidationTest {
     @Test
     void addOrganization_acceptsAFullPostalAddress() {
         // Sixty-seven characters, which the old cap of fifty would have refused.
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationAddress(
-                "Plot 47, Sector 18, Udyog Vihar Phase IV, Gurugram, Haryana 122015");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationAddress(
+                "Plot 47, Sector 18, Udyog Vihar Phase IV, Gurugram, Haryana 122015")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);
@@ -175,8 +184,9 @@ class OrganizationCreationValidationTest {
     void addOrganization_acceptsALongTopLevelDomain() {
         // The old pattern capped the top-level domain at six characters, refusing exactly the
         // domains this product's customers register.
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationEmail("site@meridian.construction");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationEmail("site@meridian.construction")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);
@@ -186,8 +196,9 @@ class OrganizationCreationValidationTest {
     void addOrganization_acceptsAFifteenDigitInternationalNumber() {
         // E.164 allows fifteen digits, and the form sends the leading plus, so the string is
         // sixteen characters. The old maximum of fifteen refused it.
-        OrganizationCreationDto dto = validDto();
-        dto.setOrganizationPhone("+123456789012345");
+        OrganizationCreationDto dto = validDto().toBuilder()
+                .organizationPhone("+123456789012345")
+                .build();
 
         assertThatThrownBy(() -> service.addOrganization(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);

@@ -96,16 +96,17 @@ class EmployeeShiftUnificationIT extends AbstractIntegrationTest {
         User user = persistUser("alice");
         em.flush();
 
-        EmployeeJoinOrgDto dto = joinDto();
-        dto.setShiftTimingId(shiftAId);
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .shiftTimingId(shiftAId)
+                .build();
 
         EmployeeDto result = employeeService.joinOrganization(user.getId(), orgAId, dto);
 
-        assertThat(result.getShiftTimingId()).isEqualTo(shiftAId);
-        assertThat(result.getShiftTiming()).isNotNull();
-        assertThat(result.getShiftTiming().shiftName()).isEqualTo("General Shift");
+        assertThat(result.shiftTimingId()).isEqualTo(shiftAId);
+        assertThat(result.shiftTiming()).isNotNull();
+        assertThat(result.shiftTiming().shiftName()).isEqualTo("General Shift");
 
-        Employee persisted = employeeRepository.findById(result.getId()).orElseThrow();
+        Employee persisted = employeeRepository.findById(result.id()).orElseThrow();
         assertThat(persisted.getShiftTiming()).isNotNull();
         assertThat(persisted.getShiftTiming().getId()).isEqualTo(shiftAId);
     }
@@ -115,9 +116,10 @@ class EmployeeShiftUnificationIT extends AbstractIntegrationTest {
         User user = persistUser("bob");
         em.flush();
 
-        EmployeeJoinOrgDto dto = joinDto();
         // A shift that belongs to Org B cannot be assigned while joining Org A.
-        dto.setShiftTimingId(shiftBId);
+        EmployeeJoinOrgDto dto = joinDto().toBuilder()
+                .shiftTimingId(shiftBId)
+                .build();
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> employeeService.joinOrganization(user.getId(), orgAId, dto));
@@ -130,12 +132,13 @@ class EmployeeShiftUnificationIT extends AbstractIntegrationTest {
 
         // This is exactly the DTO ProjectInviteCodeService builds from an invite's
         // stored employee details when a user redeems the code.
-        EmployeeJoinOrgDto inviteDto = joinDto();
-        inviteDto.setShiftTimingId(shiftAId);
+        EmployeeJoinOrgDto inviteDto = joinDto().toBuilder()
+                .shiftTimingId(shiftAId)
+                .build();
 
         EmployeeDto result = employeeService.joinOrganization(user.getId(), orgAId, inviteDto);
 
-        Employee persisted = employeeRepository.findById(result.getId()).orElseThrow();
+        Employee persisted = employeeRepository.findById(result.id()).orElseThrow();
         assertThat(persisted.getShiftTiming()).isNotNull();
         assertThat(persisted.getShiftTiming().getId()).isEqualTo(shiftAId);
     }
@@ -147,15 +150,16 @@ class EmployeeShiftUnificationIT extends AbstractIntegrationTest {
 
         EmployeeDto result = employeeService.joinOrganization(user.getId(), orgAId, joinDto());
 
-        assertThat(result.getShiftTimingId()).isNull();
-        assertThat(result.getShiftTiming()).isNull();
+        assertThat(result.shiftTimingId()).isNull();
+        assertThat(result.shiftTiming()).isNull();
     }
 
     private EmployeeJoinOrgDto joinDto() {
-        EmployeeJoinOrgDto dto = new EmployeeJoinOrgDto();
-        dto.setDesignation("Site Engineer");
-        dto.setDepartment("Civil");
-        dto.setStatus("active");
+        EmployeeJoinOrgDto dto = EmployeeJoinOrgDto.builder()
+                .designation("Site Engineer")
+                .department("Civil")
+                .status("active")
+                .build();
         return dto;
     }
 

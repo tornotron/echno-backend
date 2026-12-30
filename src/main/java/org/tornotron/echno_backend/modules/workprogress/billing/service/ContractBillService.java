@@ -631,13 +631,14 @@ public class ContractBillService {
         SubContract contract = support.requireContract(bill.getSubContractId(), orgId);
         String note;
         if (bill.getNetPayable().signum() > 0) {
-            PayableCreationDto payable = new PayableCreationDto();
-            payable.setPayableNumber(BillingSupport.contractRef(contract) + "/" + bill.getBillNumber());
-            payable.setContractorName(contract.getContractorName());
-            payable.setContractType("SUBCONTRACTOR");
-            payable.setAmountRecorded(bill.getNetPayable());
-            payable.setProjectId(bill.getProjectId());
-            payable.setCreatedBy(employee.getId());
+            PayableCreationDto payable = PayableCreationDto.builder()
+                    .payableNumber(BillingSupport.contractRef(contract) + "/" + bill.getBillNumber())
+                    .contractorName(contract.getContractorName())
+                    .contractType("SUBCONTRACTOR")
+                    .amountRecorded(bill.getNetPayable())
+                    .projectId(bill.getProjectId())
+                    .createdBy(employee.getId())
+                    .build();
             PayableDto created = payables.raiseForApprovedBill(payable);
             bill.setPayableId(created.id());
             note = "Handed to finance as payable " + created.payableNumber();
@@ -705,7 +706,7 @@ public class ContractBillService {
         }
         if (!registered.isEmpty()) {
             record(bill, BillEventType.DOCUMENT_ADDED, null, null, registered.size() + " " + type + " file(s): "
-                    + registered.stream().map(AttachmentDto::getFileName).collect(Collectors.joining(", ")));
+                    + registered.stream().map(AttachmentDto::fileName).collect(Collectors.joining(", ")));
         }
         return registered;
     }

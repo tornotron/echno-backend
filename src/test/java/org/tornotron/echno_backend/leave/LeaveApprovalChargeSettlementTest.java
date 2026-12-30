@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.tornotron.echno_backend.leave.dto.LeaveRequestDto;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
@@ -109,7 +110,7 @@ class LeaveApprovalChargeSettlementTest {
         when(currentEmployeeService.requireCurrentEmployee(any())).thenReturn(manager);
         when(approvalRepository.findFirstByLeaveRequestIdAndApprovalLevelAndActionOrderByCreatedAtDesc(
                 any(), any(), any())).thenReturn(Optional.of(pending));
-        when(leaveRequestMapper.toDto(any(LeaveRequest.class))).thenReturn(new org.tornotron.echno_backend.leave.dto.LeaveRequestDto());
+        when(leaveRequestMapper.toDto(any(LeaveRequest.class))).thenReturn(LeaveRequestDto.builder().build());
         service.approve(99L, new org.tornotron.echno_backend.leave.dto.LeaveApprovalActionDto(null, null));
     }
 

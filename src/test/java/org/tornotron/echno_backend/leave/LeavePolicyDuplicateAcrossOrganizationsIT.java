@@ -149,11 +149,12 @@ class LeavePolicyDuplicateAcrossOrganizationsIT extends AbstractIntegrationTest 
         // and answered 404 for the caller's own organization.
         TenantContext.setCurrentOrgId(sourceOrgId);
         enableOrgFilterFor(sourceOrgId);
-        LeavePolicyCreationDto dto = new LeavePolicyCreationDto();
-        dto.setOrganizationId(sourceOrgId);
-        dto.setLeaveTypeCode("CASUAL");
-        dto.setLeaveTypeName("Casual Leave");
-        dto.setAnnualQuota(12.0);
+        LeavePolicyCreationDto dto = LeavePolicyCreationDto.builder()
+                .organizationId(sourceOrgId)
+                .leaveTypeCode("CASUAL")
+                .leaveTypeName("Casual Leave")
+                .annualQuota(12.0)
+                .build();
 
         assertThat(catchThrowable(() -> {
             service.createPolicy(dto);

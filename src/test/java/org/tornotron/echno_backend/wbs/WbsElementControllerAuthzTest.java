@@ -93,7 +93,7 @@ class WbsElementControllerAuthzTest {
     // hands back an empty element and an empty batch rather than null.
     @BeforeEach
     void stubCreates() {
-        when(service.createWbsElement(any(), any())).thenReturn(new WbsElementDto());
+        when(service.createWbsElement(any(), any())).thenReturn(WbsElementDto.builder().build());
         when(service.bulkCreateWbsElements(any(), any())).thenReturn(List.of());
         when(importService.importSheet(any(), any()))
                 .thenReturn(new WbsImportPreviewDto(null, List.of(), List.of(), 0, 0, 0, 0, true));

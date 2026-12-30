@@ -112,12 +112,13 @@ class ObservationEvidenceServiceTest {
                 .thenReturn(List.of(regionOn(5L), regionOn(9L), regionOn(9L)));
         when(attachmentService.getAttachments(java.util.Set.of(9L))).thenReturn(List.of(attachment(9L)));
 
-        assertThat(service.list(observationId)).extracting(AttachmentDto::getId).containsExactly(5L, 9L);
+        assertThat(service.list(observationId)).extracting(AttachmentDto::id).containsExactly(5L, 9L);
     }
 
     private static AttachmentDto attachment(Long id) {
-        AttachmentDto dto = new AttachmentDto();
-        dto.setId(id);
+        AttachmentDto dto = AttachmentDto.builder()
+                .id(id)
+                .build();
         return dto;
     }
 

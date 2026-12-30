@@ -315,9 +315,10 @@ class AttendanceRegularizationServiceTest {
     }
 
     private ClockEventCreationDto correctedEvent(ClockEventType type, int hour) {
-        ClockEventCreationDto event = new ClockEventCreationDto();
-        event.setEventType(type);
-        event.setEventTimestamp(LocalDate.of(2024, 5, 10).atTime(hour, 0));
+        ClockEventCreationDto event = ClockEventCreationDto.builder()
+                .eventType(type)
+                .eventTimestamp(LocalDate.of(2024, 5, 10).atTime(hour, 0))
+                .build();
         return event;
     }
 

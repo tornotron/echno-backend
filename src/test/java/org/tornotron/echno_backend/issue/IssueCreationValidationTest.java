@@ -73,19 +73,21 @@ class IssueCreationValidationTest {
     }
 
     private IssueCreationDto validDto() {
-        IssueCreationDto dto = new IssueCreationDto();
-        dto.setTitle("Honeycombing on the block A raft");
-        dto.setDescription("Voids visible along the north edge of the pour after stripping.");
-        dto.setType("quality");
-        dto.setStatus(IssueStatus.open);
-        dto.setTaskId(11L);
+        IssueCreationDto dto = IssueCreationDto.builder()
+                .title("Honeycombing on the block A raft")
+                .description("Voids visible along the north edge of the pour after stripping.")
+                .type("quality")
+                .status(IssueStatus.open)
+                .taskId(11L)
+                .build();
         return dto;
     }
 
     @Test
     void addIssue_rejectsABlankTitle_beforeTouchingTheRepository() {
-        IssueCreationDto dto = validDto();
-        dto.setTitle("  ");
+        IssueCreationDto dto = validDto().toBuilder()
+                .title("  ")
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -95,8 +97,9 @@ class IssueCreationValidationTest {
 
     @Test
     void addIssue_rejectsABlankDescription() {
-        IssueCreationDto dto = validDto();
-        dto.setDescription("   ");
+        IssueCreationDto dto = validDto().toBuilder()
+                .description("   ")
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -108,8 +111,9 @@ class IssueCreationValidationTest {
     void addIssue_rejectsADescriptionUnderFiveCharacters() {
         // The message claimed a minimum of ten while the constraint said five. The constraint
         // never ran, so the two had never been compared against a real request.
-        IssueCreationDto dto = validDto();
-        dto.setDescription("wet");
+        IssueCreationDto dto = validDto().toBuilder()
+                .description("wet")
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -117,8 +121,9 @@ class IssueCreationValidationTest {
 
     @Test
     void addIssue_rejectsAMissingType() {
-        IssueCreationDto dto = validDto();
-        dto.setType(null);
+        IssueCreationDto dto = validDto().toBuilder()
+                .type(null)
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -126,8 +131,9 @@ class IssueCreationValidationTest {
 
     @Test
     void addIssue_rejectsATitleOverTheColumnWidth() {
-        IssueCreationDto dto = validDto();
-        dto.setTitle("x".repeat(256));
+        IssueCreationDto dto = validDto().toBuilder()
+                .title("x".repeat(256))
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -139,8 +145,9 @@ class IssueCreationValidationTest {
         // ran, so longer titles have been accepted for as long as the endpoint existed. Failing
         // past validation means it reached the task lookup, which is mocked empty here; what
         // matters is that it is not a constraint failure.
-        IssueCreationDto dto = validDto();
-        dto.setTitle("x".repeat(255));
+        IssueCreationDto dto = validDto().toBuilder()
+                .title("x".repeat(255))
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);
@@ -150,8 +157,9 @@ class IssueCreationValidationTest {
     void addIssue_acceptsALongDescription() {
         // The column is TEXT and the 500 cap never ran, so descriptions past it have been
         // accepted all along; enforcing the old figure would start refusing them.
-        IssueCreationDto dto = validDto();
-        dto.setDescription("x".repeat(1500));
+        IssueCreationDto dto = validDto().toBuilder()
+                .description("x".repeat(1500))
+                .build();
 
         assertThatThrownBy(() -> service.addIssue(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);

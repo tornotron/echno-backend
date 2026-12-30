@@ -30,8 +30,8 @@ class IssueCreationDtoTest {
                 "{\"title\":\"A title\",\"description\":\"A description\",\"type\":\"quality\",\"status\":\"open\"}",
                 IssueCreationDto.class);
 
-        assertThat(dto.getType()).isEqualTo("quality");
-        assertThat(dto.getStatus()).isEqualTo(IssueStatus.open);
+        assertThat(dto.type()).isEqualTo("quality");
+        assertThat(dto.status()).isEqualTo(IssueStatus.open);
     }
 
     /**
@@ -49,7 +49,7 @@ class IssueCreationDtoTest {
                 "{\"title\":\"A title\",\"description\":\"A description\",\"issueType\":\"safety\",\"status\":\"open\"}",
                 IssueCreationDto.class);
 
-        assertThat(dto.getType()).isNull();
+        assertThat(dto.type()).isNull();
     }
 
     /**

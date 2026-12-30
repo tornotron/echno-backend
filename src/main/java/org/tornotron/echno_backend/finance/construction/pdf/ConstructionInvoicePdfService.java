@@ -126,8 +126,8 @@ public class ConstructionInvoicePdfService {
         }
         try {
             ProjectDto project = projectService.getAProject(projectId);
-            if (project != null && project.getProjectName() != null && !project.getProjectName().isBlank()) {
-                return project.getProjectName();
+            if (project != null && project.projectName() != null && !project.projectName().isBlank()) {
+                return project.projectName();
             }
         } catch (RuntimeException ignored) {
             // Fall through to a stable placeholder if the project cannot be resolved.

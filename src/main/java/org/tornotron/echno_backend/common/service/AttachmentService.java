@@ -210,20 +210,20 @@ public class AttachmentService {
     private List<AttachmentDto> toDtos(List<Attachment> attachments) {
         return attachments.stream()
                 .map(attachment -> {
-                    AttachmentDto dto = new AttachmentDto();
-                    dto.setId(attachment.getId());
-                    dto.setEntityType(attachment.getEntityType());
-                    dto.setContentType(attachment.getContentType());
-                    dto.setFileSize(attachment.getFileSize());
-                    dto.setFileName(attachment.getOriginalFilename());
-                    dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
-                    dto.setCreatedAt(attachment.getCreatedAt().toString());
-                    dto.setDocumentType(attachment.getDocumentType());
-                    dto.setIssuedOn(attachment.getIssuedOn());
-                    dto.setExpiresOn(attachment.getExpiresOn());
-                    dto.setSharedWithClient(attachment.isSharedWithClient());
+                    AttachmentDto.AttachmentDtoBuilder dto = AttachmentDto.builder();
+                    dto.id(attachment.getId());
+                    dto.entityType(attachment.getEntityType());
+                    dto.contentType(attachment.getContentType());
+                    dto.fileSize(attachment.getFileSize());
+                    dto.fileName(attachment.getOriginalFilename());
+                    dto.url(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
+                    dto.createdAt(attachment.getCreatedAt().toString());
+                    dto.documentType(attachment.getDocumentType());
+                    dto.issuedOn(attachment.getIssuedOn());
+                    dto.expiresOn(attachment.getExpiresOn());
+                    dto.sharedWithClient(attachment.isSharedWithClient());
                     AttachmentMapper.fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now(siteClock));
-                    return dto;
+                    return dto.build();
                 }).toList();
     }
 

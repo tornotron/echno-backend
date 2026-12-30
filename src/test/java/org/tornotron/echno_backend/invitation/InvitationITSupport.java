@@ -160,10 +160,11 @@ abstract class InvitationITSupport extends AbstractIntegrationTest {
     }
 
     protected InvitationCreationDto invitation(String email, InvitationRoleDto... roles) {
-        EmployeeJoinOrgDto employee = new EmployeeJoinOrgDto();
-        employee.setDesignation("Site Engineer");
-        employee.setDepartment("Civil");
-        employee.setManagerId(manager);
+        EmployeeJoinOrgDto employee = EmployeeJoinOrgDto.builder()
+                .designation("Site Engineer")
+                .department("Civil")
+                .managerId(manager)
+                .build();
         return new InvitationCreationDto(email, List.of(roles), employee);
     }
 

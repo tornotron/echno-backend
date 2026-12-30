@@ -61,7 +61,7 @@ class OrgRolesFieldEquivalenceIT extends RoleAssignmentITSupport {
         for (Employee person : people) {
             Set<OrgRole> before = oldRowsOf(person);
 
-            assertThat(mapper.toDto(person).getOrgRoles()).as(person.getEmployeeName()).isEqualTo(before);
+            assertThat(mapper.toDto(person).orgRoles()).as(person.getEmployeeName()).isEqualTo(before);
             assertThat(employeeService.getOrgRoles(person.getId())).as(person.getEmployeeName()).isEqualTo(before);
         }
         assertThat(oldRowsOf(people.get(people.size() - 3)))
@@ -71,15 +71,15 @@ class OrgRolesFieldEquivalenceIT extends RoleAssignmentITSupport {
     @Test
     void aChangeInTheSameTransactionShowsInTheNextRead() {
         Employee person = people.get(people.size() - 1);
-        assertThat(mapper.toDto(person).getOrgRoles()).isEmpty();
+        assertThat(mapper.toDto(person).orgRoles()).isEmpty();
 
-        assertThat(employeeService.assignOrgRoleAsSystem(person.getId(), OrgRole.STORE_KEEPER).getOrgRoles())
+        assertThat(employeeService.assignOrgRoleAsSystem(person.getId(), OrgRole.STORE_KEEPER).orgRoles())
                 .containsExactly(OrgRole.STORE_KEEPER);
-        assertThat(mapper.toDto(person).getOrgRoles()).isEqualTo(oldRowsOf(person));
+        assertThat(mapper.toDto(person).orgRoles()).isEqualTo(oldRowsOf(person));
 
         administrator("field-admin");
         takeAway(person.getId(), OrgRole.STORE_KEEPER);
-        assertThat(mapper.toDto(person).getOrgRoles()).isEmpty();
+        assertThat(mapper.toDto(person).orgRoles()).isEmpty();
         assertThat(oldRowsOf(person)).isEmpty();
     }
 

@@ -88,11 +88,12 @@ class StockAdjustmentCreateStatusTest {
     }
 
     private StockAdjustmentCreationDto dto(String status) {
-        StockAdjustmentCreationDto dto = new StockAdjustmentCreationDto();
-        dto.setAdjustmentNumber("ADJ-001");
-        dto.setType("write_off");
-        dto.setJustification("Quarterly count found a shortfall in River Sand");
-        dto.setStatus(status);
+        StockAdjustmentCreationDto dto = StockAdjustmentCreationDto.builder()
+                .adjustmentNumber("ADJ-001")
+                .type("write_off")
+                .justification("Quarterly count found a shortfall in River Sand")
+                .status(status)
+                .build();
         return dto;
     }
 

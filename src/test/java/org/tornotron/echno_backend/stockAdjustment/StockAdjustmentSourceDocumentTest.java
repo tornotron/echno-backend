@@ -100,10 +100,11 @@ class StockAdjustmentSourceDocumentTest {
     }
 
     private StockAdjustmentCreationDto dto() {
-        StockAdjustmentCreationDto dto = new StockAdjustmentCreationDto();
-        dto.setAdjustmentNumber("ADJ-001");
-        dto.setType("write_off");
-        dto.setJustification("Two bags did not arrive with transfer TRF-0031");
+        StockAdjustmentCreationDto dto = StockAdjustmentCreationDto.builder()
+                .adjustmentNumber("ADJ-001")
+                .type("write_off")
+                .justification("Two bags did not arrive with transfer TRF-0031")
+                .build();
         return dto;
     }
 
@@ -129,9 +130,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.of(transfer(SiteTransferStatus.COMPLETED)));
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         service.create(dto);
 
@@ -149,9 +151,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.of(transfer(SiteTransferStatus.PARTIALLY_TRANSFERRED)));
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         service.create(dto);
 
@@ -178,9 +181,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.empty());
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.create(dto))
@@ -200,9 +204,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.of(transfer(SiteTransferStatus.COMPLETED)));
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         service.create(dto);
 
@@ -220,9 +225,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.of(transfer(SiteTransferStatus.CANCELLED)));
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.create(dto))
@@ -234,8 +240,9 @@ class StockAdjustmentSourceDocumentTest {
     /** An id with nothing saying what kind of document it is cannot be followed. */
     @Test
     void create_withAnIdAndNoType_isRefused() {
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.create(dto))
@@ -247,8 +254,9 @@ class StockAdjustmentSourceDocumentTest {
     /** A type naming no document is a claim to a reference that is not there. */
     @Test
     void create_withATypeAndNoId_isRefused() {
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.create(dto))
@@ -274,9 +282,10 @@ class StockAdjustmentSourceDocumentTest {
         when(siteTransferRepository.findByIdAndOrganization_Id(TRANSFER, ORG))
                 .thenReturn(Optional.empty());
 
-        StockAdjustmentCreationDto dto = dto();
-        dto.setSourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER);
-        dto.setSourceDocumentId(TRANSFER);
+        StockAdjustmentCreationDto dto = dto().toBuilder()
+                .sourceDocumentType(StockAdjustmentSourceType.SITE_TRANSFER)
+                .sourceDocumentId(TRANSFER)
+                .build();
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.update(9L, dto))

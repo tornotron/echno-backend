@@ -116,10 +116,11 @@ class ProjectCreateStatusTest {
     }
 
     private ProjectCreationDto validDto() {
-        ProjectCreationDto dto = new ProjectCreationDto();
-        dto.setProjectName("Riverside Tower");
-        dto.setProjectAddress("12 Mount Road, Mylapore, Tamil Nadu");
-        dto.setProjectState("Tamil Nadu");
+        ProjectCreationDto dto = ProjectCreationDto.builder()
+                .projectName("Riverside Tower")
+                .projectAddress("12 Mount Road, Mylapore, Tamil Nadu")
+                .projectState("Tamil Nadu")
+                .build();
         return dto;
     }
 
@@ -128,8 +129,9 @@ class ProjectCreateStatusTest {
         // Nothing is written and nothing is published: an approved row with no event behind it is
         // the state that can never be put right, since the approval hook fires only on the
         // transition into approved and a project born approved never makes it.
-        ProjectCreationDto dto = validDto();
-        dto.setStatus(ProjectCreationStatus.approved);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .status(ProjectCreationStatus.approved)
+                .build();
 
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(InvalidRequestException.class)
@@ -141,8 +143,9 @@ class ProjectCreateStatusTest {
 
     @Test
     void addProject_startsAProjectUpcomingWhenThePayloadNamesNoStatus() {
-        ProjectCreationDto dto = validDto();
-        dto.setStatus(null);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .status(null)
+                .build();
 
         service.addProject(dto, null);
 
@@ -158,8 +161,9 @@ class ProjectCreateStatusTest {
             if (status == ProjectCreationStatus.approved || status == ProjectCreationStatus.completed) {
                 continue;
             }
-            ProjectCreationDto dto = validDto();
-            dto.setStatus(status);
+            ProjectCreationDto dto = validDto().toBuilder()
+                    .status(status)
+                    .build();
 
             assertThatCode(() -> service.addProject(dto, null)).doesNotThrowAnyException();
         }

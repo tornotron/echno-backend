@@ -1,10 +1,8 @@
 package org.tornotron.echno_backend.project.mapper;
 
-import org.mapstruct.AfterMapping;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapper;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.project.Project;
@@ -37,10 +35,10 @@ import org.tornotron.echno_backend.task.mapper.TaskMapper;
         uses = {EmployeeMapper.class, TaskMapper.class, AttachmentMapper.class})
 public interface ProjectMapper {
 
-    @Mapping(target = "progress", ignore = true) // computed in calcProgress
+    @Mapping(target = "progress", expression = "java(progressOf(project))")
     ProjectDto toDto(Project project);
 
-    @Mapping(target = "progress", ignore = true) // computed in calcSimpleProgress
+    @Mapping(target = "progress", expression = "java(progressOf(project))")
     ProjectSimpleDto toSimpleDto(Project project);
 
     /**
@@ -58,12 +56,7 @@ public interface ProjectMapper {
     @Mapping(target = "memberCount", expression = "java(totals.memberCountOf(project.getId()))")
     ProjectSummaryDto toSummaryDto(Project project, @Context ProjectSummaryLookup totals);
 
-    @AfterMapping
-    default void calcProgress(Project project, @MappingTarget ProjectDto dto) {
-        dto.setProgress(ProjectProgressCalculator.calculate(project.getTasks()));
-    }
-
-    /**
+/**
      * Derives the progress a create or an update replies with, the same way the read shape does.
      *
      * <p>Both call sites run inside the service transaction that saved the project, so reaching
@@ -73,8 +66,7 @@ public interface ProjectMapper {
      * @param project The project being mapped.
      * @param dto The simple DTO to fill in.
      */
-    @AfterMapping
-    default void calcSimpleProgress(Project project, @MappingTarget ProjectSimpleDto dto) {
-        dto.setProgress(ProjectProgressCalculator.calculate(project.getTasks()));
+    default Double progressOf(Project project) {
+        return ProjectProgressCalculator.calculate(project.getTasks());
     }
 }

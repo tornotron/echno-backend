@@ -229,8 +229,8 @@ public class DocumentIngestionService {
         ProjectDto project = projectService.getAProject(projectId);
         boolean ownerMatches = projectId.equals(attachment.projectFkId())
                 || (isProjectEntityType(attachment.entityType()) && projectId.equals(attachment.entityId()));
-        boolean listedOnProject = project.getAttachments() != null
-                && project.getAttachments().stream().anyMatch(a -> attachment.id().equals(a.getId()));
+        boolean listedOnProject = project.attachments() != null
+                && project.attachments().stream().anyMatch(a -> attachment.id().equals(a.id()));
         if (!ownerMatches && !listedOnProject) {
             throw new IllegalArgumentException(
                     "Attachment " + attachment.id() + " does not belong to project " + projectId);

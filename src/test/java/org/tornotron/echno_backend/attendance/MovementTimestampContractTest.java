@@ -47,8 +47,8 @@ class MovementTimestampContractTest {
 
         MovementRecordCreationDto dto = objectMapper.readValue(json, MovementRecordCreationDto.class);
 
-        assertThat(dto.getStartTime()).isEqualTo(LocalDateTime.of(2026, 8, 27, 11, 0, 0));
-        assertThat(dto.getEndTime()).isEqualTo(LocalDateTime.of(2026, 8, 27, 12, 30, 0));
+        assertThat(dto.startTime()).isEqualTo(LocalDateTime.of(2026, 8, 27, 11, 0, 0));
+        assertThat(dto.endTime()).isEqualTo(LocalDateTime.of(2026, 8, 27, 12, 30, 0));
     }
 
     @Test
@@ -82,6 +82,6 @@ class MovementTimestampContractTest {
 
         MovementRecordCreationDto dto = objectMapper.readValue(json, MovementRecordCreationDto.class);
 
-        assertThat(dto.getEndTime()).isNull();
+        assertThat(dto.endTime()).isNull();
     }
 }

@@ -41,7 +41,7 @@ class InvitationRecordsIT extends InvitationITSupport {
         assertThat(created.status()).isEqualTo(InvitationStage.PENDING);
         assertThat(created.sentAt()).isNull();
         assertThat(created.roles()).containsExactly(new InvitationRoleDto(role("site-engineer"), null));
-        assertThat(created.employee().getDesignation()).isEqualTo("Site Engineer");
+        assertThat(created.employee().designation()).isEqualTo("Site Engineer");
         assertThat(created.expiresAt()).isBetween(Instant.now().plus(6, ChronoUnit.DAYS), Instant.now().plus(8, ChronoUnit.DAYS));
         assertThat(tasksFor(created.id())).containsExactly("SEND_INVITATION");
         assertThat(logActionsAbout(created.id())).containsExactly(InvitationService.CREATED);
