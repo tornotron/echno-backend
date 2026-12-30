@@ -65,7 +65,8 @@ class AccessRoleTemplateSeedTest {
             "db/data/access/role-template-grants-client-inspections.csv",
             "db/data/access/role-template-grants-client-documents.csv",
             "db/data/access/role-template-grants-client-reports.csv",
-            "db/data/access/role-template-grants-default-roles.csv");
+            "db/data/access/role-template-grants-default-roles.csv",
+            "db/data/access/role-template-grants-payment-reversals.csv");
 
     /** Every CSV a changeset loads into access_role_template, in changeset order. */
     private static final List<String> TEMPLATE_FILES = List.of(
@@ -205,7 +206,7 @@ class AccessRoleTemplateSeedTest {
                     "purchase-orders:read", "purchase-orders:approve", "goods-receipts:read",
                     "inventory:read", "inventory:read-ledger", "vendors:read", "finance:read", "payables:read",
                     "document-reversals:approve", "team:read", "leave:read", "leave-regularisation:read",
-                    "documents:read-reports"),
+                    "documents:read-reports", "payment-reversals:read", "payment-reversals:approve-multi-bill"),
             "procurement-manager", allOf("material-consumption:read", "material-consumption:create",
                     "materials:read", "materials:create", "materials:edit", "assets:create", "assets:edit",
                     "storage-locations:read", "storage-locations:create", "storage-locations:edit",
@@ -219,7 +220,8 @@ class AccessRoleTemplateSeedTest {
                     "vendors:read", "vendors:read-financials", "finance:read", "finance:create", "finance:edit",
                     "finance:delete", "finance:approve", "finance:configure",
                     "payables:read", "payables:create", "payables:edit", "documents:read-reports",
-                    "expenses:create", "expenses:edit", "expenses:delete"),
+                    "expenses:create", "expenses:edit", "expenses:delete",
+                    "payment-reversals:read", "payment-reversals:create", "payment-reversals:approve"),
             "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
                     "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
                     "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
@@ -273,6 +275,29 @@ class AccessRoleTemplateSeedTest {
                 assertThat(keys).as(slug).doesNotContain("progress-bills:authorize-payment");
             }
         });
+    }
+
+    @Test
+    void paymentReversalsAreRequestedByTheProjectManagerAndReversedByFinance() {
+        // The product owner's rule of 30 Dec 2026 (access-042): the project manager raises the request,
+        // the finance manager reverses it, and the second approval of a reversal touching several bills
+        // starts with the management director, from where each organization may move it.
+        assertThat(KEYS_BY_SLUG.get("project-manager")).contains("payment-reversals:read", "payment-reversals:create")
+                .doesNotContain("payment-reversals:approve", "payment-reversals:approve-multi-bill");
+        assertThat(KEYS_BY_SLUG.get("finance-manager")).contains("payment-reversals:read",
+                "payment-reversals:create", "payment-reversals:approve")
+                .doesNotContain("payment-reversals:approve-multi-bill");
+        assertThat(KEYS_BY_SLUG.get("management-director"))
+                .contains("payment-reversals:read", "payment-reversals:approve-multi-bill");
+        KEYS_BY_SLUG.forEach((slug, keys) -> {
+            if (!slug.equals("finance-manager")) {
+                assertThat(keys).as(slug).doesNotContain("payment-reversals:approve");
+            }
+            if (!slug.equals("management-director")) {
+                assertThat(keys).as(slug).doesNotContain("payment-reversals:approve-multi-bill");
+            }
+        });
+        assertThat(KEYS_BY_SLUG.get(BASELINE)).noneMatch(key -> key.startsWith("payment-reversals:"));
     }
 
     @Test

@@ -50,6 +50,7 @@ import org.tornotron.echno_backend.modules.workprogress.billing.dto.MeasurementR
 import org.tornotron.echno_backend.modules.workprogress.billing.dto.UpdateBillRequest;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizerChangedException;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.authorizer.PaymentAuthorizers;
+import org.tornotron.echno_backend.finance.paymentreversal.spi.ReversiblePayment;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.BillPaymentsDto;
 import org.tornotron.echno_backend.modules.workprogress.billing.payment.dto.ProjectPaymentAuthorizerDto;
@@ -604,6 +605,36 @@ class BillPaymentServiceIT extends ScheduleIntegrationSupport {
         assertThat(only(view).failureReason()).isEqualTo("Account closed");
         assertThat(view.amountPaid()).isEqualByComparingTo("0");
         assertThat(view.amountDue()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void anApprovedPaymentReversalGivesTheAmountBackAsABankReturnDoes() {
+        provider(new ScriptedGateway());
+        withBankDetails();
+        BillDto bill = approvedBill();
+        UUID id = sentPayment(bill, "400.00");
+        ContractBillPaymentReversals reversals = new ContractBillPaymentReversals(store);
+        assertThat(reversals.describe(id).blocker()).as("not settled yet").contains("Only a settled payment");
+
+        store.applyOutcome(id, new PayoutResult(PayoutResult.Outcome.SETTLED, "pout_1", "UTR-9", null, 40000L));
+        entityManager.flush();
+        ReversiblePayment payment = reversals.describe(id);
+        assertThat(payment.blocker()).isNull();
+        assertThat(payment.projectId()).isEqualTo(projectAId);
+        assertThat(payment.billCount()).isEqualTo(1);
+        assertThat(payment.amount()).isEqualByComparingTo("400.00");
+
+        assertThat(reversals.reverse(id, "Paid against the wrong bill", financeUserId)).isNull();
+        entityManager.flush();
+        BillPaymentsDto view = payments.list(bill.id());
+        assertThat(only(view).status()).isEqualTo(BillPaymentStatus.REVERSED);
+        assertThat(view.amountPaid()).isEqualByComparingTo("0");
+        assertThat(view.amountDue()).isEqualByComparingTo("1000.00");
+        assertThat(bills.events(bill.id())).extracting(e -> e.note())
+                .anyMatch(note -> note.contains("reversed on an approved request: Paid against the wrong bill"));
+        assertThat(reversals.describe(id).blocker()).contains("already been reversed");
+        assertThatThrownBy(() -> reversals.reverse(id, "again", financeUserId))
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test

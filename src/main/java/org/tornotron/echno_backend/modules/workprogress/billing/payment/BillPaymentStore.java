@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -412,18 +413,61 @@ public class BillPaymentStore {
     }
 
     private void reverse(ContractBillPayment payment, Long orgId, String reason) {
+        String why = reason == null || reason.isBlank() ? "No reason given" : reason;
+        reverse(payment, orgId, why, null, " returned by the bank: ");
+    }
+
+    /**
+     * Gives a settled payment back to the payable and marks it reversed, recording on the bill's
+     * timeline how it came back: returned by the bank, or reversed on an approved request.
+     */
+    private void reverse(ContractBillPayment payment, Long orgId, String why, Long actor, String how) {
         ContractBill bill = requireBill(payment.getBillId(), orgId);
         lockPayable(bill, orgId);
         BigDecimal applied = payment.getAppliedAmount();
         if (applied != null && applied.signum() > 0) {
             payables.reversePayment(payment.getPayableId(), applied);
         }
-        String why = reason == null || reason.isBlank() ? "No reason given" : reason;
         payment.setStatus(BillPaymentStatus.REVERSED);
         payment.setFailureReason(why);
         payments.save(payment);
         record(bill, BillEventType.PAYMENT_REVERSED, label(payment) + " of " + rupees(payment.getAmount())
-                + " returned by the bank: " + why, null);
+                + how + why, actor);
+    }
+
+    // ---------------------------------------------------------------- reversal on request
+
+    /** What a payment reversal request needs to know about one payment. */
+    public record ReversalFacts(UUID paymentId, String billNumber, Long projectId, BigDecimal amount,
+                                String bankReference, BillPaymentStatus status) {}
+
+    /** The payment as a reversal request sees it, or empty where this organization has no such payment. */
+    @Transactional(readOnly = true)
+    public Optional<ReversalFacts> reversalFacts(UUID paymentId) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        return payments.findScoped(paymentId, orgId).map(payment -> {
+            ContractBill bill = requireBill(payment.getBillId(), orgId);
+            BigDecimal amount = payment.getAppliedAmount() != null ? payment.getAppliedAmount() : payment.getAmount();
+            return new ReversalFacts(payment.getId(), bill.getBillNumber(), bill.getProjectId(), amount,
+                    payment.getBankReference(), payment.getStatus());
+        });
+    }
+
+    /**
+     * Reverses a settled payment on an approved payment reversal request: the same undoing as a bank
+     * return, under the same locks, the payment's and then the payable's.
+     *
+     * @throws InvalidRequestException if the payment is not settled.
+     */
+    @Transactional
+    public void reverseOnRequest(UUID paymentId, String reason, Long actor) {
+        Long orgId = TenantContext.getCurrentOrgId();
+        ContractBillPayment payment = lock(paymentId, orgId);
+        if (payment.getStatus() != BillPaymentStatus.SETTLED) {
+            throw new InvalidRequestException(label(payment) + " " + paymentId + " is " + statusText(payment)
+                    + "; only a settled payment can be reversed");
+        }
+        reverse(payment, orgId, reason, actor, " reversed on an approved request: ");
     }
 
     // ---------------------------------------------------------------- helpers

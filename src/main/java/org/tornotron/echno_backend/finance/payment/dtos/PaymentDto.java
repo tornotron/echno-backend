@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.payment.dtos;
 
+import org.tornotron.echno_backend.finance.payment.domain.PaymentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -49,6 +50,10 @@ public record PaymentDto(
         @Schema(description = "Internal notes. Null where none were recorded.",
                 example = "Part payment against August invoices", nullable = true)
         String notes,
+
+        @Schema(description = "POSTED while the payment stands; REVERSED once an approved payment reversal has "
+                + "countered its journal and taken it off its invoices.", example = "POSTED")
+        PaymentStatus status,
 
         @Schema(description = "How the payment amount was allocated across invoices.")
         List<AllocationDto> allocations

@@ -102,6 +102,10 @@ public final class AccessCatalog {
             area("expenses", "Expenses & Receipts", "Money"),
             new Area("finance", "Finance", "Money", List.of("configure")),
             area("payables", "Payables", "Money"),
+            // Reversing a posted payment: the project manager asks, the finance manager approves and
+            // executes it, and a reversal touching several bills needs a second approval from whichever
+            // role the organization gives it, so the second approval is a named action.
+            new Area("payment-reversals", "Payment Reversals", "Money", List.of("approve-multi-bill")),
             // Every employee reads and edits their own record and sees who reports to them, the system admin,
             // HR admin and project manager read everyone's, and only the system admin and HR admin change
             // records or read anyone's reports, so reading a reporting line is a named action. Attendance

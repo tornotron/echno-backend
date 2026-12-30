@@ -546,4 +546,6 @@
     <include file="db/changelog/v4.0/153-attachment-require-organization.xml"/>
     <!-- v4.0 - Website contact and demo form submissions -->
     <include file="db/changelog/v4.0/154-public-enquiry.xml"/>
+    <!-- v4.0 - Reversal of posted payments with approval, and a status on customer payments -->
+    <include file="db/changelog/v4.0/157-payment-reversal.xml"/>
 </databaseChangeLog>

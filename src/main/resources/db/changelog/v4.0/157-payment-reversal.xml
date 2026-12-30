@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+      Reversal of posted payments with approval. One request row per ask, whichever kind of payment it
+      names (a customer receipt, a construction payment voucher or a contractor bill payment); the
+      payment is referenced by kind and id, the way document_reversal references its document.
+      Organization scoped.
+    -->
+    <changeSet id="157-01-payment-reversal" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="payment_reversal"/></not>
+        </preConditions>
+        <createTable tableName="payment_reversal">
+            <column name="id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_payment_reversal" nullable="false"/></column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_payment_reversal_organization" references="organization(id)"/>
+            </column>
+            <column name="payment_type" type="VARCHAR(40)"><constraints nullable="false"/></column>
+            <column name="payment_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="payment_number" type="VARCHAR(100)"><constraints nullable="false"/></column>
+            <column name="project_id" type="BIGINT"/>
+            <column name="amount" type="NUMERIC(19, 4)"><constraints nullable="false"/></column>
+            <column name="bill_count" type="INT"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(30)" defaultValue="PENDING"><constraints nullable="false"/></column>
+            <column name="reason" type="VARCHAR(500)"><constraints nullable="false"/></column>
+            <column name="requested_by" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="requested_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="first_approved_by" type="BIGINT"/>
+            <column name="first_approved_at" type="TIMESTAMP"/>
+            <column name="decided_by" type="BIGINT"/>
+            <column name="decided_at" type="TIMESTAMP"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+            <column name="reversal_journal_entry_id" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="payment_reversal" indexName="idx_payment_reversal_org_requested">
+            <column name="organization_id"/>
+            <column name="requested_at"/>
+            <column name="id"/>
+        </createIndex>
+        <createIndex tableName="payment_reversal" indexName="idx_payment_reversal_payment">
+            <column name="organization_id"/>
+            <column name="payment_type"/>
+            <column name="payment_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!--
+      At most one open request per payment, and at most one executed reversal per payment. Partial
+      unique indexes, so rejected and withdrawn requests do not count. The second is the database's
+      half of "a payment cannot be reversed twice"; the payment's own status is the other.
+    -->
+    <changeSet id="157-02-payment-reversal-one-open" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><indexExists tableName="payment_reversal" indexName="uk_payment_reversal_open"/></not>
+        </preConditions>
+        <sql>
+            CREATE UNIQUE INDEX uk_payment_reversal_open
+                ON payment_reversal (organization_id, payment_type, payment_id)
+                WHERE status IN ('PENDING', 'AWAITING_SECOND_APPROVAL')
+        </sql>
+        <rollback><sql>DROP INDEX IF EXISTS uk_payment_reversal_open</sql></rollback>
+    </changeSet>
+
+    <changeSet id="157-03-payment-reversal-one-executed" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><indexExists tableName="payment_reversal" indexName="uk_payment_reversal_executed"/></not>
+        </preConditions>
+        <sql>
+            CREATE UNIQUE INDEX uk_payment_reversal_executed
+                ON payment_reversal (organization_id, payment_type, payment_id)
+                WHERE status = 'APPROVED'
+        </sql>
+        <rollback><sql>DROP INDEX IF EXISTS uk_payment_reversal_executed</sql></rollback>
+    </changeSet>
+
+    <!-- A customer payment's status. Every payment recorded so far stands, so existing rows become POSTED. -->
+    <changeSet id="157-04-payments-status" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="payments" columnName="status"/></not>
+        </preConditions>
+        <addColumn tableName="payments">
+            <column name="status" type="VARCHAR(20)" defaultValue="POSTED">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!--
+      A receipt entry names the payment it records. PaymentService posted it with no source id, so a
+      payment reversal, which counters the entry through JournalPostingService.reverseOwned, could not
+      prove the entry was the payment's. The service now posts it with the payment's id; this fills it
+      in on the entries already posted, from the payment's own link to its entry. An entry with a source
+      id already, or one no payment links to, is left alone.
+    -->
+    <changeSet id="157-05-payment-journal-source-id" author="abhijith">
+        <sql>
+            UPDATE journal_entries
+               SET source_id = p.id
+              FROM payments p
+             WHERE p.journal_entry_id = journal_entries.id
+               AND journal_entries.source_type = 'PAYMENT'
+               AND journal_entries.source_id IS NULL
+        </sql>
+        <rollback/>
+    </changeSet>
+
+</databaseChangeLog>

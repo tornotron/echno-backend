@@ -93,10 +93,8 @@ public class JournalEntryControllerWeb {
                     + "linked to its reversal. An entry that has already been reversed cannot be reversed again. "
                     + "Only manual entries (source type MANUAL, or none) can be reversed here; entries generated "
                     + "by a document are refused. Reverse an invoice or construction invoice entry by cancelling "
-                    + "that invoice. A payment entry has no void flow: correct it with a manual counter-entry "
-                    + "(the same accounts and amounts with debits and credits swapped), which corrects the ledger "
-                    + "only and does not change the paid amount or status of any invoice the payment was applied "
-                    + "to. A reversal entry cannot itself be reversed; post the original amounts again instead."
+                    + "that invoice. Reverse a payment entry by requesting a payment reversal, which on approval counters the "
+                    + "entry and takes the payment off its invoices together. A reversal entry cannot itself be reversed; post the original amounts again instead."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Reversing entry posted"),

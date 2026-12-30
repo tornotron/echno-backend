@@ -206,11 +206,10 @@ public class JournalPostingService {
      * <ul>
      *   <li>An INVOICE or CONSTRUCTION_INVOICE entry is reversed by cancelling that invoice, which
      *       reverses the entry and marks the invoice CANCELLED in one transaction.</li>
-     *   <li>A PAYMENT entry has no void flow. The supported correction is a manual counter-entry:
-     *       post a MANUAL entry with the same accounts and amounts, debits and credits swapped.
-     *       That corrects the ledger only. It does not change the paid amount, balance or status
-     *       of any invoice the payment was applied to, and nothing in the ledger repairs that
-     *       allocation; the invoice side keeps the receipt until a payment void flow exists.</li>
+     *   <li>A PAYMENT entry is reversed by reversing the payment: a payment reversal request,
+     *       once approved, counters the entry and takes the payment off every invoice it was
+     *       applied to in one transaction. Countering the entry here alone would leave those
+     *       invoices marked as paid.</li>
      *   <li>A REVERSAL entry is itself the reversal of another entry. To restore the original
      *       amounts, post them again as a new MANUAL entry.</li>
      * </ul>
@@ -322,12 +321,10 @@ public class JournalPostingService {
         switch (owner) {
             case SOURCE_MANUAL -> { }
             case SOURCE_PAYMENT -> throw new InvalidJournalException(
-                    "Journal entry " + number + " records a payment and cannot be reversed: payments have "
-                    + "no void flow, and a reversal would leave the invoice it was applied to marked as paid. "
-                    + "The supported correction is a manual counter-entry: post a new journal entry with the "
-                    + "same accounts and amounts, debits and credits swapped. A counter-entry corrects the "
-                    + "ledger only; it does not change the paid amount, balance or status of any invoice the "
-                    + "payment was applied to");
+                    "Journal entry " + number + " records a payment and cannot be reversed on its own: that "
+                    + "would leave the invoices the payment was applied to marked as paid. Request a payment "
+                    + "reversal instead (POST /api/v1/finance/payment-reversals/web); once approved it counters "
+                    + "this entry and takes the payment off its invoices together");
             case SOURCE_REVERSAL -> throw new InvalidJournalException(
                     "Journal entry " + number + " is itself a reversal and cannot be reversed; to restore "
                     + "the original amounts, post them again as a new journal entry");

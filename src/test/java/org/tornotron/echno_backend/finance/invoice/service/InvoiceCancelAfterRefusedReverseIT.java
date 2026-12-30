@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  * <p>Without a payment the cancel reverses the journal and marks the invoice CANCELLED. With a
  * payment applied the cancel is refused by the payment guard, and the invoice, its journal and
  * the payment's journal all stay as they were; the payment's journal cannot be reversed on its
- * own either, which is the documented counter-entry case.
+ * own either; a payment is corrected through a payment reversal.
  *
  * <p>Every service call runs in its own committed transaction, as in {@code PaymentServiceIT}:
  * payment recording takes a pessimistic lock on the invoice and drives the REQUIRES_NEW entry
@@ -171,12 +171,12 @@ class InvoiceCancelAfterRefusedReverseIT extends AbstractIntegrationTest {
         assertThatExceptionOfType(InvalidJournalException.class)
                 .isThrownBy(() -> inTx(() -> postingService.reverse(journalId, new ReverseJournalRequest("oops"))))
                 .withMessageContaining("cancel that INVOICE instead");
-        // The payment's own journal is not a way round the guard either: the documented
-        // correction is a manual counter-entry, which leaves the invoice's paid amount alone.
+        // The payment's own journal is not a way round the guard either: a payment is corrected by
+        // a payment reversal, which takes it off the invoice too.
         assertThatExceptionOfType(InvalidJournalException.class)
                 .isThrownBy(() -> inTx(() -> postingService.reverse(payment.journalEntryId(),
                         new ReverseJournalRequest("wrong receipt"))))
-                .withMessageContaining("manual counter-entry");
+                .withMessageContaining("Request a payment reversal");
 
         assertThatExceptionOfType(InvalidJournalException.class)
                 .isThrownBy(() -> inTx(() -> invoiceService.cancel(issued.id(), "Raised in error")))
