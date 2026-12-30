@@ -99,6 +99,7 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
     private String projectAttachmentAKey;
     private Long userAttachmentAId;
     private Long orgBAttachmentId;
+    private Long managerAUserId;
     private String managerAEmail;
 
     @BeforeEach
@@ -115,6 +116,7 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
             projectAId = projectA.getId();
 
             Employee managerA = persistEmployee(orgA, "Manager A");
+            managerAUserId = managerA.getUser().getId();
             managerAEmail = managerA.getUser().getEmail();
             entityManager.flush();
 
@@ -202,6 +204,14 @@ class DocumentIngestionServiceIT extends AbstractIntegrationTest {
         IngestStatusDto status = ingestionService.status(projectAttachmentAId);
         assertThat(status.status()).isEqualTo("COMPLETED");
         assertThat(status.chunkCount()).isEqualTo(units.size());
+
+        List<Number> loggedUserIds = inCommittedTx(() -> entityManager.createNativeQuery(
+                        "SELECT user_id FROM assistant_query_log WHERE organization_id = :org AND project_id = :proj")
+                .setParameter("org", orgAId)
+                .setParameter("proj", projectAId)
+                .getResultList());
+        assertThat(loggedUserIds).isNotEmpty();
+        assertThat(loggedUserIds).allSatisfy(id -> assertThat(id.longValue()).isEqualTo(managerAUserId));
 
         // Re-ingesting unchanged text must reuse existing embeddings and make zero new embed calls.
         IngestStatusDto reingestResult = ingestionService.ingest(projectAttachmentAId, projectAId);

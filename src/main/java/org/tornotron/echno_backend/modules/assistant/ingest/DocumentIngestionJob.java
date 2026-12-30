@@ -13,6 +13,7 @@ import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.exception.TenantIdMissingException;
 import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
 import org.tornotron.echno_backend.common.repository.AttachmentRepository;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.domain.AssistantDocumentUnit;
 import org.tornotron.echno_backend.modules.assistant.dto.IngestStatusDto;
@@ -40,19 +41,23 @@ public class DocumentIngestionJob {
                                  String fileName,
                                  String entityType,
                                  Long entityId,
-                                 Long projectFkId) {
+                                 Long projectFkId,
+                                 boolean sharedWithClient) {
     }
 
     private final TenantScopedJobRunner tenantRunner;
+    private final TransactionRetryTemplate retryTemplate;
     private final AttachmentRepository attachmentRepository;
     private final AssistantDocumentUnitRepository unitRepository;
     private final EntityManager entityManager;
 
     public DocumentIngestionJob(TenantScopedJobRunner tenantRunner,
+                                TransactionRetryTemplate retryTemplate,
                                 AttachmentRepository attachmentRepository,
                                 AssistantDocumentUnitRepository unitRepository,
                                 EntityManager entityManager) {
         this.tenantRunner = tenantRunner;
+        this.retryTemplate = retryTemplate;
         this.attachmentRepository = attachmentRepository;
         this.unitRepository = unitRepository;
         this.entityManager = entityManager;
@@ -99,40 +104,41 @@ public class DocumentIngestionJob {
                                         String embeddingModel,
                                         int reusedCount) {
         requireOrg(orgId);
-        return tenantRunner.callForTenantInTransaction(orgId, () -> {
-            if (unitRepository.countByAttachmentId(attachmentId) > 0) {
-                unitRepository.deleteByAttachmentId(attachmentId);
-                unitRepository.flush();
-            }
+        return tenantRunner.callForTenant(orgId, () ->
+                retryTemplate.execute("DocumentIngestionJob.replaceUnits", () -> {
+                    if (unitRepository.countByAttachmentId(attachmentId) > 0) {
+                        unitRepository.deleteByAttachmentId(attachmentId);
+                        unitRepository.flush();
+                    }
 
-            Organization org = entityManager.getReference(Organization.class, orgId);
-            List<AssistantDocumentUnit> toSave = new ArrayList<>(chunks.size());
-            for (DocChunk chunk : chunks) {
-                float[] vector = embeddingsByHash.get(chunk.contentHash());
-                if (vector == null || vector.length != AssistantDocumentUnit.EMBEDDING_DIMENSION) {
-                    throw new IllegalStateException("Missing or invalid embedding for chunk " + chunk.chunkIndex());
-                }
+                    Organization org = entityManager.getReference(Organization.class, orgId);
+                    List<AssistantDocumentUnit> toSave = new ArrayList<>(chunks.size());
+                    for (DocChunk chunk : chunks) {
+                        float[] vector = embeddingsByHash.get(chunk.contentHash());
+                        if (vector == null || vector.length != AssistantDocumentUnit.EMBEDDING_DIMENSION) {
+                            throw new IllegalStateException("Missing or invalid embedding for chunk " + chunk.chunkIndex());
+                        }
 
-                AssistantDocumentUnit unit = new AssistantDocumentUnit();
-                unit.setOrganization(org);
-                unit.setProjectId(projectId);
-                unit.setAttachmentId(attachmentId);
-                unit.setChunkIndex(chunk.chunkIndex());
-                unit.setPageNo(chunk.pageNo());
-                unit.setCharStart(chunk.charStart());
-                unit.setCharEnd(chunk.charEnd());
-                unit.setContent(chunk.content());
-                unit.setContentHash(chunk.contentHash());
-                unit.setEmbedding(vector);
-                unit.setEmbeddingModel(embeddingModel);
-                toSave.add(unit);
-            }
+                        AssistantDocumentUnit unit = new AssistantDocumentUnit();
+                        unit.setOrganization(org);
+                        unit.setProjectId(projectId);
+                        unit.setAttachmentId(attachmentId);
+                        unit.setChunkIndex(chunk.chunkIndex());
+                        unit.setPageNo(chunk.pageNo());
+                        unit.setCharStart(chunk.charStart());
+                        unit.setCharEnd(chunk.charEnd());
+                        unit.setContent(chunk.content());
+                        unit.setContentHash(chunk.contentHash());
+                        unit.setEmbedding(vector);
+                        unit.setEmbeddingModel(embeddingModel);
+                        toSave.add(unit);
+                    }
 
-            unitRepository.saveAll(toSave);
-            log.info("Successfully ingested attachment {} into {} assistant document chunks (reused {}, newly embedded {})",
-                    attachmentId, toSave.size(), reusedCount, toSave.size() - reusedCount);
-            return new IngestStatusDto(attachmentId, "COMPLETED", toSave.size(), "Document ingested successfully.");
-        });
+                    unitRepository.saveAll(toSave);
+                    log.info("Successfully ingested attachment {} into {} assistant document chunks (reused {}, newly embedded {})",
+                            attachmentId, toSave.size(), reusedCount, toSave.size() - reusedCount);
+                    return new IngestStatusDto(attachmentId, "COMPLETED", toSave.size(), "Document ingested successfully.");
+                }));
     }
 
     private static AttachmentMeta toMeta(Attachment attachment) {
@@ -144,7 +150,8 @@ public class DocumentIngestionJob {
                 attachment.getOriginalFilename(),
                 attachment.getEntityType(),
                 attachment.getEntityId(),
-                projectFkId);
+                projectFkId,
+                attachment.isSharedWithClient());
     }
 
     private static void requireOrg(Long orgId) {
