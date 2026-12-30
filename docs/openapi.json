@@ -35475,8 +35475,8 @@
             "type": "integer"
           },
           "progress": {
-            "description": "Completion of the task, as a fraction from 0 to 1.",
-            "example": 0.0,
+            "description": "Completion of the task, as a percentage from 0 to 100.",
+            "example": 50.0,
             "format": "double",
             "type": "number"
           },
@@ -35558,7 +35558,7 @@
             "type": "integer"
           },
           "overdue": {
-            "description": "Not completed and under 100% progress, with an end date before today in the sites' zone.",
+            "description": "Not completed, progress is missing or below 100 percent, and an end date before today in the sites' zone.",
             "format": "int64",
             "type": "integer"
           },
@@ -35609,8 +35609,8 @@
             "type": "string"
           },
           "progress": {
-            "description": "Fraction of the task completed, between 0 and 1. A value that is neither null nor a number is ignored.",
-            "example": 0.4,
+            "description": "Completion of the task, as a percentage from 0 to 100. A value that is neither null nor a number is ignored.",
+            "example": 40,
             "format": "double",
             "type": [
               "number",

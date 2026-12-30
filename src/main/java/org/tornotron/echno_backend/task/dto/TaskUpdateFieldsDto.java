@@ -45,8 +45,8 @@ public record TaskUpdateFieldsDto(
                 + "400, as is an end before the start.", example = "2026-09-07T17:00:00")
         LocalDateTime endDate,
 
-        @Schema(nullable = true, description = "Fraction of the task completed, between 0 and 1. A value that is neither "
-                + "null nor a number is ignored.", example = "0.4")
+        @Schema(nullable = true, description = "Completion of the task, as a percentage from 0 to 100. A value that is neither "
+                + "null nor a number is ignored.", example = "40")
         Double progress,
 
         @Schema(description = "Lifecycle status of the task. Cannot be cleared: the column is NOT NULL, "

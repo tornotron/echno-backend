@@ -85,8 +85,8 @@ public class TaskProvider implements AssistantProvider {
                             "Caller-visible tasks per status, named as the task module names them (" + STATUSES
                                     + "); a status with no visible tasks is left out."),
                     new FieldSpec("overdueCount", "tasks",
-                            "Caller-visible tasks whose planned end has passed, are not completed "
-                                    + "and are under 100 percent progress."),
+                            "Caller-visible tasks whose planned end has passed, that are not completed "
+                                    + "and whose progress is missing or below 100 percent."),
                     new FieldSpec("averageProgress", "percent, 0 to 100",
                             "The mean progress over the caller-visible tasks that report one, to one decimal place."),
                     new FieldSpec("taskId", "id", "The task's id."),
@@ -96,7 +96,7 @@ public class TaskProvider implements AssistantProvider {
                     new FieldSpec("startDate", "ISO-8601 date-time", "Planned start; left out when none is set."),
                     new FieldSpec("endDate", "ISO-8601 date-time", "Planned end; left out when none is set."),
                     new FieldSpec("overdue", "true or false", "True when the planned end has passed, the task is not completed "
-                                    + "and its progress is under 100 percent.")),
+                                    + "and its progress is missing or below 100 percent.")),
             Set.of(Subject.TASK),
             false,
             false,
