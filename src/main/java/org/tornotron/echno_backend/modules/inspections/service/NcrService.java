@@ -540,9 +540,14 @@ public class NcrService {
      * <p>A refusal names both ends and what would have been allowed, because the
      * caller is a person deciding what to do next, not a machine retrying.
      *
+     * <p>Every move is also a change to the inspection the NCR was raised from, so it is refused
+     * while that inspection has an open client remark: assigning, reporting the corrective work,
+     * verifying, rejecting, reopening and closing alike.
+     *
      * @throws InvalidRequestException if the move is not part of the lifecycle.
      */
     private void transition(Ncr ncr, NcrStatus target) {
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, ncr.getInspectionId());
         NcrStatus current = ncr.getStatus();
         if (!current.canTransitionTo(target)) {
             throw new InvalidRequestException(

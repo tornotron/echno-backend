@@ -39,6 +39,11 @@ import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
  * of the lists, and a guarded handler whose service stops asking the gate fails the second. The call
  * graph is followed through the application's own classes only, a few calls deep, which is as far as a
  * handler, its service and a helper go.
+ *
+ * <p>Known limits. Reaching the gate anywhere in the graph counts, whichever branch the call sits on
+ * and whatever item id it is given; the tests of each service pin the branch and the id. And the gate
+ * passes a write made with no tenant in context (schedulers, provider webhooks), which no handler
+ * here is: every one runs inside a request that sets its tenant.
  */
 @AnalyzeClasses(
         packages = "org.tornotron.echno_backend",
@@ -54,6 +59,10 @@ class ClientRemarkGateRatchetTest {
             Pattern.compile("^/api/v1/inspections(/web)?/\\{id\\}(/.*)?$"),
             Pattern.compile("^/api/v1/inspections(/web)?/defects/.*$"),
             Pattern.compile("^/api/v1/ncrs(/web)?$"),
+            Pattern.compile("^/api/v1/ncrs(/web)?/\\{(id|ncrId)\\}(/.*)?$"),
+            Pattern.compile("^/api/v1/inspections(/web)?/reinspections/.*$"),
+            Pattern.compile("^/api/v1/inspections(/web)?/observations/(\\{id\\}/review|review-batch)$"),
+            Pattern.compile("^/api/v1/issues/comments(/web)?(/.*)?$"),
             Pattern.compile("^/api/v1/contract-billing(/web)?/(bills/\\{id\\}|bill-payments/\\{paymentId\\})(/.*)?$"),
             Pattern.compile("^/api/v1/attachment(/web)?/.*$"),
             Pattern.compile("^/api/v1/issues(/web)?(/\\{id\\})?$"),
@@ -91,6 +100,17 @@ class ClientRemarkGateRatchetTest {
         // A reinspection of one of the inspection's defects, and an NCR raised from it, are added to it.
         twins("POST", "/api/v1/inspections", "/defects/{defectId}/reinspections");
         twins("POST", "/api/v1/ncrs", "");
+        // Every step of an NCR raised from an inspection, and the reinspections of it, change that
+        // inspection: they are held with it.
+        for (String step : new String[] {"/assign", "/corrective-action-complete", "/verify", "/reject",
+                "/reopen", "/close"}) {
+            twins("POST", "/api/v1/ncrs", "/{id}" + step);
+        }
+        twins("POST", "/api/v1/ncrs", "/{ncrId}/reinspections");
+        twins("POST", "/api/v1/inspections", "/reinspections/{id}/outcome");
+        // A reviewed observation's outcome lands on its inspection: a check-item result, a defect.
+        twins("POST", "/api/v1/inspections", "/observations/{id}/review");
+        twins("POST", "/api/v1/inspections", "/observations/review-batch");
 
         // Bills: every step of the chain, notes, documents, and raising, signing and recording a payment.
         for (String[] write : new String[][] {
@@ -129,11 +149,10 @@ class ClientRemarkGateRatchetTest {
                 {"DELETE", "/attachmentId/{attachmentId}"}}) {
             twins(write[0], "/api/v1/attachment", write[1]);
         }
+        // A file's document details and its client sharing change the record the file is on.
         for (String path : new String[] {"/attachment-id/{attachmentId}/document",
                 "/attachment-id/{attachmentId}/sharing", "/attachmentId/{attachmentId}/sharing"}) {
-            twinsExempt("PATCH", "/api/v1/attachment", path,
-                    "a file's document details and client sharing belong to the documents register, "
-                            + "not to the record the file is on");
+            twins("PATCH", "/api/v1/attachment", path);
         }
 
         // Issues are a task's comment thread: raising one against a task, or moving one onto it.
@@ -141,6 +160,11 @@ class ClientRemarkGateRatchetTest {
         twins("PATCH", "/api/v1/issues", "/{id}");
         twinsExempt("DELETE", "/api/v1/issues", "/{id}",
                 "removes an issue; the task it was raised against is not added to or changed");
+        // A comment on an issue adds to its task's thread; correcting one's own changes it.
+        twins("POST", "/api/v1/issues/comments", "");
+        guarded("PATCH", "/api/v1/issues/comments/web/{id}");
+        twinsExempt("DELETE", "/api/v1/issues/comments", "/{id}",
+                "removes a comment; like deleting an issue, nothing is added to or changed on the task");
 
         // Material drawn against a task is added to the task.
         twins("POST", "/api/v1/material-consumptions", "");

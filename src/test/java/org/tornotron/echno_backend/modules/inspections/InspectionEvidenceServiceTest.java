@@ -69,7 +69,8 @@ class InspectionEvidenceServiceTest {
     @BeforeEach
     void setUp() {
         service = new InspectionEvidenceService(inspectionRepo, attachmentService, attachmentMapper, events, regionRepo,
-                evidenceFiles, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
+                evidenceFiles, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class),
+                new org.tornotron.echno_backend.support.StaffReaderView());
         inspectionId = UUID.randomUUID();
     }
 

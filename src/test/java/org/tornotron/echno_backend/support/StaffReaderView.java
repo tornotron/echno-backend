@@ -11,7 +11,7 @@ import org.tornotron.echno_backend.organization.Organization;
 public class StaffReaderView extends ReaderView {
 
     public StaffReaderView() {
-        super(null, null);
+        super(null, null, null);
     }
 
     @Override

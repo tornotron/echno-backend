@@ -68,7 +68,7 @@ class IssueCommentEditTest {
     void setUp() {
         TenantContext.setCurrentOrgId(ORG_ID);
         service = new IssueCommentService(
-                issueCommentRepository, issueRepository, currentEmployeeService, issueCommentMapper);
+                issueCommentRepository, issueRepository, currentEmployeeService, issueCommentMapper, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
     }
 
     @AfterEach

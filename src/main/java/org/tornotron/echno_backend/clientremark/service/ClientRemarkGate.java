@@ -24,6 +24,12 @@ import org.tornotron.echno_backend.organization.OrganizationRepository;
  *
  * <p>{@code ClientRemarkGateRatchetTest} lists the write handlers that must reach this class, so a
  * new write path on one of these items cannot skip it unnoticed.
+ *
+ * <p>The check passes when there is no tenant in context. Remarks are kept per organization, so
+ * without one there is no remark to find; the writes that run that way are the system's own
+ * (schedulers, provider webhooks, background jobs), never a staff member's, and holding them would
+ * stall work no person can resolve a remark for. A staff write always arrives with its tenant set
+ * by the request.
  */
 @Component
 public class ClientRemarkGate {
@@ -45,7 +51,8 @@ public class ClientRemarkGate {
      * Refuses when the item has an open client remark and the organization lets one hold its item.
      *
      * @param type   the kind of item
-     * @param itemId its id; a null id (an item not yet saved) passes
+     * @param itemId its id; a null id (an item not yet saved) passes, as does any write made with no
+     *               tenant in context (see the class note)
      * @throws ClientRemarkOpenException when an open remark holds the item
      */
     @Transactional(readOnly = true)

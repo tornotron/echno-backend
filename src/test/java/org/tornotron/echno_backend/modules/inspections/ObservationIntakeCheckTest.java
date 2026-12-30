@@ -97,7 +97,7 @@ class ObservationIntakeCheckTest {
         TenantContext.setCurrentOrgId(ORG);
         service = new ObservationService(observationRepo, inspectionRepo, spatialNodeService, events,
                 tenantEntityHelper, userContextService, employeeRepository, mapper, projectRepository,
-                attachmentRepository, retryTemplate, regionRepo, intakeChecks, intakeUploads);
+                attachmentRepository, retryTemplate, regionRepo, intakeChecks, intakeUploads, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         lenient().when(retryTemplate.execute(anyString(), any(), any(Supplier.class)))
                 .thenAnswer(call -> call.getArgument(2, Supplier.class).get());
         lenient().when(observationRepo.findByExternalRefScoped(anyString())).thenReturn(Optional.empty());

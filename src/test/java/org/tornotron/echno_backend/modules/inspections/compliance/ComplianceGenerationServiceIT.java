@@ -84,6 +84,7 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ComplianceGenerationService.class, InspectionMapperImpl.class,
         ObservationService.class, ObservationMapperImpl.class, SpatialNodeService.class,
+        org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class,
         ComplianceAiProperties.class,
         InspectionEventRecorder.class, UserContextService.class,
         TenantEntityHelper.class, DocumentNumberAllocator.class, TransactionalWorkRunner.class,

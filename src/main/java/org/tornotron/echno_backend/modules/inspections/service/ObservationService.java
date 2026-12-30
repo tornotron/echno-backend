@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -122,6 +124,7 @@ public class ObservationService {
     private final ObservationRegionRepository regionRepo;
     private final ObjectProvider<ObservationIntakeCheck> intakeChecks;
     private final ObservationIntakeUploadRepository intakeUploads;
+    private final ClientRemarkGate clientRemarkGate;
 
     /** Regions one observation may be posted with; a model that sees more posts more observations. */
     static final int MAX_REGIONS = 20;
@@ -460,6 +463,7 @@ public class ObservationService {
                 }
                 Inspection inspection = requireInspection(outcome.inspectionId());
                 requireSameInspection(o, inspection);
+                requireNotHeld(inspection);
                 o.setInspectionId(inspection.getId());
                 o.setOutcomeKind(ObservationOutcomeKind.INSPECTION);
                 o.setOutcomeRef(inspection.getId());
@@ -467,6 +471,15 @@ public class ObservationService {
             case NCR -> throw new InvalidRequestException(
                     "An NCR is raised through the NCR endpoint and links its observation itself");
         }
+    }
+
+    /**
+     * Refuses a review outcome that would change an inspection held by an open client remark: a
+     * check-item result and recount, a defect created on it or linked to it, or the observation
+     * filed against it. A reject, or an accept with no outcome, touches no inspection and passes.
+     */
+    private void requireNotHeld(Inspection inspection) {
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, inspection.getId());
     }
 
     private void markCheckItem(Observation o, ReviewObservationRequest.Outcome outcome) {
@@ -480,6 +493,7 @@ public class ObservationService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Check item with ID " + outcome.checkItemId() + " was not found"));
         requireSameInspection(o, inspection);
+        requireNotHeld(inspection);
         InspectionCheckItem item = inspection.getCheckItems().stream()
                 .filter(c -> outcome.checkItemId().equals(c.getId()))
                 .findFirst()
@@ -507,6 +521,7 @@ public class ObservationService {
         Inspection inspection = inspectionRepo.findByDefectIdScoped(defectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Defect with ID " + defectId + " was not found"));
         requireSameInspection(o, inspection);
+        requireNotHeld(inspection);
         InspectionDefect defect = inspection.getDefects().stream()
                 .filter(d -> defectId.equals(d.getId()))
                 .findFirst()
@@ -527,6 +542,7 @@ public class ObservationService {
                     "Creating a defect needs the observation on an inspection; attach one first or pass defectId");
         }
         Inspection inspection = requireInspection(o.getInspectionId());
+        requireNotHeld(inspection);
         InspectionDefect defect = new InspectionDefect();
         defect.setCategory(dr.category());
         defect.setDescription(dr.description());

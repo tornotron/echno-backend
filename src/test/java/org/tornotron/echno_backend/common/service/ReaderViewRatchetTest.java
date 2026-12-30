@@ -48,7 +48,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.tornotron.echno_backend.common.entity.Attachment;
+import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
+import org.tornotron.echno_backend.search.SearchHit;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.issue.Issue;
 import org.tornotron.echno_backend.issue.dto.IssueDto;
@@ -78,8 +83,35 @@ class ReaderViewRatchetTest {
     private static final int DEPTH = 6;
     private static final String CLIENT_OWNER = "cddea2e1-c211-506a-aded-1f1660e0dc20";
 
-    /** The types that are not for a client as they are. */
-    private static final Set<Class<?>> CARRIED = Set.of(EmployeeDto.class, Employee.class, IssueDto.class, Issue.class);
+    /**
+     * What a response may carry that is not for a client as it is, and what narrows each for the
+     * caller: people and issues go through {@link ReaderView}; files through the reader view or
+     * {@link ClientDocuments}, which keep a client to the shared ones; search hits through the
+     * caller's project reach.
+     */
+    enum Carried {
+        PEOPLE_OR_ISSUES(Set.of(EmployeeDto.class, Employee.class, IssueDto.class, Issue.class),
+                Set.of(ReaderView.class, ReaderView.Reader.class)),
+        FILES(Set.of(AttachmentDto.class, Attachment.class),
+                Set.of(ReaderView.class, ReaderView.Reader.class, ClientDocuments.class)),
+        SEARCH_HITS(Set.of(SearchHit.class), Set.of(CallerAccess.class, AccessGuard.class));
+
+        final Set<Class<?>> types;
+        final Set<Class<?>> narrowedBy;
+
+        Carried(Set<Class<?>> types, Set<Class<?>> narrowedBy) {
+            this.types = types;
+            this.narrowedBy = narrowedBy;
+        }
+
+        boolean narrows(JavaMethodCall call) {
+            if (this == SEARCH_HITS) {
+                return narrowedBy.stream().anyMatch(type -> call.getTargetOwner().isEquivalentTo(type))
+                        && call.getName().equals("projectsReached");
+            }
+            return narrowedBy.stream().anyMatch(type -> call.getTargetOwner().isEquivalentTo(type));
+        }
+    }
 
     /** Client-callable handlers that carry people or issues and do not go through the reader view, and why. */
     static final Map<String, String> EXEMPT = new TreeMap<>();
@@ -93,6 +125,13 @@ class ReaderViewRatchetTest {
     static {
         EXEMPT.put("GET /api/v1/user/web/employees",
                 "the caller's own employee records, one per organization they belong to");
+        for (String own : new String[] {"GET /api/v1/user", "GET /api/v1/user/web", "PATCH /api/v1/user/{id}",
+                "PATCH /api/v1/user/web/{id}"}) {
+            EXEMPT.put(own, "the caller's own user record and its own files (profile picture, CV)");
+        }
+        EXEMPT.put("POST /api/v1/auth/register", "the new user's own record, returned to them as they sign up");
+        EXEMPT.put("POST /api/v1/observations/intake/evidence/register",
+                "an observation producer registering the files it uploaded, returned to it");
 
         UNTYPED.put("GET /api/v1/tasks/web/{id}", TaskDto.class);
         UNTYPED.put("GET /api/v1/tasks/{id}", TaskDto.class);
@@ -108,19 +147,25 @@ class ReaderViewRatchetTest {
         Set<String> missing = new TreeSet<>();
         Set<String> exemptFound = new TreeSet<>();
         for (Handler handler : handlers(classes)) {
-            if (!clientMayCall(handler.guard(), clientKeys) || !carries(handler.returnType())) {
+            Set<Carried> carried = carried(handler.returnType());
+            if (!clientMayCall(handler.guard(), clientKeys) || carried.isEmpty()) {
                 continue;
             }
             if (EXEMPT.containsKey(handler.key())) {
                 exemptFound.add(handler.key());
-            } else if (!reachesView(handler.javaMethod())) {
-                missing.add(handler.key() + " (" + handler.javaMethod().getFullName() + ")");
+                continue;
+            }
+            for (Carried kind : carried) {
+                if (!reaches(handler.javaMethod(), kind)) {
+                    missing.add(handler.key() + " " + kind + " (" + handler.javaMethod().getFullName() + ")");
+                }
             }
         }
         assertThat(missing)
-                .as("handlers a client or owner can call whose response carries an employee record or an issue, "
-                        + "and that never reach ReaderView: map the response through ReaderView.reader(), or list "
-                        + "the handler as exempt in ReaderViewRatchetTest with the reason")
+                .as("handlers a client or owner can call whose response carries an employee record, an issue, a "
+                        + "file or a search hit, and that never narrow it for the caller: map people and issues "
+                        + "through ReaderView, files through ReaderView or ClientDocuments, hits by the caller's "
+                        + "projectsReached; or list the handler as exempt in ReaderViewRatchetTest with the reason")
                 .isEmpty();
         Set<String> stale = new TreeSet<>(EXEMPT.keySet());
         stale.removeAll(exemptFound);
@@ -161,6 +206,16 @@ class ReaderViewRatchetTest {
         assertThat(clientMayCall(readATask.guard(), clientKeys)).isTrue();
         assertThat(carries(readATask.returnType())).isTrue();
         assertThat(reachesView(readATask.javaMethod())).isTrue();
+
+        Handler search = byKey.get("GET /api/v1/search/web");
+        assertThat(clientMayCall(search.guard(), clientKeys)).isTrue();
+        assertThat(carried(search.returnType())).containsExactly(Carried.SEARCH_HITS);
+        assertThat(reaches(search.javaMethod(), Carried.SEARCH_HITS)).isTrue();
+
+        Handler evidence = byKey.get("GET /api/v1/inspections/web/{id}/evidence");
+        assertThat(carried(evidence.returnType())).containsExactly(Carried.FILES);
+        assertThat(reaches(evidence.javaMethod(), Carried.FILES)).isTrue();
+        assertThat(reaches(byKey.get("GET /api/v1/user/web").javaMethod(), Carried.FILES)).isFalse();
 
         Handler readAProject = byKey.get("GET /api/v1/project/{id}");
         assertThat(readAProject.untyped()).isTrue();
@@ -294,36 +349,48 @@ class ReaderViewRatchetTest {
 
     /** Whether a response of this type can carry an employee record or an issue. */
     static boolean carries(ResolvableType type) {
-        return carries(type, new HashSet<>());
+        return carried(type).contains(Carried.PEOPLE_OR_ISSUES);
     }
 
-    private static boolean carries(ResolvableType type, Set<String> seen) {
+    /**
+     * What a response of this type can carry, read through generic arguments, arrays and the fields of
+     * the application's own types. A field or argument declared {@code Object}, or a map's
+     * {@code Object} values, cannot be read this way: that is the known limit, and the untyped
+     * handlers are listed by hand for the same reason.
+     */
+    static Set<Carried> carried(ResolvableType type) {
+        Set<Carried> found = java.util.EnumSet.noneOf(Carried.class);
+        collect(type, new HashSet<>(), found);
+        return found;
+    }
+
+    private static void collect(ResolvableType type, Set<String> seen, Set<Carried> found) {
         Class<?> raw = type.resolve();
         if (raw == null || !seen.add(type.toString())) {
-            return false;
+            return;
         }
-        if (CARRIED.stream().anyMatch(carried -> carried.isAssignableFrom(raw))) {
-            return true;
-        }
-        if (raw.isArray()) {
-            return carries(type.getComponentType(), seen);
-        }
-        for (ResolvableType argument : type.getGenerics()) {
-            if (carries(argument, seen)) {
-                return true;
+        for (Carried kind : Carried.values()) {
+            if (kind.types.stream().anyMatch(carried -> carried.isAssignableFrom(raw))) {
+                found.add(kind);
             }
         }
+        if (raw.isArray()) {
+            collect(type.getComponentType(), seen, found);
+            return;
+        }
+        for (ResolvableType argument : type.getGenerics()) {
+            collect(argument, seen, found);
+        }
         if (!raw.getName().startsWith(ROOT) || raw.isEnum()) {
-            return false;
+            return;
         }
         for (Class<?> owner = raw; owner != null && owner.getName().startsWith(ROOT); owner = owner.getSuperclass()) {
             for (Field field : owner.getDeclaredFields()) {
-                if (!Modifier.isStatic(field.getModifiers()) && carries(ResolvableType.forField(field, type), seen)) {
-                    return true;
+                if (!Modifier.isStatic(field.getModifiers())) {
+                    collect(ResolvableType.forField(field, type), seen, found);
                 }
             }
         }
-        return false;
     }
 
     /** Whether the declared response type leaves its body unsaid. */
@@ -346,6 +413,15 @@ class ReaderViewRatchetTest {
     }
 
     private static boolean reachesView(JavaMethod start) {
+        return reaches(start, Carried.PEOPLE_OR_ISSUES);
+    }
+
+    /**
+     * Whether the handler's call graph reaches what narrows this kind. Any call within the depth
+     * counts, whichever branch it sits on: the service tests pin that the narrowed value is the one
+     * returned. That is the known limit of a call-graph check.
+     */
+    private static boolean reaches(JavaMethod start, Carried kind) {
         Deque<JavaMethod> queue = new ArrayDeque<>();
         Map<JavaMethod, Integer> depth = new HashMap<>();
         queue.add(start);
@@ -357,8 +433,7 @@ class ReaderViewRatchetTest {
                 continue;
             }
             for (JavaMethodCall call : method.getMethodCallsFromSelf()) {
-                if (call.getTargetOwner().isEquivalentTo(ReaderView.class)
-                        || call.getTargetOwner().isEquivalentTo(ReaderView.Reader.class)) {
+                if (kind.narrows(call)) {
                     return true;
                 }
                 if (!call.getTargetOwner().getName().startsWith(ROOT)) {

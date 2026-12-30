@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.common.service.ReaderView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,7 @@ public class ObservationEvidenceService {
     private final InspectionEventRecorder events;
     private final ObservationRegionRepository regionRepo;
     private final EvidenceFileLookup evidenceFiles;
+    private final ReaderView readerView;
 
     /**
      * The observation's own uploads, then every other image one of its regions (active or
@@ -58,7 +60,7 @@ public class ObservationEvidenceService {
      */
     @Transactional(readOnly = true)
     public List<AttachmentDto> list(UUID observationId) {
-        require(observationId);
+        Observation observation = require(observationId);
         List<AttachmentDto> evidence = new ArrayList<>(
                 attachmentService.getAttachments(ObservationEvidence.ENTITY_TYPE, observationId));
         Set<Long> listed = new HashSet<>();
@@ -72,7 +74,8 @@ public class ObservationEvidenceService {
         if (!drawnOn.isEmpty()) {
             evidence.addAll(attachmentService.getAttachments(drawnOn));
         }
-        return evidence;
+        // A client or owner sees only the evidence shared with the client, as with a task's files.
+        return readerView.reader().files(evidence, observation.getProjectId());
     }
 
     @Transactional(readOnly = true)

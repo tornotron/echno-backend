@@ -14,6 +14,9 @@ import org.tornotron.echno_backend.IssueComment.dto.IssueCommentSimpleDto;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
+import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
+import org.tornotron.echno_backend.issue.Issue;
 import org.tornotron.echno_backend.issue.IssueRepository;
 
 import java.time.LocalDateTime;
@@ -27,12 +30,27 @@ public class IssueCommentService {
     private final IssueRepository issueRepository;
     private final CurrentEmployeeService currentEmployeeService;
     private final IssueCommentMapper issueCommentMapper;
+    private final ClientRemarkGate clientRemarkGate;
 
-    public IssueCommentService(IssueCommentRepository issueCommentRepository, IssueRepository issueRepository, CurrentEmployeeService currentEmployeeService, IssueCommentMapper issueCommentMapper) {
+    /**
+     * @param clientRemarkGate Holds an issue's comments while the task it was raised against has an
+     *                         open client remark.
+     */
+    public IssueCommentService(IssueCommentRepository issueCommentRepository, IssueRepository issueRepository,
+                               CurrentEmployeeService currentEmployeeService, IssueCommentMapper issueCommentMapper,
+                               ClientRemarkGate clientRemarkGate) {
         this.issueCommentRepository = issueCommentRepository;
         this.issueRepository = issueRepository;
         this.currentEmployeeService = currentEmployeeService;
         this.issueCommentMapper = issueCommentMapper;
+        this.clientRemarkGate = clientRemarkGate;
+    }
+
+    /** A comment on an issue raised against a task adds to that task's thread, so a held task holds it. */
+    private void requireTaskNotHeld(Issue issue) {
+        if (issue != null && issue.getTask() != null) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, issue.getTask().getId());
+        }
     }
 
     /**
@@ -59,6 +77,7 @@ public class IssueCommentService {
         if(issueCommentCreationDto.issueId() != null) {
             var issue = issueRepository.findByIdAndOrganization_Id(issueCommentCreationDto.issueId(), TenantContext.getCurrentOrgId())
                     .orElseThrow(() -> new ResourceNotFoundException("Issue with ID " + issueCommentCreationDto.issueId() + " was not found in this organization"));
+            requireTaskNotHeld(issue);
             issueComment.setIssue(issue);
             issueComment.setOrganization(issue.getOrganization());
         }
@@ -131,6 +150,7 @@ public class IssueCommentService {
         if (!callerEmployeeId.equals(issueComment.getAuthorId())) {
             throw new AccessDeniedException("Only the author can edit this comment");
         }
+        requireTaskNotHeld(issueComment.getIssue());
 
         issueComment.setComment(comment);
         issueComment.setEdited(true);

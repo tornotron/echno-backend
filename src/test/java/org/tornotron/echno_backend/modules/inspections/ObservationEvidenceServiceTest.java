@@ -51,6 +51,10 @@ class ObservationEvidenceServiceTest {
     @Mock
     private EvidenceFileLookup evidenceFiles;
 
+    @org.mockito.Spy
+    private org.tornotron.echno_backend.common.service.ReaderView readerView =
+            new org.tornotron.echno_backend.support.StaffReaderView();
+
     @InjectMocks
     private ObservationEvidenceService service;
 

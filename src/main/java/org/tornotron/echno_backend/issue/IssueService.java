@@ -496,6 +496,11 @@ public class IssueService {
     }
 
     private void partialUpdateAnIssue(Map<String, Object> updates, Issue issue) {
+        // An issue is part of its task's thread: changing it changes the task, so a held task holds
+        // its issues too. Moving the issue onto another task is checked against that one below.
+        if (issue.getTask() != null) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, issue.getTask().getId());
+        }
         // The three links are judged together after the loop, so a patch that moves an issue
         // off its task and onto a project is not refused halfway through.
         boolean linksChanged = updates.containsKey("taskId") || updates.containsKey("projectId")

@@ -54,7 +54,7 @@ class ReaderViewIT extends RoleAssignmentITSupport {
         theirs = fixtures.project(organization, "Theirs " + System.nanoTime());
         another = fixtures.project(organization, "Another " + System.nanoTime());
         flush();
-        view = new ReaderView(access, new CurrentEmployeeService(userContext, employees));
+        view = new ReaderView(access, new CurrentEmployeeService(userContext, employees), employees);
     }
 
     @Test
@@ -130,6 +130,17 @@ class ReaderViewIT extends RoleAssignmentITSupport {
         assertThat(view.readsDirectoryOf(loaded, staff.getUser().getId())).isTrue();
         assertThat(view.readsDirectoryOf(loaded, Long.MAX_VALUE)).as("not a member").isFalse();
         assertThat(view.readsDirectoryOf(loaded, null)).isFalse();
+    }
+
+    @Test
+    void aDirectoryReaderKeepsTheRosterWhenTheRequestIsScopedToAnotherOrganization() {
+        Employee staff = staff("staff-elsewhere");
+        flush();
+        Organization elsewhere = fixtures.organization("Elsewhere " + System.nanoTime());
+        flush();
+
+        TenantContext.setCurrentOrgId(elsewhere.getId());
+        assertThat(view.readsDirectoryOf(organization, staff.getUser().getId())).isTrue();
     }
 
     @Test

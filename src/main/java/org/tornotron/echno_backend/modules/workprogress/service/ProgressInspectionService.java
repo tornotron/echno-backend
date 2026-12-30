@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.modules.workprogress.service;
 
+import org.tornotron.echno_backend.common.service.DocumentsAccess;
+import org.tornotron.echno_backend.common.service.ClientDocuments;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -218,8 +220,10 @@ public class ProgressInspectionService {
 
     @Transactional(readOnly = true)
     public List<AttachmentDto> listEvidence(UUID id) {
-        requireReadable(id);
-        return attachmentService.getAttachments(ProgressInspectionEvidence.ENTITY_TYPE, id);
+        ProgressInspection record = requireReadable(id);
+        // A client or owner sees only the evidence shared with the client, as with a task's files.
+        return ClientDocuments.visible(attachmentService.getAttachments(ProgressInspectionEvidence.ENTITY_TYPE, id),
+                record.getProjectId(), access.projectsReached(DocumentsAccess.AREA, READ));
     }
 
     @Transactional(readOnly = true)
