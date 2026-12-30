@@ -166,6 +166,25 @@ class DocumentsIssuedReportServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void anArInvoiceRaisedFromAConstructionInvoiceIsLeftOutAndCountedAsExcluded() {
+        invoice(mine, "SCH/0001/2027", "2027-01-05", "ISSUED");
+        invoice(mine, "SCH/0002/2027", "2027-01-06", "ISSUED");
+        execute("INSERT INTO construction_invoices (organization_id, invoice_number, type, project_id, "
+                + "issue_date, due_date, status, ar_invoice_id) SELECT " + mine + ", 'SCH/C0001/2027', 'SALES', 1, "
+                + "DATE '2027-01-06', DATE '2027-01-06', 'APPROVED', id FROM invoices WHERE organization_id = "
+                + mine + " AND invoice_number = 'SCH/0002/2027'");
+
+        DocumentsIssuedReport report = service.documentsIssued(JAN_1, JAN_31);
+
+        assertThat(report.rows()).extracting(SeriesRow::series, SeriesRow::firstNumber, SeriesRow::lastNumber,
+                        SeriesRow::totalIssued, SeriesRow::excludedLinkedCount)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(Series.INVOICE, "SCH/0001/2027", "SCH/0001/2027", 1L, 1L),
+                        org.assertj.core.groups.Tuple.tuple(Series.CONSTRUCTION_INVOICE, "SCH/C0001/2027",
+                                "SCH/C0001/2027", 1L, 0L));
+    }
+
+    @Test
     void refusesARangeThatEndsBeforeItStarts() {
         assertThatThrownBy(() -> service.documentsIssued(JAN_31, JAN_1))
                 .isInstanceOf(InvalidRequestException.class);

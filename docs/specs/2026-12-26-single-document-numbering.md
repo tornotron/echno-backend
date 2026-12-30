@@ -234,4 +234,7 @@ count, the cancelled count and the net issued. Each number shape is its own row,
 never span two shapes: the current shape per organization prefix, and the earlier `INV-2026-000012`
 and `CINV-2026-000004` numbers per year label, since those counters restarted each year. Drafts already
 hold their number in the series and are counted, with their own count beside it. Purchase and expense bills
-are other parties' invoices and are left out; there are no credit or debit notes.
+are other parties' invoices and are left out; there are no credit or debit notes. The sales or service
+construction invoice is the tax invoice the customer receives; the AR invoice its approval raises
+(`construction_invoices.ar_invoice_id`) is only its receivable record, so it is left out of the
+customer invoice row and reported there as `excludedLinkedCount` (decided 31 Dec 2026).

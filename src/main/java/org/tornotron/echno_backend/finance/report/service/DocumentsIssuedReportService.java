@@ -26,7 +26,11 @@ import java.util.regex.Pattern;
  * and last number dated in a range, how many there are, and how many of them are cancelled.
  *
  * <p>Two series exist: customer (AR) invoices, {@code SCH/0123/2027}, and outward construction
- * invoices, sales and service, {@code SCH/C0123/2027}. Purchase and expense bills are other parties'
+ * invoices, sales and service, {@code SCH/C0123/2027}. Approving a sales or service construction
+ * invoice also raises an AR invoice for its receivable ({@code construction_invoices.ar_invoice_id}).
+ * The construction invoice is the tax invoice the customer received; the AR invoice is its internal
+ * receivable record, so it is left out of the customer invoice counts and reported only as
+ * {@code excludedLinkedCount}. Purchase and expense bills are other parties'
  * invoices and are left out; the product has no credit or debit notes. Both series are gap-free and
  * an issued invoice is cancelled, never deleted, so every number drawn in the range is counted.
  *
@@ -83,11 +87,14 @@ public class DocumentsIssuedReportService {
         }
 
         List<NumberedDocument> invoices = read("""
-                SELECT invoice_number, status FROM invoices
-                WHERE organization_id = :orgId AND invoice_date BETWEEN :fromDate AND :toDate
+                SELECT i.invoice_number, i.status,
+                       EXISTS (SELECT 1 FROM construction_invoices ci
+                               WHERE ci.ar_invoice_id = i.id AND ci.organization_id = :orgId) AS linked
+                FROM invoices i
+                WHERE i.organization_id = :orgId AND i.invoice_date BETWEEN :fromDate AND :toDate
                 """, orgId, fromDate, toDate);
         List<NumberedDocument> constructionInvoices = read("""
-                SELECT invoice_number, status FROM construction_invoices
+                SELECT invoice_number, status, false AS linked FROM construction_invoices
                 WHERE organization_id = :orgId AND issue_date BETWEEN :fromDate AND :toDate
                   AND type IN ('SALES', 'SERVICE')
                 """, orgId, fromDate, toDate);
@@ -105,11 +112,20 @@ public class DocumentsIssuedReportService {
                 .setParameter("fromDate", fromDate)
                 .setParameter("toDate", toDate)
                 .getResultList();
-        return raw.stream().map(r -> new NumberedDocument((String) r[0], (String) r[1])).toList();
+        return raw.stream()
+                .map(r -> new NumberedDocument((String) r[0], (String) r[1], Boolean.TRUE.equals(r[2])))
+                .toList();
     }
 
-    /** A number and the status of the document that carries it. */
-    record NumberedDocument(String number, String status) {
+    /**
+     * A number, the status of the document that carries it, and whether it is an AR invoice raised
+     * from a construction invoice (counted only as excluded).
+     */
+    record NumberedDocument(String number, String status, boolean linked) {
+
+        NumberedDocument(String number, String status) {
+            this(number, status, false);
+        }
     }
 
     /**
@@ -169,6 +185,7 @@ public class DocumentsIssuedReportService {
         private long total;
         private long cancelled;
         private long drafts;
+        private long excludedLinked;
         private boolean sawFourDigitYear;
         private boolean sawTwoDigitYear;
 
@@ -177,6 +194,10 @@ public class DocumentsIssuedReportService {
         }
 
         void add(NumberedDocument document, Shape documentShape) {
+            if (document.linked()) {
+                excludedLinked++;
+                return;
+            }
             Long sequence = documentShape.sequence();
             total++;
             if (CANCELLED.equals(document.status())) {
@@ -214,7 +235,7 @@ public class DocumentsIssuedReportService {
             }
             return new SeriesRow(series,
                     series == Series.INVOICE ? INVOICE_LABEL : CONSTRUCTION_LABEL,
-                    description, first, last, total, cancelled, drafts, total - cancelled);
+                    description, first, last, total, cancelled, drafts, total - cancelled, excludedLinked);
         }
     }
 }

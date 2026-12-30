@@ -46,6 +46,9 @@ public record DocumentsIssuedReport(
      * @param cancelledCount Of those, the cancelled ones.
      * @param draftCount     Of those, the ones not yet issued (draft, or awaiting approval).
      * @param netIssued      Total less cancelled.
+     * @param excludedLinkedCount Customer invoices on the row's shape raised automatically from a
+     *                       construction invoice, left out of every count above (always 0 on a
+     *                       construction invoice row).
      */
     @Schema(name = "DocumentsIssuedSeriesRow", description = "One document series in one number shape.")
     public record SeriesRow(
@@ -56,9 +59,12 @@ public record DocumentsIssuedReport(
             @Schema(description = "The shape every number on the row shares. N stands for a sequence digit and "
                     + "YYYY or YY for the year label.", example = "SCH/NNNN/YYYY")
             String numberShape,
-            @Schema(description = "The lowest number on the row, by sequence.", example = "SCH/0101/2027")
+            @Schema(description = "The lowest number on the row, by sequence. Null when every document of "
+                    + "the shape in the range was left out as raised from a construction invoice.",
+                    example = "SCH/0101/2027")
             String firstNumber,
-            @Schema(description = "The highest number on the row, by sequence.", example = "SCH/0123/2027")
+            @Schema(description = "The highest number on the row, by sequence. Null under the same "
+                    + "condition as firstNumber.", example = "SCH/0123/2027")
             String lastNumber,
             @Schema(description = "Documents on the row dated in the range, cancelled and draft ones included.",
                     example = "23")
@@ -70,6 +76,12 @@ public record DocumentsIssuedReport(
                     + "approval). They already hold their number in the series.", example = "0")
             long draftCount,
             @Schema(description = "Total less cancelled.", example = "21")
-            long netIssued) {
+            long netIssued,
+            @Schema(description = "Customer invoices in this shape and range that were raised automatically "
+                    + "when a sales or service construction invoice was approved. They are the internal "
+                    + "receivable record of that construction invoice, which is the tax invoice the customer "
+                    + "received, so they are left out of every count on this row and out of first and last. "
+                    + "Always 0 on a construction invoice row.", example = "1")
+            long excludedLinkedCount) {
     }
 }

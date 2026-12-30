@@ -56,6 +56,22 @@ class DocumentsIssuedSummaryTest {
     }
 
     @Test
+    void aLinkedInvoiceIsExcludedFromEveryCountAndFromFirstAndLast() {
+        List<SeriesRow> rows = DocumentsIssuedReportService.summarise(Series.INVOICE, List.of(
+                new NumberedDocument("SCH/0005/2027", "ISSUED", true),
+                new NumberedDocument("SCH/0006/2027", "CANCELLED", true)));
+
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.totalIssued()).isZero();
+            assertThat(row.cancelledCount()).isZero();
+            assertThat(row.netIssued()).isZero();
+            assertThat(row.firstNumber()).isNull();
+            assertThat(row.lastNumber()).isNull();
+            assertThat(row.excludedLinkedCount()).isEqualTo(2);
+        });
+    }
+
+    @Test
     void noDocumentsNoRows() {
         assertThat(DocumentsIssuedReportService.summarise(Series.INVOICE, List.of())).isEmpty();
     }
