@@ -1,6 +1,9 @@
 package org.tornotron.echno_backend.invitation;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -10,11 +13,14 @@ import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.pagination.PageQuery;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.dto.EmployeeJoinOrgDto;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.invitation.InvitationSheet.Line;
+import org.tornotron.echno_backend.invitation.dto.BulkInvitationImportDto;
+import org.tornotron.echno_backend.invitation.dto.BulkInvitationImportStatus;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationOutcome;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationPreviewDto;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationPreviewRowDto;
@@ -30,6 +36,9 @@ import org.tornotron.echno_backend.user.User;
 import org.tornotron.echno_backend.user.UserContextService;
 
 import java.io.IOException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -38,6 +47,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -52,6 +62,9 @@ import java.util.regex.Pattern;
  * does not undo the others. A confirm repeated after a timeout sends nothing twice: a row sent the first
  * time now has an open invitation, the unique index on open invitations refuses a second one, and the
  * row is reported as already invited.
+ *
+ * <p>Each confirm leaves one record in {@code bulk_invitation_import}: who sent it, when, from which file,
+ * and how its rows went. The record is written after the rows, in a transaction of its own.
  */
 @Slf4j
 @Service
@@ -61,12 +74,18 @@ public class BulkInvitationService {
     static final int MIN_DESIGNATION = 3;
     static final int MAX_DESIGNATION = 50;
     static final int MAX_EMAIL = 320;
+    static final int MAX_FILE_NAME = 255;
 
     /** The address rule the web form applies: something, an @, something, a dot, something; no spaces. */
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     /** After spaces, dashes, dots and brackets are removed: an optional + and 7 to 15 digits (E.164 allows 15). */
     private static final Pattern PHONE = Pattern.compile("^\\+?\\d{7,15}$");
     private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s\\-.()]");
+    /**
+     * Control and format characters: the line breaks and tabs that would break a CSV or a log line, and
+     * the invisible direction marks that can make a name read as something else.
+     */
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Cf}]");
 
     private final InvitationService invitations;
     private final AccessRoleAssignments assignments;
@@ -74,6 +93,7 @@ public class BulkInvitationService {
     private final CurrentEmployeeService currentEmployee;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate readOnly;
+    private final TransactionTemplate writing;
 
     public BulkInvitationService(InvitationService invitations, AccessRoleAssignments assignments,
                                  UserContextService users, CurrentEmployeeService currentEmployee, JdbcTemplate jdbc,
@@ -85,6 +105,7 @@ public class BulkInvitationService {
         this.jdbc = jdbc;
         this.readOnly = new TransactionTemplate(transactions);
         this.readOnly.setReadOnly(true);
+        this.writing = new TransactionTemplate(transactions);
     }
 
     /** One row with what was found wrong with it, or why it is skipped. */
@@ -164,7 +185,81 @@ public class BulkInvitationService {
         }
         log.info("Bulk invitation in organization {}: {} sent, {} skipped, {} failed", organization, sent, skipped,
                 failed);
+        recordImport(organization, prepared.invitedBy(), fileName(request.fileName()), results.size(), sent, failed,
+                skipped);
         return new BulkInvitationResultDto(results, sent, skipped, failed);
+    }
+
+    /**
+     * Records the confirm in the import history. The invitations are already committed by now, so a
+     * history row that cannot be written is logged and the outcome is still returned: failing here would
+     * tell the sender the list was not sent when it was.
+     */
+    private void recordImport(Long organization, @Nullable Long uploadedBy, @Nullable String fileName, int total,
+                              int sent, int failed, int skipped) {
+        BulkInvitationImportStatus status = failed > 0 ? BulkInvitationImportStatus.PARTIAL
+                : BulkInvitationImportStatus.COMPLETED;
+        try {
+            writing.executeWithoutResult(tx -> jdbc.update("""
+                    INSERT INTO bulk_invitation_import (id, organization_id, uploaded_by, uploaded_at, file_name,
+                                                        total_rows, sent_count, failed_count, skipped_count, status)
+                    VALUES (?, ?, ?, now(), ?, ?, ?, ?, ?, ?)
+                    """, UUID.randomUUID(), organization, uploadedBy, fileName, total, sent, failed, skipped,
+                    status.name()));
+        } catch (RuntimeException e) {
+            log.error("Bulk invitation in organization {} was sent but its import record could not be written: {}",
+                    organization, e.getMessage());
+        }
+    }
+
+    /**
+     * The file name as the import history keeps it: the last part of any path (a browser may send a full
+     * Windows path), without control characters, trimmed, and at most {@value #MAX_FILE_NAME} characters.
+     * Blank becomes absent.
+     */
+    @Nullable
+    static String fileName(@Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String name = raw.substring(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1);
+        name = CONTROL.matcher(name).replaceAll("").strip();
+        if (name.length() > MAX_FILE_NAME) {
+            int end = Character.isHighSurrogate(name.charAt(MAX_FILE_NAME - 1)) ? MAX_FILE_NAME - 1 : MAX_FILE_NAME;
+            name = name.substring(0, end).strip();
+        }
+        return name.isEmpty() ? null : name;
+    }
+
+    // --- History ---------------------------------------------------------------------------------
+
+    /** The organization's confirmed lists, newest first. */
+    public Page<BulkInvitationImportDto> imports(PageQuery page) {
+        Long organization = currentOrganization();
+        return readOnly.execute(status -> {
+            Long total = jdbc.queryForObject("SELECT count(*) FROM bulk_invitation_import WHERE organization_id = ?",
+                    Long.class, organization);
+            List<BulkInvitationImportDto> rows = jdbc.query("""
+                    SELECT b.id, b.uploaded_at, b.uploaded_by, COALESCE(NULLIF(u.name, ''), u.email) AS uploaded_by_name,
+                           b.file_name, b.total_rows, b.sent_count, b.failed_count, b.skipped_count, b.status
+                    FROM bulk_invitation_import b LEFT JOIN users_table u ON u.id = b.uploaded_by
+                    WHERE b.organization_id = ?
+                    ORDER BY b.uploaded_at DESC, b.id
+                    LIMIT ? OFFSET ?
+                    """, BulkInvitationService::importRow, organization, page.getPageSize(),
+                    (long) page.getPageNo() * page.getPageSize());
+            return new PageImpl<>(rows, PageRequest.of(page.getPageNo(), page.getPageSize()),
+                    total == null ? 0 : total);
+        });
+    }
+
+    private static BulkInvitationImportDto importRow(ResultSet rs, int rowNumber) throws SQLException {
+        Timestamp at = rs.getTimestamp("uploaded_at");
+        Long uploadedBy = rs.getObject("uploaded_by", Long.class);
+        return new BulkInvitationImportDto(rs.getObject("id", UUID.class), at.toInstant(),
+                uploadedBy, rs.getString("uploaded_by_name"), rs.getString("file_name"),
+                rs.getInt("total_rows"), rs.getInt("sent_count"), rs.getInt("failed_count"),
+                rs.getInt("skipped_count"), BulkInvitationImportStatus.valueOf(rs.getString("status")));
     }
 
     private BulkInvitationResultRowDto send(Long organization, Checked row, List<InvitationRoleDto> roles,

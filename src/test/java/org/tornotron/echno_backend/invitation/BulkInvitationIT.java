@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.invitation;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.enums.OrgRole;
@@ -16,6 +17,9 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.dto.EmployeeJoinOrgDto;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
+import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.invitation.dto.BulkInvitationImportDto;
+import org.tornotron.echno_backend.invitation.dto.BulkInvitationImportStatus;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationOutcome;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationPreviewDto;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationPreviewRowDto;
@@ -62,7 +66,19 @@ class BulkInvitationIT extends InvitationITSupport {
     }
 
     private static BulkInvitationRequestDto request(UUID role, BulkInvitationRowDto... rows) {
-        return new BulkInvitationRequestDto(role, null, List.of(rows));
+        return new BulkInvitationRequestDto(role, null, List.of(rows), null);
+    }
+
+    private static BulkInvitationRequestDto named(String fileName, BulkInvitationRowDto... rows) {
+        return new BulkInvitationRequestDto(null, null, List.of(rows), fileName);
+    }
+
+    private void recordedImport(Organization in, java.time.Instant at, String fileName) {
+        jdbc.update("""
+                INSERT INTO bulk_invitation_import (id, organization_id, uploaded_at, file_name, total_rows,
+                                                    sent_count, failed_count, skipped_count, status)
+                VALUES (?, ?, ?, ?, 1, 1, 0, 0, 'COMPLETED')
+                """, UUID.randomUUID(), in.getId(), java.sql.Timestamp.from(at), fileName);
     }
 
     private int invitationsTo(String email) {
@@ -268,5 +284,100 @@ class BulkInvitationIT extends InvitationITSupport {
                 .containsEntry("employee_name", "Ravi Kumar")
                 .containsEntry("phone_number", "+919847012345")
                 .containsEntry("designation", "Site Engineer");
+    }
+
+    // --- Import history ------------------------------------------------------------------------
+
+    private static PageQuery page(int number, int size) {
+        PageQuery query = new PageQuery();
+        query.setPageNo(number);
+        query.setPageSize(size);
+        return query;
+    }
+
+    @Test
+    void aConfirmRecordsOneImportWithItsCounts() {
+        Employee admin = signedInAs(OrgRole.SYSTEM_ADMIN);
+        invitations.invite(invitation(address("invited")));
+
+        bulk.invite(named("C:\\Users\\hr\\site\tteam.xlsx",
+                row(2, "Ravi", address("ravi"), null, null),
+                row(3, "Asha", address("asha"), null, null),
+                row(4, "", address("noname"), null, null),
+                row(5, "Invited", address("invited"), null, null)));
+
+        Page<BulkInvitationImportDto> page = bulk.imports(page(0, 10));
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        BulkInvitationImportDto recorded = page.getContent().get(0);
+        assertThat(recorded.fileName()).as("the folder and the tab are dropped").isEqualTo("siteteam.xlsx");
+        assertThat(recorded.totalRows()).isEqualTo(4);
+        assertThat(recorded.sentCount()).isEqualTo(2);
+        assertThat(recorded.failedCount()).isEqualTo(1);
+        assertThat(recorded.skippedCount()).isEqualTo(1);
+        assertThat(recorded.status()).isEqualTo(BulkInvitationImportStatus.PARTIAL);
+        assertThat(recorded.uploadedByUserId()).isEqualTo(admin.getUser().getId());
+        assertThat(recorded.uploadedByName()).isNotBlank();
+        assertThat(recorded.uploadedAt()).isNotNull();
+    }
+
+    @Test
+    void aListWithNoFailedRowIsCompleteEvenWithSkippedRows() {
+        signedInAs(OrgRole.SYSTEM_ADMIN);
+        invitations.invite(invitation(address("invited")));
+
+        bulk.invite(named(null, row(2, "Ravi", address("ravi"), null, null),
+                row(3, "Invited", address("invited"), null, null)));
+
+        BulkInvitationImportDto recorded = bulk.imports(page(0, 10)).getContent().get(0);
+        assertThat(recorded.status()).isEqualTo(BulkInvitationImportStatus.COMPLETED);
+        assertThat(recorded.sentCount()).isEqualTo(1);
+        assertThat(recorded.skippedCount()).isEqualTo(1);
+        assertThat(recorded.fileName()).isNull();
+    }
+
+    @Test
+    void theHistoryListsOnlyTheCallersOrganization() {
+        Organization other = anotherOrganization("Other");
+        Long here = organization.getId();
+        signedInAs(OrgRole.SYSTEM_ADMIN);
+        bulk.invite(named("ours.csv", row(2, "Ravi", address("ravi"), null, null)));
+        recordedImport(other, java.time.Instant.now(), "theirs.csv");
+
+        assertThat(bulk.imports(page(0, 10)).getContent()).extracting(BulkInvitationImportDto::fileName)
+                .containsExactly("ours.csv");
+
+        TenantContext.setCurrentOrgId(other.getId());
+        assertThat(bulk.imports(page(0, 10)).getContent()).extracting(BulkInvitationImportDto::fileName)
+                .containsExactly("theirs.csv");
+        TenantContext.setCurrentOrgId(here);
+    }
+
+    @Test
+    void theHistoryIsNewestFirstAndPages() {
+        signedInAs(OrgRole.SYSTEM_ADMIN);
+        java.time.Instant start = java.time.Instant.parse("2026-12-01T09:00:00Z");
+        recordedImport(organization, start, "first.csv");
+        recordedImport(organization, start.plusSeconds(60), "second.csv");
+        recordedImport(organization, start.plusSeconds(120), "third-a.csv");
+        recordedImport(organization, start.plusSeconds(120), "third-b.csv");
+        recordedImport(organization, start.plusSeconds(180), "fourth.csv");
+
+        Page<BulkInvitationImportDto> first = bulk.imports(page(0, 2));
+        Page<BulkInvitationImportDto> second = bulk.imports(page(1, 2));
+        Page<BulkInvitationImportDto> third = bulk.imports(page(2, 2));
+
+        assertThat(first.getTotalElements()).isEqualTo(5);
+        assertThat(first.getTotalPages()).isEqualTo(3);
+        assertThat(first.getContent().get(0).fileName()).isEqualTo("fourth.csv");
+        assertThat(third.getContent()).extracting(BulkInvitationImportDto::fileName).containsExactly("first.csv");
+        assertThat(second.getContent().get(1).fileName()).isEqualTo("second.csv");
+
+        // Two lists sent in the same instant come back in id order, and the same order on every read.
+        List<BulkInvitationImportDto> tied = List.of(first.getContent().get(1), second.getContent().get(0));
+        assertThat(tied).extracting(BulkInvitationImportDto::fileName)
+                .containsExactlyInAnyOrder("third-a.csv", "third-b.csv");
+        // The database orders a UUID by its bytes, which is the order of its lower-case text.
+        assertThat(tied.get(0).id().toString()).isLessThan(tied.get(1).id().toString());
+        assertThat(bulk.imports(page(0, 2)).getContent()).isEqualTo(first.getContent());
     }
 }

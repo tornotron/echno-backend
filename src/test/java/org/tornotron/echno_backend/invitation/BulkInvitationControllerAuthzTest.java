@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -13,9 +15,11 @@ import org.tornotron.echno_backend.common.configuration.RPTCache;
 import org.tornotron.echno_backend.employee.TeamAccess;
 import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -24,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The bulk endpoints ask for what a single invitation asks for, and refuse an oversized list up front. */
@@ -66,6 +71,7 @@ class BulkInvitationControllerAuthzTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/invitations/web/bulk").contentType(MediaType.APPLICATION_JSON).content(BODY)
                 .with(jwt())).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/invitations/web/bulk/imports").with(jwt())).andExpect(status().isForbidden());
         verifyNoInteractions(bulk);
     }
 
@@ -81,6 +87,22 @@ class BulkInvitationControllerAuthzTest {
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/invitations/web/bulk").contentType(MediaType.APPLICATION_JSON).content(BODY)
                 .with(jwt())).andExpect(status().isOk());
+        when(bulk.imports(any())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+        mockMvc.perform(get("/api/v1/invitations/web/bulk/imports").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void aFileNameOverTwoHundredFiftyFiveCharactersIsRefusedBeforeTheService() throws Exception {
+        mayInvite(true);
+        String body = """
+                {"rows": [{"rowNumber": 2, "name": "Ravi", "email": "ravi@example.test"}], "fileName": "%s.csv"}
+                """.formatted("a".repeat(252));
+
+        mockMvc.perform(post("/api/v1/invitations/web/bulk").contentType(MediaType.APPLICATION_JSON).content(body)
+                .with(jwt())).andExpect(status().isBadRequest());
+        verifyNoInteractions(bulk);
     }
 
     @Test

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageResponse;
+import org.tornotron.echno_backend.invitation.dto.BulkInvitationImportDto;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationPreviewDto;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationRequestDto;
 import org.tornotron.echno_backend.invitation.dto.BulkInvitationResultDto;
@@ -84,15 +88,29 @@ public class BulkInvitationControllerWeb {
                     + "single invitation would: the identity provider sends each person a link, and nobody becomes "
                     + "an employee until they accept. Each row is recorded on its own, so a row that fails does "
                     + "not stop the rest. Repeating the request sends nothing twice: rows already sent come back "
-                    + "as ALREADY_INVITED.")
+                    + "as ALREADY_INVITED. Each request adds one entry to the import history, with the fileName "
+                    + "sent and the counts.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Each row's outcome, in the order given"),
-            @ApiResponse(responseCode = "400", description = "No rows, more than 500, or no reporting manager where one "
-                    + "is needed"),
+            @ApiResponse(responseCode = "400", description = "No rows, more than 500, a fileName over 255 characters, or "
+                    + "no reporting manager where one is needed"),
             @ApiResponse(responseCode = "403", description = "Caller may not invite, or may not give the role"),
             @ApiResponse(responseCode = "404", description = "The role is not in this organization")
     })
     public ResponseEntity<BulkInvitationResultDto> invite(@Valid @RequestBody BulkInvitationRequestDto request) {
         return ResponseEntity.ok(bulk.invite(request));
+    }
+
+    @GetMapping("/imports")
+    @PreAuthorize(InvitationControllerWeb.GUARD)
+    @Operation(summary = "List the organization's bulk invitation imports",
+            description = "One entry per confirmed list in the caller's organization, newest first: when it was sent, "
+                    + "by whom, from which file, and how many rows were sent, failed and skipped.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of imports"),
+            @ApiResponse(responseCode = "403", description = "Caller may not invite")
+    })
+    public ResponseEntity<PageResponse<BulkInvitationImportDto>> imports(@Valid @ParameterObject PageQuery pageQuery) {
+        return ResponseEntity.ok(PageResponse.of(bulk.imports(pageQuery)));
     }
 }
