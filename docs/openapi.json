@@ -11652,7 +11652,7 @@
             "type": "string"
           },
           "seriesLabel": {
-            "description": "The series as a person reads it.",
+            "description": "The series as a person reads it. The row of receivable records raised from construction invoices (SCH-AR-NNNN/YYYY, nothing counted) reads \"Receivable records of construction invoices\".",
             "example": "Customer invoices",
             "type": "string"
           },
@@ -101839,7 +101839,7 @@
     },
     "/api/v1/finance/reports/web/documents-issued": {
       "get": {
-        "description": "Returns, for GSTR-1 Table 13, the organization's outward invoice series with a document dated between fromDate and toDate (inclusive, on the invoice date or the construction invoice issue date): customer invoices (SCH/0123/2027) and construction sales and service invoices (SCH/C0123/2027). Each row gives the first and last number, the count, how many are cancelled and how many are still drafts, and the net issued. Each number shape has its own row: the current shape per organization prefix, and the earlier INV-2026-000012 and CINV-2026-000004 numbers per year label, since their counters restarted each year. Purchase and expense bills are not outward documents and are left out.\n\nAccess: requires the `finance:read` permission.",
+        "description": "Returns, for GSTR-1 Table 13, the organization's outward invoice series with a document dated between fromDate and toDate (inclusive, on the invoice date or the construction invoice issue date): customer invoices (SCH/0123/2027) and construction sales and service invoices (SCH/C0123/2027). Each row gives the first and last number, the count, how many are cancelled and how many are still drafts, and the net issued. Each number shape has its own row: the current shape per organization prefix, and the earlier INV-2026-000012 and CINV-2026-000004 numbers per year label, since their counters restarted each year. Purchase and expense bills are not outward documents and are left out. The AR invoice raised when a sales or service construction invoice is approved is only that invoice's receivable record: it is left out of every count and reported as excludedLinkedCount. Such records are now numbered SCH-AR-0001/2027 and get a row of their own with nothing counted; ranges from before that change may show gaps in the customer invoice series where records took numbers from it.\n\nAccess: requires the `finance:read` permission.",
         "operationId": "ReportControllerWeb_documentsIssued",
         "parameters": [
           {
