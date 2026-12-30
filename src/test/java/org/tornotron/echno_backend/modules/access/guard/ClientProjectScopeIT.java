@@ -24,6 +24,7 @@ import org.tornotron.echno_backend.modules.inspections.service.InspectionAreas;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionReads;
 import org.tornotron.echno_backend.modules.workprogress.service.ProgressAccess;
 import org.tornotron.echno_backend.project.Project;
+import org.tornotron.echno_backend.task.TaskAccess;
 import org.tornotron.echno_backend.wbs.WbsAccess;
 
 /**
@@ -36,7 +37,7 @@ import org.tornotron.echno_backend.wbs.WbsAccess;
  * since there is no request here. A plain guard on these areas is the one every write and every
  * unconverted handler keeps, so it is asserted to refuse the client too.
  */
-@Import({WbsAccess.class, ProgressAccess.class, InspectionAreas.class, DocumentsAccess.class})
+@Import({WbsAccess.class, ProgressAccess.class, InspectionAreas.class, DocumentsAccess.class, TaskAccess.class})
 class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
     @Autowired

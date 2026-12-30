@@ -63,7 +63,6 @@ import org.tornotron.echno_backend.modules.inspections.InspectionsModule;
 import org.tornotron.echno_backend.modules.vision.VisionModule;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
-import org.tornotron.echno_backend.task.TaskAccess;
 import org.tornotron.echno_backend.user.UserContextService;
 
 /**
@@ -81,8 +80,7 @@ import org.tornotron.echno_backend.user.UserContextService;
         EmployeeService.class, TeamAccess.class, EmployeeHierarchyService.class, MatrixRoleHolders.class, EmployeeMapperImpl.class,
         AttachmentMapperImpl.class, ShiftTimingMapperImpl.class, OrganizationSecurityService.class,
         MatrixAccessService.class, CurrentAccessSubject.class, AccessChangeRecorder.class, AccessAdminWriter.class,
-        AccessCatalogReader.class, EnforcedPermissions.class, ScopeAwareAreas.class, TaskAccess.class,
-        RoleAssignmentITSupport.Areas.class})
+        AccessCatalogReader.class, EnforcedPermissions.class, ScopeAwareAreas.class, RoleAssignmentITSupport.Areas.class})
 public abstract class RoleAssignmentITSupport extends AbstractIntegrationTest {
 
     /** The area these tests register as filtering by scope. */
