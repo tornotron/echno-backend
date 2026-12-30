@@ -137,10 +137,10 @@ class BulkInvitationIT extends InvitationITSupport {
         InvitationDto recorded = invitations.get(ravi);
         assertThat(recorded.email()).isEqualTo(address("ravi"));
         assertThat(recorded.roles()).containsExactly(new InvitationRoleDto(siteEngineer, null));
-        assertThat(recorded.employee().getEmployeeName()).isEqualTo("Ravi Kumar");
-        assertThat(recorded.employee().getDesignation()).isEqualTo("Site Engineer");
-        assertThat(recorded.employee().getPhone()).isEqualTo("+919847012345");
-        assertThat(recorded.employee().getManagerId()).as("the sender reports for the list").isEqualTo(manager);
+        assertThat(recorded.employee().employeeName()).isEqualTo("Ravi Kumar");
+        assertThat(recorded.employee().designation()).isEqualTo("Site Engineer");
+        assertThat(recorded.employee().phone()).isEqualTo("+919847012345");
+        assertThat(recorded.employee().managerId()).as("the sender reports for the list").isEqualTo(manager);
         assertThat(recorded.invitedByUserId()).isNotNull();
         assertThat(tasksFor(ravi)).containsExactly("SEND_INVITATION");
         assertThat(logActionsAbout(ravi)).containsExactly(InvitationService.CREATED);
@@ -218,7 +218,7 @@ class BulkInvitationIT extends InvitationITSupport {
 
         // Their open invitation, recorded straight into their organization.
         TenantContext.setCurrentOrgId(other.getId());
-        invitations.create(other.getId(), address("both"), List.of(), new EmployeeJoinOrgDto(),
+        invitations.create(other.getId(), address("both"), List.of(), EmployeeJoinOrgDto.builder().build(),
                 null, Duration.ofDays(7));
         TenantContext.setCurrentOrgId(here);
 

@@ -94,6 +94,9 @@ dependencies {
     implementation 'com.github.librepdf:openpdf:3.0.8'
     // Reads an uploaded .xlsx WBS (streaming, no Apache POI). The writer builds test workbooks only.
     implementation 'org.dhatim:fastexcel-reader:0.20.4'
+    // The bulk invitation upload reads an .xlsx's zip directly, to cap what it unpacks before the
+    // reader sees it. Pinned to the version fastexcel-reader resolves.
+    implementation 'org.apache.commons:commons-compress:1.28.0'
     implementation 'software.amazon.awssdk:s3:2.61.7'
     // Echno's own sign-in email when echno.mail.provider=ses. Same SDK release as the S3 client.
     implementation 'software.amazon.awssdk:sesv2:2.61.7'
