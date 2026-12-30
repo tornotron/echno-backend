@@ -113,6 +113,17 @@ class TaskProviderTest {
     }
 
     @Test
+    void aTaskAtFullProgressPastItsEndIsNotOverdueWhateverItsStatus() {
+        when(service.getTasksByProjectId(42L)).thenReturn(List.of(
+                task(1L, TaskStatus.onGoing, 100.0, NOW.minusDays(5))));
+
+        List<EvidenceUnit> units = units(provider.retrieve(QUESTION, SCOPE));
+
+        assertThat(byId(units, "task:1").values()).containsEntry("overdue", false);
+        assertThat(byId(units, "task-summary:project-42").values()).containsEntry("overdueCount", 0L);
+    }
+
+    @Test
     void overdueWorkIsMostRelevantThenWorkUnderWayThenWhatIsFinished() {
         when(service.getTasksByProjectId(42L)).thenReturn(List.of(
                 task(1L, TaskStatus.completed, 100.0, NOW.minusDays(5)),

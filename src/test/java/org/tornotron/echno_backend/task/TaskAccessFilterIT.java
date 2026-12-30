@@ -161,6 +161,34 @@ class TaskAccessFilterIT extends AbstractIntegrationTest {
         assertThat(none.overdue()).isZero();
     }
 
+    @Test
+    void statsCountATaskAtFullProgressAsCompletedAndNeverAsOverdue() {
+        TaskAccess access = mock(TaskAccess.class);
+        TaskService service = new TaskService(tasks, null, null, null, null, mock(CurrentEmployeeService.class),
+                null, null, null, access);
+        ReflectionTestUtils.setField(service, "entityManager", em);
+        when(access.filter(AccessPermission.READ)).thenReturn(AccessFilter.all(mine.getId()));
+        // Status completed; full progress only; both; part done; no progress recorded.
+        pastDue("On first", TaskStatus.completed, 40.0);
+        pastDue("On second", TaskStatus.onGoing, 100.0);
+        pastDue("Created by me on second", TaskStatus.completed, 100.0);
+        pastDue("Assigned to me and another on second", TaskStatus.onGoing, 99.0);
+        pastDue("Assigned to me on first", TaskStatus.upcoming, null);
+        em.flush();
+
+        TaskStatsDto stats = service.getTaskStats(null, null, false);
+
+        assertThat(stats.completed()).isEqualTo(3);
+        assertThat(stats.overdue()).isEqualTo(2);
+    }
+
+    private void pastDue(String title, TaskStatus status, Double progress) {
+        Task task = em.find(Task.class, idOf(title));
+        task.setStatus(status);
+        task.setProgress(progress);
+        task.setEndDate(LocalDateTime.now().minusDays(3));
+    }
+
     private Long idOf(String title) {
         return em.createQuery("select t.id from Task t where t.title = :title and t.organization.id = :org", Long.class)
                 .setParameter("title", title).setParameter("org", mine.getId()).getSingleResult();

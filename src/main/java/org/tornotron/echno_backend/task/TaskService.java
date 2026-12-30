@@ -7,6 +7,7 @@ import jakarta.persistence.PersistenceContext;
 import java.time.Clock;
 import java.time.LocalDate;
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Subquery;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Expression;
@@ -328,6 +329,7 @@ public class TaskService {
         Map<TaskStatus, Long> byStatus = SpecificationAggregates.tally(TaskStatus.class);
         long total = 0;
         long overdue = 0;
+        long completed = 0;
         for (Tuple row : SpecificationAggregates.groupBy(entityManager, Task.class, spec,
                 new SpecificationAggregates.Shape<>() {
                     @Override
@@ -337,23 +339,34 @@ public class TaskService {
 
                     @Override
                     public List<Expression<?>> measures(Root<Task> root, AbstractQuery<?> query, CriteriaBuilder cb) {
-                        return List.of(cb.count(root), cb.sum(cb.<Integer>selectCase()
-                                .when(cb.lessThan(root.<LocalDateTime>get("endDate"), startOfToday), 1)
-                                .otherwise(0)));
+                        // A task at 100% progress is complete whatever its status says.
+                        Path<Double> progress = root.get("progress");
+                        return List.of(cb.count(root),
+                                cb.sum(cb.<Integer>selectCase()
+                                        .when(cb.and(cb.lessThan(root.<LocalDateTime>get("endDate"), startOfToday),
+                                                cb.or(cb.isNull(progress), cb.lessThan(progress, 100.0))), 1)
+                                        .otherwise(0)),
+                                cb.sum(cb.<Integer>selectCase()
+                                        .when(cb.greaterThanOrEqualTo(progress, 100.0), 1)
+                                        .otherwise(0)));
                     }
                 })) {
             TaskStatus status = (TaskStatus) row.get(0);
             long count = SpecificationAggregates.asLong(row.get(1));
             SpecificationAggregates.add(byStatus, status, count);
             total += count;
-            if (status != TaskStatus.completed) {
+            if (status == TaskStatus.completed) {
+                completed += count;
+            } else {
                 overdue += SpecificationAggregates.asLong(row.get(2));
+                completed += SpecificationAggregates.asLong(row.get(3));
             }
         }
         return new TaskStatsDto(total,
                 SpecificationAggregates.breakdown(TaskStatus.class, byStatus, Enum::name),
                 byStatus.getOrDefault(TaskStatus.upcoming, 0L) + byStatus.getOrDefault(TaskStatus.onGoing, 0L),
-                overdue);
+                overdue,
+                completed);
     }
 
     /**
