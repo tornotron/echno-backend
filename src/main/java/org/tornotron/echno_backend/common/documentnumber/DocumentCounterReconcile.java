@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.common.documentnumber;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,8 @@ public class DocumentCounterReconcile implements SmartInitializingSingleton {
     private final TransactionRetryTemplate transactions;
     private final List<String> statements;
 
+    // The constructor Spring uses: with a second one for tests, it has to be named.
+    @Autowired
     public DocumentCounterReconcile(JdbcTemplate jdbc, TransactionRetryTemplate transactions) {
         this(jdbc, transactions, DocumentCounterSources.statements());
     }
