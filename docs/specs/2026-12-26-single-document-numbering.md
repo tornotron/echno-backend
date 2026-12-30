@@ -226,3 +226,12 @@ organizations their prefix when they are created would close it for good.
 An issued invoice is never deleted: it is cancelled and keeps its number, so the series stays
 continuous and the cancelled ones can be counted. Every other document type (purchase and expense
 bills, payments, journal entries, inspections and so on) is drawn as before and may have gaps.
+
+**Documents-issued summary.** `GET /api/v1/finance/reports/web/documents-issued?fromDate&toDate`
+(`finance:read`) gives what GSTR-1 Table 13 asks for: for each outward series (customer invoices,
+and construction sales and service invoices), the first and last number dated in the range, the
+count, the cancelled count and the net issued. Each number shape is its own row, so first and last
+never span two shapes: the current shape per organization prefix, and the earlier `INV-2026-000012`
+and `CINV-2026-000004` numbers per year label, since those counters restarted each year. Drafts already
+hold their number in the series and are counted, with their own count beside it. Purchase and expense bills
+are other parties' invoices and are left out; there are no credit or debit notes.

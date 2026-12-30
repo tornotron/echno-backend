@@ -47,7 +47,7 @@ public record DocumentsIssuedReport(
      * @param draftCount     Of those, the ones not yet issued (draft, or awaiting approval).
      * @param netIssued      Total less cancelled.
      */
-    @Schema(description = "One document series in one number shape.")
+    @Schema(name = "DocumentsIssuedSeriesRow", description = "One document series in one number shape.")
     public record SeriesRow(
             @Schema(description = "The document series.")
             Series series,
