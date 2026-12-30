@@ -52,8 +52,12 @@ import java.util.stream.Stream;
  * {@code :approve-multi-bill}, so who does each is a cell on the Roles screen.
  *
  * <p>The shape is {@code DocumentReversalService}'s: a request is raised pending, an approver either
- * executes or refuses it, the requester cannot approve their own request ({@link SelfApprovalPolicy}),
- * and every decision locks the request row first. A payment touching one bill is reversed on the
+ * executes or refuses it, the requester cannot approve their own request, and every decision locks
+ * the request row first. Unlike other documents, a payment reversal allows no break-glass exception
+ * at either stage: the requester is refused outright, even when they hold
+ * {@code org-admin:approve-own-documents}, so reversing money always takes a second person (and a
+ * third for a payment touching several bills). {@link SelfApprovalPolicy} is still consulted after
+ * that refusal, for the logging and checks it applies to every approval. A payment touching one bill is reversed on the
  * first approval. One touching several is held after the first approval until a holder of
  * {@code approve-multi-bill}, who is neither the requester nor the first approver, gives the second.
  *
@@ -164,6 +168,9 @@ public class PaymentReversalService {
      * and so is a multi-bill request the same caller already gave the first approval to.
      *
      * @throws AccessDeniedException if the caller may not approve reversals of this payment.
+     * <p>The requester is refused, with no break-glass exception: {@code org-admin:approve-own-documents}
+     * does not let anyone approve the reversal of a payment they asked to reverse.
+     *
      * @throws InvalidRequestException if the request is decided, is being approved by its requester,
      *         is waiting for its second approval, or the payment can no longer be reversed.
      */
@@ -185,6 +192,11 @@ public class PaymentReversalService {
                     + "POST /api/v1/finance/payment-reversals/web/{id}/second-approval.");
         }
         requireOpen(reversal, PaymentReversalStatus.PENDING, "approved");
+        if (Objects.equals(approver, reversal.getRequestedBy())) {
+            throw new InvalidRequestException("You raised " + label(reversal) + ", so you cannot approve it. "
+                    + "A payment reversal is approved by someone other than the person who asked for it, with no "
+                    + "exception for approving one's own documents.");
+        }
         selfApprovalPolicy.checkSelfApproval(ApprovalParty.ofUser(reversal.getRequestedBy()),
                 ApprovalParty.ofUser(approver), label(reversal));
 
@@ -206,8 +218,8 @@ public class PaymentReversalService {
     /**
      * The second approval of a reversal whose payment touches several bills, which executes it. It
      * comes from a holder of {@code payment-reversals:approve-multi-bill} who is neither the
-     * requester nor the first approver. Idempotent under retry: a request already executed is
-     * returned as it stands.
+     * requester nor the first approver; there is no break-glass exception for the requester at this
+     * stage either. Idempotent under retry: a request already executed is returned as it stands.
      *
      * @throws AccessDeniedException if the caller may not give the second approval.
      * @throws InvalidRequestException if the request is not waiting for a second approval, the caller
@@ -223,6 +235,11 @@ public class PaymentReversalService {
             return toDto(reversal);
         }
         requireOpen(reversal, PaymentReversalStatus.AWAITING_SECOND_APPROVAL, "given its second approval");
+        if (Objects.equals(approver, reversal.getRequestedBy())) {
+            throw new InvalidRequestException("You raised " + label(reversal) + ", so you cannot give its second "
+                    + "approval. A reversal touching several bills is approved twice, by two people who are not "
+                    + "the requester, with no exception for approving one's own documents.");
+        }
         selfApprovalPolicy.checkSelfApproval(ApprovalParty.ofUser(reversal.getRequestedBy()),
                 ApprovalParty.ofUser(approver), label(reversal));
         if (Objects.equals(approver, reversal.getFirstApprovedBy())) {

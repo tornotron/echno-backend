@@ -22,7 +22,9 @@
             </column>
             <column name="payment_type" type="VARCHAR(40)"><constraints nullable="false"/></column>
             <column name="payment_id" type="UUID"><constraints nullable="false"/></column>
-            <column name="payment_number" type="VARCHAR(100)"><constraints nullable="false"/></column>
+            <!-- The payment's name as a person reads it. The longest is a contractor bill payment's:
+                 a 20-character bill number, " / " and a bank reference of up to 100 characters. -->
+            <column name="payment_number" type="VARCHAR(150)"><constraints nullable="false"/></column>
             <column name="project_id" type="BIGINT"/>
             <column name="amount" type="NUMERIC(19, 4)"><constraints nullable="false"/></column>
             <column name="bill_count" type="INT"><constraints nullable="false"/></column>
