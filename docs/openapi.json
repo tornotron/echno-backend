@@ -11107,6 +11107,56 @@
         },
         "type": "object"
       },
+      "DocumentNumberingDto": {
+        "description": "An organization's document numbering settings",
+        "properties": {
+          "exampleInvoiceNumber": {
+            "description": "A GST invoice number under these settings, dated today; never longer than 16 characters",
+            "example": "SCH/0123/2027",
+            "type": "string"
+          },
+          "exampleNumber": {
+            "description": "A purchase order number under these settings, dated today",
+            "example": "SCH-PO-0042/2027",
+            "type": "string"
+          },
+          "includeMonth": {
+            "description": "True when the document date's month goes between the sequence and the year",
+            "type": "boolean"
+          },
+          "organizationId": {
+            "description": "The organization the settings belong to",
+            "format": "int64",
+            "type": "integer"
+          },
+          "prefix": {
+            "description": "Prefix every new document number opens with, 2 to 5 uppercase letters or digits",
+            "example": "SCH",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DocumentNumberingUpdateDto": {
+        "description": "Sets an organization's document numbering",
+        "properties": {
+          "includeMonth": {
+            "description": "True to put the document date's month between the sequence and the year",
+            "type": "boolean"
+          },
+          "prefix": {
+            "description": "Prefix for new document numbers, 2 to 5 uppercase letters or digits",
+            "example": "SCH",
+            "pattern": "^[A-Z0-9]{2,5}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "includeMonth",
+          "prefix"
+        ],
+        "type": "object"
+      },
       "DocumentReversalDto": {
         "description": "A request to reverse a site transfer, purchase order or goods received note, with the decision taken on it.",
         "properties": {
@@ -156645,6 +156695,242 @@
           }
         },
         "summary": "Set the organization's dataset-consent flag",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/v1/organization/web/{id}/document-numbering": {
+      "get": {
+        "description": "The prefix every new document number opens with and whether numbers carry the document date's month, with an example purchase order and GST invoice number dated today. A number reads SCH-PO-0042/2027, or SCH-PO-0042/03/2027 with the month; a GST invoice reads SCH/0123/2027 and never carries the month.\n\nAccess: requires the `org-admin:read` permission in the named organization.",
+        "operationId": "OrganizationWebController_readDocumentNumbering",
+        "parameters": [
+          {
+            "description": "Id of the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentNumberingDto"
+                }
+              }
+            },
+            "description": "The settings"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read the organization's administration in the organization the path names"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No organization with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Read the organization's document numbering",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "put": {
+        "description": "Sets the prefix (2 to 5 uppercase letters or digits) and whether numbers carry the document date's month. Only documents numbered after the change use the new settings; every number already issued keeps its shape. The sequence of each document type runs on unchanged.\n\nAccess: requires the `org-admin:edit` permission in the named organization.",
+        "operationId": "OrganizationWebController_setDocumentNumbering",
+        "parameters": [
+          {
+            "description": "Id of the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentNumberingUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentNumberingDto"
+                }
+              }
+            },
+            "description": "The settings as stored"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The prefix is missing or not 2 to 5 uppercase letters or digits, or includeMonth is missing"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not make this change to the organization's administration in the organization the path names"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No organization with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Set the organization's document numbering",
         "tags": [
           "Organizations"
         ]

@@ -64,6 +64,9 @@ class OrgAdminAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("OrganizationWebController#partialUpdateAnOrganization", SYSTEM_OR_HR_ADMIN),
             entry("OrganizationWebController#readDatasetConsent", SYSTEM_ADMIN),
             entry("OrganizationWebController#setDatasetConsent", SYSTEM_ADMIN),
+            // New with document numbering; held to the same system-admin guard as dataset consent.
+            entry("OrganizationWebController#readDocumentNumbering", SYSTEM_ADMIN),
+            entry("OrganizationWebController#setDocumentNumbering", SYSTEM_ADMIN),
             entry("OrganizationWebController#deleteOrganization", SYSTEM_ADMIN));
 
     @Autowired
