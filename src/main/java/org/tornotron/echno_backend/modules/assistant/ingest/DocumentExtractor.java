@@ -51,14 +51,23 @@ public class DocumentExtractor {
         String mime = normalizeMimeType(contentType);
         String name = filename != null ? filename.toLowerCase(Locale.ROOT).trim() : "";
 
-        if (isPdf(mime, name)) {
+        // Explicit supported MIME types take priority; filename extension is only a fallback for generic types.
+        if (PDF_MIME.equals(mime)) {
             return extractPdf(content);
-        } else if (isPlainText(mime, name)) {
+        } else if (TEXT_MIME.equals(mime)) {
+            return extractPlainText(content);
+        } else if (isGenericMime(mime) && name.endsWith(".pdf")) {
+            return extractPdf(content);
+        } else if (isGenericMime(mime) && (name.endsWith(".txt") || name.endsWith(".text"))) {
             return extractPlainText(content);
         } else {
             throw new UnsupportedDocumentTypeException(
                     "Unsupported document type: '" + contentType + "'. Only PDF and plain text documents can be ingested.");
         }
+    }
+
+    private static boolean isGenericMime(String mime) {
+        return mime.isEmpty() || "application/octet-stream".equals(mime);
     }
 
     private static String normalizeMimeType(String contentType) {
@@ -73,14 +82,6 @@ public class DocumentExtractor {
             String base = semi >= 0 ? contentType.substring(0, semi) : contentType;
             return base.trim().toLowerCase(Locale.ROOT);
         }
-    }
-
-    private boolean isPdf(String mime, String name) {
-        return PDF_MIME.equals(mime) || name.endsWith(".pdf");
-    }
-
-    private boolean isPlainText(String mime, String name) {
-        return TEXT_MIME.equals(mime) || name.endsWith(".txt") || name.endsWith(".text");
     }
 
     private ExtractedDocument extractPdf(byte[] content) {
