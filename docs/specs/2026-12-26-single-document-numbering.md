@@ -161,6 +161,16 @@ counters: `SCH-PB-0001/2027` (purchase bills) and `SCH-EB-0001/2027` (expense bi
 change would move a number between series, a construction invoice in the current shape may change
 type only within its series (sales and service, or neither).
 
+**Receivable records of construction invoices.** Approving a sales or service construction invoice
+raises an AR invoice that carries its receivable. The construction invoice is the tax invoice the
+customer receives; the AR invoice is only its receivable record. It is numbered in a series of its own,
+`LINKED_RECEIVABLE`, standard shape `SCH-AR-0001/2027`, gap-free in the approval's transaction, so the
+`INVOICE` series holds genuine customer invoices only and stays gap-free. The invoice floor reads the
+GST and earlier shapes only, which still includes the records raised before this series existed: they
+keep the `INVOICE` numbers they were given (some may already be printed), and none of those numbers is
+issued again. The family was added after changeset 160 and needs no seed, since its first number was
+drawn after the counter table existed; the start-up reconcile raises its counter like the others.
+
 **Migration (changeset 160).** Adds the two organization columns and `document_counter`, then seeds
 each counter from the highest number already issued for that organization and type in any year: the
 per-year counters, the old-shape numbers in each table, read as in 151, and numbers already in the
@@ -237,4 +247,7 @@ hold their number in the series and are counted, with their own count beside it.
 are other parties' invoices and are left out; there are no credit or debit notes. The sales or service
 construction invoice is the tax invoice the customer receives; the AR invoice its approval raises
 (`construction_invoices.ar_invoice_id`) is only its receivable record, so it is left out of the
-customer invoice row and reported there as `excludedLinkedCount` (decided 31 Dec 2026).
+customer invoice counts and reported as `excludedLinkedCount` (decided 31 Dec 2026). Records numbered
+`SCH-AR-…` get a row of their own with nothing counted. Records raised before that series existed
+took numbers in the invoice series, so a range from then can show gaps in it where they sit, and
+the excluded count explains them.

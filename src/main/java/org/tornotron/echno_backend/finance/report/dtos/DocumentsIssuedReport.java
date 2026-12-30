@@ -54,7 +54,9 @@ public record DocumentsIssuedReport(
     public record SeriesRow(
             @Schema(description = "The document series.")
             Series series,
-            @Schema(description = "The series as a person reads it.", example = "Customer invoices")
+            @Schema(description = "The series as a person reads it. The row of receivable records raised from "
+                    + "construction invoices (SCH-AR-NNNN/YYYY, nothing counted) reads \"Receivable records of "
+                    + "construction invoices\".", example = "Customer invoices")
             String seriesLabel,
             @Schema(description = "The shape every number on the row shares. N stands for a sequence digit and "
                     + "YYYY or YY for the year label.", example = "SCH/NNNN/YYYY")

@@ -39,6 +39,7 @@ class DocumentNumberFormatTest {
                 Arguments.of(DocumentNumberType.CONSTRUCTION_PAYMENT, "SCH-CPMT-0042/2027", "SCH-CPMT-0042/03/2027"),
                 Arguments.of(DocumentNumberType.EXPENSE, "SCH-EXP-0042/2027", "SCH-EXP-0042/03/2027"),
                 Arguments.of(DocumentNumberType.RECEIPT, "SCH-RCP-0042/2027", "SCH-RCP-0042/03/2027"),
+                Arguments.of(DocumentNumberType.LINKED_RECEIVABLE, "SCH-AR-0042/2027", "SCH-AR-0042/03/2027"),
                 // Bills we record from others: standard shape, not our GST series.
                 Arguments.of(DocumentNumberType.CONSTRUCTION_PURCHASE_BILL, "SCH-PB-0042/2027", "SCH-PB-0042/03/2027"),
                 Arguments.of(DocumentNumberType.CONSTRUCTION_EXPENSE_BILL, "SCH-EB-0042/2027", "SCH-EB-0042/03/2027"),

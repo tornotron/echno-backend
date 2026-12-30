@@ -160,7 +160,7 @@ class ConstructionInvoiceArMaterializationTest {
 
         assertThat(inv.getArInvoiceId()).isNull();
         assertThat(inv.getStatus()).isEqualTo(ConstructionInvoiceStatus.APPROVED);
-        verify(invoiceService, never()).createDraft(any());
+        verify(invoiceService, never()).createLinkedReceivableDraft(any());
         verify(postingService).postInternal(any(PostJournalRequest.class), eq("CONSTRUCTION_INVOICE"),
                 eq(inv.getId()), any());
     }
@@ -176,7 +176,7 @@ class ConstructionInvoiceArMaterializationTest {
         service.approve(inv.getId());
 
         assertThat(inv.getArInvoiceId()).isNull();
-        verify(invoiceService, never()).createDraft(any());
+        verify(invoiceService, never()).createLinkedReceivableDraft(any());
         verify(postingService).postInternal(any(PostJournalRequest.class), anyString(), any(), any());
     }
 
@@ -267,7 +267,7 @@ class ConstructionInvoiceArMaterializationTest {
         when(postingAccountResolver.resolve(PostingRole.DEFAULT_REVENUE))
                 .thenReturn(account(revenueAccountId));
         UUID draftId = UUID.randomUUID();
-        when(invoiceService.createDraft(any(CreateInvoiceRequest.class)))
+        when(invoiceService.createLinkedReceivableDraft(any(CreateInvoiceRequest.class)))
                 .thenReturn(arInvoiceDto(null, null, draftId));
         when(invoiceService.issue(eq(draftId), any())).thenReturn(arInvoiceDto(arJournalEntryId, null));
     }
@@ -284,7 +284,7 @@ class ConstructionInvoiceArMaterializationTest {
 
     private CreateInvoiceRequest capturedArRequest() {
         ArgumentCaptor<CreateInvoiceRequest> captor = ArgumentCaptor.forClass(CreateInvoiceRequest.class);
-        verify(invoiceService).createDraft(captor.capture());
+        verify(invoiceService).createLinkedReceivableDraft(captor.capture());
         return captor.getValue();
     }
 

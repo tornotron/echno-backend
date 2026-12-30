@@ -36,7 +36,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     /**
      * The highest invoice sequence the organization holds, in the earlier {@code INV-2026-000012}
      * shape and the current GST {@code SCH/0012/2027} shape, or 0. The floor for the next invoice
-     * number. Digits go through DECIMAL, never straight to an integer, which CockroachDB can read
+     * number. Receivable records numbered {@code SCH-AR-0001/2027} are another series and are not
+     * read; the ones raised before that series existed carry GST-shape numbers and are, so no
+     * number of theirs is issued again. Digits go through DECIMAL, never straight to an integer, which CockroachDB can read
      * as octal (see {@code LeaveRequestRepository#findHighestRequestSequence}).
      */
     @Query(value = "SELECT CAST(COALESCE(MAX(CAST(CASE "
@@ -48,6 +50,19 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
             + "OR invoice_number ~ '^[A-Z0-9]{2,5}/[0-9]{1,18}/([0-9]{2}|[0-9]{4})$')",
             nativeQuery = true)
     long findHighestInvoiceSequence(@Param("orgId") Long organizationId);
+
+    /**
+     * The highest sequence among the organization's receivable records raised from construction
+     * invoices, {@code SCH-AR-0007/2027} or {@code SCH-AR-0007/03/2027}, or 0. The floor for the next
+     * one. Digits go through DECIMAL, as above.
+     */
+    @Query(value = "SELECT CAST(COALESCE(MAX(CAST("
+            + "split_part(split_part(invoice_number, '/', 1), '-', 3) AS DECIMAL)), 0) AS INT8) "
+            + "FROM invoices "
+            + "WHERE organization_id = :orgId "
+            + "AND invoice_number ~ '^[A-Z0-9]{2,5}-AR-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'",
+            nativeQuery = true)
+    long findHighestLinkedReceivableSequence(@Param("orgId") Long organizationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")

@@ -141,10 +141,25 @@ public class InvoiceService {
         // stays locked until it commits. A concurrent create can abort it with a serialization
         // failure, so the whole create runs again from the start. Inside a caller's transaction (a
         // construction invoice approval) it runs once and the caller's retry covers it.
-        return retryTemplate.execute("InvoiceService.createDraft", () -> createDraftInTransaction(req));
+        return retryTemplate.execute("InvoiceService.createDraft", () -> createDraftInTransaction(req, false));
     }
 
-    private InvoiceDto createDraftInTransaction(CreateInvoiceRequest req) {
+    /**
+     * Creates the DRAFT AR invoice that carries a construction invoice's receivable, as
+     * {@link #createDraft} does, but numbered in the receivable-record series
+     * ({@code SCH-AR-0001/2027}) instead of the GST invoice series. The construction invoice is the
+     * tax invoice the customer receives; this is only its receivable record, and keeping it out of
+     * the invoice series keeps that series gap-free. Called inside the approval's transaction.
+     *
+     * @param req The customer, dates, notes, and line items for the record.
+     * @return The saved draft as a DTO.
+     */
+    public InvoiceDto createLinkedReceivableDraft(CreateInvoiceRequest req) {
+        return retryTemplate.execute("InvoiceService.createLinkedReceivableDraft",
+                () -> createDraftInTransaction(req, true));
+    }
+
+    private InvoiceDto createDraftInTransaction(CreateInvoiceRequest req, boolean linkedReceivable) {
         if (req.dueDate().isBefore(req.invoiceDate())) {
             throw new InvalidJournalException("Due date cannot be before invoice date");
         }
@@ -214,8 +229,11 @@ public class InvoiceService {
         // issued, so a counter left behind (a partial restore, a failed start-up reconcile) moves
         // past the taken numbers on the next create instead of colliding with them on every one.
         Long orgId = TenantContext.getCurrentOrgId();
-        inv.setInvoiceNumber(numberGen.allocateAbove(DocumentNumberType.INVOICE, orgId,
-                () -> invoiceRepo.findHighestInvoiceSequence(orgId), req.invoiceDate()));
+        inv.setInvoiceNumber(linkedReceivable
+                ? numberGen.allocateAbove(DocumentNumberType.LINKED_RECEIVABLE, orgId,
+                        () -> invoiceRepo.findHighestLinkedReceivableSequence(orgId), req.invoiceDate())
+                : numberGen.allocateAbove(DocumentNumberType.INVOICE, orgId,
+                        () -> invoiceRepo.findHighestInvoiceSequence(orgId), req.invoiceDate()));
         Invoice saved = invoiceRepo.save(inv);
         log.info("Created draft invoice {}", saved.getInvoiceNumber());
         return mapper.toDto(saved);

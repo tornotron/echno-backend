@@ -37,6 +37,7 @@ import org.tornotron.echno_backend.finance.construction.dtos.CreateConstructionI
 import org.tornotron.echno_backend.finance.construction.mapper.ConstructionInvoiceMapperImpl;
 import org.tornotron.echno_backend.finance.construction.service.ConstructionInvoiceService;
 import org.tornotron.echno_backend.finance.invoice.InvoicePostingProperties;
+import org.tornotron.echno_backend.finance.invoice.dtos.CreateInvoiceRequest;
 import org.tornotron.echno_backend.finance.invoice.dtos.InvoiceDto;
 import org.tornotron.echno_backend.finance.invoice.service.InvoiceService;
 import org.tornotron.echno_backend.finance.invoice.InvoiceStatus;
@@ -135,6 +136,9 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
 
     @Autowired
     private org.tornotron.echno_backend.finance.report.service.DocumentsIssuedReportService documentsIssued;
+
+    @Autowired
+    private org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver postingAccounts;
 
     @Autowired
     private ChartOfAccountsSeeder seeder;
@@ -344,6 +348,8 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
         ConstructionInvoiceDto approved = approveAsSomeoneElse(created.id());
         assertThat(approved.arInvoiceId()).isNotNull();
 
+        assertThat(invoiceService.findById(approved.arInvoiceId()).invoiceNumber()).isEqualTo("POST-AR-0001/2026");
+
         LocalDate day = LocalDate.of(2026, 8, 1);
         var report = documentsIssued.documentsIssued(day, day);
 
@@ -361,6 +367,7 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
                         .Series.INVOICE)
                 .toList();
         assertThat(customer).singleElement().satisfies(row -> {
+            assertThat(row.numberShape()).isEqualTo("POST-AR-NNNN/YYYY");
             assertThat(row.totalIssued()).isZero();
             assertThat(row.netIssued()).isZero();
             assertThat(row.firstNumber()).isNull();
@@ -369,7 +376,38 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
     }
 
     /**
-     * Every approval on the AR route holds the organization's invoice counter until it commits, so
+     * The AR invoice an approval raises is numbered as a receivable record, so the GST invoice
+     * series holds genuine customer invoices only and runs on with no gap across the approval.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void approve_salesInvoice_numbersItsArInvoiceAsAReceivableRecord_andTheInvoiceSeriesHasNoGap() {
+        Long projectId = seedClientProject();
+        InvoiceDto before = invoiceService.createDraft(genuineInvoice());
+
+        ConstructionInvoiceDto created = service.create(clientRequest(projectId));
+        service.submit(created.id());
+        ConstructionInvoiceDto approved = approveAsSomeoneElse(created.id());
+
+        InvoiceDto after = invoiceService.createDraft(genuineInvoice());
+
+        assertThat(invoiceService.findById(approved.arInvoiceId()).invoiceNumber()).isEqualTo("POST-AR-0001/2026");
+        assertThat(before.invoiceNumber()).isEqualTo("POST/0001/2026");
+        assertThat(after.invoiceNumber()).isEqualTo("POST/0002/2026");
+    }
+
+    /** A customer invoice raised directly, to the client the AR tests bill. */
+    private CreateInvoiceRequest genuineInvoice() {
+        UUID[] revenue = new UUID[1];
+        inCommittedTx(() -> revenue[0] = postingAccounts
+                .resolve(org.tornotron.echno_backend.finance.posting.PostingRole.DEFAULT_REVENUE).getId());
+        return new CreateInvoiceRequest(customerId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31),
+                "Advisory visit", List.of(new CreateInvoiceRequest.LineRequest("Advisory visit", bd("1"),
+                        bd("1000"), bd("18"), revenue[0])));
+    }
+
+    /**
+     * Every approval on the AR route holds the organization's receivable-record counter until it commits, so
      * concurrent approvals queue on it. None of them may then need a second connection: with more
      * approvals than the pool has connections, the queue would hold every connection and the one
      * holding the counter could never get its second. The journal entry number is drawn before the
@@ -419,7 +457,8 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
             List<String> numbers = entityManager.createNativeQuery(
                     "SELECT invoice_number FROM invoices WHERE organization_id = :org")
                     .setParameter("org", orgId).getResultList();
-            numbers.forEach(number -> sequences.add(Integer.parseInt(number.split("/")[1])));
+            // Receivable records, POST-AR-0001/2026: the sequence is the third hyphen part.
+            numbers.forEach(number -> sequences.add(Integer.parseInt(number.split("/")[0].split("-")[2])));
         });
         assertThat(sequences).hasSize(approvals);
         assertThat(sequences.stream().sorted().toList())

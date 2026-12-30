@@ -30,7 +30,10 @@ import java.util.regex.Pattern;
  * invoice also raises an AR invoice for its receivable ({@code construction_invoices.ar_invoice_id}).
  * The construction invoice is the tax invoice the customer received; the AR invoice is its internal
  * receivable record, so it is left out of the customer invoice counts and reported only as
- * {@code excludedLinkedCount}. Purchase and expense bills are other parties'
+ * {@code excludedLinkedCount}. Records raised now are numbered in a series of their own,
+ * {@code SCH-AR-0001/2027}, and get a row with nothing counted; records raised before that series
+ * existed took numbers in the invoice series, so ranges from then can show gaps where they sit.
+ * Purchase and expense bills are other parties'
  * invoices and are left out; the product has no credit or debit notes. Both series are gap-free and
  * an issued invoice is cancelled, never deleted, so every number drawn in the range is counted.
  *
@@ -40,6 +43,8 @@ import java.util.regex.Pattern;
  *       row; the sequence runs on underneath);</li>
  *   <li>the earlier shape ({@code INV-2026-000012}, {@code CINV-2026-000004}), one row per year
  *       label, because the earlier counters restarted every fiscal year;</li>
+ *   <li>receivable records raised from construction invoices ({@code SCH-AR-0001/2027}), one row
+ *       per organization prefix, counting nothing and reporting them as excluded;</li>
  *   <li>anything else, one row per series, ordered by the number's text.</li>
  * </ul>
  *
@@ -53,6 +58,7 @@ public class DocumentsIssuedReportService {
 
     static final String INVOICE_LABEL = "Customer invoices";
     static final String CONSTRUCTION_LABEL = "Construction invoices (sales and service)";
+    static final String LINKED_RECEIVABLE_LABEL = "Receivable records of construction invoices";
 
     private static final Pattern INVOICE_CURRENT =
             Pattern.compile("^([A-Z0-9]{2,5})/([0-9]{1,18})/([0-9]{2}|[0-9]{4})$");
@@ -60,6 +66,9 @@ public class DocumentsIssuedReportService {
     private static final Pattern CONSTRUCTION_CURRENT =
             Pattern.compile("^([A-Z0-9]{2,5})/C([0-9]{1,18})/([0-9]{2}|[0-9]{4})$");
     private static final Pattern CONSTRUCTION_EARLIER = Pattern.compile("^CINV-([0-9]{4})-([0-9]{1,18})$");
+    private static final Pattern LINKED_RECEIVABLE =
+            Pattern.compile("^([A-Z0-9]{2,5})-AR-([0-9]{1,18})(/[0-9]{2})?/[0-9]{4}$");
+    private static final String LINKED_KEY = "linked:";
 
     /** Statuses in which a document holds its number but has not gone to the customer. */
     private static final Set<String> NOT_YET_ISSUED = Set.of("DRAFT", "PENDING");
@@ -165,8 +174,15 @@ public class DocumentsIssuedReportService {
                 return new Shape(1, "current:" + prefix, prefix + "/" + seriesCode + "NNNN/" + year,
                         Long.parseLong(matcher.group(2)));
             }
+            matcher = LINKED_RECEIVABLE.matcher(number);
+            if (series == Series.INVOICE && matcher.matches()) {
+                String prefix = matcher.group(1);
+                String month = matcher.group(3) == null ? "" : "/MM";
+                return new Shape(2, LINKED_KEY + prefix, prefix + "-AR-NNNN" + month + "/YYYY",
+                        Long.parseLong(matcher.group(2)));
+            }
         }
-        return new Shape(2, "other", "other", null);
+        return new Shape(3, "other", "other", null);
     }
 
     /**
@@ -233,8 +249,11 @@ public class DocumentsIssuedReportService {
             if (sawFourDigitYear && sawTwoDigitYear) {
                 description = description.substring(0, description.lastIndexOf('/')) + "/YYYY or YY";
             }
-            return new SeriesRow(series,
-                    series == Series.INVOICE ? INVOICE_LABEL : CONSTRUCTION_LABEL,
+            String label = series == Series.INVOICE ? INVOICE_LABEL : CONSTRUCTION_LABEL;
+            if (shape.key().startsWith(LINKED_KEY)) {
+                label = LINKED_RECEIVABLE_LABEL;
+            }
+            return new SeriesRow(series, label,
                     description, first, last, total, cancelled, drafts, total - cancelled, excludedLinked);
         }
     }

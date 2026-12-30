@@ -80,7 +80,17 @@ public enum DocumentNumberType {
     EXPENSE("EXP", null, Drawing.OWN_TRANSACTION),
 
     /** Receipts, {@code SCH-RCP-0001/2027}. */
-    RECEIPT("RCP", null, Drawing.OWN_TRANSACTION);
+    RECEIPT("RCP", null, Drawing.OWN_TRANSACTION),
+
+    /**
+     * AR invoices raised automatically when a sales or service construction invoice is approved,
+     * {@code SCH-AR-0001/2027}. Each is the receivable record of that construction invoice, which is
+     * the tax invoice the customer receives, so it is not a GST document of its own and stays out of
+     * the {@link #INVOICE} series: that series then holds genuine customer invoices only and stays
+     * gap-free. Gap-free itself, drawn in the approval's transaction. Records raised before this
+     * family existed keep the {@link #INVOICE} numbers they were given.
+     */
+    LINKED_RECEIVABLE("AR", null, Drawing.CALLERS_TRANSACTION);
 
     /**
      * Which transaction a family's number is drawn in. {@link DocumentNumberAllocator#issue} reads
