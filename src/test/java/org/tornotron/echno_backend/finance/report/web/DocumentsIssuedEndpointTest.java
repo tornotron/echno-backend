@@ -67,7 +67,7 @@ class DocumentsIssuedEndpointTest {
         when(access.can("finance", "read")).thenReturn(true);
         when(documentsIssuedService.documentsIssued(from, to)).thenReturn(new DocumentsIssuedReport(from, to,
                 List.of(new SeriesRow(Series.INVOICE, "Customer invoices", "SCH/NNNN/YYYY",
-                        "SCH/0001/2027", "SCH/0004/2027", 4, 1, 0, 3))));
+                        "SCH/0001/2027", "SCH/0004/2027", 4, 1, 0, 3, 0))));
 
         mockMvc.perform(get(PATH).param("fromDate", "2027-01-01").param("toDate", "2027-01-31").with(jwt()))
                 .andExpect(status().isOk())

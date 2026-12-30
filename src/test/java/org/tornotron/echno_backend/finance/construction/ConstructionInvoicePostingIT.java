@@ -95,7 +95,8 @@ import static org.mockito.Mockito.when;
         org.tornotron.echno_backend.finance.posting.service.PostingAccountResolver.class,
         org.tornotron.echno_backend.finance.settings.FinanceSettingsService.class,
         SelfApprovalPolicy.class, OrganizationSecurityService.class,
-        org.tornotron.echno_backend.user.UserNameDirectory.class})
+        org.tornotron.echno_backend.user.UserNameDirectory.class,
+        org.tornotron.echno_backend.finance.report.service.DocumentsIssuedReportService.class})
 // A small pool, so a test can run more concurrent approvals than there are connections, and a short
 // wait for one, so an approval that needs a second connection fails fast instead of stalling.
 @TestPropertySource(properties = {
@@ -131,6 +132,9 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @Autowired
+    private org.tornotron.echno_backend.finance.report.service.DocumentsIssuedReportService documentsIssued;
 
     @Autowired
     private ChartOfAccountsSeeder seeder;
@@ -324,6 +328,43 @@ class ConstructionInvoicePostingIT extends AbstractIntegrationTest {
             assertThat(je.getSourceType()).isEqualTo("INVOICE");
             assertThat(debit(je, "1200")).isEqualByComparingTo(approved.totalAmount());
             assertBalanced(je);
+        });
+    }
+
+    /**
+     * The GST documents-issued summary counts the construction invoice the customer received and
+     * leaves out the AR invoice its approval raised, which is only the receivable record, reporting
+     * it as excluded instead.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void documentsIssued_countsTheApprovedSalesInvoiceOnce_andLeavesItsArInvoiceOut() {
+        ConstructionInvoiceDto created = service.create(clientRequest(seedClientProject()));
+        service.submit(created.id());
+        ConstructionInvoiceDto approved = approveAsSomeoneElse(created.id());
+        assertThat(approved.arInvoiceId()).isNotNull();
+
+        LocalDate day = LocalDate.of(2026, 8, 1);
+        var report = documentsIssued.documentsIssued(day, day);
+
+        var construction = report.rows().stream()
+                .filter(r -> r.series() == org.tornotron.echno_backend.finance.report.dtos.DocumentsIssuedReport
+                        .Series.CONSTRUCTION_INVOICE)
+                .toList();
+        assertThat(construction).singleElement().satisfies(row -> {
+            assertThat(row.firstNumber()).isEqualTo(approved.invoiceNumber());
+            assertThat(row.totalIssued()).isEqualTo(1);
+            assertThat(row.netIssued()).isEqualTo(1);
+        });
+        var customer = report.rows().stream()
+                .filter(r -> r.series() == org.tornotron.echno_backend.finance.report.dtos.DocumentsIssuedReport
+                        .Series.INVOICE)
+                .toList();
+        assertThat(customer).singleElement().satisfies(row -> {
+            assertThat(row.totalIssued()).isZero();
+            assertThat(row.netIssued()).isZero();
+            assertThat(row.firstNumber()).isNull();
+            assertThat(row.excludedLinkedCount()).isEqualTo(1);
         });
     }
 

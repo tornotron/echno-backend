@@ -11616,13 +11616,19 @@
             "format": "int64",
             "type": "integer"
           },
+          "excludedLinkedCount": {
+            "description": "Customer invoices in this shape and range that were raised automatically when a sales or service construction invoice was approved. They are the internal receivable record of that construction invoice, which is the tax invoice the customer received, so they are left out of every count on this row and out of first and last. Always 0 on a construction invoice row.",
+            "example": 1,
+            "format": "int64",
+            "type": "integer"
+          },
           "firstNumber": {
-            "description": "The lowest number on the row, by sequence.",
+            "description": "The lowest number on the row, by sequence. Null when every document of the shape in the range was left out as raised from a construction invoice.",
             "example": "SCH/0101/2027",
             "type": "string"
           },
           "lastNumber": {
-            "description": "The highest number on the row, by sequence.",
+            "description": "The highest number on the row, by sequence. Null under the same condition as firstNumber.",
             "example": "SCH/0123/2027",
             "type": "string"
           },
