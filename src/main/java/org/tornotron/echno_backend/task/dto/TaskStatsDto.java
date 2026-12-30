@@ -15,7 +15,8 @@ public record TaskStatsDto(
         Map<String, Long> byStatus,
         @Schema(description = "Upcoming or ongoing.")
         long active,
-        @Schema(description = "Not completed and under 100% progress, with an end date before today in the sites' zone.")
+        @Schema(description = "Not completed, progress is missing or below 100 percent, and an end date before today in "
+                + "the sites' zone.")
         long overdue,
         @Schema(description = "Status completed, or progress at 100% or more.")
         long completed) {
