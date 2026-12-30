@@ -52,6 +52,8 @@ class OrgAdminGuardsTest {
             Map.entry("OrganizationWebController#partialUpdateAnOrganization", "#id org-profile:edit"),
             Map.entry("OrganizationWebController#readDatasetConsent", "#id org-admin:read"),
             Map.entry("OrganizationWebController#setDatasetConsent", "#id org-admin:edit"),
+            Map.entry("OrganizationWebController#readDocumentNumbering", "#id org-admin:read"),
+            Map.entry("OrganizationWebController#setDocumentNumbering", "#id org-admin:edit"),
             Map.entry("OrganizationWebController#deleteOrganization", "#id org-admin:delete"));
 
     @Test

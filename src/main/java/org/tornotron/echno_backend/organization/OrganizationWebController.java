@@ -14,6 +14,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.tornotron.echno_backend.organization.dto.DatasetConsentDto;
 import org.tornotron.echno_backend.organization.dto.DatasetConsentUpdateDto;
+import org.tornotron.echno_backend.organization.dto.DocumentNumberingDto;
+import org.tornotron.echno_backend.organization.dto.DocumentNumberingUpdateDto;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,10 +42,13 @@ public class OrganizationWebController {
 
     private final OrganizationService service;
     private final JsonPartBinder jsonPartBinder;
+    private final DocumentNumberingSettingsService documentNumbering;
 
-    public OrganizationWebController(OrganizationService service, JsonPartBinder jsonPartBinder) {
+    public OrganizationWebController(OrganizationService service, JsonPartBinder jsonPartBinder,
+                                     DocumentNumberingSettingsService documentNumbering) {
         this.jsonPartBinder = jsonPartBinder;
         this.service = service;
+        this.documentNumbering = documentNumbering;
     }
     /**
      * Creates a new organization.
@@ -240,6 +245,54 @@ public class OrganizationWebController {
     public ResponseEntity<DatasetConsentDto> setDatasetConsent(@PathVariable Long id,
                                                                @Valid @RequestBody DatasetConsentUpdateDto body) {
         return ResponseEntity.ok(service.setDatasetConsent(id, body.datasetConsent()));
+    }
+
+    /**
+     * Reads how the organization's document numbers are written: its prefix and whether numbers
+     * carry the month. Requires the system-admin role in the organization.
+     */
+    @GetMapping("{id}/document-numbering")
+    @PreAuthorize("@access.canIn(#id, 'org-admin', 'read')")
+    @Operation(
+            summary = "Read the organization's document numbering",
+            description = "The prefix every new document number opens with and whether numbers carry the "
+                    + "document date's month, with an example purchase order and GST invoice number dated "
+                    + "today. A number reads SCH-PO-0042/2027, or SCH-PO-0042/03/2027 with the month; a GST "
+                    + "invoice reads SCH/0123/2027 and never carries the month."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The settings"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read the organization's administration in the organization the path names"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
+    })
+    public ResponseEntity<DocumentNumberingDto> readDocumentNumbering(@PathVariable Long id) {
+        return ResponseEntity.ok(documentNumbering.get(id));
+    }
+
+    /**
+     * Sets the organization's document number prefix and month flag. Requires the system-admin
+     * role in the organization: the prefix goes on its invoices, so hr-admin, who may edit the
+     * organization's other fields, may not change it. Applies to documents numbered afterwards
+     * only.
+     */
+    @PutMapping("{id}/document-numbering")
+    @PreAuthorize("@access.canIn(#id, 'org-admin', 'edit')")
+    @Operation(
+            summary = "Set the organization's document numbering",
+            description = "Sets the prefix (2 to 5 uppercase letters or digits) and whether numbers carry the "
+                    + "document date's month. Only documents numbered after the change use the new settings; "
+                    + "every number already issued keeps its shape. The sequence of each document type runs on "
+                    + "unchanged."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The settings as stored"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The prefix is missing or not 2 to 5 uppercase letters or digits, or includeMonth is missing"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not make this change to the organization's administration in the organization the path names"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No organization with the given id")
+    })
+    public ResponseEntity<DocumentNumberingDto> setDocumentNumbering(@PathVariable Long id,
+                                                                     @Valid @RequestBody DocumentNumberingUpdateDto body) {
+        return ResponseEntity.ok(documentNumbering.update(id, body.prefix(), body.includeMonth()));
     }
 
     /**

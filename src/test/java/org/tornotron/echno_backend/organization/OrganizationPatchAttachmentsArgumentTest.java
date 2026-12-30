@@ -65,6 +65,9 @@ class OrganizationPatchAttachmentsArgumentTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private DocumentNumberingSettingsService documentNumberingSettingsService;
+
+    @MockitoBean
     private OrganizationService organizationService;
 
     @MockitoBean(name = "orgSecurity")

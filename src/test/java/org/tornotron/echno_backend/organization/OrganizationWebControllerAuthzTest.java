@@ -53,6 +53,9 @@ class OrganizationWebControllerAuthzTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private DocumentNumberingSettingsService documentNumberingSettingsService;
+
+    @MockitoBean
     private OrganizationService organizationService;
 
     // Named to match the @orgSecurity bean the @PreAuthorize SpEL references on the other
