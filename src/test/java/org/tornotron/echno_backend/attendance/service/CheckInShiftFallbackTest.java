@@ -128,10 +128,11 @@ class CheckInShiftFallbackTest {
     }
 
     private AttendanceCheckInDto checkIn() {
-        AttendanceCheckInDto dto = new AttendanceCheckInDto();
-        dto.setEmployeeId(EMPLOYEE_ID);
-        dto.setProjectId(PROJECT_ID);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 11, 2, 9, 0));
+        AttendanceCheckInDto dto = AttendanceCheckInDto.builder()
+                .employeeId(EMPLOYEE_ID)
+                .projectId(PROJECT_ID)
+                .eventTimestamp(LocalDateTime.of(2026, 11, 2, 9, 0))
+                .build();
         return dto;
     }
 

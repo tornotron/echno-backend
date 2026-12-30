@@ -210,12 +210,13 @@ class TaskProviderTest {
     }
 
     private static TaskDto task(Long id, TaskStatus status, Double progress, LocalDateTime end) {
-        TaskDto task = new TaskDto();
-        task.setId(id);
-        task.setTitle("Task " + id);
-        task.setStatus(status);
-        task.setProgress(progress);
-        task.setEndDate(end);
+        TaskDto task = TaskDto.builder()
+                .id(id)
+                .title("Task " + id)
+                .status(status)
+                .progress(progress)
+                .endDate(end)
+                .build();
         return task;
     }
 }

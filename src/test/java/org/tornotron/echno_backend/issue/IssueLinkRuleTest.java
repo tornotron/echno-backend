@@ -129,13 +129,14 @@ class IssueLinkRuleTest {
     }
 
     private static IssueCreationDto dto(Long taskId, Long projectId, Long categoryId) {
-        IssueCreationDto dto = new IssueCreationDto();
-        dto.setTitle("Cracks along the parapet");
-        dto.setDescription("Hairline cracks every metre along the east parapet.");
-        dto.setType("quality");
-        dto.setTaskId(taskId);
-        dto.setProjectId(projectId);
-        dto.setCategoryId(categoryId);
+        IssueCreationDto dto = IssueCreationDto.builder()
+                .title("Cracks along the parapet")
+                .description("Hairline cracks every metre along the east parapet.")
+                .type("quality")
+                .taskId(taskId)
+                .projectId(projectId)
+                .categoryId(categoryId)
+                .build();
         return dto;
     }
 

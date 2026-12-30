@@ -38,13 +38,13 @@ public class OrganizationProvisioning {
      */
     public Organization provision(OrganizationCreationDto details, @Nullable Long creatorUserId) {
         Organization organization = new Organization();
-        organization.setOrganizationName(details.getOrganizationName());
-        organization.setOrganizationAddress(details.getOrganizationAddress());
+        organization.setOrganizationName(details.organizationName());
+        organization.setOrganizationAddress(details.organizationAddress());
         organization.setCreatedAt(LocalDateTime.now());
-        organization.setOrganizationEmail(details.getOrganizationEmail());
-        organization.setOrganizationPhone(details.getOrganizationPhone());
-        organization.setOrganizationWebsite(details.getOrganizationWebsite());
-        organization.setOrganizationLogo(details.getOrganizationLogo());
+        organization.setOrganizationEmail(details.organizationEmail());
+        organization.setOrganizationPhone(details.organizationPhone());
+        organization.setOrganizationWebsite(details.organizationWebsite());
+        organization.setOrganizationLogo(details.organizationLogo());
         organization.setCreatorId(creatorUserId == null ? null : creatorUserId.intValue());
         organization.setIsActive(true);
         Organization saved = repository.save(organization);

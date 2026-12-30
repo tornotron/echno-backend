@@ -241,13 +241,14 @@ class PayableServiceAccessTest {
     }
 
     private static PayableCreationDto record(Long projectId) {
-        PayableCreationDto dto = new PayableCreationDto();
-        dto.setPayableNumber("PAY-NEW");
-        dto.setContractorName("ACME");
-        dto.setContractType("SUBCONTRACTOR");
-        dto.setAmountRecorded(new BigDecimal("100.00"));
-        dto.setProjectId(projectId);
-        dto.setCreatedBy(RAISED_BY);
+        PayableCreationDto dto = PayableCreationDto.builder()
+                .payableNumber("PAY-NEW")
+                .contractorName("ACME")
+                .contractType("SUBCONTRACTOR")
+                .amountRecorded(new BigDecimal("100.00"))
+                .projectId(projectId)
+                .createdBy(RAISED_BY)
+                .build();
         return dto;
     }
 

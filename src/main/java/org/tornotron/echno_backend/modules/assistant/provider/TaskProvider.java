@@ -139,7 +139,7 @@ public class TaskProvider implements AssistantProvider {
         List<EvidenceUnit> units = new java.util.ArrayList<>();
         List<TaskDto> listed = tasks.stream()
                 .sorted(Comparator.comparingDouble((TaskDto t) -> relevance(t, now)).reversed()
-                        .thenComparing(TaskDto::getId))
+                        .thenComparing(TaskDto::id))
                 .limit(MAX_LISTED)
                 .toList();
         units.add(summary(scope.projectId(), tasks, listed.size(), now));
@@ -151,7 +151,7 @@ public class TaskProvider implements AssistantProvider {
 
     private static EvidenceUnit summary(Long projectId, List<TaskDto> tasks, int listed, LocalDateTime now) {
         Map<TaskStatus, Integer> byStatus = new EnumMap<>(TaskStatus.class);
-        tasks.forEach(t -> byStatus.merge(t.getStatus(), 1, Integer::sum));
+        tasks.forEach(t -> byStatus.merge(t.status(), 1, Integer::sum));
         Map<String, Object> counts = new LinkedHashMap<>();
         byStatus.forEach((status, count) -> counts.put(status.name(), count));
 
@@ -160,7 +160,7 @@ public class TaskProvider implements AssistantProvider {
         values.put("tasksListed", listed);
         values.put("statusCounts", Collections.unmodifiableMap(counts));
         values.put("overdueCount", tasks.stream().filter(t -> overdue(t, now)).count());
-        List<Double> progress = tasks.stream().map(TaskDto::getProgress).filter(p -> p != null).toList();
+        List<Double> progress = tasks.stream().map(TaskDto::progress).filter(p -> p != null).toList();
         if (!progress.isEmpty()) {
             double mean = progress.stream().mapToDouble(Double::doubleValue).average().orElse(0);
             values.put("averageProgress", BigDecimal.valueOf(mean).setScale(1, RoundingMode.HALF_UP).doubleValue());
@@ -171,27 +171,27 @@ public class TaskProvider implements AssistantProvider {
 
     private static EvidenceUnit unit(Long projectId, TaskDto task, LocalDateTime now) {
         Map<String, Object> values = new LinkedHashMap<>();
-        values.put("taskId", task.getId());
-        values.put("title", task.getTitle());
-        values.put("status", task.getStatus().name());
-        if (task.getProgress() != null) {
-            values.put("progress", task.getProgress());
+        values.put("taskId", task.id());
+        values.put("title", task.title());
+        values.put("status", task.status().name());
+        if (task.progress() != null) {
+            values.put("progress", task.progress());
         }
-        if (task.getStartDate() != null) {
-            values.put("startDate", task.getStartDate().toString());
+        if (task.startDate() != null) {
+            values.put("startDate", task.startDate().toString());
         }
-        if (task.getEndDate() != null) {
-            values.put("endDate", task.getEndDate().toString());
+        if (task.endDate() != null) {
+            values.put("endDate", task.endDate().toString());
         }
         values.put("overdue", overdue(task, now));
-        return new EvidenceUnit("task:" + task.getId(), ID, "task", values,
-                SourceRef.entity("task", Long.toString(task.getId())), relevance(task, now));
+        return new EvidenceUnit("task:" + task.id(), ID, "task", values,
+                SourceRef.entity("task", Long.toString(task.id())), relevance(task, now));
     }
 
     private static boolean overdue(TaskDto task, LocalDateTime now) {
-        boolean complete = task.getStatus() == TaskStatus.completed
-                || (task.getProgress() != null && task.getProgress() >= 100.0);
-        return task.getEndDate() != null && task.getEndDate().isBefore(now) && !complete;
+        boolean complete = task.status() == TaskStatus.completed
+                || (task.progress() != null && task.progress() >= 100.0);
+        return task.endDate() != null && task.endDate().isBefore(now) && !complete;
     }
 
     /** Overdue work first, then work under way, then what is waiting, then what is finished. */
@@ -199,7 +199,7 @@ public class TaskProvider implements AssistantProvider {
         if (overdue(task, now)) {
             return 0.9;
         }
-        return switch (task.getStatus()) {
+        return switch (task.status()) {
             case onGoing -> 0.8;
             case upcoming -> 0.6;
             case onHold -> 0.5;

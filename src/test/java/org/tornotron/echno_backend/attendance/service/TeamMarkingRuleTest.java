@@ -186,12 +186,13 @@ class TeamMarkingRuleTest {
     }
 
     private AttendanceCheckInDto checkInAt(Double latitude, Double longitude) {
-        AttendanceCheckInDto dto = new AttendanceCheckInDto();
-        dto.setEmployeeId(EMPLOYEE_ID);
-        dto.setProjectId(PROJECT_ID);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 9, 20, 9, 2));
-        dto.setLatitude(latitude);
-        dto.setLongitude(longitude);
+        AttendanceCheckInDto dto = AttendanceCheckInDto.builder()
+                .employeeId(EMPLOYEE_ID)
+                .projectId(PROJECT_ID)
+                .eventTimestamp(LocalDateTime.of(2026, 9, 20, 9, 2))
+                .latitude(latitude)
+                .longitude(longitude)
+                .build();
         return dto;
     }
 
@@ -216,12 +217,13 @@ class TeamMarkingRuleTest {
     }
 
     private AttendanceClockEventDto clockOutAt(Double latitude, Double longitude) {
-        AttendanceClockEventDto dto = new AttendanceClockEventDto();
-        dto.setAttendanceId(ATTENDANCE_ID);
-        dto.setEventType(ClockEventType.EVENING_CLOCK_OUT);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 9, 20, 18, 0));
-        dto.setLatitude(latitude);
-        dto.setLongitude(longitude);
+        AttendanceClockEventDto dto = AttendanceClockEventDto.builder()
+                .attendanceId(ATTENDANCE_ID)
+                .eventType(ClockEventType.EVENING_CLOCK_OUT)
+                .eventTimestamp(LocalDateTime.of(2026, 9, 20, 18, 0))
+                .latitude(latitude)
+                .longitude(longitude)
+                .build();
         return dto;
     }
 
@@ -359,8 +361,9 @@ class TeamMarkingRuleTest {
         settingsRequire(false, false, true);
         noRecordExistsForTheDay();
         callerIsTheSupervisor();
-        AttendanceCheckInDto dto = checkInAt(OFF_SITE_LAT, PROJECT_LON);
-        dto.setGeofenceExceptionReason("Marking from the site office across the road");
+        AttendanceCheckInDto dto = checkInAt(OFF_SITE_LAT, PROJECT_LON).toBuilder()
+                .geofenceExceptionReason("Marking from the site office across the road")
+                .build();
 
         assertThatThrownBy(() -> service.checkIn(dto, null))
                 .isInstanceOf(TeamMarkingOutsideGeofenceException.class);

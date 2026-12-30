@@ -140,7 +140,7 @@ class ClientDocumentsIT extends AbstractIntegrationTest {
                 .findFirst().orElseThrow().getId();
         reaching(new ProjectReach(false, Set.of(theirs.getId())));
 
-        assertThat(attachments.setSharedWithClient(contract, true).getSharedWithClient()).isTrue();
+        assertThat(attachments.setSharedWithClient(contract, true).sharedWithClient()).isTrue();
         em.flush();
         assertThat(names(documents.readable(PROJECT_FILES, theirs.getId())))
                 .containsExactlyInAnyOrder("drawings.pdf", "contract.pdf");
@@ -152,12 +152,14 @@ class ClientDocumentsIT extends AbstractIntegrationTest {
 
     @Test
     void aProjectsDetailsCarryOnlyTheSharedFilesForAClient() {
-        AttachmentDto shared = new AttachmentDto();
-        shared.setFileName("drawings.pdf");
-        shared.setSharedWithClient(true);
-        AttachmentDto unshared = new AttachmentDto();
-        unshared.setFileName("contract.pdf");
-        unshared.setSharedWithClient(false);
+        AttachmentDto shared = AttachmentDto.builder()
+                .fileName("drawings.pdf")
+                .sharedWithClient(true)
+                .build();
+        AttachmentDto unshared = AttachmentDto.builder()
+                .fileName("contract.pdf")
+                .sharedWithClient(false)
+                .build();
         List<AttachmentDto> both = List.of(shared, unshared);
         ProjectReach client = new ProjectReach(false, Set.of(theirs.getId()));
 
@@ -186,6 +188,6 @@ class ClientDocumentsIT extends AbstractIntegrationTest {
     }
 
     private static List<String> names(List<AttachmentDto> files) {
-        return files.stream().map(AttachmentDto::getFileName).toList();
+        return files.stream().map(AttachmentDto::fileName).toList();
     }
 }

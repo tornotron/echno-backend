@@ -38,14 +38,15 @@ class PayableCreationDtoValidationTest {
     }
 
     private PayableCreationDto payable(BigDecimal amountRecorded, BigDecimal amountPaid) {
-        PayableCreationDto dto = new PayableCreationDto();
-        dto.setPayableNumber("PAY-2026-000001");
-        dto.setContractorName("ACME Contractors");
-        dto.setContractType("MATERIAL_SUPPLY");
-        dto.setAmountRecorded(amountRecorded);
-        dto.setAmountPaid(amountPaid);
-        dto.setProjectId(1L);
-        dto.setCreatedBy(1L);
+        PayableCreationDto dto = PayableCreationDto.builder()
+                .payableNumber("PAY-2026-000001")
+                .contractorName("ACME Contractors")
+                .contractType("MATERIAL_SUPPLY")
+                .amountRecorded(amountRecorded)
+                .amountPaid(amountPaid)
+                .projectId(1L)
+                .createdBy(1L)
+                .build();
         return dto;
     }
 

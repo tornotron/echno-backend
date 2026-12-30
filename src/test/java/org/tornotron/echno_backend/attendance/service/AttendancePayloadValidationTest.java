@@ -87,26 +87,29 @@ class AttendancePayloadValidationTest {
     }
 
     private AttendanceCheckInDto checkInDto() {
-        AttendanceCheckInDto dto = new AttendanceCheckInDto();
-        dto.setEmployeeId(42L);
-        dto.setProjectId(12L);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 1, 15, 9, 2));
+        AttendanceCheckInDto dto = AttendanceCheckInDto.builder()
+                .employeeId(42L)
+                .projectId(12L)
+                .eventTimestamp(LocalDateTime.of(2026, 1, 15, 9, 2))
+                .build();
         return dto;
     }
 
     private AttendanceClockEventDto clockEventDto() {
-        AttendanceClockEventDto dto = new AttendanceClockEventDto();
-        dto.setAttendanceId(781L);
-        dto.setEventType(ClockEventType.LUNCH_BREAK_START);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 1, 15, 13, 0));
+        AttendanceClockEventDto dto = AttendanceClockEventDto.builder()
+                .attendanceId(781L)
+                .eventType(ClockEventType.LUNCH_BREAK_START)
+                .eventTimestamp(LocalDateTime.of(2026, 1, 15, 13, 0))
+                .build();
         return dto;
     }
 
     @Test
     void checkIn_rejectsAMissingEmployeeId_beforeTouchingTheRepository() {
         // A null id went into the lookup and came back as a 404 naming employee "null".
-        AttendanceCheckInDto dto = checkInDto();
-        dto.setEmployeeId(null);
+        AttendanceCheckInDto dto = checkInDto().toBuilder()
+                .employeeId(null)
+                .build();
 
         assertThatThrownBy(() -> service.checkIn(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -117,8 +120,9 @@ class AttendancePayloadValidationTest {
 
     @Test
     void checkIn_rejectsAMissingProjectId() {
-        AttendanceCheckInDto dto = checkInDto();
-        dto.setProjectId(null);
+        AttendanceCheckInDto dto = checkInDto().toBuilder()
+                .projectId(null)
+                .build();
 
         assertThatThrownBy(() -> service.checkIn(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -126,8 +130,9 @@ class AttendancePayloadValidationTest {
 
     @Test
     void checkIn_rejectsAMissingEventTimestamp() {
-        AttendanceCheckInDto dto = checkInDto();
-        dto.setEventTimestamp(null);
+        AttendanceCheckInDto dto = checkInDto().toBuilder()
+                .eventTimestamp(null)
+                .build();
 
         assertThatThrownBy(() -> service.checkIn(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -135,8 +140,9 @@ class AttendancePayloadValidationTest {
 
     @Test
     void recordClockEvent_rejectsAMissingAttendanceId_beforeTouchingTheRepository() {
-        AttendanceClockEventDto dto = clockEventDto();
-        dto.setAttendanceId(null);
+        AttendanceClockEventDto dto = clockEventDto().toBuilder()
+                .attendanceId(null)
+                .build();
 
         assertThatThrownBy(() -> service.recordClockEvent(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -147,8 +153,9 @@ class AttendancePayloadValidationTest {
 
     @Test
     void recordClockEvent_rejectsAMissingEventType() {
-        AttendanceClockEventDto dto = clockEventDto();
-        dto.setEventType(null);
+        AttendanceClockEventDto dto = clockEventDto().toBuilder()
+                .eventType(null)
+                .build();
 
         assertThatThrownBy(() -> service.recordClockEvent(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -156,8 +163,9 @@ class AttendancePayloadValidationTest {
 
     @Test
     void recordClockEvent_rejectsAMissingEventTimestamp() {
-        AttendanceClockEventDto dto = clockEventDto();
-        dto.setEventTimestamp(null);
+        AttendanceClockEventDto dto = clockEventDto().toBuilder()
+                .eventTimestamp(null)
+                .build();
 
         assertThatThrownBy(() -> service.recordClockEvent(dto, null))
                 .isInstanceOf(ConstraintViolationException.class);
@@ -168,8 +176,9 @@ class AttendancePayloadValidationTest {
         // The shift is documented as optional: absent, the employee's assigned shift is used.
         // Failing past validation means it reached the tenant lookup, which is mocked empty
         // here; what matters is that it is not a constraint failure.
-        AttendanceCheckInDto dto = checkInDto();
-        dto.setShiftTimingId(null);
+        AttendanceCheckInDto dto = checkInDto().toBuilder()
+                .shiftTimingId(null)
+                .build();
 
         assertThatThrownBy(() -> service.checkIn(dto, null))
                 .isNotInstanceOf(ConstraintViolationException.class);

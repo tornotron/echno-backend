@@ -62,8 +62,9 @@ class ToolboxTalkPdfServiceTest {
     @Test
     void rendersARecordedTalkWithItsAttendeeColumn() throws Exception {
         when(talks.get(TALK_ID)).thenReturn(talk(ToolboxTalkStatus.RECORDED, List.of(21L, 22L)));
-        ProjectDto project = new ProjectDto();
-        project.setProjectName("Tower B");
+        ProjectDto project = ProjectDto.builder()
+                .projectName("Tower B")
+                .build();
         when(projectService.getAProject(3L)).thenReturn(project);
         SpatialNode zone = new SpatialNode();
         zone.setName("Z1");

@@ -126,8 +126,8 @@ class IssueCreatorAttributionTest {
     void aCreatedByIdFromAnOlderClientIsAcceptedRatherThanRefused() throws Exception {
         IssueCreationDto dto = deployedClientPayload();
 
-        assertThat(dto.getTaskId()).isEqualTo(11L);
-        assertThat(dto.getType()).isEqualTo("quality");
+        assertThat(dto.taskId()).isEqualTo(11L);
+        assertThat(dto.type()).isEqualTo("quality");
     }
 
     @Test

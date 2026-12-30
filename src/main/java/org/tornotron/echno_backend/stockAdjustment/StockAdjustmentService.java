@@ -177,7 +177,7 @@ public class StockAdjustmentService {
         // clear their own way to approve it.
         stockAdjustment.setSubmittedBy(userContextService.getCurrentUserId());
         stockAdjustment.setSubmittedAt(LocalDateTime.now());
-        applyLineItems(stockAdjustment, creationDto.getLineItems(), organization);
+        applyLineItems(stockAdjustment, creationDto.lineItems(), organization);
         stampHeaderTotals(stockAdjustment);
         StockAdjustment saved = stockAdjustmentRepository.saveAndFlush(stockAdjustment);
         return stockAdjustmentMapper.toDto(saved, namesFor(saved));
@@ -225,7 +225,7 @@ public class StockAdjustmentService {
         // Replace the line-item collection: clear in place (orphanRemoval deletes the old
         // rows) and re-add from the request, keeping Hibernate's collection tracking intact.
         stockAdjustment.getLineItems().clear();
-        applyLineItems(stockAdjustment, creationDto.getLineItems(), organization);
+        applyLineItems(stockAdjustment, creationDto.lineItems(), organization);
         stampHeaderTotals(stockAdjustment);
 
         // saveAndFlush before mapping so the freshly inserted line-item ids are populated
@@ -743,20 +743,20 @@ public class StockAdjustmentService {
      * stamped by the server and the client's header was summed from what it sent instead.
      */
     private void applyHeaderFields(StockAdjustment stockAdjustment, StockAdjustmentCreationDto dto) {
-        requireDraftStatus(dto.getStatus());
-        stockAdjustment.setAdjustmentNumber(dto.getAdjustmentNumber());
-        stockAdjustment.setType(dto.getType());
+        requireDraftStatus(dto.status());
+        stockAdjustment.setAdjustmentNumber(dto.adjustmentNumber());
+        stockAdjustment.setType(dto.type());
         stockAdjustment.setStatus(DRAFT_STATUS);
-        stockAdjustment.setAdjustmentDate(dto.getAdjustmentDate());
-        stockAdjustment.setEffectiveDate(dto.getEffectiveDate());
-        stockAdjustment.setPrimaryReason(dto.getPrimaryReason());
-        stockAdjustment.setJustification(dto.getJustification());
-        stockAdjustment.setPhysicalCountDate(dto.getPhysicalCountDate());
-        stockAdjustment.setPhysicalCountBy(dto.getPhysicalCountBy());
-        stockAdjustment.setCountMethod(dto.getCountMethod());
+        stockAdjustment.setAdjustmentDate(dto.adjustmentDate());
+        stockAdjustment.setEffectiveDate(dto.effectiveDate());
+        stockAdjustment.setPrimaryReason(dto.primaryReason());
+        stockAdjustment.setJustification(dto.justification());
+        stockAdjustment.setPhysicalCountDate(dto.physicalCountDate());
+        stockAdjustment.setPhysicalCountBy(dto.physicalCountBy());
+        stockAdjustment.setCountMethod(dto.countMethod());
 
-        stockAdjustment.setLocation(resolveLocation(dto.getLocationId()));
-        stockAdjustment.setProject(resolveProject(dto.getProjectId()));
+        stockAdjustment.setLocation(resolveLocation(dto.locationId()));
+        stockAdjustment.setProject(resolveProject(dto.projectId()));
         applySourceDocument(stockAdjustment, dto);
     }
 
@@ -777,8 +777,8 @@ public class StockAdjustmentService {
      * lookups by different keys that can disagree.
      */
     private void applySourceDocument(StockAdjustment stockAdjustment, StockAdjustmentCreationDto dto) {
-        StockAdjustmentSourceType type = dto.getSourceDocumentType();
-        Long sourceId = dto.getSourceDocumentId();
+        StockAdjustmentSourceType type = dto.sourceDocumentType();
+        Long sourceId = dto.sourceDocumentId();
 
         if (type == null && sourceId == null) {
             stockAdjustment.setSourceDocumentType(null);
@@ -888,23 +888,23 @@ public class StockAdjustmentService {
         }
         for (StockAdjustmentLineItemCreationDto lineDto : lineItemDtos) {
             StockAdjustmentLineItem item = new StockAdjustmentLineItem();
-            item.setDescription(lineDto.getDescription());
+            item.setDescription(lineDto.description());
             // Kept only as the fallback for a line no balance can be read for; where one can be,
             // stampOpeningBalance below overwrites it with the figure the system actually holds.
-            item.setSystemQuantity(lineDto.getSystemQuantity());
-            item.setPhysicalQuantity(lineDto.getPhysicalQuantity());
-            item.setAdjustmentQuantity(lineDto.getAdjustmentQuantity());
-            item.setUnit(lineDto.getUnit());
-            item.setUnitValue(lineDto.getUnitValue());
+            item.setSystemQuantity(lineDto.systemQuantity());
+            item.setPhysicalQuantity(lineDto.physicalQuantity());
+            item.setAdjustmentQuantity(lineDto.adjustmentQuantity());
+            item.setUnit(lineDto.unit());
+            item.setUnitValue(lineDto.unitValue());
             // Kept only as the fallback for a line whose value cannot be computed, for the same
             // reason systemQuantity above is; stampLineValue below overwrites it where it can.
-            item.setTotalAdjustmentValue(lineDto.getTotalAdjustmentValue());
-            item.setReason(lineDto.getReason());
-            item.setReasonDetails(lineDto.getReasonDetails());
-            item.setBinLocation(lineDto.getBinLocation());
-            item.setNotes(lineDto.getNotes());
-            item.setMaterial(resolveMaterial(lineDto.getMaterialId()));
-            item.setLocation(resolveLocation(lineDto.getLocationId()));
+            item.setTotalAdjustmentValue(lineDto.totalAdjustmentValue());
+            item.setReason(lineDto.reason());
+            item.setReasonDetails(lineDto.reasonDetails());
+            item.setBinLocation(lineDto.binLocation());
+            item.setNotes(lineDto.notes());
+            item.setMaterial(resolveMaterial(lineDto.materialId()));
+            item.setLocation(resolveLocation(lineDto.locationId()));
             item.setOrganization(organization);
             stampOpeningBalance(item, stockAdjustment);
             stampLineValue(item);

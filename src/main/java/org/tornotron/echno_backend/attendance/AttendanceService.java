@@ -269,18 +269,18 @@ public class AttendanceService {
     @Transactional
     public AttendanceResponseDto checkIn(AttendanceCheckInDto dto, MultipartFile photo) {
         payloadValidator.requireValid(dto);
-        requireActorMayRecordFor(dto.getEmployeeId());
+        requireActorMayRecordFor(dto.employeeId());
         Long orgId = TenantContext.getCurrentOrgId();
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization with ID " + orgId + " was not found"));
 
-        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.getEmployeeId(), orgId)
+        Employee employee = employeeRepository.findByIdAndOrganizationId(dto.employeeId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Employee with ID " + dto.getEmployeeId() + " was not found in this organization"));
+                        "Employee with ID " + dto.employeeId() + " was not found in this organization"));
 
-        Project project = projectRepository.findByIdAndOrganization_Id(dto.getProjectId(), orgId)
+        Project project = projectRepository.findByIdAndOrganization_Id(dto.projectId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Project with ID " + dto.getProjectId() + " was not found in this organization"));
+                        "Project with ID " + dto.projectId() + " was not found in this organization"));
 
         // Prefer the employee's assigned structured shift. Only when they have none
         // do we fall back to a shift id supplied on the request (the pre-unification
@@ -288,19 +288,19 @@ public class AttendanceService {
         // then to the organization-wide one. A check-in is rejected when none of
         // these yields a shift.
         ShiftTiming shift = employee.getShiftTiming();
-        if (shift == null && dto.getShiftTimingId() != null) {
-            shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.getShiftTimingId(), orgId)
+        if (shift == null && dto.shiftTimingId() != null) {
+            shift = shiftTimingRepository.findByIdAndOrganization_Id(dto.shiftTimingId(), orgId)
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Shift timing with ID " + dto.getShiftTimingId() + " was not found in this organization"));
+                            "Shift timing with ID " + dto.shiftTimingId() + " was not found in this organization"));
         }
 
-        AttendanceSettings settings = settingsService.resolveEffectiveSettings(orgId, dto.getProjectId());
+        AttendanceSettings settings = settingsService.resolveEffectiveSettings(orgId, dto.projectId());
         shift = EffectiveShift.orSettingsDefault(shift, settings,
                 () -> settingsService.organizationDefaultShift(orgId));
         if (shift == null) {
             throw EffectiveShift.missing(employee, "the check-in");
         }
-        boolean selfMarked = attendanceSecurity.isSelfMarking(dto.getEmployeeId());
+        boolean selfMarked = attendanceSecurity.isSelfMarking(dto.employeeId());
 
         boolean photoProvided = photo != null && !photo.isEmpty();
 
@@ -316,11 +316,11 @@ public class AttendanceService {
         }
 
         if (settings.getGeolocationRequired()
-                && (dto.getLatitude() == null || dto.getLongitude() == null)) {
+                && (dto.latitude() == null || dto.longitude() == null)) {
             throw new ValidationException("Latitude and longitude are required to record attendance for this project");
         }
 
-        LocalDate attendanceDate = dto.getEventTimestamp().toLocalDate();
+        LocalDate attendanceDate = dto.eventTimestamp().toLocalDate();
 
         if (attendanceRepository.findByEmployeeIdAndAttendanceDateAndProjectId(
                 employee.getId(), attendanceDate, project.getId()).isPresent()) {
@@ -347,23 +347,23 @@ public class AttendanceService {
         ClockEvent clockEvent = ClockEvent.builder()
                 .attendance(attendance)
                 .eventType(ClockEventType.MORNING_CLOCK_IN)
-                .eventTimestamp(dto.getEventTimestamp())
-                .latitude(dto.getLatitude())
-                .longitude(dto.getLongitude())
-                .gpsAccuracy(dto.getGpsAccuracy())
-                .altitude(dto.getAltitude())
+                .eventTimestamp(dto.eventTimestamp())
+                .latitude(dto.latitude())
+                .longitude(dto.longitude())
+                .gpsAccuracy(dto.gpsAccuracy())
+                .altitude(dto.altitude())
                 .projectId(project.getId())
                 .projectName(project.getProjectName())
-                .devicePlatform(dto.getDevicePlatform())
-                .deviceId(dto.getDeviceId())
-                .ipAddress(dto.getIpAddress())
+                .devicePlatform(dto.devicePlatform())
+                .deviceId(dto.deviceId())
+                .ipAddress(dto.ipAddress())
                 .isRegularized(false)
-                .remarks(dto.getRemarks())
+                .remarks(dto.remarks())
                 .organization(org)
                 .build();
 
         applyGeofence(clockEvent, attendance, employee, project, settings,
-                dto.getLatitude(), dto.getLongitude(), dto.getGeofenceExceptionReason(),
+                dto.latitude(), dto.longitude(), dto.geofenceExceptionReason(),
                 selfMarked);
 
         attendance.getClockEvents().add(clockEvent);
@@ -425,9 +425,9 @@ public class AttendanceService {
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
-        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.getAttendanceId(),TenantContext.getCurrentOrgId())
+        Attendance attendance = attendanceRepository.findByIdAndOrganization_Id(dto.attendanceId(),TenantContext.getCurrentOrgId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Attendance record with ID " + dto.getAttendanceId() + " was not found"));
+                        "Attendance record with ID " + dto.attendanceId() + " was not found"));
 
         requireActorMayRecordFor(attendance.getEmployeeId());
 
@@ -435,7 +435,7 @@ public class AttendanceService {
         boolean selfMarked = attendanceSecurity.isSelfMarking(attendance.getEmployeeId());
 
         if (settings.getGeolocationRequired()
-                && (dto.getLatitude() == null || dto.getLongitude() == null)) {
+                && (dto.latitude() == null || dto.longitude() == null)) {
             throw new ValidationException("Latitude and longitude are required to record attendance for this project");
         }
 
@@ -443,34 +443,34 @@ public class AttendanceService {
 
         // Only a self-marked punch owes the selfie; see checkIn.
         boolean photoRequired = selfMarked && (
-                (dto.getEventType() == ClockEventType.MORNING_CLOCK_IN && settings.getPhotoRequiredOnCheckIn()) ||
-                (dto.getEventType() == ClockEventType.EVENING_CLOCK_OUT && settings.getPhotoRequiredOnCheckOut()));
+                (dto.eventType() == ClockEventType.MORNING_CLOCK_IN && settings.getPhotoRequiredOnCheckIn()) ||
+                (dto.eventType() == ClockEventType.EVENING_CLOCK_OUT && settings.getPhotoRequiredOnCheckOut()));
 
         if (photoRequired && !photoProvided) {
-            throw new ValidationException("A photo is required for this " + dto.getEventType() + " event");
+            throw new ValidationException("A photo is required for this " + dto.eventType() + " event");
         }
 
         if (photoProvided && isNotImage(photo)) {
             throw new ValidationException("The clock event photo must be a valid image file");
         }
 
-        sequenceValidator.validate(dto.getEventType(), attendance, settings);
+        sequenceValidator.validate(dto.eventType(), attendance, settings);
 
         ClockEvent clockEvent = ClockEvent.builder()
                 .attendance(attendance)
-                .eventType(dto.getEventType())
-                .eventTimestamp(dto.getEventTimestamp())
-                .latitude(dto.getLatitude())
-                .longitude(dto.getLongitude())
-                .gpsAccuracy(dto.getGpsAccuracy())
-                .altitude(dto.getAltitude())
+                .eventType(dto.eventType())
+                .eventTimestamp(dto.eventTimestamp())
+                .latitude(dto.latitude())
+                .longitude(dto.longitude())
+                .gpsAccuracy(dto.gpsAccuracy())
+                .altitude(dto.altitude())
                 .projectId(attendance.getProjectId())
                 .projectName(attendance.getProjectName())
-                .devicePlatform(dto.getDevicePlatform())
-                .deviceId(dto.getDeviceId())
-                .ipAddress(dto.getIpAddress())
+                .devicePlatform(dto.devicePlatform())
+                .deviceId(dto.deviceId())
+                .ipAddress(dto.ipAddress())
                 .isRegularized(false)
-                .remarks(dto.getRemarks())
+                .remarks(dto.remarks())
                 .organization(org)
                 .build();
 
@@ -485,7 +485,7 @@ public class AttendanceService {
                 .orElse(null);
 
         applyGeofence(clockEvent, attendance, employee, project, settings,
-                dto.getLatitude(), dto.getLongitude(), dto.getGeofenceExceptionReason(),
+                dto.latitude(), dto.longitude(), dto.geofenceExceptionReason(),
                 selfMarked);
 
         attendance.getClockEvents().add(clockEvent);
@@ -498,7 +498,7 @@ public class AttendanceService {
         Attendance savedAttendance = attendanceRepository.save(attendance);
 
         if (photoProvided) {
-            String attachmentType = dto.getEventType() == ClockEventType.EVENING_CLOCK_OUT
+            String attachmentType = dto.eventType() == ClockEventType.EVENING_CLOCK_OUT
                     ? "CLOCK_EVENT_CHECK_OUT"
                     : "CLOCK_EVENT_CHECK_IN";
             Attachment clockEventAttachment = attachmentService.uploadAttachment(

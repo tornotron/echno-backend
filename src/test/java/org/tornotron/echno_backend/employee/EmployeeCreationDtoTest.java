@@ -41,14 +41,15 @@ class EmployeeCreationDtoTest {
     }
 
     private EmployeeCreationDto validDto() {
-        EmployeeCreationDto dto = new EmployeeCreationDto();
-        dto.setDesignation("Site Engineer");
-        dto.setDepartment("Civil");
-        dto.setEmployeeName("Ravi Kumar");
-        dto.setGender("male");
-        dto.setPhoneNumber("9847012345");
-        dto.setEmailAddress("ravi.kumar@example.com");
-        dto.setDateOfBirth(LocalDateTime.of(1994, 3, 22, 0, 0));
+        EmployeeCreationDto dto = EmployeeCreationDto.builder()
+                .designation("Site Engineer")
+                .department("Civil")
+                .employeeName("Ravi Kumar")
+                .gender("male")
+                .phoneNumber("9847012345")
+                .emailAddress("ravi.kumar@example.com")
+                .dateOfBirth(LocalDateTime.of(1994, 3, 22, 0, 0))
+                .build();
         return dto;
     }
 

@@ -69,11 +69,12 @@ class OrganizationProvisioningCommitIT extends AbstractIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void defaultsSeededAfterTheCreatingTransactionCommits_areKept() {
         TenantContext.clear();
-        OrganizationCreationDto details = new OrganizationCreationDto();
-        details.setOrganizationName("Committed Onboarding Org " + System.nanoTime());
-        details.setOrganizationEmail("committed." + System.nanoTime() + "@example.test");
-        details.setOrganizationAddress("");
-        details.setOrganizationPhone("");
+        OrganizationCreationDto details = OrganizationCreationDto.builder()
+                .organizationName("Committed Onboarding Org " + System.nanoTime())
+                .organizationEmail("committed." + System.nanoTime() + "@example.test")
+                .organizationAddress("")
+                .organizationPhone("")
+                .build();
 
         Long created = new TransactionTemplate(transactionManager)
                 .execute(status -> provisioning.provision(details, null).getId());

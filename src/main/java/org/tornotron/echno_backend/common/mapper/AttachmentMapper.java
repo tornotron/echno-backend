@@ -48,8 +48,8 @@ public abstract class AttachmentMapper {
     public abstract AttachmentDto toDto(Attachment attachment);
 
     @AfterMapping
-    protected void fillUrl(Attachment attachment, @MappingTarget AttachmentDto dto) {
-        dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
+    protected void fillUrl(Attachment attachment, @MappingTarget AttachmentDto.AttachmentDtoBuilder dto) {
+        dto.url(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
         fillExpiry(attachment.getExpiresOn(), dto, LocalDate.now(siteClock));
     }
 
@@ -61,11 +61,11 @@ public abstract class AttachmentMapper {
      * @param dto The DTO being filled.
      * @param today Today's date at the sites.
      */
-    public static void fillExpiry(LocalDate expiresOn, AttachmentDto dto, LocalDate today) {
+    public static void fillExpiry(LocalDate expiresOn, AttachmentDto.AttachmentDtoBuilder dto, LocalDate today) {
         if (expiresOn == null) {
             return;
         }
-        dto.setExpired(expiresOn.isBefore(today));
-        dto.setDaysUntilExpiry(ChronoUnit.DAYS.between(today, expiresOn));
+        dto.expired(expiresOn.isBefore(today));
+        dto.daysUntilExpiry(ChronoUnit.DAYS.between(today, expiresOn));
     }
 }

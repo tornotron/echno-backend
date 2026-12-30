@@ -129,8 +129,8 @@ class TaskCreatorAttributionTest {
     void aCreatorIdFromAnOlderClientIsAcceptedRatherThanRefused() throws Exception {
         TaskCreationDto dto = deployedClientPayload();
 
-        assertThat(dto.getProjectId()).isEqualTo(42L);
-        assertThat(dto.getCategoryId()).isEqualTo(3L);
+        assertThat(dto.projectId()).isEqualTo(42L);
+        assertThat(dto.categoryId()).isEqualTo(3L);
     }
 
     @Test

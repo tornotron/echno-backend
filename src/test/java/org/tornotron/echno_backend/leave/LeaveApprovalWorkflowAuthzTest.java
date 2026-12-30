@@ -94,16 +94,16 @@ class LeaveApprovalWorkflowAuthzTest {
 
     @BeforeEach
     void stubTheWorkflow() {
-        when(approvalService.approve(anyLong(), any())).thenReturn(new LeaveRequestDto());
-        when(approvalService.reject(anyLong(), any())).thenReturn(new LeaveRequestDto());
-        when(approvalService.delegate(anyLong(), any())).thenReturn(new LeaveRequestDto());
+        when(approvalService.approve(anyLong(), any())).thenReturn(LeaveRequestDto.builder().build());
+        when(approvalService.reject(anyLong(), any())).thenReturn(LeaveRequestDto.builder().build());
+        when(approvalService.delegate(anyLong(), any())).thenReturn(LeaveRequestDto.builder().build());
         when(approvalService.getApprovalHistory(anyLong())).thenReturn(List.of());
         when(approvalService.getApprovalChain(anyLong())).thenReturn(List.of());
         when(approvalService.canApprove(anyLong())).thenReturn(true);
         when(requestService.getPendingApprovals()).thenReturn(List.of());
         when(requestService.getPendingApprovalCount()).thenReturn(0L);
         when(requestService.getRequestsByApprover()).thenReturn(List.of());
-        when(requestService.getRequest(anyLong())).thenReturn(new LeaveRequestDto());
+        when(requestService.getRequest(anyLong())).thenReturn(LeaveRequestDto.builder().build());
     }
 
     /** A site manager: a member of the tenant, holding neither administrative leave role. */

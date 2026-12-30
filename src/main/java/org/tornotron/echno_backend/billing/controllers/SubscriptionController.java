@@ -123,7 +123,7 @@ public class SubscriptionController {
             throws AuthenticationException {
         Long userId = userContextService.getCurrentUserIdOrThrow();
         SubscriptionDto subscription = lifecycle.subscribe(
-                currentOrganizationId(), userId, dto.getPlanCode(), dto.getBillingPeriod(), dto.isAcceptPerChargeAfa());
+                currentOrganizationId(), userId, dto.planCode(), dto.billingPeriod(), dto.acceptPerChargeAfa());
         return ResponseEntity.status(HttpStatus.CREATED).body(subscription);
     }
 
@@ -314,7 +314,7 @@ public class SubscriptionController {
             @PathVariable Long organizationId,
             @Valid @RequestBody SubscriptionCreateDto dto) {
         SubscriptionDto subscription = subscriptionService.createSubscription(
-                organizationId, userContextService.getCurrentUserId(), dto.getPlanCode(), dto.getBillingPeriod());
+                organizationId, userContextService.getCurrentUserId(), dto.planCode(), dto.billingPeriod());
         return ResponseEntity.status(HttpStatus.CREATED).body(subscription);
     }
 

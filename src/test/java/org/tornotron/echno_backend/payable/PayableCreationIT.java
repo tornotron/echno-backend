@@ -117,14 +117,15 @@ class PayableCreationIT extends AbstractIntegrationTest {
 
     private PayableCreationDto dtoFor(Tenant tenant, String payableNumber,
                                       BigDecimal amountRecorded, BigDecimal amountPaid) {
-        PayableCreationDto dto = new PayableCreationDto();
-        dto.setPayableNumber(payableNumber);
-        dto.setContractorName("ACME Contractors");
-        dto.setContractType("MATERIAL_SUPPLY");
-        dto.setAmountRecorded(amountRecorded);
-        dto.setAmountPaid(amountPaid);
-        dto.setProjectId(tenant.projectId());
-        dto.setCreatedBy(tenant.employeeId());
+        PayableCreationDto dto = PayableCreationDto.builder()
+                .payableNumber(payableNumber)
+                .contractorName("ACME Contractors")
+                .contractType("MATERIAL_SUPPLY")
+                .amountRecorded(amountRecorded)
+                .amountPaid(amountPaid)
+                .projectId(tenant.projectId())
+                .createdBy(tenant.employeeId())
+                .build();
         return dto;
     }
 

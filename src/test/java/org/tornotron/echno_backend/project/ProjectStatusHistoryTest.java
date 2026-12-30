@@ -153,8 +153,9 @@ class ProjectStatusHistoryTest {
      */
     @Test
     void addProject_opensTheTrailOnTheStatusTheProjectWasCreatedIn() {
-        ProjectCreationDto dto = validDto();
-        dto.setStatus(ProjectCreationStatus.onHold);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .status(ProjectCreationStatus.onHold)
+                .build();
 
         service.addProject(dto, null);
 
@@ -166,8 +167,9 @@ class ProjectStatusHistoryTest {
     /** The default status is recorded as the created status, not left blank. */
     @Test
     void addProject_recordsTheDefaultStatusWhenThePayloadNamesNone() {
-        ProjectCreationDto dto = validDto();
-        dto.setStatus(null);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .status(null)
+                .build();
 
         service.addProject(dto, null);
 
@@ -385,10 +387,11 @@ class ProjectStatusHistoryTest {
     }
 
     private ProjectCreationDto validDto() {
-        ProjectCreationDto dto = new ProjectCreationDto();
-        dto.setProjectName("Riverside Tower");
-        dto.setProjectAddress("12 Mount Road, Mylapore, Tamil Nadu");
-        dto.setProjectState("Tamil Nadu");
+        ProjectCreationDto dto = ProjectCreationDto.builder()
+                .projectName("Riverside Tower")
+                .projectAddress("12 Mount Road, Mylapore, Tamil Nadu")
+                .projectState("Tamil Nadu")
+                .build();
         return dto;
     }
 
@@ -402,8 +405,9 @@ class ProjectStatusHistoryTest {
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
                 .hasMessageContaining("Only a system admin");
 
-        ProjectCreationDto dto = validDto();
-        dto.setStatus(ProjectCreationStatus.completed);
+        ProjectCreationDto dto = validDto().toBuilder()
+                .status(ProjectCreationStatus.completed)
+                .build();
         assertThatThrownBy(() -> service.addProject(dto, null))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }

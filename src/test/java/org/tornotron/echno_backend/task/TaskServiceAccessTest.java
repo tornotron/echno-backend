@@ -139,13 +139,14 @@ class TaskServiceAccessTest {
         Project other = project(OTHER_PROJECT);
         when(projectRepository.findByIdAndOrganization_Id(OTHER_PROJECT, ORG)).thenReturn(Optional.of(other));
         when(categoryRepository.findByIdAndOrganization_Id(3L, ORG)).thenReturn(Optional.of(new Category()));
-        TaskCreationDto task = new TaskCreationDto();
-        task.setTitle("Pour the slab");
-        task.setStartDate(LocalDateTime.of(2026, 11, 1, 9, 0));
-        task.setEndDate(LocalDateTime.of(2026, 11, 3, 17, 0));
-        task.setStatus(TaskStatus.upcoming.name());
-        task.setProjectId(OTHER_PROJECT);
-        task.setCategoryId(3L);
+        TaskCreationDto task = TaskCreationDto.builder()
+                .title("Pour the slab")
+                .startDate(LocalDateTime.of(2026, 11, 1, 9, 0))
+                .endDate(LocalDateTime.of(2026, 11, 3, 17, 0))
+                .status(TaskStatus.upcoming.name())
+                .projectId(OTHER_PROJECT)
+                .categoryId(3L)
+                .build();
 
         assertThatExceptionOfType(AccessDeniedException.class)
                 .isThrownBy(() -> tasks.addTask(task, null));

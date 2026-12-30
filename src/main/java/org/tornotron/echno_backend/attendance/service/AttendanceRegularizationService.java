@@ -435,15 +435,15 @@ public class AttendanceRegularizationService {
                 .collect(Collectors.toSet());
 
         for (ClockEventCreationDto req : correctedEvents) {
-            if (req.getEventType() == null || !existing.add(req.getEventType())) {
+            if (req.eventType() == null || !existing.add(req.eventType())) {
                 continue;
             }
             ClockEvent event = ClockEvent.builder()
                     .attendance(attendance)
-                    .eventType(req.getEventType())
-                    .eventTimestamp(req.getEventTimestamp())
-                    .latitude(req.getLatitude())
-                    .longitude(req.getLongitude())
+                    .eventType(req.eventType())
+                    .eventTimestamp(req.eventTimestamp())
+                    .latitude(req.latitude())
+                    .longitude(req.longitude())
                     .projectId(attendance.getProjectId())
                     .projectName(attendance.getProjectName())
                     .isRegularized(true)

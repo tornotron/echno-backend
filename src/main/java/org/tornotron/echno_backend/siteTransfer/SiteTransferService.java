@@ -212,7 +212,7 @@ public class SiteTransferService {
     public SiteTransferDto createSiteTransfer(SiteTransferCreationDto creationDto) {
         // Checked before the retry rather than inside it: a refused status is the caller's to
         // correct, and retrying it would only refuse it again.
-        requireCreatableStatus(creationDto.getStatus());
+        requireCreatableStatus(creationDto.status());
         return retryTemplate.execute(
                 "SiteTransferService.createSiteTransfer",
                 failure -> SqlStateDetector.carriesSqlState(failure, SqlStateDetector.UNIQUE_VIOLATION),
@@ -220,32 +220,32 @@ public class SiteTransferService {
     }
 
     private SiteTransferDto createSiteTransferInTransaction(SiteTransferCreationDto creationDto) {
-        Employee sendingPerson = employeeRepository.findByIdAndOrganizationId(creationDto.getSendingPerson(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Sending person (employee) with ID " + creationDto.getSendingPerson() + " was not found in this organization"));
+        Employee sendingPerson = employeeRepository.findByIdAndOrganizationId(creationDto.sendingPerson(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Sending person (employee) with ID " + creationDto.sendingPerson() + " was not found in this organization"));
 
         // Validate sending project
-        Project sendingProject = projectRepository.findByIdAndOrganization_Id(creationDto.getSendingProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Sending project with ID " + creationDto.getSendingProjectId() + " was not found in this organization"));
+        Project sendingProject = projectRepository.findByIdAndOrganization_Id(creationDto.sendingProjectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Sending project with ID " + creationDto.sendingProjectId() + " was not found in this organization"));
 
         // Validate receiving project
-        Project receivingProject = projectRepository.findByIdAndOrganization_Id(creationDto.getReceivingProjectId(), TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException("Receiving project with ID " + creationDto.getReceivingProjectId() + " was not found in this organization"));
+        Project receivingProject = projectRepository.findByIdAndOrganization_Id(creationDto.receivingProjectId(), TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException("Receiving project with ID " + creationDto.receivingProjectId() + " was not found in this organization"));
 
         // Resolve both storage locations here, before anything is decided. They are what say
         // which balance rows this transfer draws from and credits, and that is needed twice
         // over: to refuse a transfer whose two sides are the same row, and to know which row
         // the stock check has to read.
         StorageLocation sendingLocation = resolveStorageLocation(
-                creationDto.getSendingStorageLocationId(), sendingProject, "Sending");
+                creationDto.sendingStorageLocationId(), sendingProject, "Sending");
         StorageLocation receivingLocation = resolveStorageLocation(
-                creationDto.getReceivingStorageLocationId(), receivingProject, "Receiving");
+                creationDto.receivingStorageLocationId(), receivingProject, "Receiving");
 
         requireTheTransferMovesStock(sendingProject, sendingLocation, receivingProject, receivingLocation);
 
         List<SiteTransferItemDto> materialLineDtos = new ArrayList<>();
         List<SiteTransferItemDto> assetLineDtos = new ArrayList<>();
-        for (SiteTransferItemDto itemDto : creationDto.getItems()) {
-            if (itemDto.getLineType() == SiteTransferLineType.ASSET) {
+        for (SiteTransferItemDto itemDto : creationDto.items()) {
+            if (itemDto.lineType() == SiteTransferLineType.ASSET) {
                 assetLineDtos.add(itemDto);
             } else {
                 requireMaterialLine(itemDto);
@@ -260,12 +260,12 @@ public class SiteTransferService {
         // debit never reaches, and take the unlocated row negative.
         Map<Long, Double> requiredQuantities = new HashMap<>();
         for (SiteTransferItemDto itemDto : materialLineDtos) {
-            requiredQuantities.merge(itemDto.getMaterialId(), itemDto.getSentQuantity().doubleValue(), Double::sum);
+            requiredQuantities.merge(itemDto.materialId(), itemDto.sentQuantity().doubleValue(), Double::sum);
         }
         if (!requiredQuantities.isEmpty()) {
-            if (creationDto.getSendingStorageLocationId() != null) {
+            if (creationDto.sendingStorageLocationId() != null) {
                 inventoryService.validateSufficientStockForMultipleItemsAtLocation(
-                        requiredQuantities, sendingProject.getId(), creationDto.getSendingStorageLocationId());
+                        requiredQuantities, sendingProject.getId(), creationDto.sendingStorageLocationId());
             } else {
                 inventoryService.validateSufficientUnlocatedStockForMultipleItems(
                         requiredQuantities, sendingProject.getId());
@@ -281,7 +281,7 @@ public class SiteTransferService {
         SiteTransfer transfer = new SiteTransfer();
         transfer.setTransferNumber(
                 documentNumberAllocator.allocate(DocumentNumberType.SITE_TRANSFER, TenantContext.getCurrentOrgId()));
-        transfer.setIssueDate(creationDto.getIssueDate());
+        transfer.setIssueDate(creationDto.issueDate());
         transfer.setSendingPerson(sendingPerson);
         transfer.setSendingProject(sendingProject);
         transfer.setReceivingProject(receivingProject);
@@ -301,18 +301,18 @@ public class SiteTransferService {
         // Create transfer items
         List<SiteTransferItem> items = new ArrayList<>();
         for (SiteTransferItemDto itemDto : materialLineDtos) {
-            Material material = materialRepository.findByIdAndOrganization_Id(itemDto.getMaterialId(),TenantContext.getCurrentOrgId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + itemDto.getMaterialId() + " was not found in this organization"));
+            Material material = materialRepository.findByIdAndOrganization_Id(itemDto.materialId(),TenantContext.getCurrentOrgId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Material with ID " + itemDto.materialId() + " was not found in this organization"));
 
             SiteTransferItem item = new SiteTransferItem();
             item.setSiteTransfer(transfer);
             item.setMaterial(material);
-            item.setSentQuantity(itemDto.getSentQuantity());
+            item.setSentQuantity(itemDto.sentQuantity());
             // Within one project the inbound leg is written now, so the line records that the
             // whole quantity arrived. Across projects it stays null: nobody has confirmed
             // anything about this line, which is different from confirming that nothing came.
-            item.setReceivedQuantity(crossesProjects ? null : itemDto.getSentQuantity());
-            item.setRemarks(itemDto.getRemarks());
+            item.setReceivedQuantity(crossesProjects ? null : itemDto.sentQuantity());
+            item.setRemarks(itemDto.remarks());
             item.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
 
             items.add(item);
@@ -329,7 +329,7 @@ public class SiteTransferService {
             // The same reading as a material line: within one project the asset is placed at the
             // receiving store now, so the line is received; across projects nobody has said yet.
             item.setReceivedQuantity(crossesProjects ? null : 1);
-            item.setRemarks(itemDto.getRemarks());
+            item.setRemarks(itemDto.remarks());
             item.setOrganization(tenantEntityHelper.resolveCurrentOrganization());
             assetItems.add(item);
         }
@@ -356,13 +356,13 @@ public class SiteTransferService {
      * there now that a line can carry an asset instead, so a material line is held to it here.
      */
     private void requireMaterialLine(SiteTransferItemDto itemDto) {
-        if (itemDto.getMaterialId() == null) {
+        if (itemDto.materialId() == null) {
             throw new InvalidRequestException("material ID is required on a MATERIAL line. To send an "
                     + "asset, set lineType to ASSET and name it in assetId.");
         }
-        if (itemDto.getAssetId() != null) {
+        if (itemDto.assetId() != null) {
             throw new InvalidRequestException("A MATERIAL line cannot name an asset. To send asset with ID "
-                    + itemDto.getAssetId() + ", add a line with lineType ASSET.");
+                    + itemDto.assetId() + ", add a line with lineType ASSET.");
         }
     }
 

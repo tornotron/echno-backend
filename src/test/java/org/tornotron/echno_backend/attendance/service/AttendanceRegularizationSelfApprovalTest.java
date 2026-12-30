@@ -333,9 +333,10 @@ class AttendanceRegularizationSelfApprovalTest {
     }
 
     private ClockEventCreationDto correctedEvent(ClockEventType type) {
-        ClockEventCreationDto event = new ClockEventCreationDto();
-        event.setEventType(type);
-        event.setEventTimestamp(LocalDateTime.of(2024, 5, 10, 18, 0));
+        ClockEventCreationDto event = ClockEventCreationDto.builder()
+                .eventType(type)
+                .eventTimestamp(LocalDateTime.of(2024, 5, 10, 18, 0))
+                .build();
         return event;
     }
 

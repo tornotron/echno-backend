@@ -383,9 +383,10 @@ class BillingMappingIT extends AbstractIntegrationTest {
     void assignFeatureToPlan_returnsAFullyMappedDtoOnABuilderConstructedPlan() {
         PlanDto created = planService.createPlan(createDto());
 
-        PlanFeatureAssignDto assignment = new PlanFeatureAssignDto();
-        assignment.setFeatureCode(FEATURE_CODE);
-        assignment.setEnabled(true);
+        PlanFeatureAssignDto assignment = PlanFeatureAssignDto.builder()
+                .featureCode(FEATURE_CODE)
+                .enabled(true)
+                .build();
 
         PlanDto assigned = planService.assignFeatureToPlan(created.id(), assignment);
 
@@ -405,11 +406,12 @@ class BillingMappingIT extends AbstractIntegrationTest {
     }
 
     private PlanCreateDto createDto() {
-        PlanCreateDto dto = new PlanCreateDto();
-        dto.setCode(CREATED_PLAN);
-        dto.setName("Mapping IT created plan");
-        dto.setMonthlyPrice(new BigDecimal("50.00"));
-        dto.setAnnualPrice(new BigDecimal("500.00"));
+        PlanCreateDto dto = PlanCreateDto.builder()
+                .code(CREATED_PLAN)
+                .name("Mapping IT created plan")
+                .monthlyPrice(new BigDecimal("50.00"))
+                .annualPrice(new BigDecimal("500.00"))
+                .build();
         return dto;
     }
 

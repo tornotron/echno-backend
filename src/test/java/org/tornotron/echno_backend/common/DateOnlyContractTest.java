@@ -50,8 +50,8 @@ class DateOnlyContractTest {
 
         TaskCreationDto dto = objectMapper.readValue(json, TaskCreationDto.class);
 
-        assertThat(dto.getStartDate()).isEqualTo(LocalDateTime.of(2026, 8, 27, 0, 0));
-        assertThat(dto.getEndDate()).isEqualTo(LocalDateTime.of(2026, 9, 30, 0, 0));
+        assertThat(dto.startDate()).isEqualTo(LocalDateTime.of(2026, 8, 27, 0, 0));
+        assertThat(dto.endDate()).isEqualTo(LocalDateTime.of(2026, 9, 30, 0, 0));
     }
 
     @Test
@@ -102,6 +102,6 @@ class DateOnlyContractTest {
 
         EmployeeCreationDto dto = objectMapper.readValue(json, EmployeeCreationDto.class);
 
-        assertThat(dto.getDateOfBirth().toLocalDate()).isEqualTo(java.time.LocalDate.of(1990, 8, 22));
+        assertThat(dto.dateOfBirth().toLocalDate()).isEqualTo(java.time.LocalDate.of(1990, 8, 22));
     }
 }

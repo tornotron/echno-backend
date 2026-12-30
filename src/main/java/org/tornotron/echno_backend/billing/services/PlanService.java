@@ -105,16 +105,16 @@ public class PlanService {
     @Transactional
     public PlanDto createPlan(PlanCreateDto dto) {
         Plan plan = Plan.builder()
-                .code(dto.getCode())
-                .name(dto.getName())
-                .description(dto.getDescription())
-                .monthlyPrice(dto.getMonthlyPrice())
-                .annualPrice(dto.getAnnualPrice())
-                .currency(dto.getCurrency() != null ? dto.getCurrency() : "INR")
-                .isPublic(dto.getIsPublic() != null ? dto.getIsPublic() : true)
-                .trialDays(dto.getTrialDays() != null ? dto.getTrialDays() : 0)
-                .maxUsers(dto.getMaxUsers())
-                .sortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 0)
+                .code(dto.code())
+                .name(dto.name())
+                .description(dto.description())
+                .monthlyPrice(dto.monthlyPrice())
+                .annualPrice(dto.annualPrice())
+                .currency(dto.currency() != null ? dto.currency() : "INR")
+                .isPublic(dto.isPublic() != null ? dto.isPublic() : true)
+                .trialDays(dto.trialDays() != null ? dto.trialDays() : 0)
+                .maxUsers(dto.maxUsers())
+                .sortOrder(dto.sortOrder() != null ? dto.sortOrder() : 0)
                 .build();
 
         plan = planRepository.save(plan);
@@ -126,16 +126,16 @@ public class PlanService {
     public PlanDto updatePlan(Long id, PlanCreateDto dto) {
         Plan plan = loadPlanById(id);
 
-        plan.setCode(dto.getCode());
-        plan.setName(dto.getName());
-        plan.setDescription(dto.getDescription());
-        plan.setMonthlyPrice(dto.getMonthlyPrice());
-        plan.setAnnualPrice(dto.getAnnualPrice());
-        if (dto.getCurrency() != null) plan.setCurrency(dto.getCurrency());
-        if (dto.getIsPublic() != null) plan.setIsPublic(dto.getIsPublic());
-        if (dto.getTrialDays() != null) plan.setTrialDays(dto.getTrialDays());
-        plan.setMaxUsers(dto.getMaxUsers());
-        if (dto.getSortOrder() != null) plan.setSortOrder(dto.getSortOrder());
+        plan.setCode(dto.code());
+        plan.setName(dto.name());
+        plan.setDescription(dto.description());
+        plan.setMonthlyPrice(dto.monthlyPrice());
+        plan.setAnnualPrice(dto.annualPrice());
+        if (dto.currency() != null) plan.setCurrency(dto.currency());
+        if (dto.isPublic() != null) plan.setIsPublic(dto.isPublic());
+        if (dto.trialDays() != null) plan.setTrialDays(dto.trialDays());
+        plan.setMaxUsers(dto.maxUsers());
+        if (dto.sortOrder() != null) plan.setSortOrder(dto.sortOrder());
 
         plan = planRepository.save(plan);
         subscriptionCache.evictAllOnWrite();
@@ -166,31 +166,31 @@ public class PlanService {
     public PlanDto assignFeatureToPlan(Long planId, PlanFeatureAssignDto dto) {
         Plan plan = loadPlanById(planId);
 
-        Feature feature = featureRepository.findByCodeAndIsActiveTrue(dto.getFeatureCode())
+        Feature feature = featureRepository.findByCodeAndIsActiveTrue(dto.featureCode())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Active feature with code '" + dto.getFeatureCode() + "' was not found"));
+                        "Active feature with code '" + dto.featureCode() + "' was not found"));
 
         boolean alreadyAssigned = plan.getPlanFeatures().stream()
-                .anyMatch(pf -> pf.getFeature().getCode().equals(dto.getFeatureCode()));
+                .anyMatch(pf -> pf.getFeature().getCode().equals(dto.featureCode()));
 
         if (alreadyAssigned) {
             throw new ValidationException(
-                    "Feature '" + dto.getFeatureCode() + "' is already assigned to plan '" + plan.getCode() + "'");
+                    "Feature '" + dto.featureCode() + "' is already assigned to plan '" + plan.getCode() + "'");
         }
 
         PlanFeature planFeature = PlanFeature.builder()
                 .plan(plan)
                 .feature(feature)
-                .enabled(dto.getEnabled() != null ? dto.getEnabled() : true)
-                .quotaLimit(dto.getQuotaLimit())
-                .quotaPeriod(dto.getQuotaPeriod())
+                .enabled(dto.enabled() != null ? dto.enabled() : true)
+                .quotaLimit(dto.quotaLimit())
+                .quotaPeriod(dto.quotaPeriod())
                 .build();
 
         plan.addFeature(planFeature);
         plan = planRepository.save(plan);
         subscriptionCache.evictAllOnWrite();
 
-        log.info("Assigned feature {} to plan {}", dto.getFeatureCode(), plan.getCode());
+        log.info("Assigned feature {} to plan {}", dto.featureCode(), plan.getCode());
         return BillingMapper.toPlanDto(plan);
     }
 

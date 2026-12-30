@@ -142,7 +142,7 @@ class EmployeeHierarchyServiceTest {
     void assignManager_persistsAndMapsWhenValid() {
         Employee employee = employee(5L, ORG);
         Employee manager = employee(6L, ORG);
-        EmployeeDto dto = new EmployeeDto();
+        EmployeeDto dto = EmployeeDto.builder().build();
         when(employeeRepository.findByIdAndOrganizationId(5L, ORG)).thenReturn(Optional.of(employee));
         when(employeeRepository.findByIdAndOrganizationId(6L, ORG)).thenReturn(Optional.of(manager));
         when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -193,7 +193,7 @@ class EmployeeHierarchyServiceTest {
         employee.setManager(employee(6L, ORG));
         when(employeeRepository.findByIdAndOrganizationId(5L, ORG)).thenReturn(Optional.of(employee));
         when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(employeeMapper.toDto(any(Employee.class))).thenReturn(new EmployeeDto());
+        when(employeeMapper.toDto(any(Employee.class))).thenReturn(EmployeeDto.builder().build());
 
         service.removeManager(5L);
 
@@ -223,7 +223,7 @@ class EmployeeHierarchyServiceTest {
         Employee sub2 = employee(2L, ORG);
         when(employeeRepository.existsByIdAndOrganization_Id(6L, ORG)).thenReturn(true);
         when(employeeRepository.findByManager_Id(6L)).thenReturn(List.of(sub1, sub2));
-        lenient().when(employeeMapper.toDto(any(Employee.class))).thenReturn(new EmployeeDto());
+        lenient().when(employeeMapper.toDto(any(Employee.class))).thenReturn(EmployeeDto.builder().build());
 
         List<EmployeeDto> result = service.getDirectSubordinates(6L);
 

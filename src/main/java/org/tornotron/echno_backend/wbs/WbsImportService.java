@@ -107,17 +107,18 @@ public class WbsImportService {
                 .toList();
         for (PlannedRow r : creates) {
             SheetRow row = r.row;
-            WbsElementCreationDto dto = new WbsElementCreationDto();
-            dto.setWbsCode(row.wbsCode());
-            dto.setTitle(row.title());
-            dto.setParentId(r.parentCode == null ? null : idByCode.get(r.parentCode));
-            dto.setSortOrder(row.rowNumber());
-            dto.setWorkPackage(row.workPackage());
-            dto.setDoneBy(row.doneBy());
-            dto.setScheduleId(row.scheduleId());
-            dto.setBudgetedCost(row.budget());
+            WbsElementCreationDto dto = WbsElementCreationDto.builder()
+                    .wbsCode(row.wbsCode())
+                    .title(row.title())
+                    .parentId(r.parentCode == null ? null : idByCode.get(r.parentCode))
+                    .sortOrder(row.rowNumber())
+                    .workPackage(row.workPackage())
+                    .doneBy(row.doneBy())
+                    .scheduleId(row.scheduleId())
+                    .budgetedCost(row.budget())
+                    .build();
             WbsElementDto created = wbs.createWbsElement(projectId, dto);
-            idByCode.put(row.wbsCode(), created.getId());
+            idByCode.put(row.wbsCode(), created.id());
         }
         for (PlannedRow r : plan.rows) {
             if (r.action == WbsImportAction.UPDATE) {
@@ -212,29 +213,29 @@ public class WbsImportService {
 
     // The fields a filled cell would change; null when there are none.
     private static WbsElementUpdateDto changes(WbsElement e, SheetRow row) {
-        WbsElementUpdateDto dto = new WbsElementUpdateDto();
+        WbsElementUpdateDto.WbsElementUpdateDtoBuilder dto = WbsElementUpdateDto.builder();
         boolean changed = false;
         if (row.title() != null && !row.title().equals(e.getTitle())) {
-            dto.setTitle(row.title());
+            dto.title(row.title());
             changed = true;
         }
         if (row.workPackage() != null && !row.workPackage().equals(e.getWorkPackage())) {
-            dto.setWorkPackage(row.workPackage());
+            dto.workPackage(row.workPackage());
             changed = true;
         }
         if (row.doneBy() != null && !row.doneBy().equals(e.getDoneBy())) {
-            dto.setDoneBy(row.doneBy());
+            dto.doneBy(row.doneBy());
             changed = true;
         }
         if (row.scheduleId() != null && !row.scheduleId().equals(e.getScheduleId())) {
-            dto.setScheduleId(row.scheduleId());
+            dto.scheduleId(row.scheduleId());
             changed = true;
         }
         if (row.budget() != null && !sameAmount(row.budget(), e.getBudgetedCost())) {
-            dto.setBudgetedCost(row.budget());
+            dto.budgetedCost(row.budget());
             changed = true;
         }
-        return changed ? dto : null;
+        return changed ? dto.build() : null;
     }
 
     private static boolean sameAmount(BigDecimal a, BigDecimal b) {

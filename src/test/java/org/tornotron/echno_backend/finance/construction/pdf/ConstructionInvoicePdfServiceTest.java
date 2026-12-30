@@ -59,9 +59,10 @@ class ConstructionInvoicePdfServiceTest {
                 null);
         when(vendorService.getVendorById(17L)).thenReturn(vendor);
 
-        ProjectDto project = new ProjectDto();
-        project.setId(42L);
-        project.setProjectName("Tower B, Riverside Residences");
+        ProjectDto project = ProjectDto.builder()
+                .id(42L)
+                .projectName("Tower B, Riverside Residences")
+                .build();
         when(projectService.getAProject(42L)).thenReturn(project);
 
         byte[] pdf = service.render(sampleInvoice());

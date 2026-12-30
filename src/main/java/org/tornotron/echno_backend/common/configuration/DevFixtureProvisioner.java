@@ -213,10 +213,10 @@ public class DevFixtureProvisioner {
                 .map(Employee::getId)
                 .orElseGet(() -> {
                     ensureOrganizationGroup(organization);
-                    EmployeeJoinOrgDto joinOrgDto = new EmployeeJoinOrgDto();
+                    EmployeeJoinOrgDto joinOrgDto = EmployeeJoinOrgDto.builder().build();
                     Long employeeId = employeeService
                             .joinOrganization(user.getId(), organization.getId(), joinOrgDto)
-                            .getId();
+                            .id();
                     log.info("Created the dev fixture employee row (id {}) in organization {}",
                             employeeId, organization.getId());
                     return employeeId;

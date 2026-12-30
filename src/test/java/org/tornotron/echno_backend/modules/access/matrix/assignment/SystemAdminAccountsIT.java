@@ -109,22 +109,22 @@ class SystemAdminAccountsIT extends RoleAssignmentITSupport {
 
         EmployeeDto read = mapper.toDto(person);
 
-        assertThat(read.getAccessRoles())
+        assertThat(read.accessRoles())
                 .extracting(EmployeeAccessRoleDto::name, EmployeeAccessRoleDto::projectId,
                         EmployeeAccessRoleDto::projectName)
                 .containsExactly(tuple(projectManager, null, null),
                         tuple("Site Lead", site.getId(), site.getProjectName()));
-        assertThat(read.getOrgRoles()).containsExactly(OrgRole.PROJECT_MANAGER);
+        assertThat(read.orgRoles()).containsExactly(OrgRole.PROJECT_MANAGER);
     }
 
     @Test
     void aRoleChangeInTheSameTransactionShowsInTheNextRead() {
         Employee person = employee("read-after-change");
-        assertThat(mapper.toDto(person).getAccessRoles()).isEmpty();
+        assertThat(mapper.toDto(person).accessRoles()).isEmpty();
 
         assignments.assignOrgRoleAsSystem(person.getId(), OrgRole.STORE_KEEPER);
 
-        assertThat(mapper.toDto(person).getAccessRoles()).extracting(EmployeeAccessRoleDto::roleId)
+        assertThat(mapper.toDto(person).accessRoles()).extracting(EmployeeAccessRoleDto::roleId)
                 .containsExactly(roleId("store-keeper"));
     }
 

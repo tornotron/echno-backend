@@ -108,17 +108,19 @@ class ProjectDescriptionTest {
     }
 
     private ProjectCreationDto validDto() {
-        ProjectCreationDto dto = new ProjectCreationDto();
-        dto.setProjectName("Riverside Tower");
-        dto.setProjectAddress("12 Mount Road, Mylapore, Tamil Nadu");
+        ProjectCreationDto dto = ProjectCreationDto.builder()
+                .projectName("Riverside Tower")
+                .projectAddress("12 Mount Road, Mylapore, Tamil Nadu")
+                .build();
         return dto;
     }
 
     @Test
     @DisplayName("create stores the description the form submitted")
     void addProject_storesTheDescription() {
-        ProjectCreationDto dto = validDto();
-        dto.setDescription("Twelve-storey residential tower, two basement levels.");
+        ProjectCreationDto dto = validDto().toBuilder()
+                .description("Twelve-storey residential tower, two basement levels.")
+                .build();
 
         service.addProject(dto, null);
 
@@ -129,8 +131,9 @@ class ProjectDescriptionTest {
     @Test
     @DisplayName("create treats a blank textarea as no description rather than an empty string")
     void addProject_treatsABlankDescriptionAsAbsent() {
-        ProjectCreationDto dto = validDto();
-        dto.setDescription("   ");
+        ProjectCreationDto dto = validDto().toBuilder()
+                .description("   ")
+                .build();
 
         service.addProject(dto, null);
 
@@ -140,8 +143,9 @@ class ProjectDescriptionTest {
     @Test
     @DisplayName("create refuses a description past the payload's bound")
     void creationPayload_boundsTheDescriptionLength() {
-        ProjectCreationDto dto = validDto();
-        dto.setDescription("x".repeat(2001));
+        ProjectCreationDto dto = validDto().toBuilder()
+                .description("x".repeat(2001))
+                .build();
 
         Set<ConstraintViolation<ProjectCreationDto>> violations = validator.validate(dto);
 

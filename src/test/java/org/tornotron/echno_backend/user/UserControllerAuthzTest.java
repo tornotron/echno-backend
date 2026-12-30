@@ -146,7 +146,7 @@ class UserControllerAuthzTest {
         when(orgSecurity.isSelfUser(5L)).thenReturn(true);
         when(userContextService.getCurrentUserId()).thenReturn(5L);
         when(userService.getOwnOrganizations(5L, PageRequest.of(1, 2)))
-                .thenReturn(new PageImpl<>(List.of(new OrganizationDto()), PageRequest.of(1, 2), 3));
+                .thenReturn(new PageImpl<>(List.of(OrganizationDto.builder().build()), PageRequest.of(1, 2), 3));
 
         mockMvc.perform(get(base + "/5/organizations/paginated?page=1&size=2").with(jwt()))
                 .andExpect(status().isOk())

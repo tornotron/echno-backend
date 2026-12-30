@@ -201,8 +201,8 @@ public class InspectionEvidenceService {
             return;
         }
         Map<String, Object> after = new LinkedHashMap<>();
-        after.put("attachmentIds", stored.stream().map(AttachmentDto::getId).toList());
-        after.put("fileNames", stored.stream().map(AttachmentDto::getFileName).toList());
+        after.put("attachmentIds", stored.stream().map(AttachmentDto::id).toList());
+        after.put("fileNames", stored.stream().map(AttachmentDto::fileName).toList());
         events.record(InspectionEventSubject.inspection(inspection), InspectionEventType.EVIDENCE_ATTACHED,
                 null, after, null);
     }

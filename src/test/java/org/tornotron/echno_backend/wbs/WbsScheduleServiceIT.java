@@ -44,15 +44,15 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
         WbsElementDto columns = activity(projectAId, "2", null, SEP_10.plusDays(1), SEP_10.plusDays(20));
 
         WbsDependencyDto link = wbs.addDependency(projectAId,
-                new WbsDependencyCreationDto(footings.getId(), columns.getId(), null, 2));
+                new WbsDependencyCreationDto(footings.id(), columns.id(), null, 2));
 
         assertThat(link.type()).isEqualTo(WbsDependencyType.FS);
         assertThat(link.lagDays()).isEqualTo(2);
         WbsScheduleDto schedule = wbs.getSchedule(projectAId);
         assertThat(schedule.dependencies()).extracting(WbsDependencyDto::predecessorWbsCode, WbsDependencyDto::successorWbsCode)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("1", "2"));
-        assertThat(schedule.activities()).filteredOn(a -> a.getWbsCode().equals("2"))
-                .singleElement().satisfies(a -> assertThat(a.getStartDate()).isEqualTo(SEP_10.plusDays(1)));
+        assertThat(schedule.activities()).filteredOn(a -> a.wbsCode().equals("2"))
+                .singleElement().satisfies(a -> assertThat(a.startDate()).isEqualTo(SEP_10.plusDays(1)));
 
         wbs.removeDependency(projectAId, link.id());
         assertThat(wbs.getSchedule(projectAId).dependencies()).isEmpty();
@@ -60,9 +60,9 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aLinkThatWouldCloseALoopOrRepeatIsRefused() {
-        Long a = activity(projectAId, "1", null, SEP_1, SEP_10).getId();
-        Long b = activity(projectAId, "2", null, SEP_1, SEP_10).getId();
-        Long c = activity(projectAId, "3", null, SEP_1, SEP_10).getId();
+        Long a = activity(projectAId, "1", null, SEP_1, SEP_10).id();
+        Long b = activity(projectAId, "2", null, SEP_1, SEP_10).id();
+        Long c = activity(projectAId, "3", null, SEP_1, SEP_10).id();
         wbs.addDependency(projectAId, new WbsDependencyCreationDto(a, b, WbsDependencyType.FS, 0));
         wbs.addDependency(projectAId, new WbsDependencyCreationDto(b, c, WbsDependencyType.SS, 0));
 
@@ -77,9 +77,9 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aLinkStaysInsideOneProjectAndOneTenant() {
-        Long a = activity(projectAId, "1", null, SEP_1, SEP_10).getId();
-        Long otherProject = activity(projectA2Id, "1", null, SEP_1, SEP_10).getId();
-        Long foreign = asTenant(orgBId, () -> activity(projectBId, "1", null, SEP_1, SEP_10).getId());
+        Long a = activity(projectAId, "1", null, SEP_1, SEP_10).id();
+        Long otherProject = activity(projectA2Id, "1", null, SEP_1, SEP_10).id();
+        Long foreign = asTenant(orgBId, () -> activity(projectBId, "1", null, SEP_1, SEP_10).id());
 
         assertThatThrownBy(() -> wbs.addDependency(projectAId, new WbsDependencyCreationDto(a, otherProject, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -87,7 +87,7 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> wbs.getSchedule(projectBId)).isInstanceOf(ResourceNotFoundException.class);
         Long foreignLink = asTenant(orgBId, () -> {
-            Long b2 = activity(projectBId, "2", null, SEP_1, SEP_10).getId();
+            Long b2 = activity(projectBId, "2", null, SEP_1, SEP_10).id();
             return wbs.addDependency(projectBId, new WbsDependencyCreationDto(foreign, b2, null, null)).id();
         });
         assertThatThrownBy(() -> wbs.removeDependency(projectBId, foreignLink)).isInstanceOf(ResourceNotFoundException.class);
@@ -95,22 +95,26 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
 
     @Test
     void aMilestoneIsAPointInTime() {
-        WbsElementCreationDto slab = new WbsElementCreationDto();
-        slab.setWbsCode("M1");
-        slab.setTitle("Roof slab cast");
-        slab.setIsMilestone(true);
-        slab.setEndDate(SEP_10);
+        WbsElementCreationDto slab = WbsElementCreationDto.builder()
+                .wbsCode("M1")
+                .build();
+        slab = slab.toBuilder()
+                .title("Roof slab cast")
+                .isMilestone(true)
+                .endDate(SEP_10)
+                .build();
         WbsElementDto milestone = wbs.createWbsElement(projectAId, slab);
 
-        assertThat(milestone.getIsMilestone()).isTrue();
-        assertThat(milestone.getStartDate()).isEqualTo(SEP_10);
+        assertThat(milestone.isMilestone()).isTrue();
+        assertThat(milestone.startDate()).isEqualTo(SEP_10);
 
-        WbsElementCreationDto stretched = new WbsElementCreationDto();
-        stretched.setWbsCode("M2");
-        stretched.setTitle("Handover");
-        stretched.setIsMilestone(true);
-        stretched.setStartDate(SEP_1);
-        stretched.setEndDate(SEP_10);
+        WbsElementCreationDto stretched = WbsElementCreationDto.builder()
+                .wbsCode("M2")
+                .title("Handover")
+                .isMilestone(true)
+                .startDate(SEP_1)
+                .endDate(SEP_10)
+                .build();
         assertThatThrownBy(() -> wbs.createWbsElement(projectAId, stretched)).isInstanceOf(InvalidRequestException.class);
     }
 
@@ -120,10 +124,10 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
     void anElementReadThroughAnotherProjectOfTheOrganizationIsMissing() {
         WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
 
-        assertThat(wbs.getWbsElementById(projectAId, footings.getId()).getId()).isEqualTo(footings.getId());
-        assertThatThrownBy(() -> wbs.getWbsElementById(projectA2Id, footings.getId()))
+        assertThat(wbs.getWbsElementById(projectAId, footings.id()).id()).isEqualTo(footings.id());
+        assertThatThrownBy(() -> wbs.getWbsElementById(projectA2Id, footings.id()))
                 .isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> wbs.getWbsElementById(projectBId, footings.getId()))
+        assertThatThrownBy(() -> wbs.getWbsElementById(projectBId, footings.id()))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -132,9 +136,10 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
     @Test
     void anElementWrittenThroughAnotherProjectOfTheOrganizationIsMissingAndUnchanged() {
         WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
-        Long id = footings.getId();
-        WbsElementUpdateDto rename = new WbsElementUpdateDto();
-        rename.setTitle("Renamed from elsewhere");
+        Long id = footings.id();
+        WbsElementUpdateDto rename = WbsElementUpdateDto.builder()
+                .title("Renamed from elsewhere")
+                .build();
         WbsMoveDto move = new WbsMoveDto(
                 null,
                 "9",
@@ -152,9 +157,9 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
         }
 
         WbsElementDto after = wbs.getWbsElementById(projectAId, id);
-        assertThat(after.getTitle()).isEqualTo(footings.getTitle());
-        assertThat(after.getWbsCode()).isEqualTo("1");
-        assertThat(wbs.updateWbsElement(projectAId, id, rename).getTitle()).isEqualTo("Renamed from elsewhere");
+        assertThat(after.title()).isEqualTo(footings.title());
+        assertThat(after.wbsCode()).isEqualTo("1");
+        assertThat(wbs.updateWbsElement(projectAId, id, rename).title()).isEqualTo("Renamed from elsewhere");
         wbs.deleteWbsElement(projectAId, id);
         assertThatThrownBy(() -> wbs.getWbsElementById(projectAId, id)).isInstanceOf(ResourceNotFoundException.class);
     }
@@ -163,23 +168,26 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
     void theResponsiblePartyBelongsToTheCallersOrganizationAndIsNamedOnTheSchedule() {
         WbsElementDto footings = activity(projectAId, "1", null, SEP_1, SEP_10);
 
-        WbsElementUpdateDto foreignEmployee = new WbsElementUpdateDto();
-        foreignEmployee.setResponsibleEmployeeId(employeeBId);
-        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.getId(), foreignEmployee))
+        WbsElementUpdateDto foreignEmployee = WbsElementUpdateDto.builder()
+                .responsibleEmployeeId(employeeBId)
+                .build();
+        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.id(), foreignEmployee))
                 .isInstanceOf(InvalidRequestException.class);
-        WbsElementUpdateDto foreignContract = new WbsElementUpdateDto();
-        foreignContract.setResponsibleSubContractId(subContractBId);
-        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.getId(), foreignContract))
+        WbsElementUpdateDto foreignContract = WbsElementUpdateDto.builder()
+                .responsibleSubContractId(subContractBId)
+                .build();
+        assertThatThrownBy(() -> wbs.updateWbsElement(projectAId, footings.id(), foreignContract))
                 .isInstanceOf(InvalidRequestException.class);
 
-        WbsElementUpdateDto owners = new WbsElementUpdateDto();
-        owners.setResponsibleEmployeeId(employeeAId);
-        owners.setResponsibleSubContractId(subContractAId);
-        wbs.updateWbsElement(projectAId, footings.getId(), owners);
+        WbsElementUpdateDto owners = WbsElementUpdateDto.builder()
+                .responsibleEmployeeId(employeeAId)
+                .responsibleSubContractId(subContractAId)
+                .build();
+        wbs.updateWbsElement(projectAId, footings.id(), owners);
 
         WbsElementDto row = wbs.getSchedule(projectAId).activities().get(0);
-        assertThat(row.getResponsibleEmployeeName()).isEqualTo("Ravi Kumar");
-        assertThat(row.getResponsibleSubContractorName()).isEqualTo("Sree Builders");
+        assertThat(row.responsibleEmployeeName()).isEqualTo("Ravi Kumar");
+        assertThat(row.responsibleSubContractorName()).isEqualTo("Sree Builders");
     }
 
     @Test
@@ -189,14 +197,15 @@ class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
         WbsElementDto row = wbs.getSchedule(projectAId).activities().get(0);
 
         // Today at the sites is the 19th: nine days past the planned finish on the 10th.
-        assertThat(row.getDelayDays()).isEqualTo(9);
-        assertThat(row.getEndDate()).isEqualTo(SEP_10);
+        assertThat(row.delayDays()).isEqualTo(9);
+        assertThat(row.endDate()).isEqualTo(SEP_10);
 
-        WbsElementUpdateDto forecast = new WbsElementUpdateDto();
-        forecast.setForecastEndDate(SEP_10.plusDays(15));
-        WbsElementDto updated = wbs.updateWbsElement(projectAId, row.getId(), forecast);
-        assertThat(updated.getDelayDays()).isEqualTo(15);
-        assertThat(updated.getEndDate()).isEqualTo(SEP_10);
+        WbsElementUpdateDto forecast = WbsElementUpdateDto.builder()
+                .forecastEndDate(SEP_10.plusDays(15))
+                .build();
+        WbsElementDto updated = wbs.updateWbsElement(projectAId, row.id(), forecast);
+        assertThat(updated.delayDays()).isEqualTo(15);
+        assertThat(updated.endDate()).isEqualTo(SEP_10);
     }
 
     @Test

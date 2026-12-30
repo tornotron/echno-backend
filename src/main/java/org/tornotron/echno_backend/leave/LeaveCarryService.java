@@ -252,9 +252,9 @@ public class LeaveCarryService {
     /** Use the opening actually reflected in the snapshot, even across midnight. */
     public double bookableFrom(LeaveBalanceDto balance, Long employeeId, Long policyId,
                                LocalDate start, Long excludeRequestId) {
-        return capacity(nz(balance.getBookable()), employeeId, policyId, balance.getYear(),
-                balance.getCarryForwardExpiryDate(), nz(balance.getCarryForwardFromPrevious()),
-                nz(balance.getOpeningBalance()), start, excludeRequestId);
+        return capacity(nz(balance.bookable()), employeeId, policyId, balance.year(),
+                balance.carryForwardExpiryDate(), nz(balance.carryForwardFromPrevious()),
+                nz(balance.openingBalance()), start, excludeRequestId);
     }
 
     double approvalCapacity(LeaveBalance balance, LeaveRequest request, double heldDays) {

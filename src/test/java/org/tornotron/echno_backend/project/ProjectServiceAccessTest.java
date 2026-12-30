@@ -187,8 +187,9 @@ class ProjectServiceAccessTest {
             saved.setId(NEW);
             return saved;
         });
-        ProjectCreationDto dto = new ProjectCreationDto();
-        dto.setProjectName("Riverside");
+        ProjectCreationDto dto = ProjectCreationDto.builder()
+                .projectName("Riverside")
+                .build();
 
         assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.addProject(dto, List.of()));
         verify(statusTransitionRecorder, never()).recordCreation(anyString(), any(), any(), anyString(), any());

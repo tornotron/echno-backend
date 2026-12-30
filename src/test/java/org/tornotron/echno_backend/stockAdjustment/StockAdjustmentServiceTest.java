@@ -98,18 +98,20 @@ class StockAdjustmentServiceTest {
     }
 
     private StockAdjustmentLineItemCreationDto line(Long materialId, Long locationId) {
-        StockAdjustmentLineItemCreationDto l = new StockAdjustmentLineItemCreationDto();
-        l.setMaterialId(materialId);
-        l.setLocationId(locationId);
-        l.setDescription("line");
+        StockAdjustmentLineItemCreationDto l = StockAdjustmentLineItemCreationDto.builder()
+                .materialId(materialId)
+                .locationId(locationId)
+                .description("line")
+                .build();
         return l;
     }
 
     private StockAdjustmentCreationDto baseDto() {
-        StockAdjustmentCreationDto dto = new StockAdjustmentCreationDto();
-        dto.setAdjustmentNumber("ADJ-001");
-        dto.setType("write_off");
-        dto.setStatus("draft");
+        StockAdjustmentCreationDto dto = StockAdjustmentCreationDto.builder()
+                .adjustmentNumber("ADJ-001")
+                .type("write_off")
+                .status("draft")
+                .build();
         return dto;
     }
 
@@ -128,10 +130,11 @@ class StockAdjustmentServiceTest {
     @Test
     void create_resolvesReferencesAndWiresLineItems() {
         stubReferenceLookups();
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setLocationId(LOCATION);
-        dto.setProjectId(PROJECT);
-        dto.setLineItems(List.of(line(MATERIAL, LOCATION)));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .locationId(LOCATION)
+                .projectId(PROJECT)
+                .lineItems(List.of(line(MATERIAL, LOCATION)))
+                .build();
 
         service.create(dto);
 
@@ -167,14 +170,18 @@ class StockAdjustmentServiceTest {
         stubReferenceLookups();
         when(inventoryService.findStockAtLocation(MATERIAL, PROJECT, LOCATION))
                 .thenReturn(Optional.of(400.0));
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setProjectId(PROJECT);
-        StockAdjustmentLineItemCreationDto line = line(MATERIAL, LOCATION);
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .projectId(PROJECT)
+                .build();
         // On the web form this is a box somebody types into, defaulting to zero and checked
         // against nothing. It is the figure the approval is now measured against, so the server
         // reads it rather than taking it on trust.
-        line.setSystemQuantity(999.0);
-        dto.setLineItems(List.of(line));
+        StockAdjustmentLineItemCreationDto line = line(MATERIAL, LOCATION).toBuilder()
+                .systemQuantity(999.0)
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.create(dto);
 
@@ -188,13 +195,17 @@ class StockAdjustmentServiceTest {
         stubReferenceLookups();
         when(inventoryService.findStockAtLocation(MATERIAL, PROJECT, LOCATION))
                 .thenReturn(Optional.of(400.0));
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setProjectId(PROJECT);
-        StockAdjustmentLineItemCreationDto line = line(MATERIAL, LOCATION);
-        line.setSystemQuantity(500.0);
-        line.setPhysicalQuantity(370.0);
-        line.setAdjustmentQuantity(-130.0);
-        dto.setLineItems(List.of(line));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .projectId(PROJECT)
+                .build();
+        StockAdjustmentLineItemCreationDto line = line(MATERIAL, LOCATION).toBuilder()
+                .systemQuantity(500.0)
+                .physicalQuantity(370.0)
+                .adjustmentQuantity(-130.0)
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.create(dto);
 
@@ -211,9 +222,12 @@ class StockAdjustmentServiceTest {
     @Test
     void create_lineWithNoMaterial_keepsTheFigureSent() {
         StockAdjustmentCreationDto dto = baseDto();
-        StockAdjustmentLineItemCreationDto line = line(null, null);
-        line.setSystemQuantity(500.0);
-        dto.setLineItems(List.of(line));
+        StockAdjustmentLineItemCreationDto line = line(null, null).toBuilder()
+                .systemQuantity(500.0)
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.create(dto);
 
@@ -234,11 +248,15 @@ class StockAdjustmentServiceTest {
         existing.setOrganization(org);
         when(stockAdjustmentRepository.lockByIdAndOrganizationId(5L, ORG)).thenReturn(Optional.of(existing));
 
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setProjectId(PROJECT);
-        StockAdjustmentLineItemCreationDto line = line(MATERIAL, null);
-        line.setSystemQuantity(400.0);
-        dto.setLineItems(List.of(line));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .projectId(PROJECT)
+                .build();
+        StockAdjustmentLineItemCreationDto line = line(MATERIAL, null).toBuilder()
+                .systemQuantity(400.0)
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.update(5L, dto);
 
@@ -252,8 +270,9 @@ class StockAdjustmentServiceTest {
     @Test
     void create_unknownLineMaterial_throwsNotFound() {
         when(materialRepository.findByIdAndOrganization_Id(MATERIAL, ORG)).thenReturn(Optional.empty());
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setLineItems(List.of(line(MATERIAL, null)));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .lineItems(List.of(line(MATERIAL, null)))
+                .build();
 
         assertThatExceptionOfType(ResourceNotFoundException.class)
                 .isThrownBy(() -> service.create(dto));
@@ -282,8 +301,9 @@ class StockAdjustmentServiceTest {
         existing.addLineItem(stale);
         when(stockAdjustmentRepository.lockByIdAndOrganizationId(5L, ORG)).thenReturn(Optional.of(existing));
 
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setLineItems(List.of(line(MATERIAL, null)));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .lineItems(List.of(line(MATERIAL, null)))
+                .build();
 
         service.update(5L, dto);
 
@@ -319,10 +339,11 @@ class StockAdjustmentServiceTest {
     void create_recordsTheSessionUserAsTheRaiserAndIgnoresTheOneInTheBody() {
         stubReferenceLookups();
         when(userContextService.getCurrentUserId()).thenReturn(SESSION_USER);
-        StockAdjustmentCreationDto dto = baseDto();
         // A caller naming somebody else as the raiser would otherwise clear their own way to
         // approve the document, since approval is checked against this field.
-        dto.setSubmittedBy(999L);
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .submittedBy(999L)
+                .build();
 
         service.create(dto);
 
@@ -341,8 +362,9 @@ class StockAdjustmentServiceTest {
         existing.setSubmittedBy(SESSION_USER);
         when(stockAdjustmentRepository.lockByIdAndOrganizationId(4L, ORG))
                 .thenReturn(Optional.of(existing));
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setSubmittedBy(999L);
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .submittedBy(999L)
+                .build();
 
         service.update(4L, dto);
 

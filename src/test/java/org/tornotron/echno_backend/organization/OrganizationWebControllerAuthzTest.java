@@ -80,9 +80,10 @@ class OrganizationWebControllerAuthzTest {
     void readAllOrganizations_isOk_forAPlainMemberWithNoRoleAndNoTenantSelected() throws Exception {
         // The case failing in production: a member holding no system-admin role, on the picker
         // screen, so TenantContext is empty. Under the old tenant-scoped role guard this was 403.
-        OrganizationDto org = new OrganizationDto();
-        org.setId(7L);
-        org.setOrganizationName("Riverside Builders");
+        OrganizationDto org = OrganizationDto.builder()
+                .id(7L)
+                .organizationName("Riverside Builders")
+                .build();
         when(organizationService.getAllOrganization()).thenReturn(List.of(org));
 
         mockMvc.perform(get("/api/v1/organization/web").with(jwt()))

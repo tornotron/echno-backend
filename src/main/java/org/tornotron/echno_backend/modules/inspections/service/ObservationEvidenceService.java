@@ -62,7 +62,7 @@ public class ObservationEvidenceService {
         List<AttachmentDto> evidence = new ArrayList<>(
                 attachmentService.getAttachments(ObservationEvidence.ENTITY_TYPE, observationId));
         Set<Long> listed = new HashSet<>();
-        evidence.forEach(a -> listed.add(a.getId()));
+        evidence.forEach(a -> listed.add(a.id()));
         Set<Long> drawnOn = new LinkedHashSet<>();
         for (ObservationRegion region : regionRepo.findByObservationScoped(observationId)) {
             if (!listed.contains(region.getAttachmentId())) {
@@ -97,8 +97,8 @@ public class ObservationEvidenceService {
             events.record(InspectionEventSubject.observation(observation), InspectionEventType.EVIDENCE_ATTACHED,
                     null,
                     InspectionEventChanges.none()
-                            .field("attachmentId", null, attachment.getId())
-                            .field("fileName", null, attachment.getFileName())
+                            .field("attachmentId", null, attachment.id())
+                            .field("fileName", null, attachment.fileName())
                             .after(),
                     null);
         }

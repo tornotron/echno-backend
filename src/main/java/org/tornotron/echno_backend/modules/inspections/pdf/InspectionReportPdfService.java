@@ -303,9 +303,9 @@ public class InspectionReportPdfService {
         }
         try {
             ProjectDto project = projectService.getAProject(projectId);
-            if (project != null && project.getProjectName() != null
-                    && !project.getProjectName().isBlank()) {
-                return project.getProjectName();
+            if (project != null && project.projectName() != null
+                    && !project.projectName().isBlank()) {
+                return project.projectName();
             }
         } catch (RuntimeException e) {
             log.debug("Could not resolve project {} for an inspection report", projectId);

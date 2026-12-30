@@ -206,9 +206,10 @@ class InspectionReportPdfServiceTest {
     }
 
     private void givenProject() {
-        ProjectDto project = new ProjectDto();
-        project.setId(42L);
-        project.setProjectName("Tower B, Riverside Residences");
+        ProjectDto project = ProjectDto.builder()
+                .id(42L)
+                .projectName("Tower B, Riverside Residences")
+                .build();
         when(projectService.getAProject(42L)).thenReturn(project);
     }
 

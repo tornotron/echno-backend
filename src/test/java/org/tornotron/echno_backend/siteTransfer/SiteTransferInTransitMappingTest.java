@@ -38,26 +38,26 @@ class SiteTransferInTransitMappingTest {
     void aLineNobodyHasConfirmedReportsTheWholeSentQuantityAsInTransit() {
         SiteTransferItemDto dto = mapper.toItemDto(line(10, null));
 
-        assertThat(dto.getReceivedQuantity()).isNull();
-        assertThat(dto.getInTransitQuantity()).isEqualTo(10);
+        assertThat(dto.receivedQuantity()).isNull();
+        assertThat(dto.inTransitQuantity()).isEqualTo(10);
     }
 
     @Test
     void aShortDeliveryReportsTheGapThatIsStillUnaccountedFor() {
         SiteTransferItemDto dto = mapper.toItemDto(line(10, 8));
 
-        assertThat(dto.getReceivedQuantity()).isEqualTo(8);
-        assertThat(dto.getInTransitQuantity()).isEqualTo(2);
+        assertThat(dto.receivedQuantity()).isEqualTo(8);
+        assertThat(dto.inTransitQuantity()).isEqualTo(2);
     }
 
     @Test
     void aLineReceivedInFullReportsNothingInTransit() {
-        assertThat(mapper.toItemDto(line(10, 10)).getInTransitQuantity()).isZero();
+        assertThat(mapper.toItemDto(line(10, 10)).inTransitQuantity()).isZero();
     }
 
     /** A negative amount on a lorry is not a thing, so an acknowledged excess floors at zero. */
     @Test
     void anAcknowledgedOverReceiptReportsNothingInTransitRatherThanANegativeAmount() {
-        assertThat(mapper.toItemDto(line(10, 12)).getInTransitQuantity()).isZero();
+        assertThat(mapper.toItemDto(line(10, 12)).inTransitQuantity()).isZero();
     }
 }

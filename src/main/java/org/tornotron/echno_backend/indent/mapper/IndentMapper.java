@@ -1,12 +1,9 @@
 package org.tornotron.echno_backend.indent.mapper;
 
-import java.util.Collections;
 
-import org.mapstruct.AfterMapping;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.indent.Indent;
 import org.tornotron.echno_backend.indent.dto.IndentDto;
@@ -62,11 +59,4 @@ public interface IndentMapper {
     @Mapping(target = "convertedItemCount",
             expression = "java(itemCounts.convertedItemCountOf(indent.getId()))")
     IndentSummaryDto toSummaryDto(Indent indent, @Context IndentItemCountLookup itemCounts);
-
-    @AfterMapping
-    default void emptyItemsIfNull(@MappingTarget IndentDto dto) {
-        if (dto.getItems() == null) {
-            dto.setItems(Collections.emptyList());
-        }
-    }
 }

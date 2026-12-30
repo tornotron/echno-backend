@@ -427,7 +427,7 @@ class StockAdjustmentApprovalTest {
                 .isThrownBy(() -> service.approve(ADJUSTMENT))
                 .withMessageContaining("posted again");
         assertThatExceptionOfType(InvalidRequestException.class)
-                .isThrownBy(() -> service.update(ADJUSTMENT, new StockAdjustmentCreationDto()))
+                .isThrownBy(() -> service.update(ADJUSTMENT, StockAdjustmentCreationDto.builder().build()))
                 .withMessageContaining("cannot be edited");
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.delete(ADJUSTMENT))

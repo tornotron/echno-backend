@@ -158,13 +158,14 @@ class AttendanceGeofenceEnforcementTest {
     }
 
     private AttendanceCheckInDto checkInAt(Double latitude, Double longitude, String reason) {
-        AttendanceCheckInDto dto = new AttendanceCheckInDto();
-        dto.setEmployeeId(EMPLOYEE_ID);
-        dto.setProjectId(PROJECT_ID);
-        dto.setEventTimestamp(LocalDateTime.of(2026, 9, 6, 9, 2));
-        dto.setLatitude(latitude);
-        dto.setLongitude(longitude);
-        dto.setGeofenceExceptionReason(reason);
+        AttendanceCheckInDto dto = AttendanceCheckInDto.builder()
+                .employeeId(EMPLOYEE_ID)
+                .projectId(PROJECT_ID)
+                .eventTimestamp(LocalDateTime.of(2026, 9, 6, 9, 2))
+                .latitude(latitude)
+                .longitude(longitude)
+                .geofenceExceptionReason(reason)
+                .build();
         return dto;
     }
 

@@ -29,6 +29,7 @@ import org.tornotron.echno_backend.siteTransfer.SiteTransferRepository;
 import org.tornotron.echno_backend.user.UserNameDirectory;
 
 import java.math.BigDecimal;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Optional;
 
@@ -122,22 +123,26 @@ class StockAdjustmentTotalsTest {
 
     /** A document naming the project and location every line is counted at. */
     private StockAdjustmentCreationDto baseDto() {
-        StockAdjustmentCreationDto dto = new StockAdjustmentCreationDto();
-        dto.setAdjustmentNumber("SA-2026-0021");
-        dto.setType("physical_count");
-        dto.setStatus("draft");
-        dto.setProjectId(PROJECT);
-        dto.setLocationId(LOCATION);
+        StockAdjustmentCreationDto dto = StockAdjustmentCreationDto.builder()
+                .adjustmentNumber("SA-2026-0021")
+                .type("physical_count")
+                .status("draft")
+                .projectId(PROJECT)
+                .locationId(LOCATION)
+                .build();
         return dto;
     }
 
     private StockAdjustmentLineItemCreationDto countedLine(Long materialId, double counted, String unitValue) {
-        StockAdjustmentLineItemCreationDto line = new StockAdjustmentLineItemCreationDto();
-        line.setMaterialId(materialId);
-        line.setPhysicalQuantity(counted);
-        line.setReason("physical_count");
+        StockAdjustmentLineItemCreationDto line = StockAdjustmentLineItemCreationDto.builder()
+                .materialId(materialId)
+                .physicalQuantity(counted)
+                .reason("physical_count")
+                .build();
         if (unitValue != null) {
-            line.setUnitValue(new BigDecimal(unitValue));
+            line = line.toBuilder()
+                    .unitValue(new BigDecimal(unitValue))
+                    .build();
         }
         return line;
     }
@@ -159,10 +164,13 @@ class StockAdjustmentTotalsTest {
         // sent a value of its own, computed from a system quantity it typed rather than read.
         balance(MATERIAL, 480.0);
         StockAdjustmentCreationDto dto = baseDto();
-        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 460.0, "380.00");
-        line.setSystemQuantity(500.0);
-        line.setTotalAdjustmentValue(new BigDecimal("-15200.00"));
-        dto.setLineItems(List.of(line));
+        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 460.0, "380.00").toBuilder()
+                .systemQuantity(500.0)
+                .totalAdjustmentValue(new BigDecimal("-15200.00"))
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.create(dto);
 
@@ -179,9 +187,12 @@ class StockAdjustmentTotalsTest {
         // writes its value from the running average cost it posts at.
         balance(MATERIAL, 480.0);
         StockAdjustmentCreationDto dto = baseDto();
-        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 460.0, null);
-        line.setTotalAdjustmentValue(new BigDecimal("-7600.00"));
-        dto.setLineItems(List.of(line));
+        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 460.0, null).toBuilder()
+                .totalAdjustmentValue(new BigDecimal("-7600.00"))
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.create(dto);
 
@@ -193,14 +204,16 @@ class StockAdjustmentTotalsTest {
     void theHeaderTotalsAreSummedFromTheLinesAndNotTakenFromTheBody() {
         balance(MATERIAL, 480.0);
         balance(OTHER_MATERIAL, 100.0);
-        StockAdjustmentCreationDto dto = baseDto();
         // A header the client computed from the figures it sent, which the server has replaced.
-        dto.setTotalVarianceQuantity(-40.0);
-        dto.setTotalAdjustmentValue(new BigDecimal("-15200.00"));
-        dto.setLineItems(List.of(
-                countedLine(MATERIAL, 460.0, "380.00"),        // -20 at 380 = -7600
-                countedLine(OTHER_MATERIAL, 105.0, "50.00")));  //  +5 at  50 =  +250
-        dto.getLineItems().forEach(line -> line.setLocationId(LOCATION));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .totalVarianceQuantity(-40.0)
+                .totalAdjustmentValue(new BigDecimal("-15200.00"))
+                .lineItems(Stream.of(
+                                countedLine(MATERIAL, 460.0, "380.00"),        // -20 at 380 = -7600
+                                countedLine(OTHER_MATERIAL, 105.0, "50.00"))   //  +5 at  50 =  +250
+                        .map(line -> line.toBuilder().locationId(LOCATION).build())
+                        .toList())
+                .build();
 
         service.create(dto);
 
@@ -211,9 +224,10 @@ class StockAdjustmentTotalsTest {
 
     @Test
     void aDocumentWithNoLinesTotalsZeroRatherThanWhateverWasSent() {
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setTotalVarianceQuantity(-40.0);
-        dto.setTotalAdjustmentValue(new BigDecimal("-15200.00"));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .totalVarianceQuantity(-40.0)
+                .totalAdjustmentValue(new BigDecimal("-15200.00"))
+                .build();
 
         service.create(dto);
 
@@ -238,12 +252,16 @@ class StockAdjustmentTotalsTest {
         when(stockAdjustmentRepository.lockByIdAndOrganizationId(4L, ORG))
                 .thenReturn(Optional.of(existing));
 
-        StockAdjustmentCreationDto dto = baseDto();
-        dto.setTotalVarianceQuantity(-40.0);
-        dto.setTotalAdjustmentValue(new BigDecimal("-15200.00"));
-        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 470.0, "380.00");
-        line.setLocationId(LOCATION);
-        dto.setLineItems(List.of(line));
+        StockAdjustmentCreationDto dto = baseDto().toBuilder()
+                .totalVarianceQuantity(-40.0)
+                .totalAdjustmentValue(new BigDecimal("-15200.00"))
+                .build();
+        StockAdjustmentLineItemCreationDto line = countedLine(MATERIAL, 470.0, "380.00").toBuilder()
+                .locationId(LOCATION)
+                .build();
+        dto = dto.toBuilder()
+                .lineItems(List.of(line))
+                .build();
 
         service.update(4L, dto);
 

@@ -131,18 +131,19 @@ public class ProjectFieldApplier implements IngestionApplier {
             requireLength(value, ADDRESS_MIN, ADDRESS_MAX, "A project location");
         }
         if (p.getProjectId() == null) {
-            ProjectCreationDto dto = new ProjectCreationDto();
             String name = field == ProjectField.PROJECT_NAME ? value : otherValue(p.getId(), ProjectField.PROJECT_NAME);
             String address = field == ProjectField.LOCATION ? value : otherValue(p.getId(), ProjectField.LOCATION);
             requireLength(name, NAME_MIN, NAME_MAX, "A project name");
             requireLength(address, ADDRESS_MIN, ADDRESS_MAX, "A project location");
-            dto.setProjectName(name);
-            dto.setProjectAddress(address);
+            ProjectCreationDto dto = ProjectCreationDto.builder()
+                    .projectName(name)
+                    .projectAddress(address)
+                    .build();
             ProjectSimpleDto created = projects.addProject(dto, null);
-            p.setProjectId(created.getId());
+            p.setProjectId(created.id());
             packages.save(p);
             profiles.findByPackage(p.getId()).ifPresent(t -> {
-                t.setProjectId(created.getId());
+                t.setProjectId(created.id());
                 profiles.save(t);
             });
         } else {

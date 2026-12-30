@@ -119,11 +119,12 @@ class LeavePolicyUniqueCodeCheckTest {
     }
 
     private static LeavePolicyCreationDto policy(long organizationId, String leaveTypeCode) {
-        LeavePolicyCreationDto dto = new LeavePolicyCreationDto();
-        dto.setOrganizationId(organizationId);
-        dto.setLeaveTypeCode(leaveTypeCode);
-        dto.setLeaveTypeName("Sick leave");
-        dto.setAnnualQuota(12.0);
+        LeavePolicyCreationDto dto = LeavePolicyCreationDto.builder()
+                .organizationId(organizationId)
+                .leaveTypeCode(leaveTypeCode)
+                .leaveTypeName("Sick leave")
+                .annualQuota(12.0)
+                .build();
         return dto;
     }
 }

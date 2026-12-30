@@ -3,10 +3,8 @@ package org.tornotron.echno_backend.employee.mapper;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.tornotron.echno_backend.attendance.mapper.ShiftTimingMapper;
 import org.tornotron.echno_backend.common.enums.OrgRole;
@@ -54,15 +52,9 @@ public abstract class EmployeeMapper {
     @Mapping(source = "user.updatedAt", target = "updatedAt")
     @Mapping(source = "user.attachments", target = "attachments")
     @Mapping(source = "user.id", target = "userId")
-    @Mapping(target = "orgRoles", ignore = true)
-    @Mapping(target = "accessRoles", ignore = true)
+    @Mapping(target = "orgRoles", expression = "java(orgRolesOf(employee))")
+    @Mapping(target = "accessRoles", expression = "java(accessRolesOf(employee))")
     public abstract EmployeeDto toDto(Employee employee);
-
-    @AfterMapping
-    protected void heldOrgRoles(Employee employee, @MappingTarget EmployeeDto dto) {
-        dto.setOrgRoles(orgRolesOf(employee));
-        dto.setAccessRoles(accessRolesOf(employee));
-    }
 
     /** Every role the employee holds, by role name and then project. */
     public List<EmployeeAccessRoleDto> accessRolesOf(Employee employee) {

@@ -69,7 +69,7 @@ class EmployeeReadAuthzTest {
     /** A plain member: no elevated role anywhere, self only on their own record. */
     private void plainMemberWhoIs(long selfId) {
         TeamPersonas.employeeWhoIs(access, teamAccess, selfId);
-        when(employeeService.displayAnEmployee(anyLong())).thenReturn(new EmployeeDto());
+        when(employeeService.displayAnEmployee(anyLong())).thenReturn(EmployeeDto.builder().build());
     }
 
     @Test
@@ -95,7 +95,7 @@ class EmployeeReadAuthzTest {
     @Test
     void webRead_isOk_forARoleHolderReadingAColleague() throws Exception {
         TeamPersonas.projectManager(access, teamAccess);
-        when(employeeService.displayAnEmployee(anyLong())).thenReturn(new EmployeeDto());
+        when(employeeService.displayAnEmployee(anyLong())).thenReturn(EmployeeDto.builder().build());
 
         mockMvc.perform(get("/api/v1/employee/web/" + SOMEONE_ELSE).with(jwt()))
                 .andExpect(status().isOk());

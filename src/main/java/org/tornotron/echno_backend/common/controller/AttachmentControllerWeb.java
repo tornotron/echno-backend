@@ -75,16 +75,16 @@ public class AttachmentControllerWeb {
                         AttachmentOwner.of(entityType, entityId).folder())
                 .stream()
                 .map(attachment -> {
-                    AttachmentDto dto = new AttachmentDto();
-                    dto.setId(attachment.getId());
-                    dto.setEntityType(attachment.getEntityType());
-                    dto.setContentType(attachment.getContentType());
-                    dto.setFileSize(attachment.getFileSize());
-                    dto.setFileName(attachment.getOriginalFilename());
-                    dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
-                    dto.setCreatedAt(attachment.getCreatedAt().toString());
-                    dto.setSharedWithClient(attachment.isSharedWithClient());
-                    return dto;
+                    return AttachmentDto.builder()
+                            .id(attachment.getId())
+                            .entityType(attachment.getEntityType())
+                            .contentType(attachment.getContentType())
+                            .fileSize(attachment.getFileSize())
+                            .fileName(attachment.getOriginalFilename())
+                            .url(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)))
+                            .createdAt(attachment.getCreatedAt().toString())
+                            .sharedWithClient(attachment.isSharedWithClient())
+                            .build();
                 }).toList());
     }
 
@@ -140,16 +140,16 @@ public class AttachmentControllerWeb {
                         AttachmentOwner.of(entityType, entityId).folder())
                         .stream()
                         .map(attachment -> {
-                            AttachmentDto dto = new AttachmentDto();
-                            dto.setId(attachment.getId());
-                            dto.setEntityType(attachment.getEntityType());
-                            dto.setContentType(attachment.getContentType());
-                            dto.setFileSize(attachment.getFileSize());
-                            dto.setFileName(attachment.getOriginalFilename());
-                            dto.setUrl(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)));
-                            dto.setCreatedAt(attachment.getCreatedAt().toString());
-                            dto.setSharedWithClient(attachment.isSharedWithClient());
-                            return dto;
+                            return AttachmentDto.builder()
+                                    .id(attachment.getId())
+                                    .entityType(attachment.getEntityType())
+                                    .contentType(attachment.getContentType())
+                                    .fileSize(attachment.getFileSize())
+                                    .fileName(attachment.getOriginalFilename())
+                                    .url(fileStorageService.generateDownloadUrl(attachment.getStorageKey(), Duration.ofHours(1)))
+                                    .createdAt(attachment.getCreatedAt().toString())
+                                    .sharedWithClient(attachment.isSharedWithClient())
+                                    .build();
                         }).toList());
     }
 

@@ -81,10 +81,10 @@ public class LeavePolicyService {
     @Transactional
     public LeavePolicyDto createPolicy(LeavePolicyCreationDto dto) {
         // The same half-day rule the partial update applies to these four day counts.
-        LeaveDays.requireHalfDayStep(dto.getAnnualQuota(), "annualQuota");
-        LeaveDays.requireHalfDayStep(dto.getCarryForwardLimit(), "carryForwardLimit");
-        LeaveDays.requireHalfDayStep(dto.getMinDaysPerRequest(), "minDaysPerRequest");
-        LeaveDays.requireHalfDayStep(dto.getMaxDaysPerRequest(), "maxDaysPerRequest");
+        LeaveDays.requireHalfDayStep(dto.annualQuota(), "annualQuota");
+        LeaveDays.requireHalfDayStep(dto.carryForwardLimit(), "carryForwardLimit");
+        LeaveDays.requireHalfDayStep(dto.minDaysPerRequest(), "minDaysPerRequest");
+        LeaveDays.requireHalfDayStep(dto.maxDaysPerRequest(), "maxDaysPerRequest");
         Long organizationId = TenantContext.getCurrentOrgId();
         // By the caller's user id: a WorkOS access token carries no email claim, so a lookup by
         // the token's email found nothing there and answered 404 for the caller's own organization.
@@ -109,7 +109,7 @@ public class LeavePolicyService {
         // the latter: under tr-TR a lower-case i uppercases to a dotted capital I, so the
         // same code entered by the same person is stored under two different keys in two
         // environments, and the uniqueness constraint is where that would surface. See #719.
-        String leaveTypeCode = dto.getLeaveTypeCode().toUpperCase(Locale.ROOT);
+        String leaveTypeCode = dto.leaveTypeCode().toUpperCase(Locale.ROOT);
         if (policyRepository.existsByOrganizationIdAndLeaveTypeCode(organizationId, leaveTypeCode)) {
             throw new DuplicateResourceException(
                     "Leave policy with code '" + leaveTypeCode +
@@ -119,16 +119,16 @@ public class LeavePolicyService {
         LeavePolicy policy = new LeavePolicy();
         policy.setOrganization(organization);
         policy.setLeaveTypeCode(leaveTypeCode);
-        policy.setLeaveTypeName(dto.getLeaveTypeName());
-        policy.setDescription(dto.getDescription());
-        policy.setAnnualQuota(dto.getAnnualQuota());
-        applyIfPresent(dto.getLeaveYearStartMonth(), policy::setLeaveYearStartMonth);
-        policy.setAccrualRatePerMonth(dto.getAccrualRatePerMonth());
-        policy.setCarryForwardLimit(dto.getCarryForwardLimit());
-        policy.setCarryForwardExpiryMonths(dto.getCarryForwardExpiryMonths());
-        policy.setMaxDaysPerRequest(dto.getMaxDaysPerRequest());
-        policy.setAttachmentRequiredAfterDays(dto.getAttachmentRequiredAfterDays());
-        policy.setSupportingDocumentNote(dto.getSupportingDocumentNote());
+        policy.setLeaveTypeName(dto.leaveTypeName());
+        policy.setDescription(dto.description());
+        policy.setAnnualQuota(dto.annualQuota());
+        applyIfPresent(dto.leaveYearStartMonth(), policy::setLeaveYearStartMonth);
+        policy.setAccrualRatePerMonth(dto.accrualRatePerMonth());
+        policy.setCarryForwardLimit(dto.carryForwardLimit());
+        policy.setCarryForwardExpiryMonths(dto.carryForwardExpiryMonths());
+        policy.setMaxDaysPerRequest(dto.maxDaysPerRequest());
+        policy.setAttachmentRequiredAfterDays(dto.attachmentRequiredAfterDays());
+        policy.setSupportingDocumentNote(dto.supportingDocumentNote());
         policy.setIsActive(true);
 
         // Only the fields the entity leaves to the caller are set unconditionally above. The nine
@@ -142,17 +142,17 @@ public class LeavePolicyService {
         // refuses them; null minDaysPerRequest and null advanceNoticeDays make the != null guards
         // skip their checks outright, so the limits the policy was created with are not enforced.
         // The policy reads as configured in the UI and behaves as if it were not. See issue #741.
-        applyIfPresent(dto.getMinDaysPerRequest(), policy::setMinDaysPerRequest);
-        applyIfPresent(dto.getAdvanceNoticeDays(), policy::setAdvanceNoticeDays);
-        applyIfPresent(dto.getRequiresAttachment(), policy::setRequiresAttachment);
-        applyIfPresent(dto.getApplicableGenders(), policy::setApplicableGenders);
-        applyIfPresent(dto.getMinServiceMonths(), policy::setMinServiceMonths);
-        applyIfPresent(dto.getAllowHalfDay(), policy::setAllowHalfDay);
-        applyIfPresent(dto.getIsPaid(), policy::setIsPaid);
-        applyIfPresent(dto.getDisplayOrder(), policy::setDisplayOrder);
-        applyIfPresent(dto.getAccrualMethod(), policy::setAccrualMethod);
-        applyIfPresent(dto.getWeekendHolidayTreatment(), policy::setWeekendHolidayTreatment);
-        applyIfPresent(dto.getApproverRole(), policy::setApproverRole);
+        applyIfPresent(dto.minDaysPerRequest(), policy::setMinDaysPerRequest);
+        applyIfPresent(dto.advanceNoticeDays(), policy::setAdvanceNoticeDays);
+        applyIfPresent(dto.requiresAttachment(), policy::setRequiresAttachment);
+        applyIfPresent(dto.applicableGenders(), policy::setApplicableGenders);
+        applyIfPresent(dto.minServiceMonths(), policy::setMinServiceMonths);
+        applyIfPresent(dto.allowHalfDay(), policy::setAllowHalfDay);
+        applyIfPresent(dto.isPaid(), policy::setIsPaid);
+        applyIfPresent(dto.displayOrder(), policy::setDisplayOrder);
+        applyIfPresent(dto.accrualMethod(), policy::setAccrualMethod);
+        applyIfPresent(dto.weekendHolidayTreatment(), policy::setWeekendHolidayTreatment);
+        applyIfPresent(dto.approverRole(), policy::setApproverRole);
 
         LeavePolicy saved = policyRepository.save(policy);
         return leavePolicyMapper.toDto(saved);

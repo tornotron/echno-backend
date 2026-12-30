@@ -150,7 +150,7 @@ class RoleHoldersEquivalenceIT extends RoleAssignmentITSupport {
                 "PROJECT_MANAGER");
 
         List<Long> after = hierarchy.readAllTheManagersByOrganizationId(organization.getId()).stream()
-                .map(EmployeeDto::getId).toList();
+                .map(EmployeeDto::id).toList();
 
         assertThat(after).isEqualTo(before).hasSize(5);
     }
@@ -190,7 +190,7 @@ class RoleHoldersEquivalenceIT extends RoleAssignmentITSupport {
         assertThat(holders.acrossOrganization(organization.getId(), List.of(AccessRoleHolders.PROJECT_MANAGER)))
                 .doesNotContain(onA.getId(), onB.getId());
         assertThat(hierarchy.readAllTheManagersByOrganizationId(organization.getId()))
-                .extracting(EmployeeDto::getId).doesNotContain(onA.getId(), onB.getId());
+                .extracting(EmployeeDto::id).doesNotContain(onA.getId(), onB.getId());
     }
 
     /** The template that stands in for the old role. */

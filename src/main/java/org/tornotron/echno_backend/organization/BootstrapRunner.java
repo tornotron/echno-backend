@@ -101,19 +101,21 @@ public class BootstrapRunner implements StartupTask {
         }
         UUID administrator = jdbc.queryForObject("SELECT id FROM access_role WHERE organization_id = ? AND slug = ?",
                 UUID.class, organization, ADMINISTRATOR);
-        EmployeeJoinOrgDto employee = new EmployeeJoinOrgDto();
-        employee.setDesignation("System Admin");
+        EmployeeJoinOrgDto employee = EmployeeJoinOrgDto.builder()
+                .designation("System Admin")
+                .build();
         invitations.create(organization, adminEmail, List.of(new InvitationRoleDto(administrator, null)), employee,
                 null, ADMIN_INVITATION);
         log.info("Bootstrap: invited the first administrator of organization {}", organization);
     }
 
     private Long create() {
-        OrganizationCreationDto details = new OrganizationCreationDto();
-        details.setOrganizationName(organizationName);
-        details.setOrganizationEmail(organizationEmail);
-        details.setOrganizationAddress("");
-        details.setOrganizationPhone("");
+        OrganizationCreationDto details = OrganizationCreationDto.builder()
+                .organizationName(organizationName)
+                .organizationEmail(organizationEmail)
+                .organizationAddress("")
+                .organizationPhone("")
+                .build();
         Long id = provisioning.provision(details, null).getId();
         log.info("Bootstrap: created organization {}", id);
         return id;

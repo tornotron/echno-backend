@@ -120,7 +120,7 @@ class LeaveBalanceRecalculationTest {
                 .thenReturn(List.of(policy));
         when(balanceRepository.lockByEmployeeIdAndLeavePolicyIdAndYear(EMPLOYEE, POLICY, today.getYear()))
                 .thenReturn(Optional.of(freshBalance));
-        when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto());
+        when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(LeaveBalanceDto.builder().build());
     }
 
     @AfterEach

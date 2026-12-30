@@ -1,9 +1,7 @@
 package org.tornotron.echno_backend.siteTransfer.mapper;
 
-import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 import org.tornotron.echno_backend.asset.Asset;
 import org.tornotron.echno_backend.employee.mapper.EmployeeMapper;
 import org.tornotron.echno_backend.siteTransfer.SiteTransfer;
@@ -39,7 +37,7 @@ public interface SiteTransferMapper {
     @Mapping(source = "asset.id", target = "assetId")
     @Mapping(source = "asset.assetId", target = "assetCode")
     @Mapping(source = "asset.name", target = "assetName")
-    @Mapping(target = "inTransitQuantity", ignore = true)
+    @Mapping(target = "inTransitQuantity", expression = "java(inTransitQuantity(item))")
     SiteTransferItemDto toItemDto(SiteTransferItem item);
 
     @Mapping(source = "assetId", target = "assetCode")
@@ -55,17 +53,9 @@ public interface SiteTransferMapper {
      * over-receipt would otherwise report a negative amount on a lorry; that a receipt exceeded
      * what was sent is visible from the two quantities themselves.
      */
-    @AfterMapping
-    default void deriveInTransitQuantity(SiteTransferItem item, @MappingTarget SiteTransferItemDto dto) {
+    default Integer inTransitQuantity(SiteTransferItem item) {
         int sent = item.getSentQuantity() != null ? item.getSentQuantity() : 0;
         int received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : 0;
-        dto.setInTransitQuantity(Math.max(0, sent - received));
-    }
-
-    @AfterMapping
-    default void nullifyEmptyItems(@MappingTarget SiteTransferDto dto) {
-        if (dto.getItems() != null && dto.getItems().isEmpty()) {
-            dto.setItems(null);
-        }
+        return Math.max(0, sent - received);
     }
 }

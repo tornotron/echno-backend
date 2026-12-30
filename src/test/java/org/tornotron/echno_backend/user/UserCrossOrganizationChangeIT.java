@@ -116,9 +116,9 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
         em.clear();
         TenantContext.setCurrentOrgId(own.getId());
         when(organizationMapper.toDto(any(Organization.class))).thenAnswer(call -> {
-            OrganizationDto dto = new OrganizationDto();
-            dto.setId(call.<Organization>getArgument(0).getId());
-            return dto;
+            return OrganizationDto.builder()
+                    .id(call.<Organization>getArgument(0).getId())
+                    .build();
         });
     }
 
@@ -216,7 +216,7 @@ class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
         signInAs(admin);
 
         assertThat(users.getOrganizationsForCurrentUser(shared.getId()))
-                .extracting(OrganizationDto::getId)
+                .extracting(OrganizationDto::id)
                 .containsExactly(own.getId());
     }
 

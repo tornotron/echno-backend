@@ -165,20 +165,22 @@ class SiteTransferServiceTest {
     }
 
     private SiteTransferItemDto item(Long materialId, int qty) {
-        SiteTransferItemDto i = new SiteTransferItemDto();
-        i.setMaterialId(materialId);
-        i.setSentQuantity(qty);
+        SiteTransferItemDto i = SiteTransferItemDto.builder()
+                .materialId(materialId)
+                .sentQuantity(qty)
+                .build();
         return i;
     }
 
     private SiteTransferCreationDto baseDto() {
-        SiteTransferCreationDto dto = new SiteTransferCreationDto();
-        dto.setIssueDate(LocalDateTime.now());
-        dto.setSendingPerson(SENDER);
-        dto.setSendingProjectId(SENDING_PROJECT);
-        dto.setReceivingProjectId(RECEIVING_PROJECT);
-        dto.setStatus(SiteTransferStatus.PENDING);
-        dto.setItems(List.of(item(MATERIAL, 4)));
+        SiteTransferCreationDto dto = SiteTransferCreationDto.builder()
+                .issueDate(LocalDateTime.now())
+                .sendingPerson(SENDER)
+                .sendingProjectId(SENDING_PROJECT)
+                .receivingProjectId(RECEIVING_PROJECT)
+                .status(SiteTransferStatus.PENDING)
+                .items(List.of(item(MATERIAL, 4)))
+                .build();
         return dto;
     }
 
@@ -209,9 +211,10 @@ class SiteTransferServiceTest {
     @Test
     void create_aggregatesQuantitiesOfRepeatedMaterial_forStockCheck() {
         stubMasterLookups();
-        SiteTransferCreationDto dto = baseDto();
         // Same material on two lines: 4 + 6 must be summed to 10 for the single stock check.
-        dto.setItems(List.of(item(MATERIAL, 4), item(MATERIAL, 6)));
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .items(List.of(item(MATERIAL, 4), item(MATERIAL, 6)))
+                .build();
 
         service.createSiteTransfer(dto);
 
@@ -226,8 +229,9 @@ class SiteTransferServiceTest {
         stubMasterLookups();
         location(SENDING_LOCATION, SENDING_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .build();
 
         service.createSiteTransfer(dto);
 
@@ -261,10 +265,11 @@ class SiteTransferServiceTest {
         stubMasterLookups();
         location(SENDING_LOCATION, SENDING_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
-        dto.setReceivingStorageLocationId(SENDING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .receivingStorageLocationId(SENDING_LOCATION)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.createSiteTransfer(dto))
@@ -281,8 +286,9 @@ class SiteTransferServiceTest {
 
         // No location on either side is not "unscoped", it is the project's own unlocated
         // balance row, so this ends exactly where it started.
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.createSiteTransfer(dto));
@@ -295,8 +301,9 @@ class SiteTransferServiceTest {
     void create_refusedTransfer_doesNotSpendATransferNumber() {
         stubMasterLookups();
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.createSiteTransfer(dto));
@@ -310,10 +317,11 @@ class SiteTransferServiceTest {
         location(SENDING_LOCATION, SENDING_PROJECT);
         location(RECEIVING_LOCATION, SENDING_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
-        dto.setReceivingStorageLocationId(RECEIVING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .receivingStorageLocationId(RECEIVING_LOCATION)
+                .build();
 
         service.createSiteTransfer(dto);
 
@@ -331,9 +339,10 @@ class SiteTransferServiceTest {
 
         // The project's unlocated balance and one of its stores are two different rows, so
         // putting stock away into a store is a real movement.
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
-        dto.setReceivingStorageLocationId(RECEIVING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .receivingStorageLocationId(RECEIVING_LOCATION)
+                .build();
 
         service.createSiteTransfer(dto);
 
@@ -348,9 +357,10 @@ class SiteTransferServiceTest {
 
         // A central yard belongs to no project, so the same location id on both sides still
         // names two different balance rows when the projects differ.
-        SiteTransferCreationDto dto = baseDto();
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
-        dto.setReceivingStorageLocationId(SENDING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .receivingStorageLocationId(SENDING_LOCATION)
+                .build();
 
         service.createSiteTransfer(dto);
 
@@ -363,8 +373,9 @@ class SiteTransferServiceTest {
         stubMasterLookups();
         location(SENDING_LOCATION, OTHER_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.createSiteTransfer(dto))
@@ -378,8 +389,9 @@ class SiteTransferServiceTest {
         stubMasterLookups();
         location(RECEIVING_LOCATION, OTHER_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingStorageLocationId(RECEIVING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingStorageLocationId(RECEIVING_LOCATION)
+                .build();
 
         assertThatExceptionOfType(InvalidRequestException.class)
                 .isThrownBy(() -> service.createSiteTransfer(dto))
@@ -428,10 +440,11 @@ class SiteTransferServiceTest {
         location(SENDING_LOCATION, SENDING_PROJECT);
         location(RECEIVING_LOCATION, SENDING_PROJECT);
 
-        SiteTransferCreationDto dto = baseDto();
-        dto.setReceivingProjectId(SENDING_PROJECT);
-        dto.setSendingStorageLocationId(SENDING_LOCATION);
-        dto.setReceivingStorageLocationId(RECEIVING_LOCATION);
+        SiteTransferCreationDto dto = baseDto().toBuilder()
+                .receivingProjectId(SENDING_PROJECT)
+                .sendingStorageLocationId(SENDING_LOCATION)
+                .receivingStorageLocationId(RECEIVING_LOCATION)
+                .build();
 
         service.createSiteTransfer(dto);
 

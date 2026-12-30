@@ -125,7 +125,7 @@ class LeaveApproverAttributionTest {
                 .thenReturn(Optional.of(pending));
         lenient().when(balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(anyLong(), anyLong(), anyInt()))
                 .thenReturn(Optional.empty());
-        lenient().when(leaveRequestMapper.toDto(request)).thenReturn(new LeaveRequestDto());
+        lenient().when(leaveRequestMapper.toDto(request)).thenReturn(LeaveRequestDto.builder().build());
     }
 
     @AfterEach

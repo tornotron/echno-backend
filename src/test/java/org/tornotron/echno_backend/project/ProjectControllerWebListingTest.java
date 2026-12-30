@@ -55,9 +55,10 @@ class ProjectControllerWebListingTest {
     private static List<ProjectDto> projects(int count) {
         return IntStream.rangeClosed(1, count)
                 .mapToObj(i -> {
-                    ProjectDto dto = new ProjectDto();
-                    dto.setId((long) i);
-                    dto.setProjectName("Project " + i);
+                    ProjectDto dto = ProjectDto.builder()
+                            .id((long) i)
+                            .projectName("Project " + i)
+                            .build();
                     return dto;
                 })
                 .toList();
@@ -103,7 +104,7 @@ class ProjectControllerWebListingTest {
                 .as("a form's project dropdown has to contain the project the user actually works on")
                 .hasSize(400)
                 .last()
-                .extracting(ProjectDto::getId)
+                .extracting(ProjectDto::id)
                 .isEqualTo(400L);
     }
 

@@ -125,7 +125,7 @@ public class InvitationService {
         for (InvitationRoleDto role : request.roles()) {
             assignments.checkAssignable(role.roleId(), role.projectId());
         }
-        requireActiveManager(organization, request.employee().getManagerId());
+        requireActiveManager(organization, request.employee().managerId());
         return create(organization, email, request.roles(), request.employee(),
                 caller == null ? null : caller.getId(), expiry);
     }

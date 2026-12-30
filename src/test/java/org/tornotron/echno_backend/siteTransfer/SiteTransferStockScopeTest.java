@@ -150,21 +150,23 @@ class SiteTransferStockScopeTest {
     }
 
     private SiteTransferItemDto item(Long materialId, int qty) {
-        SiteTransferItemDto i = new SiteTransferItemDto();
-        i.setMaterialId(materialId);
-        i.setSentQuantity(qty);
+        SiteTransferItemDto i = SiteTransferItemDto.builder()
+                .materialId(materialId)
+                .sentQuantity(qty)
+                .build();
         return i;
     }
 
     private SiteTransferCreationDto dto(Long sendingLocationId) {
-        SiteTransferCreationDto dto = new SiteTransferCreationDto();
-        dto.setIssueDate(LocalDateTime.now());
-        dto.setSendingPerson(SENDER);
-        dto.setSendingProjectId(SENDING_PROJECT);
-        dto.setReceivingProjectId(RECEIVING_PROJECT);
-        dto.setSendingStorageLocationId(sendingLocationId);
-        dto.setStatus(SiteTransferStatus.PENDING);
-        dto.setItems(List.of(item(MATERIAL, 4)));
+        SiteTransferCreationDto dto = SiteTransferCreationDto.builder()
+                .issueDate(LocalDateTime.now())
+                .sendingPerson(SENDER)
+                .sendingProjectId(SENDING_PROJECT)
+                .receivingProjectId(RECEIVING_PROJECT)
+                .sendingStorageLocationId(sendingLocationId)
+                .status(SiteTransferStatus.PENDING)
+                .items(List.of(item(MATERIAL, 4)))
+                .build();
         return dto;
     }
 
@@ -242,8 +244,9 @@ class SiteTransferStockScopeTest {
 
     @Test
     void everyShortMaterialIsNamedRatherThanOnlyTheFirst() {
-        SiteTransferCreationDto dto = dto(null);
-        dto.setItems(List.of(item(MATERIAL, 4), item(OTHER_MATERIAL, 5)));
+        SiteTransferCreationDto dto = dto(null).toBuilder()
+                .items(List.of(item(MATERIAL, 4), item(OTHER_MATERIAL, 5)))
+                .build();
         when(currentStockRepository.findByMaterialIdAndProjectIdAndStorageLocationIsNull(MATERIAL, SENDING_PROJECT))
                 .thenReturn(Optional.of(stockRow(1.0)));
         when(currentStockRepository.findByMaterialIdAndProjectIdAndStorageLocationIsNull(OTHER_MATERIAL, SENDING_PROJECT))

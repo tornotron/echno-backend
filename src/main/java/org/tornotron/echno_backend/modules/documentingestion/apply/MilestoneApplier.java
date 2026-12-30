@@ -119,14 +119,15 @@ public class MilestoneApplier implements IngestionApplier {
                 .orElse(null);
         String description = time == null ? null : "As printed: " + time;
 
-        WbsElementCreationDto dto = new WbsElementCreationDto();
-        dto.setWbsCode("MS-" + candidate.getId().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT));
-        dto.setTitle(name.length() <= TITLE_MAX ? name : name.substring(0, TITLE_MAX));
-        dto.setDescription(description);
-        dto.setIsMilestone(true);
-        dto.setStartDate(target);
-        dto.setEndDate(target);
-        dto.setSortOrder(order(accepted));
+        WbsElementCreationDto dto = WbsElementCreationDto.builder()
+                .wbsCode("MS-" + candidate.getId().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT))
+                .title(name.length() <= TITLE_MAX ? name : name.substring(0, TITLE_MAX))
+                .description(description)
+                .isMilestone(true)
+                .startDate(target)
+                .endDate(target)
+                .sortOrder(order(accepted))
+                .build();
         WbsElementDto element = wbs.createWbsElement(project.getId(), dto);
         Map<String, String> wbsFields = new LinkedHashMap<>();
         wbsFields.put(MilestoneTables.NAME, "title");
@@ -137,7 +138,7 @@ public class MilestoneApplier implements IngestionApplier {
         List<AppliedTarget> also = List.of();
         if (p.getSubContractId() != null) {
             ContractMilestoneDto m = new ContractMilestoneDto(
-                    null, dto.getTitle(), description, target, null, percent, amount, null, null);
+                    null, dto.title(), description, target, null, percent, amount, null, null);
             Long milestoneId = contracts.addMilestone(p.getSubContractId(), m);
             Map<String, String> fields = new LinkedHashMap<>();
             fields.put(MilestoneTables.NAME, "name");
@@ -152,7 +153,7 @@ public class MilestoneApplier implements IngestionApplier {
             }
             also = List.of(new AppliedTarget(TARGET_CONTRACT_MILESTONE, milestoneId.toString(), fields));
         }
-        return new AppliedTarget(TARGET_WBS, element.getId().toString(), wbsFields, also);
+        return new AppliedTarget(TARGET_WBS, element.id().toString(), wbsFields, also);
     }
 
     /**

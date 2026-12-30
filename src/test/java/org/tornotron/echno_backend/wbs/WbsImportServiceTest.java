@@ -65,8 +65,9 @@ class WbsImportServiceTest {
         lenient().when(projects.existsByIdAndOrganization_Id(PROJECT, ORG)).thenReturn(true);
         lenient().when(elements.findByProjectIdAndOrganization_IdOrderByWbsCodeAsc(PROJECT, ORG)).thenReturn(inProject);
         lenient().when(wbs.createWbsElement(eq(PROJECT), any())).thenAnswer(invocation -> {
-            WbsElementDto dto = new WbsElementDto();
-            dto.setId(ids.incrementAndGet());
+            WbsElementDto dto = WbsElementDto.builder()
+                    .id(ids.incrementAndGet())
+                    .build();
             return dto;
         });
     }
@@ -109,14 +110,14 @@ class WbsImportServiceTest {
         ArgumentCaptor<WbsElementCreationDto> created = ArgumentCaptor.forClass(WbsElementCreationDto.class);
         verify(wbs, times(3)).createWbsElement(eq(PROJECT), created.capture());
         List<WbsElementCreationDto> order = created.getAllValues();
-        assertThat(order).extracting(WbsElementCreationDto::getWbsCode).containsExactly("1", "1.1", "1.1.1");
-        assertThat(order.get(0).getParentId()).isNull();
-        assertThat(order.get(0).getBudgetedCost()).isEqualByComparingTo("147960");
-        assertThat(order.get(1).getParentId()).isEqualTo(101L);
-        assertThat(order.get(2).getParentId()).isEqualTo(102L);
-        assertThat(order.get(2).getScheduleId()).isEqualTo("A010");
-        assertThat(order.get(2).getDoneBy()).isEqualTo("Owner");
-        assertThat(order.get(1).getWorkPackage()).isEqualTo("OC");
+        assertThat(order).extracting(WbsElementCreationDto::wbsCode).containsExactly("1", "1.1", "1.1.1");
+        assertThat(order.get(0).parentId()).isNull();
+        assertThat(order.get(0).budgetedCost()).isEqualByComparingTo("147960");
+        assertThat(order.get(1).parentId()).isEqualTo(101L);
+        assertThat(order.get(2).parentId()).isEqualTo(102L);
+        assertThat(order.get(2).scheduleId()).isEqualTo("A010");
+        assertThat(order.get(2).doneBy()).isEqualTo("Owner");
+        assertThat(order.get(1).workPackage()).isEqualTo("OC");
     }
 
     @Test
@@ -145,10 +146,10 @@ class WbsImportServiceTest {
 
         ArgumentCaptor<WbsElementUpdateDto> update = ArgumentCaptor.forClass(WbsElementUpdateDto.class);
         verify(wbs).updateWbsElement(eq(PROJECT), eq(1L), update.capture());
-        assertThat(update.getValue().getTitle()).isEqualTo("Pre-construction works");
-        assertThat(update.getValue().getWorkPackage()).isEqualTo("P1");
-        assertThat(update.getValue().getDoneBy()).isNull();
-        assertThat(update.getValue().getBudgetedCost()).isNull();
+        assertThat(update.getValue().title()).isEqualTo("Pre-construction works");
+        assertThat(update.getValue().workPackage()).isEqualTo("P1");
+        assertThat(update.getValue().doneBy()).isNull();
+        assertThat(update.getValue().budgetedCost()).isNull();
     }
 
     @Test

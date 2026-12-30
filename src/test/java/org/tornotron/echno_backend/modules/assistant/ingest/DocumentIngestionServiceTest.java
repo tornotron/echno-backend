@@ -351,18 +351,15 @@ class DocumentIngestionServiceTest {
     }
 
     private static AttachmentDto attachmentDto(Long id, String fileName) {
-        AttachmentDto dto = new AttachmentDto();
-        dto.setId(id);
-        dto.setUrl("https://cdn.echno.internal/org-1/docs/" + fileName);
-        dto.setFileName(fileName);
-        dto.setContentType("text/plain");
-        return dto;
+        return AttachmentDto.builder()
+                .id(id)
+                .url("https://cdn.echno.internal/org-1/docs/" + fileName)
+                .fileName(fileName)
+                .contentType("text/plain")
+                .build();
     }
 
     private static ProjectDto projectDto(Long id, List<AttachmentDto> attachments) {
-        ProjectDto dto = new ProjectDto();
-        dto.setId(id);
-        dto.setAttachments(attachments);
-        return dto;
+        return ProjectDto.builder().id(id).attachments(attachments).build();
     }
 }

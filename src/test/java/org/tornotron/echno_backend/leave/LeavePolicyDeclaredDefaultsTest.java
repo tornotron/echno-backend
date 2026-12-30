@@ -143,12 +143,13 @@ class LeavePolicyDeclaredDefaultsTest {
         // The guard has to distinguish an absent value from a chosen one, and false is a chosen
         // one. A repair that fell back to the initialiser whenever the field was falsy would read
         // as fixed here and quietly refuse to let anyone turn half days off.
-        LeavePolicyCreationDto dto = everyOptionalFieldCleared();
-        dto.setAllowHalfDay(false);
-        dto.setIsPaid(false);
-        dto.setMinDaysPerRequest(1.0);
-        dto.setAdvanceNoticeDays(7);
-        dto.setDisplayOrder(3);
+        LeavePolicyCreationDto dto = everyOptionalFieldCleared().toBuilder()
+                .allowHalfDay(false)
+                .isPaid(false)
+                .minDaysPerRequest(1.0)
+                .advanceNoticeDays(7)
+                .displayOrder(3)
+                .build();
 
         service.createPolicy(dto);
 
@@ -165,21 +166,22 @@ class LeavePolicyDeclaredDefaultsTest {
      * the required three, and an explicit null everywhere else.
      */
     private LeavePolicyCreationDto everyOptionalFieldCleared() {
-        LeavePolicyCreationDto dto = new LeavePolicyCreationDto();
-        dto.setLeaveTypeCode("CASUAL");
-        dto.setLeaveTypeName("Casual leave");
-        dto.setAnnualQuota(12.0);
-        dto.setMinDaysPerRequest(null);
-        dto.setAdvanceNoticeDays(null);
-        dto.setRequiresAttachment(null);
-        dto.setApplicableGenders(null);
-        dto.setMinServiceMonths(null);
-        dto.setAllowHalfDay(null);
-        dto.setIsPaid(null);
-        dto.setDisplayOrder(null);
-        dto.setAccrualMethod(null);
-        dto.setWeekendHolidayTreatment(null);
-        dto.setApproverRole(null);
+        LeavePolicyCreationDto dto = LeavePolicyCreationDto.builder()
+                .leaveTypeCode("CASUAL")
+                .leaveTypeName("Casual leave")
+                .annualQuota(12.0)
+                .minDaysPerRequest(null)
+                .advanceNoticeDays(null)
+                .requiresAttachment(null)
+                .applicableGenders(null)
+                .minServiceMonths(null)
+                .allowHalfDay(null)
+                .isPaid(null)
+                .displayOrder(null)
+                .accrualMethod(null)
+                .weekendHolidayTreatment(null)
+                .approverRole(null)
+                .build();
         return dto;
     }
 

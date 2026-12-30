@@ -58,7 +58,7 @@ public class ClientDocuments {
         if (!reach.admits(projectId)) {
             return List.of();
         }
-        return files.stream().filter(file -> Boolean.TRUE.equals(file.getSharedWithClient())).toList();
+        return files.stream().filter(file -> Boolean.TRUE.equals(file.sharedWithClient())).toList();
     }
 
     private static Long projectOf(Attachment file) {

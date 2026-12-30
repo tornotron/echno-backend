@@ -92,7 +92,7 @@ class TeamMarkingEndpointTest {
     @ValueSource(strings = {"/api/v1/attendance", "/api/v1/attendance/web"})
     void aSupervisorOutsideTheFence_isRefusedWithTheDistance_onCheckIn(String prefix) throws Exception {
         callerIsAMember();
-        when(jsonPartBinder.read(any(), eq(AttendanceCheckInDto.class))).thenReturn(new AttendanceCheckInDto());
+        when(jsonPartBinder.read(any(), eq(AttendanceCheckInDto.class))).thenReturn(AttendanceCheckInDto.builder().build());
         when(attendanceService.checkIn(any(), any()))
                 .thenThrow(new TeamMarkingOutsideGeofenceException(256.4, 100));
 
@@ -106,7 +106,7 @@ class TeamMarkingEndpointTest {
     @ValueSource(strings = {"/api/v1/attendance", "/api/v1/attendance/web"})
     void aSupervisorOutsideTheFence_isRefusedWithTheDistance_onClockEvent(String prefix) throws Exception {
         callerIsAMember();
-        when(jsonPartBinder.read(any(), eq(AttendanceClockEventDto.class))).thenReturn(new AttendanceClockEventDto());
+        when(jsonPartBinder.read(any(), eq(AttendanceClockEventDto.class))).thenReturn(AttendanceClockEventDto.builder().build());
         when(attendanceService.recordClockEvent(any(), any()))
                 .thenThrow(new TeamMarkingOutsideGeofenceException(256.4, 100));
 
@@ -119,7 +119,7 @@ class TeamMarkingEndpointTest {
     @ValueSource(strings = {"/api/v1/attendance", "/api/v1/attendance/web"})
     void aSupervisorOnSite_isAnswered(String prefix) throws Exception {
         callerIsAMember();
-        when(jsonPartBinder.read(any(), eq(AttendanceCheckInDto.class))).thenReturn(new AttendanceCheckInDto());
+        when(jsonPartBinder.read(any(), eq(AttendanceCheckInDto.class))).thenReturn(AttendanceCheckInDto.builder().build());
         when(attendanceService.checkIn(any(), any())).thenReturn(AttendanceResponseDto.builder().id(781L).build());
 
         mockMvc.perform(markingRequest(prefix + "/check-in"))

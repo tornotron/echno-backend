@@ -232,14 +232,15 @@ class EmployeeSalaryVisibilityTest {
     }
 
     private static EmployeeDto recordOf(Long owner) {
-        EmployeeDto dto = new EmployeeDto();
-        dto.setId(COLLEAGUE);
-        dto.setEmployeeName("Ravi Kumar");
-        dto.setSalary(PAY);
-        dto.setPhoneNumber("9847012345");
-        dto.setAddress("45 Anna Nagar, Chennai");
-        dto.setDateOfBirth(LocalDateTime.of(1994, 3, 22, 0, 0));
-        dto.setUserId(owner);
+        EmployeeDto dto = EmployeeDto.builder()
+                .id(COLLEAGUE)
+                .employeeName("Ravi Kumar")
+                .salary(PAY)
+                .phoneNumber("9847012345")
+                .address("45 Anna Nagar, Chennai")
+                .dateOfBirth(LocalDateTime.of(1994, 3, 22, 0, 0))
+                .userId(owner)
+                .build();
         return dto;
     }
 

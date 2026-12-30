@@ -95,8 +95,9 @@ class DevFixtureProvisionerTest {
     }
 
     private static EmployeeDto employeeDto(Long id) {
-        EmployeeDto dto = new EmployeeDto();
-        dto.setId(id);
+        EmployeeDto dto = EmployeeDto.builder()
+                .id(id)
+                .build();
         return dto;
     }
 

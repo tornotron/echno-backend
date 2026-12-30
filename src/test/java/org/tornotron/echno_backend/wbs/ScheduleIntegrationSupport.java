@@ -148,12 +148,13 @@ public abstract class ScheduleIntegrationSupport extends AbstractIntegrationTest
     // ---------------------------------------------------------------- helpers
 
     protected WbsElementDto activity(Long projectId, String code, Long parentId, LocalDate start, LocalDate end) {
-        WbsElementCreationDto dto = new WbsElementCreationDto();
-        dto.setWbsCode(code);
-        dto.setTitle("Activity " + code);
-        dto.setParentId(parentId);
-        dto.setStartDate(start);
-        dto.setEndDate(end);
+        WbsElementCreationDto dto = WbsElementCreationDto.builder()
+                .wbsCode(code)
+                .title("Activity " + code)
+                .parentId(parentId)
+                .startDate(start)
+                .endDate(end)
+                .build();
         return wbs.createWbsElement(projectId, dto);
     }
 

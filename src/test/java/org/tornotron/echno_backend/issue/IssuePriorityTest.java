@@ -121,19 +121,21 @@ class IssuePriorityTest {
     }
 
     private IssueCreationDto validDto() {
-        IssueCreationDto dto = new IssueCreationDto();
-        dto.setTitle("Honeycombing on the block A raft");
-        dto.setDescription("Voids visible along the north edge of the pour after stripping.");
-        dto.setType("quality");
-        dto.setTaskId(11L);
+        IssueCreationDto dto = IssueCreationDto.builder()
+                .title("Honeycombing on the block A raft")
+                .description("Voids visible along the north edge of the pour after stripping.")
+                .type("quality")
+                .taskId(11L)
+                .build();
         return dto;
     }
 
     @Test
     @DisplayName("create stores the priority the form submitted")
     void addIssue_storesThePriority() {
-        IssueCreationDto dto = validDto();
-        dto.setPriority(IssuePriority.critical);
+        IssueCreationDto dto = validDto().toBuilder()
+                .priority(IssuePriority.critical)
+                .build();
 
         service.addIssue(dto, null);
 

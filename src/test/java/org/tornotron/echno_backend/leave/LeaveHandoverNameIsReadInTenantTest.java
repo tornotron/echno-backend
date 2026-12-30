@@ -90,7 +90,7 @@ class LeaveHandoverNameIsReadInTenantTest {
         request.setHandoverToId(HANDOVER_TO_ID);
         when(requestRepository.findByIdAndOrganization_Id(REQUEST_ID, ORG_ID))
                 .thenReturn(Optional.of(request));
-        when(leaveRequestMapper.toDto(request)).thenReturn(new LeaveRequestDto());
+        when(leaveRequestMapper.toDto(request)).thenReturn(LeaveRequestDto.builder().build());
     }
 
     @AfterEach
@@ -105,7 +105,7 @@ class LeaveHandoverNameIsReadInTenantTest {
 
         LeaveRequestDto dto = service.getRequest(REQUEST_ID);
 
-        assertThat(dto.getHandoverToName()).isEqualTo("Deepak Nair");
+        assertThat(dto.handoverToName()).isEqualTo("Deepak Nair");
         verify(employeeRepository, never()).findById(anyLong());
     }
 
@@ -120,7 +120,7 @@ class LeaveHandoverNameIsReadInTenantTest {
 
         LeaveRequestDto dto = service.getRequest(REQUEST_ID);
 
-        assertThat(dto.getHandoverToName()).isNull();
+        assertThat(dto.handoverToName()).isNull();
     }
 
     private Employee employeeNamed(String name) {
