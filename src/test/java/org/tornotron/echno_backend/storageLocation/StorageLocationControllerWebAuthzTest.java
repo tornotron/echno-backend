@@ -20,7 +20,6 @@ import org.tornotron.echno_backend.modules.access.guard.AccessGuard;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationDto;
 import org.tornotron.echno_backend.storageLocation.enums.StorageLocationType;
 
-import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -80,9 +79,10 @@ class StorageLocationControllerWebAuthzTest {
 
     private void stubReads() {
         when(storageLocationService.getAllStorageLocations(anyInt(), anyInt())).thenReturn(Page.empty());
-        when(storageLocationService.getStorageLocationsByProject(anyLong())).thenReturn(List.of());
-        when(storageLocationService.getStorageLocationsByType(any(StorageLocationType.class)))
-                .thenReturn(List.of());
+        when(storageLocationService.getStorageLocationsByProject(anyLong(), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
+        when(storageLocationService.getStorageLocationsByType(any(StorageLocationType.class), anyInt(), anyInt()))
+                .thenReturn(Page.empty());
         when(storageLocationService.getStorageLocationById(anyLong())).thenReturn(new StorageLocationDto(null, null, null, null, null, null, null, false, null, null, null));
     }
 

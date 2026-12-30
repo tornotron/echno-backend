@@ -13,13 +13,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationCreationDto;
 import org.tornotron.echno_backend.storageLocation.dto.StorageLocationDto;
 import org.tornotron.echno_backend.storageLocation.enums.StorageLocationType;
 
-import java.util.List;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 @RestController
 @RequestMapping("/api/v1/storage-locations")
@@ -81,15 +80,16 @@ public class StorageLocationController {
     @PreAuthorize("@access.can('storage-locations', 'read')")
     @Operation(
             summary = "List all storage locations",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the storage locations one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Storage locations returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read storage locations")
     })
-    public ResponseEntity<List<StorageLocationDto>> getAllStorageLocations() {
-        return UnpagedResultCap.respond(
-                storageLocationService.getAllStorageLocations(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<StorageLocationDto>> getAllStorageLocations(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(storageLocationService.getAllStorageLocations(
+                page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/all")

@@ -90,19 +90,15 @@ public class StorageLocationService {
 
     @Transactional(readOnly = true)
     public Page<StorageLocationDto> getAllStorageLocations(int pageNo, int pageSize) {
-        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "locationName"));
+        Pageable pageable = PageRequest.of(pageNo, pageSize,
+                Sort.by(Sort.Direction.ASC, "locationName").and(Sort.by(Sort.Direction.ASC, "id")));
         Page<StorageLocation> locations = storageLocationRepository.findAll(pageable);
         StorageLocationItemCounts itemCounts = itemCountsFor(locations.getContent());
         return locations.map(storageLocation -> storageLocationMapper.toDto(storageLocation, itemCounts));
     }
 
-    @Transactional(readOnly = true)
-    public List<StorageLocationDto> getStorageLocationsByProject(Long projectId) {
-        return toDtos(storageLocationRepository.findByProjectId(projectId));
-    }
-
     /**
-     * One page of the same rows, ordered by name, with the id as tie-break.
+     * One page of a project's storage locations, ordered by name, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -116,13 +112,8 @@ public class StorageLocationService {
         return new PageImpl<>(toDtos(rows.getContent()), rows.getPageable(), rows.getTotalElements());
     }
 
-    @Transactional(readOnly = true)
-    public List<StorageLocationDto> getStorageLocationsByType(StorageLocationType locationType) {
-        return toDtos(storageLocationRepository.findByLocationType(locationType));
-    }
-
     /**
-     * One page of the same rows, ordered by name, with the id as tie-break.
+     * One page of the storage locations of one type, ordered by name, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.

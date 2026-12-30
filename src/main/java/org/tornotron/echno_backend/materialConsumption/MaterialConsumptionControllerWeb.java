@@ -14,14 +14,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionCreationDto;
 import org.tornotron.echno_backend.materialConsumption.dto.MaterialConsumptionDto;
 import org.tornotron.echno_backend.materialConsumption.enums.MaterialConsumptionType;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/material-consumptions/web")
@@ -86,15 +85,16 @@ public class MaterialConsumptionControllerWeb {
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List all material consumptions",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the consumption records one page at a time, paged in the database, latest first. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getAllMaterialConsumptions() {
-        return UnpagedResultCap.respond(
-                materialConsumptionService.getAllMaterialConsumptions(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getAllMaterialConsumptions(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getAllMaterialConsumptions(
+                page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/all")
@@ -119,68 +119,78 @@ public class MaterialConsumptionControllerWeb {
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List consumptions for a material",
-            description = "Returns every consumption record for the given material, such as all draws "
+            description = "Returns the consumption records for the given material, such as all draws "
                     + "of TMT Bar 12mm across every project."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption"),
             @ApiResponse(responseCode = "404", description = "No material with the given id")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getConsumptionsByMaterial(@PathVariable Long materialId) {
-        List<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByMaterial(materialId);
-        return ResponseEntity.ok(consumptions);
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByMaterial(
+            @PathVariable Long materialId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getConsumptionsByMaterial(
+                materialId, page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/type/{consumptionType}")
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List consumptions by type",
-            description = "Returns every consumption record of the given consumption type, such as "
+            description = "Returns the consumption records of the given consumption type, such as "
                     + "wastage or normal usage."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getConsumptionsByType(@PathVariable MaterialConsumptionType consumptionType) {
-        List<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByType(consumptionType);
-        return ResponseEntity.ok(consumptions);
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByType(
+            @PathVariable MaterialConsumptionType consumptionType,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getConsumptionsByType(
+                consumptionType, page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/date-range")
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List consumptions in a date range",
-            description = "Returns every consumption record whose consumption date falls between "
+            description = "Returns the consumption records whose consumption date falls between "
                     + "startDate and endDate, inclusive."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "400", description = "startDate or endDate is missing or not a valid ISO date-time"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getConsumptionsByDateRange(
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate
-    ) {
-        List<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByDateRange(startDate, endDate);
-        return ResponseEntity.ok(consumptions);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getConsumptionsByDateRange(
+                startDate, endDate, page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/task/{taskId}")
     @PreAuthorize("@access.can('material-consumption', 'read')")
     @Operation(
             summary = "List consumptions for a task",
-            description = "Returns every consumption record linked to the given task."
+            description = "Returns the consumption records linked to the given task."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Consumptions returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read material consumption"),
             @ApiResponse(responseCode = "404", description = "No task with the given id")
     })
-    public ResponseEntity<List<MaterialConsumptionDto>> getConsumptionsByTask(@PathVariable Long taskId) {
-        List<MaterialConsumptionDto> consumptions = materialConsumptionService.getConsumptionsByTask(taskId);
-        return ResponseEntity.ok(consumptions);
+    public ResponseEntity<PageResponse<MaterialConsumptionDto>> getConsumptionsByTask(
+            @PathVariable Long taskId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(materialConsumptionService.getConsumptionsByTask(
+                taskId, page.getPageNo(), page.getPageSize())));
     }
 }

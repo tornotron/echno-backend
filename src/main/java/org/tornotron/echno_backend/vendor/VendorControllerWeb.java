@@ -12,12 +12,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.tornotron.echno_backend.common.pagination.PageQuery;
+import org.tornotron.echno_backend.common.pagination.PageQueryLookup;
 import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.vendor.dto.*;
-import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/vendors/web")
@@ -81,14 +80,16 @@ public class VendorControllerWeb {
     @PreAuthorize("@access.can('vendors', 'read')")
     @Operation(
             summary = "List vendors",
-            description = "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result."
+            description = "Returns the vendors one page at a time, paged in the database, ordered by name. With no page size named, a page holds up to 500 rows; read totalPages for the rest."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Vendors returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors")
     })
-    public ResponseEntity<List<VendorDto>> getAllVendors() {
-        return UnpagedResultCap.respond(vendorService.getAllVendors(0, UnpagedResultCap.MAX_ROWS));
+    public ResponseEntity<PageResponse<VendorDto>> getAllVendors(
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(vendorService.getAllVendors(
+                page.getPageNo(), page.getPageSize())));
     }
 
     @GetMapping("/all")
@@ -112,15 +113,18 @@ public class VendorControllerWeb {
     @PreAuthorize("@access.can('vendors', 'read')")
     @Operation(
             summary = "Search vendors by name",
-            description = "Returns vendors whose name matches the given search term."
+            description = "Returns vendors whose name matches the given search term, ordered by name."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Matching vendors returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors")
     })
-    public ResponseEntity<List<VendorDto>> searchVendors(@RequestParam String name) {
-        List<VendorDto> vendors = vendorService.searchVendorsByName(name);
-        return ResponseEntity.ok(vendors);
+    public ResponseEntity<PageResponse<VendorDto>> searchVendors(
+            @RequestParam String name,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.of(vendorService.searchVendorsByName(
+                name, page.getPageNo(), page.getPageSize())));
     }
 
     @PatchMapping("/{id}")
@@ -182,15 +186,18 @@ public class VendorControllerWeb {
     @PreAuthorize("@access.can('vendors', 'read')")
     @Operation(
             summary = "List vendor contacts",
-            description = "Returns the contacts recorded for the given vendor."
+            description = "Returns the contacts recorded for the given vendor, oldest first."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Contacts returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No vendor with the given id")
     })
-    public ResponseEntity<List<VendorContactDto>> getContacts(@PathVariable Long vendorId) {
-        return ResponseEntity.ok(vendorService.getContactsByVendorId(vendorId));
+    public ResponseEntity<PageResponse<VendorContactDto>> getContacts(
+            @PathVariable Long vendorId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(vendorService.getContactsByVendorId(vendorId), page));
     }
 
     @PostMapping("/{vendorId}/contacts")
@@ -257,15 +264,18 @@ public class VendorControllerWeb {
     @PreAuthorize("@access.can('vendors', 'read-financials')")
     @Operation(
             summary = "List vendor tax identifiers",
-            description = "Returns the tax identifiers recorded for the given vendor."
+            description = "Returns the tax identifiers recorded for the given vendor, oldest first."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tax identifiers returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read a vendor's financial details"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No vendor with the given id")
     })
-    public ResponseEntity<List<VendorTaxIdentifierDto>> getTaxIdentifiers(@PathVariable Long vendorId) {
-        return ResponseEntity.ok(vendorService.getTaxIdentifiersByVendorId(vendorId));
+    public ResponseEntity<PageResponse<VendorTaxIdentifierDto>> getTaxIdentifiers(
+            @PathVariable Long vendorId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(vendorService.getTaxIdentifiersByVendorId(vendorId), page));
     }
 
     @PostMapping("/{vendorId}/tax-identifiers")
@@ -332,15 +342,18 @@ public class VendorControllerWeb {
     @PreAuthorize("@access.can('vendors', 'read-financials')")
     @Operation(
             summary = "List vendor bank accounts",
-            description = "Returns the bank accounts recorded for the given vendor."
+            description = "Returns the bank accounts recorded for the given vendor, oldest first."
+                    + " One page at a time; with no page size named, a page holds up to 500 rows."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Bank accounts returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read a vendor's financial details"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No vendor with the given id")
     })
-    public ResponseEntity<List<VendorBankAccountDto>> getBankAccounts(@PathVariable Long vendorId) {
-        return ResponseEntity.ok(vendorService.getBankAccountsByVendorId(vendorId));
+    public ResponseEntity<PageResponse<VendorBankAccountDto>> getBankAccounts(
+            @PathVariable Long vendorId,
+            @Valid PageQueryLookup page) {
+        return ResponseEntity.ok(PageResponse.ofList(vendorService.getBankAccountsByVendorId(vendorId), page));
     }
 
     @PostMapping("/{vendorId}/bank-accounts")

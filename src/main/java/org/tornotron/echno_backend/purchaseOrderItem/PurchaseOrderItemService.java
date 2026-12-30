@@ -29,8 +29,6 @@ import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemRespon
 import org.tornotron.echno_backend.purchaseOrderItem.dto.PurchaseOrderItemUpdateDto;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * The lines of a purchase order: adding, reading, changing and removing them, with the order's total
@@ -170,23 +168,8 @@ public class PurchaseOrderItemService {
                 PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
     }
 
-    @Transactional(readOnly = true)
-    public List<PurchaseOrderItemResponseDto> getItemsByPurchaseOrderId(Long purchaseOrderId) {
-        AccessFilter visible = purchaseOrderAccess.filter(AccessPermission.READ);
-        if (visible.isEmpty()) {
-            return List.of();
-        }
-        List<PurchaseOrderItem> items = visible.everything()
-                ? purchaseOrderItemRepository.findByPurchaseOrderId(purchaseOrderId)
-                : purchaseOrderItemRepository.findAll(
-                        whereEquals("purchaseOrder", purchaseOrderId).and(PurchaseOrderAccess.linesAdmittedBy(visible)));
-        return items.stream()
-                .map(this::convertToResponseDto)
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, in the order the lines were added.
+     * One page of the lines of a purchase order the caller may read, in the order the lines were added.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.
@@ -199,23 +182,8 @@ public class PurchaseOrderItemService {
                 whereEquals("purchaseOrder", purchaseOrderId));
     }
 
-    @Transactional(readOnly = true)
-    public List<PurchaseOrderItemResponseDto> getItemsByMaterialId(Long materialId) {
-        AccessFilter visible = purchaseOrderAccess.filter(AccessPermission.READ);
-        if (visible.isEmpty()) {
-            return List.of();
-        }
-        List<PurchaseOrderItem> items = visible.everything()
-                ? purchaseOrderItemRepository.findByMaterialId(materialId)
-                : purchaseOrderItemRepository.findAll(
-                        whereEquals("material", materialId).and(PurchaseOrderAccess.linesAdmittedBy(visible)));
-        return items.stream()
-                .map(this::convertToResponseDto)
-                .collect(Collectors.toList());
-    }
-
     /**
-     * One page of the same rows, in the order the lines were added.
+     * One page of the order lines for a material the caller may read, in the order the lines were added.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.

@@ -18,7 +18,6 @@ import org.tornotron.echno_backend.vendor.enums.VendorType;
 import org.tornotron.echno_backend.vendor.enums.VendorPaymentTermsType;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * CRUD, listing, and search for vendors, plus forwarding to the sub-entity CRUD.
@@ -125,26 +124,14 @@ public class VendorService {
      */
     @Transactional(readOnly = true)
     public Page<VendorDto> getAllVendors(int pageNo, int pageSize) {
-        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "vendorName"));
+        Pageable pageable = PageRequest.of(pageNo, pageSize,
+                Sort.by(Sort.Direction.ASC, "vendorName").and(Sort.by(Sort.Direction.ASC, "id")));
         return vendorRepository.findAll(pageable)
                 .map(vendor -> vendorMapper.toDto(vendor));
     }
 
     /**
-     * Finds vendors whose name contains the given text, case-insensitively.
-     *
-     * @param name The substring to match against vendor names.
-     * @return The list of matching vendor DTOs.
-     */
-    @Transactional(readOnly = true)
-    public List<VendorDto> searchVendorsByName(String name) {
-        return vendorRepository.findByVendorNameContainingIgnoreCase(name).stream()
-                .map(vendor -> vendorMapper.toDto(vendor))
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * One page of the same rows, ordered by name, with the id as tie-break.
+     * One page of the vendors whose name contains the given text, ignoring case, ordered by name, with the id as tie-break.
      *
      * @param pageNo   Zero-based page index.
      * @param pageSize Rows per page.

@@ -62,7 +62,7 @@ public class VendorSubEntityService {
     @Transactional(readOnly = true)
     public List<VendorContactDto> getContactsByVendorId(Long vendorId) {
         findVendorByIdAndOrg(vendorId);
-        return vendorContactRepository.findByVendor_Id(vendorId).stream()
+        return vendorContactRepository.findByVendor_IdOrderByIdAsc(vendorId).stream()
                 .map(vendorContactMapper::toDto)
                 .collect(Collectors.toList());
     }
@@ -111,7 +111,7 @@ public class VendorSubEntityService {
     @Transactional(readOnly = true)
     public List<VendorTaxIdentifierDto> getTaxIdentifiersByVendorId(Long vendorId) {
         findVendorByIdAndOrg(vendorId);
-        return vendorTaxIdentifierRepository.findByVendor_Id(vendorId).stream()
+        return vendorTaxIdentifierRepository.findByVendor_IdOrderByIdAsc(vendorId).stream()
                 .map(vendorTaxIdentifierMapper::toDto)
                 .collect(Collectors.toList());
     }
@@ -157,7 +157,7 @@ public class VendorSubEntityService {
     @Transactional(readOnly = true)
     public List<VendorBankAccountDto> getBankAccountsByVendorId(Long vendorId) {
         findVendorByIdAndOrg(vendorId);
-        return vendorBankAccountRepository.findByVendor_Id(vendorId).stream()
+        return vendorBankAccountRepository.findByVendor_IdOrderByIdAsc(vendorId).stream()
                 .map(vendorBankAccountMapper::toDto)
                 .collect(Collectors.toList());
     }

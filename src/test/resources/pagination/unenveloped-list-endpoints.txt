@@ -4,7 +4,7 @@
 # endpoint moved onto PageResponse fails it until its line is deleted here. The count can
 # only go down.
 #
-# 177 endpoints, grouped by the first path segment after /api/v1.
+# 152 endpoints, grouped by the first path segment after /api/v1.
 
 # access (2)
 GET /api/v1/access/web/roles
@@ -159,14 +159,6 @@ GET /api/v1/leave-requests/web/employee-by-status
 GET /api/v1/leave-requests/web/organization
 GET /api/v1/leave-requests/web/pending-approvals
 
-# material-consumptions (6)
-GET /api/v1/material-consumptions
-GET /api/v1/material-consumptions/web
-GET /api/v1/material-consumptions/web/date-range
-GET /api/v1/material-consumptions/web/material/{materialId}
-GET /api/v1/material-consumptions/web/task/{taskId}
-GET /api/v1/material-consumptions/web/type/{consumptionType}
-
 # materials (5)
 GET /api/v1/materials
 GET /api/v1/materials/web
@@ -204,14 +196,6 @@ GET /api/v1/payables/web/vendor/{vendorId}
 GET /api/v1/progress-inspections/web/{id}/evidence
 GET /api/v1/progress-inspections/{id}/evidence
 
-# purchase-order-items (6)
-GET /api/v1/purchase-order-items
-GET /api/v1/purchase-order-items/material/{materialId}
-GET /api/v1/purchase-order-items/purchase-order/{purchaseOrderId}
-GET /api/v1/purchase-order-items/web
-GET /api/v1/purchase-order-items/web/material/{materialId}
-GET /api/v1/purchase-order-items/web/purchase-order/{purchaseOrderId}
-
 # purchase-orders (5)
 GET /api/v1/purchase-orders
 GET /api/v1/purchase-orders/web
@@ -245,12 +229,6 @@ GET /api/v1/stock-adjustments/by-source-document
 GET /api/v1/stock-adjustments/web
 GET /api/v1/stock-adjustments/web/by-source-document
 
-# storage-locations (4)
-GET /api/v1/storage-locations
-GET /api/v1/storage-locations/web
-GET /api/v1/storage-locations/web/project/{projectId}
-GET /api/v1/storage-locations/web/type/{locationType}
-
 # sub-contracts (2)
 GET /api/v1/sub-contracts
 GET /api/v1/sub-contracts/web
@@ -269,17 +247,6 @@ GET /api/v1/user/web/all
 GET /api/v1/user/web/employees
 GET /api/v1/user/web/{userId}/organizations
 GET /api/v1/user/{userId}/organizations
-
-# vendors (9)
-GET /api/v1/vendors
-GET /api/v1/vendors/web
-GET /api/v1/vendors/web/search
-GET /api/v1/vendors/web/{vendorId}/bank-accounts
-GET /api/v1/vendors/web/{vendorId}/contacts
-GET /api/v1/vendors/web/{vendorId}/tax-identifiers
-GET /api/v1/vendors/{vendorId}/bank-accounts
-GET /api/v1/vendors/{vendorId}/contacts
-GET /api/v1/vendors/{vendorId}/tax-identifiers
 
 # vision (1)
 GET /api/v1/vision/models

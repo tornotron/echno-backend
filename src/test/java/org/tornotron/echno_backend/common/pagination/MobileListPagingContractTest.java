@@ -249,16 +249,16 @@ class MobileListPagingContractTest {
     }
 
     @Test
-    void theOrderItemListsCoreReadsKeepTheirArraysBesideAPagedTwin() throws Exception {
-        when(purchaseOrderItemService.getItemsByPurchaseOrderId(4L))
-                .thenReturn(List.of(new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null)));
+    void theOrderItemListsCoreReadsAnswerWithThePageToo() throws Exception {
+        when(purchaseOrderItemService.getItemsByPurchaseOrderId(4L, 0, UnpagedResultCap.MAX_ROWS))
+                .thenReturn(new PageImpl<>(List.of(new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null))));
         when(purchaseOrderItemService.getItemsByPurchaseOrderId(4L, 1, 2))
                 .thenReturn(middleOfFive(new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null), new PurchaseOrderItemResponseDto(null, null, null, null, null, null, null, null, null, null, null)));
 
         mockMvc.perform(get("/api/v1/purchase-order-items/purchase-order/4").with(jwt()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
 
         mockMvc.perform(get("/api/v1/purchase-order-items/purchase-order/4/paginated")
                         .param("pageNo", "1").param("pageSize", "2")
