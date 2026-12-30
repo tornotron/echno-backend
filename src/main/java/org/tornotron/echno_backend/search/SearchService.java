@@ -1,5 +1,11 @@
 package org.tornotron.echno_backend.search;
 
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -38,18 +44,27 @@ public class SearchService {
     public static final int MAX_LIMIT = 25;
 
     private final SearchRepository searchRepository;
+    private final CallerAccess access;
 
     /**
      * Constructs the service with its read model.
      *
      * @param searchRepository The cross-entity search queries.
+     * @param access           Which projects the caller reads projects, tasks and issues on.
      */
-    public SearchService(SearchRepository searchRepository) {
+    public SearchService(SearchRepository searchRepository, CallerAccess access) {
         this.searchRepository = searchRepository;
+        this.access = access;
     }
 
     /**
      * Finds projects, tasks and issues whose name matches the term.
+     *
+     * <p>Each kind is narrowed to the projects the caller reads it on: projects by
+     * {@code projects:read}, tasks by {@code tasks:read} and issues by {@code issues:read}, each
+     * across the organization or on the projects the grant reaches. A client or owner therefore
+     * finds the projects and tasks they are on and no issues, which is what the lists of each kind
+     * already show them; a kind the caller reads nowhere is not queried.
      *
      * <p>Hits come back grouped by kind, projects first, and ranked shortest name first within each
      * kind. A term shorter than {@link #MIN_TERM_LENGTH} returns nothing without touching the
@@ -70,10 +85,28 @@ public class SearchService {
                 Math.clamp(limit == null ? DEFAULT_LIMIT : limit, 1, MAX_LIMIT));
 
         List<SearchHit> hits = new ArrayList<>();
-        hits.addAll(searchRepository.findProjects(pattern, rows));
-        hits.addAll(searchRepository.findTasks(pattern, rows));
-        hits.addAll(searchRepository.findIssues(pattern, rows));
+        hits.addAll(find(access.projectsReached("projects", AccessPermission.READ),
+                () -> searchRepository.findProjects(pattern, rows),
+                ids -> searchRepository.findProjectsIn(pattern, ids, rows)));
+        hits.addAll(find(access.projectsReached("tasks", AccessPermission.READ),
+                () -> searchRepository.findTasks(pattern, rows),
+                ids -> searchRepository.findTasksIn(pattern, ids, rows)));
+        hits.addAll(find(access.projectsReached("issues", AccessPermission.READ),
+                () -> searchRepository.findIssues(pattern, rows),
+                ids -> searchRepository.findIssuesIn(pattern, ids, rows)));
         return hits;
+    }
+
+    /** One kind's hits: all of them across the organization, those on the reached projects, or none. */
+    private static List<SearchHit> find(ProjectReach reach, Supplier<List<SearchHit>> everywhere,
+                                        Function<Set<Long>, List<SearchHit>> onProjects) {
+        if (reach.everything()) {
+            return everywhere.get();
+        }
+        if (reach.isEmpty()) {
+            return List.of();
+        }
+        return onProjects.apply(reach.projectIds());
     }
 
     /**

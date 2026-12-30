@@ -46,9 +46,13 @@ The client-or-owner role holds none of these reads, so it gets the reduced form 
 role holds all of them through the employee baseline and sees what it saw before. A caller who cannot
 be resolved gets the least. The responses keep their schemas: the reduced parts are left null or empty.
 
-The task, project, WBS, organization and user services map every read through the view.
-`ReaderViewRatchetTest` holds every handler the client role can call whose response type carries an
-employee or an issue to reaching it, or to an exempt entry with the reason. The Echno Bot's task
+The task, project, WBS, organization and user services map every read through the view. Inspection,
+observation and progress-inspection evidence lists apply the files rule, so a client sees only evidence
+shared with the client. Quick search narrows projects, tasks and issues to the projects the caller reads
+each on, so a client finds the projects and tasks they are on and no issues.
+`ReaderViewRatchetTest` holds every handler the client role can call to narrowing what its response
+type carries: employees and issues through the view, files through the view or `ClientDocuments`, search
+hits through the caller's project reach; or to an exempt entry with the reason. The Echno Bot's task
 provider reads only scalar fields (title, status, progress, dates) through the task service, so its
 answers carry none of these.
 
@@ -107,16 +111,29 @@ on and the item has an open remark, it refuses with 409 `CLIENT_REMARK_OPEN`, na
 author and its text. Resolving is never gated. Guarded write paths:
 
 - **Task**: partial update (fields, progress, status, attachments sent with it), batch update, delete,
-  attachments filed through the attachment API (upload, presign, register, delete), an issue raised
-  against the task (the task's comment thread), and material consumption recorded against it. A task has
-  no subtasks in this model.
+  attachments filed through the attachment API (upload, presign, register, delete, and a file's
+  document details and client sharing), an issue raised against the task or moved onto it, a change to
+  one of its issues, a comment added to one of its issues or corrected, and material consumption
+  recorded against it. A task has no subtasks in this model.
 - **Inspection**: update (status, result and fields), recording a check point, photo presign, adding and
   removing check point and defect photos, replacing annotations, evidence upload, presign, register and
-  delete, an NCR raised from the inspection, and a reinspection scheduled for one of its defects.
+  delete (and the evidence's details and sharing through the attachment API), an NCR raised from the
+  inspection and every later step of that NCR (assign, corrective action complete, verify, reject,
+  reopen, close), a reinspection scheduled for one of its defects or its NCR and the outcome recorded
+  on it, and an observation review whose outcome lands on it (a check-item result, a defect created on
+  it or linked to it, the observation filed against it).
 - **Bill**: update, submit, cancel, measurement, verify, return for correction, manual adjustments,
-  certify, approve, notes, documents (presign, register, delete), and raising, authorizing and recording a
+  certify, approve, notes, documents (presign, register, delete, and their details and sharing through
+  the attachment API), and raising, authorizing and recording a
   payment. Rejecting a payment and the payout webhook are left open: the first only stops money, and the
   second records what the bank did.
+
+The generic attachment delete refuses a file filed against a record keyed by a UUID (an inspection's
+evidence, a bill's documents): those go through the record's own delete, which runs its own checks. It
+also finds the file in the caller's organization only.
+
+A write made with no tenant in context passes the gate: remarks are kept per organization, and the
+writes that run that way are the system's own (schedulers, provider webhooks), never a staff member's.
 
 A ratchet test (`ClientRemarkGateRatchetTest`) lists every write handler under the three items' paths as
 guarded or exempt, and checks through the call graph that each guarded handler reaches the gate. A new

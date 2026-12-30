@@ -121,13 +121,61 @@ class AttachmentDeleteTransactionIT extends AbstractIntegrationTest {
 
     @Test
     void theByIdDeleteAlsoLeavesTheFileWhenTheCallerRollsBack() {
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-            service.deleteAttachment(attachmentId);
-            throw new IllegalStateException("a later statement failed");
-        })).isInstanceOf(IllegalStateException.class);
+        Long byId = numberedFile();
+        try {
+            assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+                service.deleteAttachment(byId);
+                throw new IllegalStateException("a later statement failed");
+            })).isInstanceOf(IllegalStateException.class);
+
+            verify(fileStorageService, never()).deleteFile(anyString());
+            assertThat(Boolean.TRUE.equals(transaction.execute(status ->
+                    attachmentRepository.findByIdAndOrganization_Id(byId, orgId).isPresent()))).isTrue();
+        } finally {
+            transaction.executeWithoutResult(status -> attachmentRepository.deleteById(byId));
+        }
+    }
+
+    @Test
+    void theByIdDeleteRefusesAFileARecordDeletesThroughItsOwnPath() {
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> service.deleteAttachment(attachmentId)))
+                .isInstanceOf(org.tornotron.echno_backend.common.exception.InvalidRequestException.class);
 
         verify(fileStorageService, never()).deleteFile(anyString());
         assertThat(rowExists()).isTrue();
+    }
+
+    @Test
+    void theByIdDeleteDoesNotReachAnotherOrganizationsFile() {
+        Long byId = numberedFile();
+        try {
+            TenantContext.setCurrentOrgId(orgId + 1_000_000L);
+            assertThatThrownBy(() -> transaction.executeWithoutResult(status -> service.deleteAttachment(byId)))
+                    .isInstanceOf(org.tornotron.echno_backend.common.exception.ResourceNotFoundException.class);
+            TenantContext.setCurrentOrgId(orgId);
+
+            verify(fileStorageService, never()).deleteFile(anyString());
+            assertThat(Boolean.TRUE.equals(transaction.execute(status ->
+                    attachmentRepository.findByIdAndOrganization_Id(byId, orgId).isPresent()))).isTrue();
+        } finally {
+            TenantContext.setCurrentOrgId(orgId);
+            transaction.executeWithoutResult(status -> attachmentRepository.deleteById(byId));
+        }
+    }
+
+    /** A file filed against a record keyed by number, which the by-id delete serves. */
+    private Long numberedFile() {
+        Organization owningOrg = organizationRepository.findById(orgId).orElseThrow();
+        return transaction.execute(status -> {
+            Attachment attachment = new Attachment();
+            attachment.setEntityType("PROJECT_ATTACHMENTS");
+            attachment.setEntityId(1L);
+            attachment.setStorageKey("project/by-id.pdf");
+            attachment.setOrganization(owningOrg);
+            attachment.setCreatedAt(LocalDateTime.of(2026, 9, 1, 9, 0));
+            attachment.setUpdatedAt(LocalDateTime.of(2026, 9, 1, 9, 0));
+            return attachmentRepository.saveAndFlush(attachment).getId();
+        });
     }
 
     @Test

@@ -78,7 +78,7 @@ class ObservationListSpatialPathTest {
 
         ObservationService service = new ObservationService(observationRepo, inspectionRepo, spatialNodeService, events,
                 tenantEntityHelper, userContextService, employeeRepository, mapper, projectRepository, attachmentRepository,
-                retryTemplate, regionRepo, intakeChecks, intakeUploads);
+                retryTemplate, regionRepo, intakeChecks, intakeUploads, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
         Page<ObservationDto> page = service.findAll(42L, null, null, null, null, null, null, PageRequest.of(0, 10));
 
         verify(spatialNodeService).pathsOf(List.of(zoneA, zoneA, zoneB));

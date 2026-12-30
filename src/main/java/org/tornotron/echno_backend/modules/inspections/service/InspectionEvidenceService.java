@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.modules.inspections.service;
 
+import org.tornotron.echno_backend.common.service.ReaderView;
 import org.tornotron.echno_backend.clientremark.ClientRemarkItemType;
 import org.tornotron.echno_backend.clientremark.service.ClientRemarkGate;
 import lombok.RequiredArgsConstructor;
@@ -92,6 +93,7 @@ public class InspectionEvidenceService {
     private final ObservationRegionRepository regionRepo;
     private final EvidenceFileLookup evidenceFiles;
     private final ClientRemarkGate clientRemarkGate;
+    private final ReaderView readerView;
 
     /**
      * The evidence filed against one inspection, oldest first, each with a short-lived download
@@ -102,8 +104,11 @@ public class InspectionEvidenceService {
      */
     @Transactional(readOnly = true)
     public List<AttachmentDto> list(UUID inspectionId) {
-        requireInspection(inspectionId);
-        return attachmentService.getAttachments(InspectionEvidence.ENTITY_TYPE, inspectionId);
+        Inspection inspection = requireInspection(inspectionId);
+        // A client or owner sees only the evidence shared with the client, as with a task's files.
+        return readerView.reader().files(
+                attachmentService.getAttachments(InspectionEvidence.ENTITY_TYPE, inspectionId),
+                inspection.getProjectId());
     }
 
     /**

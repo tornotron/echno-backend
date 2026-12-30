@@ -5,17 +5,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
+import org.tornotron.echno_backend.modules.access.api.CallerAccess;
+import org.tornotron.echno_backend.modules.access.api.ProjectReach;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -32,8 +40,16 @@ class SearchServiceTest {
     @Mock
     private SearchRepository searchRepository;
 
+    @Mock
+    private CallerAccess access;
+
     @InjectMocks
     private SearchService service;
+
+    @BeforeEach
+    void staffReadEveryProject() {
+        lenient().when(access.projectsReached(anyString(), anyString())).thenReturn(ProjectReach.all());
+    }
 
     private void repositoryReturningNothing() {
         when(searchRepository.findProjects(anyString(), any())).thenReturn(List.of());
@@ -135,5 +151,25 @@ class SearchServiceTest {
         assertThat(hits).extracting(SearchHit::projectId)
                 .as("a hit carries the project it hangs off so a link needs no second lookup")
                 .containsOnly(1L);
+    }
+
+    @Test
+    void aClientFindsOnlyTheProjectsAndTasksTheyAreOnAndNoIssues() {
+        // The client or owner reads projects and tasks on their own projects and issues nowhere.
+        when(access.projectsReached("projects", "read")).thenReturn(new ProjectReach(false, Set.of(7L)));
+        when(access.projectsReached("tasks", "read")).thenReturn(new ProjectReach(false, Set.of(7L)));
+        when(access.projectsReached("issues", "read")).thenReturn(ProjectReach.none());
+        when(searchRepository.findProjectsIn(anyString(), eq(Set.of(7L)), any()))
+                .thenReturn(List.of(new SearchHit(SearchHitType.PROJECT, 7L, "Tower A", 7L)));
+        when(searchRepository.findTasksIn(anyString(), eq(Set.of(7L)), any()))
+                .thenReturn(List.of(new SearchHit(SearchHitType.TASK, 8L, "Tower slab", 7L)));
+
+        List<SearchHit> hits = service.search("tower", null);
+
+        assertThat(hits).extracting(SearchHit::type).containsExactly(SearchHitType.PROJECT, SearchHitType.TASK);
+        verify(searchRepository, never()).findProjects(anyString(), any());
+        verify(searchRepository, never()).findTasks(anyString(), any());
+        verify(searchRepository, never()).findIssues(anyString(), any());
+        verify(searchRepository, never()).findIssuesIn(anyString(), any(), any());
     }
 }

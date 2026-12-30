@@ -1,14 +1,14 @@
 package org.tornotron.echno_backend.common.service;
 
+import org.tornotron.echno_backend.common.entity.AttachmentDto;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
-import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.employee.EmployeeRepository;
 import org.tornotron.echno_backend.employee.dto.EmployeeDto;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
@@ -49,10 +49,12 @@ public class ReaderView {
 
     private final AccessService access;
     private final CurrentEmployeeService currentEmployee;
+    private final EmployeeRepository employees;
 
-    public ReaderView(AccessService access, CurrentEmployeeService currentEmployee) {
+    public ReaderView(AccessService access, CurrentEmployeeService currentEmployee, EmployeeRepository employees) {
         this.access = access;
         this.currentEmployee = currentEmployee;
+        this.employees = employees;
     }
 
     /** What the caller may see in the organization the request is scoped to. Read once per response. */
@@ -70,18 +72,15 @@ public class ReaderView {
     /**
      * Whether the caller, the user {@code userId}, reads the staff directory of {@code organization}:
      * the test for receiving its roster and project tree in an organization list. Decided in that
-     * organization, from the caller's own membership there; a caller who is not an employee there,
-     * or whose membership is not loaded, does not.
+     * organization, from the caller's own membership there, looked up by one indexed read whichever
+     * organization the request is scoped to; a caller who is not an employee there does not.
      */
     public boolean readsDirectoryOf(Organization organization, Long userId) {
-        if (organization == null || organization.getId() == null || userId == null
-                || organization.getEmployees() == null) {
+        if (organization == null || organization.getId() == null || userId == null) {
             return false;
         }
-        Optional<Employee> member = organization.getEmployees().stream()
-                .filter(employee -> employee.getUser() != null && userId.equals(employee.getUser().getId()))
-                .findFirst();
-        return member.map(employee -> access.filter(new AccessSubject(organization.getId(), employee.getId(), userId),
+        return employees.findEmployeeIdOfUserIn(userId, organization.getId())
+                .map(employeeId -> access.filter(new AccessSubject(organization.getId(), employeeId, userId),
                         new AccessPermission(TEAM, AccessPermission.READ)).everything())
                 .orElse(false);
     }
@@ -146,6 +145,15 @@ public class ReaderView {
                     .build();
         }
 
+        /**
+         * A record's files as this caller may see them: all of them for a caller who reads documents
+         * across the organization, otherwise only the ones shared with the client, and only on a
+         * project the caller reaches. The rule {@link ClientDocuments} applies to the documents list.
+         */
+        public List<AttachmentDto> files(List<AttachmentDto> files, Long projectId) {
+            return ClientDocuments.visible(files, projectId, documents);
+        }
+
         public List<TaskDto> tasks(List<TaskDto> tasks) {
             if (tasks == null || seesEverything()) {
                 return tasks;
@@ -185,8 +193,8 @@ public class ReaderView {
 
         /**
          * The employee summary: who the person is and what they do, nothing about how to reach them or
-         * about their life. The organization id stays because the record is parsed by it; the user id
-         * is never published.
+         * about their life. The organization id stays because the record is parsed by it. The user id
+         * is left out: it is never serialized, and nothing that reads a summary needs it.
          */
         static EmployeeDto summary(EmployeeDto employee) {
             return EmployeeDto.builder()
@@ -195,7 +203,6 @@ public class ReaderView {
                     .employeeName(employee.employeeName())
                     .designation(employee.designation())
                     .profilePictureUrl(employee.profilePictureUrl())
-                    .userId(employee.userId())
                     .build();
         }
     }

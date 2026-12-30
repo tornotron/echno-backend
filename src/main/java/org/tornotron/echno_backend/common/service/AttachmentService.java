@@ -19,6 +19,7 @@ import org.tornotron.echno_backend.common.dto.AttachmentDocumentMetadataDto;
 import org.tornotron.echno_backend.common.dto.AttachmentOwner;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.entity.AttachmentDto;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.mapper.AttachmentMapper;
 import org.tornotron.echno_backend.common.repository.AttachmentRepository;
@@ -251,10 +252,8 @@ public class AttachmentService {
      */
     @Transactional
     public AttachmentDto updateDocumentMetadata(Long attachmentId, AttachmentDocumentMetadataDto metadata) {
-        Attachment attachment = attachmentRepository
-                .findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Attachment with ID " + attachmentId + " was not found in this organization"));
+        Attachment attachment = requireInTenant(attachmentId);
+        holdWhileOwnerHasOpenClientRemark(attachment);
         attachment.setDocumentType(metadata.documentType());
         attachment.setIssuedOn(metadata.issuedOn());
         attachment.setExpiresOn(metadata.expiresOn());
@@ -272,10 +271,8 @@ public class AttachmentService {
      */
     @Transactional
     public AttachmentDto setSharedWithClient(Long attachmentId, boolean shared) {
-        Attachment attachment = attachmentRepository
-                .findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Attachment with ID " + attachmentId + " was not found in this organization"));
+        Attachment attachment = requireInTenant(attachmentId);
+        holdWhileOwnerHasOpenClientRemark(attachment);
         attachment.setSharedWithClient(shared);
         return attachmentMapper.toDto(attachmentRepository.save(attachment));
     }
@@ -343,19 +340,61 @@ public class AttachmentService {
     /**
      * Deletes a single attachment by ID, including the file from storage.
      *
+     * <p>The attachment is looked up in the caller's organization only, so an id from another
+     * organization reads as missing. A file filed against a record keyed by a UUID (an inspection's
+     * evidence, a bill's documents) is refused here: those records delete their files through their
+     * own endpoints, which run the checks the record needs (an evidence file a verdict rests on, a
+     * region drawn on it). A file on a task, or on an issue raised against one, is refused while the
+     * task has an open client remark.
+     *
      * @param attachmentId The ID of the attachment to delete
+     * @throws ResourceNotFoundException if no such attachment exists in the caller's organization
+     * @throws InvalidRequestException   if the file belongs to a record that deletes its own files
      */
     @Transactional
     public void deleteAttachment(Long attachmentId) {
-        attachmentRepository.findById(attachmentId).ifPresent(attachment -> {
-            if (attachment.getTask() != null) {
-                clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, attachment.getTask().getId());
-            }
-            // Row first: a foreign key that refuses the delete must do so before the file is gone.
-            attachmentRepository.delete(attachment);
-            attachmentRepository.flush();
-            deleteStoredFilesAfterCommit(Collections.singletonList(attachment.getStorageKey()));
-        });
+        Attachment attachment = requireInTenant(attachmentId);
+        if (attachment.getEntityUuid() != null) {
+            throw new InvalidRequestException("Attachment " + attachmentId + " is filed against "
+                    + attachment.getEntityType() + " " + attachment.getEntityUuid()
+                    + ", which deletes its files through its own endpoint.");
+        }
+        holdWhileOwnerHasOpenClientRemark(attachment);
+        // Row first: a foreign key that refuses the delete must do so before the file is gone.
+        attachmentRepository.delete(attachment);
+        attachmentRepository.flush();
+        deleteStoredFilesAfterCommit(Collections.singletonList(attachment.getStorageKey()));
+    }
+
+    private Attachment requireInTenant(Long attachmentId) {
+        return attachmentRepository
+                .findByIdAndOrganization_Id(attachmentId, TenantContext.getCurrentOrgId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Attachment with ID " + attachmentId + " was not found in this organization"));
+    }
+
+    /** The attachment entity type an inspection's evidence is filed under ({@code InspectionEvidence}). */
+    static final String INSPECTION_EVIDENCE = "INSPECTION_EVIDENCE";
+
+    /** The attachment entity type a bill's documents are filed under ({@code ContractBillDocument}). */
+    static final String CONTRACT_BILL_DOCUMENT = "CONTRACT_BILL_DOCUMENT";
+
+    /**
+     * Refuses a change to a file whose record is held by an open client remark: a task's file, a
+     * file on an issue raised against a task, an inspection's evidence, a bill's document. The
+     * types are named here as strings because this service sits below the modules that own them;
+     * {@code AttachmentOwnerHoldTest} keeps them equal to the modules' own constants.
+     */
+    private void holdWhileOwnerHasOpenClientRemark(Attachment attachment) {
+        if (attachment.getTask() != null) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, attachment.getTask().getId());
+        } else if (attachment.getIssue() != null && attachment.getIssue().getTask() != null) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.TASK, attachment.getIssue().getTask().getId());
+        } else if (INSPECTION_EVIDENCE.equals(attachment.getEntityType())) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, attachment.getEntityUuid());
+        } else if (CONTRACT_BILL_DOCUMENT.equals(attachment.getEntityType())) {
+            clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.BILL, attachment.getEntityUuid());
+        }
     }
 
     /**

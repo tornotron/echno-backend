@@ -73,6 +73,20 @@ public interface EmployeeRepository extends JpaRepository<Employee,Long> {
 
     @Query("SELECT e FROM Employee e WHERE e.user.id = :userId AND e.organization.id = :orgId")
     Optional<Employee> findByUserIdAndOrganizationId(@Param("userId") Long userId, @Param("orgId") Long orgId);
+
+    /**
+     * The id of the user's employee record in a named organization, whichever organization the
+     * request is scoped to. A list of the user's own memberships asks this once per organization to
+     * decide what the user may read of each; the tenant filter would hide every organization but the
+     * current one, so the query names both keys itself and loads nothing else.
+     *
+     * @param userId         The user.
+     * @param organizationId The organization.
+     * @return The employee id, when the user is a member there.
+     */
+    @Query(value = "SELECT id FROM employee WHERE user_id = :userId AND organization_id = :organizationId LIMIT 1",
+            nativeQuery = true)
+    Optional<Long> findEmployeeIdOfUserIn(@Param("userId") Long userId, @Param("organizationId") Long organizationId);
     /**
      * Finds employees by a list of their names.
      *

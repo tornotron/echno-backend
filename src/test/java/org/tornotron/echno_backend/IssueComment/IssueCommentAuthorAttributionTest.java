@@ -76,7 +76,7 @@ class IssueCommentAuthorAttributionTest {
 
     private IssueCommentService service() {
         return new IssueCommentService(issueCommentRepository, issueRepository,
-                currentEmployeeService, issueCommentMapper);
+                currentEmployeeService, issueCommentMapper, org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
     }
 
     private Employee employee(Long id) {

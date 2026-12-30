@@ -101,6 +101,7 @@ public class ReinspectionService {
                     + "corrective action is reported complete.");
         }
         Inspection original = requireInspection(ncr.getInspectionId());
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, original.getId());
         int sequence = (int) reinspectionRepo.countByNcrIdAndOrganization_Id(ncrId, orgId()) + 1;
         requireNoPendingAttempt(reinspectionRepo.findByNcrIdAndOrganization_IdOrderBySequenceAsc(ncrId, orgId()),
                 "NCR " + ncr.getNcrNumber());
@@ -132,13 +133,17 @@ public class ReinspectionService {
     }
 
     /**
-     * Records what the re-check found and moves the non-conformance accordingly.
+     * Records what the re-check found and moves the non-conformance accordingly. Refused while the
+     * original inspection has an open client remark.
      *
      * @throws InvalidRequestException if the outcome is pending, or was already recorded
      */
     @Transactional
     public ReinspectionDto recordOutcome(UUID id, ReinspectionOutcomeRequest req) {
         Reinspection reinspection = require(id);
+        // The outcome moves the original inspection's defect, or rejects its NCR: a change to that
+        // inspection, held like any other while a client remark on it is open.
+        clientRemarkGate.requireNoOpenRemark(ClientRemarkItemType.INSPECTION, reinspection.getOriginalInspectionId());
         if (req.outcome() == ReinspectionOutcome.PENDING) {
             throw new InvalidRequestException("A reinspection outcome is passed or failed; pending is "
                     + "what it is before one is recorded.");
