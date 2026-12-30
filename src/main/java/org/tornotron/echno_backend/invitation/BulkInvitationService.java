@@ -169,12 +169,13 @@ public class BulkInvitationService {
 
     private BulkInvitationResultRowDto send(Long organization, Checked row, List<InvitationRoleDto> roles,
                                             @Nullable Long manager, @Nullable Long invitedBy) {
-        EmployeeJoinOrgDto details = new EmployeeJoinOrgDto();
-        details.setEmployeeName(row.line().name());
-        details.setEmail(row.email());
-        details.setDesignation(row.line().designation());
-        details.setPhone(row.phone());
-        details.setManagerId(manager);
+        EmployeeJoinOrgDto details = EmployeeJoinOrgDto.builder()
+                .employeeName(row.line().name())
+                .email(row.email())
+                .designation(row.line().designation())
+                .phone(row.phone())
+                .managerId(manager)
+                .build();
         try {
             InvitationDto created = invitations.inviteListed(organization, row.email(), roles, details, invitedBy);
             return result(row, BulkInvitationOutcome.SENT, created, List.of());

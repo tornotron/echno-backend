@@ -154,7 +154,7 @@ public class IdentityLinkService {
         TenantContext.setCurrentOrgId(candidate.organization());
         try {
             EmployeeJoinOrgDto details = invitations.read(still.get(0));
-            Long userId = userFor(principal, account, email, profile, details.getEmployeeName());
+            Long userId = userFor(principal, account, email, profile, details.employeeName());
             defaultToIfUnset(userId, candidate.organization());
             EmployeeDto employee = employees.joinOrganization(userId, candidate.organization(), details);
             jdbc.queryForList("SELECT role_id, project_id FROM invitation_role WHERE invitation_id = ? AND organization_id = ?",
