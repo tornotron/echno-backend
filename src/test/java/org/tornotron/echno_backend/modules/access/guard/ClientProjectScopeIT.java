@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,8 +13,11 @@ import org.springframework.context.annotation.Import;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.service.DocumentsAccess;
 import org.tornotron.echno_backend.employee.Employee;
+import org.tornotron.echno_backend.modules.access.api.AccessFilter;
+import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.AccessService;
 import org.tornotron.echno_backend.modules.access.api.AccessSubject;
+import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.matrix.assignment.RoleAssignmentITSupport;
 import org.tornotron.echno_backend.modules.access.matrix.catalog.ScopeAwareAreas;
 import org.tornotron.echno_backend.modules.inspections.service.InspectionAreas;
@@ -24,7 +28,7 @@ import org.tornotron.echno_backend.wbs.WbsAccess;
 
 /**
  * A client or owner reads the schedule, progress, inspections, non-conformance reports and shared
- * documents, and the report, of the projects they are a member of and of no other, through the real
+ * documents, the report and the tasks, of the projects they are a member of and of no other, through the real
  * engine and the starting role's own grants (access-031, access-034, access-035, access-036,
  * access-039), while staff keep reading every project.
  *
@@ -92,8 +96,39 @@ class ClientProjectScopeIT extends RoleAssignmentITSupport {
 
         assertThat(guard.can("assistant", "ask")).isTrue();
         assertThat(guard.can("assistant", "admin")).isFalse();
-        assertThat(guard.can("tasks", "read")).isFalse();
+        // Tasks are read on their own projects (access-044) and filtered there by the task service.
+        assertThat(guard.can("tasks", "edit")).isFalse();
         assertThat(guard.can("team", "read")).isFalse();
+    }
+
+    @Test
+    void aClientReadsTheTasksOfTheProjectsTheyAreOnAndChangesNone() {
+        // access-044: the client or owner reads the tasks of its own projects, so it can leave a remark
+        // on one, and no other project's. It is held either across the organization or on the project.
+        Employee acrossTheOrganization = employee("client-tasks-org");
+        assignments.assignAsSystem(acrossTheOrganization.getId(), roleId("client-owner"), null);
+        member(theirs, acrossTheOrganization);
+        Employee onTheirProject = employee("client-tasks-project");
+        assignments.assignAsSystem(onTheirProject.getId(), roleId("client-owner"), theirs.getId());
+        member(theirs, onTheirProject);
+        AccessPermission read = AccessPermission.of("tasks:read");
+        RecordFacts onTheirs = RecordFacts.of(organization.getId(), theirs.getId());
+        RecordFacts onAnother = RecordFacts.of(organization.getId(), another.getId());
+
+        for (Employee client : List.of(acrossTheOrganization, onTheirProject)) {
+            AccessSubject subject = new AccessSubject(organization.getId(), client.getId(), client.getUser().getId());
+            String who = client.getEmployeeName();
+            assertThat(access.check(subject, read, onTheirs)).as("%s, a task on their project", who).isTrue();
+            assertThat(access.check(subject, read, onAnother)).as("%s, a task on another project", who).isFalse();
+            AccessFilter visible = access.filter(subject, read);
+            assertThat(visible.everything()).as(who).isFalse();
+            assertThat(visible.admits(onTheirs)).as(who).isTrue();
+            assertThat(visible.admits(onAnother)).as(who).isFalse();
+            for (String action : List.of("create", "edit", "delete")) {
+                assertThat(access.check(subject, new AccessPermission("tasks", action), onTheirs))
+                        .as("%s may not %s a task", who, action).isFalse();
+            }
+        }
     }
 
     @Test

@@ -10,7 +10,10 @@
         product owner's rule of 30 Dec 2026 (design note 2026-12-30-client-remarks.md). The client stays
         view-only and approves nothing; it may only leave a remark, which goes to the person responsible
         for the item and holds the item until it is resolved.
-          client or owner       client-remarks:create (assigned projects)
+          client or owner       client-remarks:create, tasks:read (assigned projects); the read is what
+                                lets it see a task to remark on, as the product owner described. Bills
+                                stay unread: an organization that wants remarks on them grants
+                                progress-bills:read itself
           employee baseline     client-remarks:read, :resolve (assigned projects), so staff on a project
                                 read its remarks and the person a remark went to can resolve it
           system admin          client-remarks:read, :resolve (all)
@@ -52,7 +55,8 @@
             JOIN access_role_template_grant g ON g.template_id = t.id
             WHERE r.customized AND r.created_by IS NULL
               AND t.slug IN ('client-owner', 'employee', 'system-admin', 'management-director')
-              AND g.permission_key LIKE 'client-remarks:%'
+              AND (g.permission_key LIKE 'client-remarks:%'
+                   OR (t.slug = 'client-owner' AND g.permission_key = 'tasks:read'))
             ON CONFLICT DO NOTHING
         </sql>
     </changeSet>

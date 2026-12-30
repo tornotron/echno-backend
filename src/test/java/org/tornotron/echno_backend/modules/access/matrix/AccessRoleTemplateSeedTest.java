@@ -224,12 +224,14 @@ class AccessRoleTemplateSeedTest {
                     "payables:read", "payables:create", "payables:edit", "documents:read-reports",
                     "expenses:create", "expenses:edit", "expenses:delete",
                     "payment-reversals:read", "payment-reversals:create", "payment-reversals:approve"),
-            "client-owner", Map.of("projects:read", "ASSIGNED_PROJECTS",
-                    "wbs:read", "ASSIGNED_PROJECTS", "progress:read", "ASSIGNED_PROJECTS",
-                    "inspections:read", "ASSIGNED_PROJECTS", "ncrs:read", "ASSIGNED_PROJECTS",
-                    "documents:read", "ASSIGNED_PROJECTS", "documents:read-reports", "ASSIGNED_PROJECTS",
-                    "assistant:read", "ALL", "assistant:ask", "ALL",
-                    "client-remarks:create", "ASSIGNED_PROJECTS"));
+            "client-owner", Map.ofEntries(Map.entry("projects:read", "ASSIGNED_PROJECTS"),
+                    Map.entry("wbs:read", "ASSIGNED_PROJECTS"), Map.entry("progress:read", "ASSIGNED_PROJECTS"),
+                    Map.entry("inspections:read", "ASSIGNED_PROJECTS"), Map.entry("ncrs:read", "ASSIGNED_PROJECTS"),
+                    Map.entry("documents:read", "ASSIGNED_PROJECTS"),
+                    Map.entry("documents:read-reports", "ASSIGNED_PROJECTS"),
+                    Map.entry("assistant:read", "ALL"), Map.entry("assistant:ask", "ALL"),
+                    Map.entry("client-remarks:create", "ASSIGNED_PROJECTS"),
+                    Map.entry("tasks:read", "ASSIGNED_PROJECTS")));
 
     private static Map<String, String> allOf(String... keys) {
         Map<String, String> scopes = new HashMap<>();
@@ -268,7 +270,11 @@ class AccessRoleTemplateSeedTest {
         // The product owner's rule of 30 Dec 2026 (access-044): the client or owner leaves a remark on its
         // own projects; staff on a project read and resolve them through the baseline, and the system admin
         // and management director across the organization.
-        assertThat(SCOPE_BY_SLUG.get("client-owner")).containsEntry("client-remarks:create", "ASSIGNED_PROJECTS");
+        // It reads the tasks on its own projects, so a remark can be left on one; bills stay unread until
+        // an organization grants progress-bills:read.
+        assertThat(SCOPE_BY_SLUG.get("client-owner")).containsEntry("client-remarks:create", "ASSIGNED_PROJECTS")
+                .containsEntry("tasks:read", "ASSIGNED_PROJECTS")
+                .doesNotContainKey("progress-bills:read");
         assertThat(SCOPE_BY_SLUG.get(BASELINE)).containsEntry("client-remarks:read", "ASSIGNED_PROJECTS")
                 .containsEntry("client-remarks:resolve", "ASSIGNED_PROJECTS");
         for (String slug : List.of("system-admin", "management-director")) {

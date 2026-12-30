@@ -18,9 +18,25 @@ From the template grants (access-031 to access-041), the Client / Owner holds, a
 `documents:read`, `documents:read-reports`, and `assistant:read` and `assistant:ask` across the
 organization. It holds no baseline (`DatabaseAccessFactsSource.WITHHOLDING_THE_BASELINE`).
 
-So out of the box a client reads inspections. It does not read tasks (`tasks:read` is the employee
-baseline's, which the client withholds) or contractor bills (`progress-bills:read`). The approved
-default-roles table has no task row and gives the client no bill cell.
+Before this change a client read inspections but not tasks (`tasks:read` is the employee baseline's,
+which the client withholds) or contractor bills (`progress-bills:read`).
+
+The product owner described a client commenting on a task, so access-044 also gives the Client / Owner
+`tasks:read` on its assigned projects. It is a read and nothing more. Bills stay unread by default.
+
+### What a task read shows a client
+
+`TaskDto` is the same body staff get. Three parts of it reach further than the task itself:
+
+- `creator` and `assignees` are full `EmployeeDto`s: phone, email, address, date of birth, blood group,
+  emergency contact, CV link and personal attachments. Salary is already hidden. A client reading a
+  project gets the same through `ProjectDto.employees` today, so this widens an exposure that exists.
+- `attachments` lists every file on the task with its link, whether or not it is shared with the
+  client. The client documents list honours `sharedWithClient`; the task body does not.
+- `issues` carries each issue with its `issueComments`, which are staff discussion.
+
+These are recorded here and left for a follow-up: a client view of the task (and of the employee) is a
+change of its own.
 
 ## Items
 
@@ -32,9 +48,8 @@ A remark names its item by type and id, so the record does not depend on any one
 | `INSPECTION` | an inspection | its inspector, else a project manager on the project | the client reads the inspection (`inspections:read` on its project) |
 | `BILL` | a running (RA) or milestone bill | whoever prepared it, else whoever submitted it, else a finance manager on the project, else a project manager | the client reads the bill (`progress-bills:read` on it) |
 
-Tasks and bills are built in full, so an organization that gives its client role `tasks:read` or
-`progress-bills:read` on its Roles screen gets remarks on them with no further change. The defaults are
-left as the confirmed table has them.
+Bills are built in full, so an organization that gives its client role `progress-bills:read` on its
+Roles screen gets remarks on them with no further change.
 
 Each item type is a `ClientRemarkTarget` registered by the code that owns the item (tasks, the
 inspections module, work progress billing). The remark service asks the target for the item's project,
@@ -55,7 +70,7 @@ A new area, `client-remarks`, told apart by project, with actions `read`, `creat
 
 | Role | Grants |
 | --- | --- |
-| Client / Owner | `client-remarks:create` (assigned projects) |
+| Client / Owner | `client-remarks:create`, `tasks:read` (assigned projects) |
 | Employee baseline | `client-remarks:read`, `client-remarks:resolve` (assigned projects) |
 | System Admin, Management Director | `client-remarks:read`, `client-remarks:resolve` (all) |
 
