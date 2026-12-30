@@ -87,7 +87,7 @@ class IndentServiceTest {
         lenient().when(projectRepository.findByIdAndOrganization_Id(9L, ORG)).thenReturn(Optional.of(project));
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(org);
         lenient().when(indentRepository.save(any(Indent.class))).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(documentNumberAllocator.allocate(DocumentNumberType.INDENT, ORG))
+        lenient().when(documentNumberAllocator.issue(DocumentNumberType.INDENT, ORG))
                 .thenReturn("IND-2026-000042");
 
         IndentCreationDto dto = new IndentCreationDto(
@@ -103,6 +103,6 @@ class IndentServiceTest {
         ArgumentCaptor<Indent> captor = ArgumentCaptor.forClass(Indent.class);
         verify(indentRepository).save(captor.capture());
         assertThat(captor.getValue().getIndentNumber()).isEqualTo("IND-2026-000042");
-        verify(documentNumberAllocator).allocate(DocumentNumberType.INDENT, ORG);
+        verify(documentNumberAllocator).issue(DocumentNumberType.INDENT, ORG);
     }
 }

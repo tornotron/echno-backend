@@ -123,7 +123,7 @@ class SiteTransferStockScopeTest {
         receiving.setId(RECEIVING_PROJECT);
         Organization org = new Organization();
         org.setId(ORG);
-        lenient().when(documentNumberAllocator.allocate(DocumentNumberType.SITE_TRANSFER, ORG))
+        lenient().when(documentNumberAllocator.issue(DocumentNumberType.SITE_TRANSFER, ORG))
                 .thenReturn("TRF-2026-000042");
         lenient().when(employeeRepository.findByIdAndOrganizationId(SENDER, ORG)).thenReturn(Optional.of(sender));
         lenient().when(projectRepository.findByIdAndOrganization_Id(SENDING_PROJECT, ORG)).thenReturn(Optional.of(sending));

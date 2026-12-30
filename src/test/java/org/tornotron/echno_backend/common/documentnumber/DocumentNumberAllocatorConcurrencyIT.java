@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -19,6 +20,7 @@ import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -59,6 +61,8 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
 
     private static final int CALLERS = 8;
 
+    private static final LocalDate DATE = LocalDate.of(2027, 2, 1);
+
     @Autowired
     private DocumentNumberAllocator allocator;
 
@@ -70,6 +74,9 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
 
     @PersistenceContext
     private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -93,7 +100,7 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
                 Callable<String> allocateOnce = () -> {
                     startLine.await();
                     return retryTemplate.execute("test.allocate",
-                            () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, orgId));
+                            () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, orgId, null));
                 };
                 results.add(pool.submit(allocateOnce));
             }
@@ -105,10 +112,9 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
             }
 
             assertThat(numbers).doesNotHaveDuplicates();
-            assertThat(numbers).allSatisfy(number -> assertThat(number).startsWith("PO-"));
-            assertThat(numbers.stream().map(n -> n.substring(n.lastIndexOf('-') + 1)).sorted().toList())
-                    .containsExactly("000001", "000002", "000003", "000004",
-                            "000005", "000006", "000007", "000008");
+            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("ALL-PO-\\d{4}/\\d{4}"));
+            assertThat(numbers.stream().map(DocumentNumberAllocatorConcurrencyIT::sequenceOf).sorted().toList())
+                    .containsExactlyElementsOf(IntStream.rangeClosed(1, CALLERS).boxed().toList());
         } finally {
             pool.shutdownNow();
         }
@@ -120,18 +126,24 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         Long first = newOrganization("counter-a@example.test");
         Long second = newOrganization("counter-b@example.test");
 
+        LocalDate date = LocalDate.of(2027, 2, 1);
         String firstPo = retryTemplate.execute("test.allocate",
-                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, first));
+                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, first, date));
+        String firstPoAgain = retryTemplate.execute("test.allocate",
+                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, first, date));
         String secondPo = retryTemplate.execute("test.allocate",
-                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, second));
+                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, second, date));
         String firstIndent = retryTemplate.execute("test.allocate",
-                () -> allocator.allocate(DocumentNumberType.INDENT, first));
+                () -> allocator.allocate(DocumentNumberType.INDENT, first, date));
 
-        // A second tenant starts at one of its own, which is the whole point of scoping the
-        // constraint to the organization: their PO-YYYY-000001 is not a collision with ours.
-        assertThat(firstPo).endsWith("-000001");
-        assertThat(secondPo).endsWith("-000001");
-        assertThat(firstIndent).endsWith("-000001").startsWith("IND-");
+        // A second tenant starts at one of its own, and draws nothing from the first tenant's
+        // counter, which is the whole point of scoping the counter and the unique index to the
+        // organization. Both default to ORG from their names, so even an identical printed number
+        // is not a collision: each is unique within its own organization.
+        assertThat(firstPo).isEqualTo("ORG-PO-0001/2027");
+        assertThat(firstPoAgain).isEqualTo("ORG-PO-0002/2027");
+        assertThat(secondPo).isEqualTo("ORG-PO-0001/2027");
+        assertThat(firstIndent).isEqualTo("ORG-IND-0001/2027");
     }
 
     /**
@@ -158,7 +170,7 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
                 results.add(pool.submit(() -> {
                     startLine.await();
                     return callerTransaction.execute(status ->
-                            allocator.allocateInOwnTransaction(DocumentNumberType.INSPECTION, orgId));
+                            allocator.allocateInOwnTransaction(DocumentNumberType.INSPECTION, orgId, null));
                 }));
             }
             startLine.countDown();
@@ -169,9 +181,9 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
             }
 
             assertThat(numbers).doesNotHaveDuplicates();
-            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("INSP-\\d{4}-\\d{6}"));
+            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("ORG-INSP-\\d{4}/\\d{4}"));
             List<Integer> sequences = numbers.stream()
-                    .map(n -> Integer.parseInt(n.substring(n.lastIndexOf('-') + 1)))
+                    .map(DocumentNumberAllocatorConcurrencyIT::sequenceOf)
                     .sorted()
                     .toList();
             assertThat(sequences).containsExactlyElementsOf(
@@ -193,15 +205,69 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         TransactionTemplate callerTransaction = new TransactionTemplate(txManager);
 
         String rolledBack = callerTransaction.execute(status -> {
-            String number = allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId);
+            String number = allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId, DATE);
             status.setRollbackOnly();
             return number;
         });
         String next = callerTransaction.execute(status ->
-                allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId));
+                allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId, DATE));
 
-        assertThat(rolledBack).endsWith("-000001").startsWith("RCP-");
-        assertThat(next).endsWith("-000002").startsWith("RCP-");
+        assertThat(rolledBack).isEqualTo("ORG-RCP-0001/2027");
+        assertThat(next).isEqualTo("ORG-RCP-0002/2027");
+    }
+
+    /**
+     * The year in a number is the document date's label, and the counter behind it runs on: the
+     * last order of 2026 and the first of 2027 are consecutive, and nothing restarts on 1 January
+     * or on 1 April.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void theCounterDoesNotRestartAcrossAYearBoundary() {
+        Long orgId = newOrganization("year-boundary@example.test");
+
+        String december = drawPurchaseOrder(orgId, LocalDate.of(2026, 12, 31));
+        String january = drawPurchaseOrder(orgId, LocalDate.of(2027, 1, 1));
+        String march = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 31));
+        String april = drawPurchaseOrder(orgId, LocalDate.of(2027, 4, 1));
+
+        assertThat(List.of(december, january, march, april)).containsExactly(
+                "ORG-PO-0001/2026", "ORG-PO-0002/2027", "ORG-PO-0003/2027", "ORG-PO-0004/2027");
+        Long counterRows = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM document_counter WHERE organization_id = ?", Long.class, orgId);
+        assertThat(counterRows).isEqualTo(1L);
+    }
+
+    /**
+     * The organization's settings are read at each allocation: a new prefix or the month applies
+     * to the next number, the sequence runs on, and numbers already issued are not touched.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aSettingsChangeAppliesToTheNextNumberAndTheSequenceRunsOn() {
+        Long orgId = newOrganization("settings-change@example.test");
+
+        String before = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 9));
+        jdbcTemplate.update("UPDATE organization SET document_number_prefix = 'SCH', "
+                + "document_number_include_month = true WHERE id = ?", orgId);
+        String after = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 9));
+        String invoice = new TransactionTemplate(txManager).execute(status ->
+                allocator.issue(DocumentNumberType.INVOICE, orgId, LocalDate.of(2027, 3, 9)));
+
+        assertThat(before).isEqualTo("ORG-PO-0001/2027");
+        assertThat(after).isEqualTo("SCH-PO-0002/03/2027");
+        assertThat(invoice).isEqualTo("SCH/0001/2027");
+    }
+
+    private String drawPurchaseOrder(Long orgId, LocalDate date) {
+        return retryTemplate.execute("test.allocate",
+                () -> allocator.allocate(DocumentNumberType.PURCHASE_ORDER, orgId, date));
+    }
+
+    /** The sequence part of a standard number, {@code 42} in {@code SCH-PO-0042/2027}. */
+    private static int sequenceOf(String number) {
+        String beforeYear = number.substring(0, number.indexOf('/'));
+        return Integer.parseInt(beforeYear.substring(beforeYear.lastIndexOf('-') + 1));
     }
 
     private Long newOrganization(String email) {

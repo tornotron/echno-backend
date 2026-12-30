@@ -311,7 +311,7 @@ class NcrServiceIT extends AbstractIntegrationTest {
                 "Cover below specification", "Measured 25 mm against a specified 40 mm",
                 DefectSeverity.MAJOR, null, LocalDate.of(2026, 9, 10)));
 
-        assertThat(raised.ncrNumber()).startsWith("NCR-");
+        assertThat(raised.ncrNumber()).contains("-NCR-");
         // the type comes from the inspection's category, never from the request
         assertThat(raised.type()).isEqualTo(NcrType.QUALITY);
         assertThat(raised.status()).isEqualTo(NcrStatus.OPEN);

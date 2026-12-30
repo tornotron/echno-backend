@@ -195,7 +195,7 @@ public class GoodsReceivedNoteService {
         // Create GRN
         GoodsReceivedNote grn = new GoodsReceivedNote();
         grn.setGrnNumber(
-                documentNumberAllocator.allocate(DocumentNumberType.GOODS_RECEIVED_NOTE, TenantContext.getCurrentOrgId()));
+                documentNumberAllocator.issue(DocumentNumberType.GOODS_RECEIVED_NOTE, TenantContext.getCurrentOrgId()));
         grn.setReceivedOn(creationDto.receivedOn());
         grn.setReceivedBy(receivedBy);
         grn.setVendor(vendor);

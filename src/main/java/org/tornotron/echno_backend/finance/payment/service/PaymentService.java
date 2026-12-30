@@ -222,7 +222,7 @@ public class PaymentService {
 
         // 5. Build the payment
         Payment payment = new Payment();
-        payment.setPaymentNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.PAYMENT, TenantContext.getCurrentOrgId()));
+        payment.setPaymentNumber(numberGen.issue(DocumentNumberType.PAYMENT, TenantContext.getCurrentOrgId(), req.paymentDate()));
         payment.setCustomer(customer);
         payment.setPaymentDate(req.paymentDate());
         payment.setAmount(amount);

@@ -162,7 +162,7 @@ class GoodsReceivedNoteServiceAccessTest {
 
         assertThatExceptionOfType(AccessDeniedException.class)
                 .isThrownBy(() -> receipts.createGoodsReceivedNote(receipt));
-        verify(documentNumberAllocator, never()).allocate(any(), anyLong());
+        verify(documentNumberAllocator, never()).issue(any(), anyLong());
         verify(goodsReceivedNoteRepository, never()).save(any());
     }
 

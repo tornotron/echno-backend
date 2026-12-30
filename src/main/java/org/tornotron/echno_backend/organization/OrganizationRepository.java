@@ -34,6 +34,9 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 
     boolean existsByOrganizationEmail(String organizationEmail);
 
+    /** Whether any organization already numbers its documents under {@code prefix}. */
+    boolean existsByDocumentNumberPrefix(String prefix);
+
     /**
      * How many organizations record the given user as their creator. This is what the
      * CREATE_ORGANIZATION limit is measured against.

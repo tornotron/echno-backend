@@ -550,4 +550,7 @@
     <include file="db/changelog/v4.0/157-payment-reversal.xml"/>
     <!-- v4.0 - A record of each bulk invitation list sent (ClickUp 86d460mj5) -->
     <include file="db/changelog/v4.0/164-bulk-invitation-import.xml"/>
+    <!-- v4.0 - Document numbers as number/year under an organization prefix, one running counter per type.
+         155, 156, 158 and 159 are left for branches in flight (see the file's header). -->
+    <include file="db/changelog/v4.0/160-document-number-format.xml"/>
 </databaseChangeLog>

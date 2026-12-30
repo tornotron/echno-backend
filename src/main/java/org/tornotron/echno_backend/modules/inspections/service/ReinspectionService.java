@@ -219,7 +219,7 @@ public class ReinspectionService {
     /** The original's header with the check points to be re-run, reset to pending. */
     private Inspection cloneForRecheck(Inspection original, String title, ScheduleReinspectionRequest req) {
         Inspection recheck = new Inspection();
-        recheck.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
+        recheck.setInspectionNumber(numberGen.issue(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
         recheck.setTitle(title.length() > 200 ? title.substring(0, 200) : title);
         recheck.setType(original.getType());
         recheck.setCategory(original.getCategory());

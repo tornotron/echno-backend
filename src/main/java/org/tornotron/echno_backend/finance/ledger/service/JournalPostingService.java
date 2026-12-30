@@ -139,7 +139,7 @@ public class JournalPostingService {
         validateRequest(req);
 
         JournalEntry entry = new JournalEntry();
-        entry.setEntryNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId()));
+        entry.setEntryNumber(numberGen.issue(DocumentNumberType.JOURNAL_ENTRY, TenantContext.getCurrentOrgId(), req.entryDate()));
         entry.setEntryDate(req.entryDate());
         entry.setDescription(req.description());
         entry.setReference(req.reference());

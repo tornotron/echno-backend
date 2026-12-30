@@ -115,7 +115,7 @@ class PurchaseOrderServiceTest {
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(org);
         lenient().when(purchaseOrderRepository.save(any(PurchaseOrder.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(documentNumberAllocator.allocate(DocumentNumberType.PURCHASE_ORDER, ORG))
+        lenient().when(documentNumberAllocator.issue(DocumentNumberType.PURCHASE_ORDER, ORG))
                 .thenReturn("PO-2026-000042");
     }
 
@@ -186,7 +186,7 @@ class PurchaseOrderServiceTest {
         ArgumentCaptor<PurchaseOrder> captor = ArgumentCaptor.forClass(PurchaseOrder.class);
         verify(purchaseOrderRepository).save(captor.capture());
         assertThat(captor.getValue().getPoNumber()).isEqualTo("PO-2026-000042");
-        verify(documentNumberAllocator).allocate(DocumentNumberType.PURCHASE_ORDER, ORG);
+        verify(documentNumberAllocator).issue(DocumentNumberType.PURCHASE_ORDER, ORG);
     }
 
     @Test
@@ -198,7 +198,7 @@ class PurchaseOrderServiceTest {
                 .hasMessageContaining("APPROVED");
 
         verify(purchaseOrderRepository, never()).save(any());
-        verify(documentNumberAllocator, never()).allocate(any(), any());
+        verify(documentNumberAllocator, never()).issue(any(), any());
     }
 
     @Test

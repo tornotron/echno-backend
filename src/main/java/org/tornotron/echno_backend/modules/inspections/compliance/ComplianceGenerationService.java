@@ -352,7 +352,7 @@ public class ComplianceGenerationService {
             }
 
             Inspection inspection = new Inspection();
-            inspection.setInspectionNumber(numberGen.allocateInOwnTransaction(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
+            inspection.setInspectionNumber(numberGen.issue(DocumentNumberType.INSPECTION, TenantContext.getCurrentOrgId()));
             inspection.setTitle(rule.getName());
             inspection.setType(InspectionType.COMPLIANCE);
             inspection.setCategory(InspectionCategory.COMPLIANCE);
