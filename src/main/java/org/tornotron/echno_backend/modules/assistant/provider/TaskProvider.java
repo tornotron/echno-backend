@@ -44,7 +44,8 @@ import org.tornotron.echno_backend.task.enums.TaskStatus;
  *
  * <p>The plan a task is measured against is its own planned start and end date. There is no
  * planned-progress figure on a task, so "behind plan" is only what the dates say: a task is
- * overdue when its planned end has passed and it is not completed. Whether anything richer is
+ * overdue when its planned end has passed and it is not completed (status completed, or progress at
+ * 100 or more). Whether anything richer is
  * wanted is a question for the ticket, and this provider does not guess at it.
  *
  * <p>The summary is computed over every task, in Java, before the list is cut, so a count such as
@@ -84,7 +85,8 @@ public class TaskProvider implements AssistantProvider {
                             "Caller-visible tasks per status, named as the task module names them (" + STATUSES
                                     + "); a status with no visible tasks is left out."),
                     new FieldSpec("overdueCount", "tasks",
-                            "Caller-visible tasks whose planned end has passed and are not completed."),
+                            "Caller-visible tasks whose planned end has passed, are not completed "
+                                    + "and are under 100 percent progress."),
                     new FieldSpec("averageProgress", "percent, 0 to 100",
                             "The mean progress over the caller-visible tasks that report one, to one decimal place."),
                     new FieldSpec("taskId", "id", "The task's id."),
@@ -93,7 +95,8 @@ public class TaskProvider implements AssistantProvider {
                     new FieldSpec("progress", "percent, 0 to 100", "Completion of the task; left out when none is recorded."),
                     new FieldSpec("startDate", "ISO-8601 date-time", "Planned start; left out when none is set."),
                     new FieldSpec("endDate", "ISO-8601 date-time", "Planned end; left out when none is set."),
-                    new FieldSpec("overdue", "true or false", "True when the planned end has passed and the task is not completed.")),
+                    new FieldSpec("overdue", "true or false", "True when the planned end has passed, the task is not completed "
+                                    + "and its progress is under 100 percent.")),
             Set.of(Subject.TASK),
             false,
             false,
@@ -186,7 +189,9 @@ public class TaskProvider implements AssistantProvider {
     }
 
     private static boolean overdue(TaskDto task, LocalDateTime now) {
-        return task.getEndDate() != null && task.getEndDate().isBefore(now) && task.getStatus() != TaskStatus.completed;
+        boolean complete = task.getStatus() == TaskStatus.completed
+                || (task.getProgress() != null && task.getProgress() >= 100.0);
+        return task.getEndDate() != null && task.getEndDate().isBefore(now) && !complete;
     }
 
     /** Overdue work first, then work under way, then what is waiting, then what is finished. */

@@ -35552,8 +35552,13 @@
             "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
             "type": "object"
           },
+          "completed": {
+            "description": "Status completed, or progress at 100% or more.",
+            "format": "int64",
+            "type": "integer"
+          },
           "overdue": {
-            "description": "Not completed, with an end date before today in the sites' zone.",
+            "description": "Not completed and under 100% progress, with an end date before today in the sites' zone.",
             "format": "int64",
             "type": "integer"
           },
