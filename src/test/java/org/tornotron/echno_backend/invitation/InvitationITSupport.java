@@ -57,7 +57,7 @@ import java.util.UUID;
 /** Invitations on CockroachDB, with the real assignment rules and the fake provider. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({InvitationService.class, InvitationDeliveryService.class, IdentityTaskQueue.class,
+@Import({InvitationService.class, BulkInvitationService.class, InvitationDeliveryService.class, IdentityTaskQueue.class,
         MatrixRoleAssignments.class, LegacyRoleMirror.class, AccessRoleReconciler.class, AccessChangeRecorder.class,
         CachedAccessFactsSource.class, DatabaseAccessFactsSource.class, AccessFactsQueries.class,
         ConcurrentMapCacheManager.class, CurrentEmployeeService.class, UserContextService.class,

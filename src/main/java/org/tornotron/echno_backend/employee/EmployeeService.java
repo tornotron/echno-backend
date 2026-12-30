@@ -189,7 +189,8 @@ public class EmployeeService {
         employee.setEmployeeName(user.getName());
         employee.setGender(user.getGender());
         employee.setAddress(user.getAddress());
-        employee.setPhoneNumber(user.getPhone());
+        // The account's phone, else the one an inviter listed (a bulk upload), which only fills a gap.
+        employee.setPhoneNumber(user.getPhone() != null ? user.getPhone() : employeeJoinOrgDto.getPhone());
         employee.setEmailAddress(user.getEmail());
         employee.setDateOfBirth(user.getDateOfBirth());
 

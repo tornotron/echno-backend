@@ -153,9 +153,9 @@ public class IdentityLinkService {
         Long previousOrganization = TenantContext.getCurrentOrgId();
         TenantContext.setCurrentOrgId(candidate.organization());
         try {
-            Long userId = userFor(principal, account, email, profile);
-            defaultToIfUnset(userId, candidate.organization());
             EmployeeJoinOrgDto details = invitations.read(still.get(0));
+            Long userId = userFor(principal, account, email, profile, details.getEmployeeName());
+            defaultToIfUnset(userId, candidate.organization());
             EmployeeDto employee = employees.joinOrganization(userId, candidate.organization(), details);
             jdbc.queryForList("SELECT role_id, project_id FROM invitation_role WHERE invitation_id = ? AND organization_id = ?",
                     candidate.id(), candidate.organization())
@@ -190,8 +190,12 @@ public class IdentityLinkService {
                 .ifPresent(user -> user.setDefaultOrganizationId(organization));
     }
 
-    /** The account's Echno user, created with its identity row on a first acceptance. */
-    private Long userFor(Principal principal, ExternalUserId account, String email, UserProfile profile) {
+    /**
+     * The account's Echno user, created with its identity row on a first acceptance. A new user is named
+     * by the provider's profile, else by the name the inviter listed, else by the address.
+     */
+    private Long userFor(Principal principal, ExternalUserId account, String email, UserProfile profile,
+                         @Nullable String listedName) {
         Optional<Long> existing = identities.userId(principal.issuer(), principal.subject());
         if (existing.isPresent()) {
             return existing.get();
@@ -201,14 +205,17 @@ public class IdentityLinkService {
                     + "and an address alone never links one");
         }
         User user = new User();
-        user.setName(nameOf(profile, email));
+        user.setName(nameOf(profile, listedName, email));
         user.setEmail(email);
         User saved = users.save(user);
         links.linkUser(account, saved.getId());
         return saved.getId();
     }
 
-    private static String nameOf(UserProfile profile, @Nullable String email) {
-        return profile.name() != null && !profile.name().isBlank() ? profile.name() : email;
+    private static String nameOf(UserProfile profile, @Nullable String listedName, @Nullable String email) {
+        if (profile.name() != null && !profile.name().isBlank()) {
+            return profile.name();
+        }
+        return listedName != null && !listedName.isBlank() ? listedName.strip() : email;
     }
 }

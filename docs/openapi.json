@@ -5120,6 +5120,286 @@
         },
         "type": "object"
       },
+      "BulkInvitationPreviewDto": {
+        "description": "An uploaded list of people read row by row, before anything is sent.",
+        "properties": {
+          "fileErrors": {
+            "description": "Why the file as a whole could not be used, such as a missing header or more than the row limit. When present, rows is empty and nothing can be sent.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "invalidCount": {
+            "description": "Rows with a problem to fix.",
+            "example": 3,
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxRows": {
+            "description": "The most people one upload may list.",
+            "example": 500,
+            "format": "int32",
+            "type": "integer"
+          },
+          "readyCount": {
+            "description": "Rows a confirm would invite.",
+            "example": 42,
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "Every person listed, in sheet order.",
+            "items": {
+              "$ref": "#/components/schemas/BulkInvitationPreviewRowDto"
+            },
+            "type": "array"
+          },
+          "sheetName": {
+            "description": "The sheet the people were read from. Absent for a CSV, or when the file could not be read.",
+            "example": "Employees",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skippedCount": {
+            "description": "Rows skipped because the person is already an employee here or already has an open invitation.",
+            "example": 1,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BulkInvitationPreviewRowDto": {
+        "description": "One person read from the uploaded sheet, and whether they can be invited.",
+        "properties": {
+          "designation": {
+            "description": "Designation as read. Absent when the cell is empty.",
+            "example": "Site Engineer",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "description": "Email as read, trimmed and in lower case. Absent when the cell is empty.",
+            "example": "ravi.kumar@example.com",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errors": {
+            "description": "What is wrong with the row, or why it is skipped. Empty for a READY row.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Name as read, trimmed. Absent when the cell is empty.",
+            "example": "Ravi Kumar",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "Phone as read, spaces and dashes removed. Absent when the cell is empty.",
+            "example": "+919847012345",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rowNumber": {
+            "description": "The row's number in the sheet, from 1, header included.",
+            "example": 2,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "description": "READY, INVALID, ALREADY_MEMBER or ALREADY_INVITED.",
+            "enum": [
+              "READY",
+              "INVALID",
+              "ALREADY_MEMBER",
+              "ALREADY_INVITED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BulkInvitationRequestDto": {
+        "description": "The people to invite from a previewed list, with the role and reporting manager they all get.",
+        "properties": {
+          "managerId": {
+            "description": "The reporting manager every person gets, an active employee of this organization. Absent for the caller, when the caller is an active employee here. Needed unless the organization has no active employee yet.",
+            "example": 5,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "roleId": {
+            "description": "One role every person gets across the organization on acceptance, checked as an assignment by the caller would be. Absent for Employee: the person then holds only what every employee holds.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The people, as the preview returned them. At most 500.",
+            "items": {
+              "$ref": "#/components/schemas/BulkInvitationRowDto"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "BulkInvitationResultDto": {
+        "description": "The outcome of inviting a list of people, row by row.",
+        "properties": {
+          "failedCount": {
+            "description": "Rows that failed.",
+            "example": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "Every row sent, in the order given.",
+            "items": {
+              "$ref": "#/components/schemas/BulkInvitationResultRowDto"
+            },
+            "type": "array"
+          },
+          "sentCount": {
+            "description": "Rows whose invitation was recorded and whose email is queued.",
+            "example": 42,
+            "format": "int32",
+            "type": "integer"
+          },
+          "skippedCount": {
+            "description": "Rows skipped: already an employee here, or already invited.",
+            "example": 1,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BulkInvitationResultRowDto": {
+        "description": "What a confirm did with one listed person.",
+        "properties": {
+          "email": {
+            "description": "The address, trimmed and in lower case. Absent when the row had none.",
+            "example": "ravi.kumar@example.com",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errors": {
+            "description": "Why the row was skipped or failed. Empty for a SENT row.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "invitationId": {
+            "description": "The invitation recorded for a SENT row; absent otherwise.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "description": "SENT, ALREADY_MEMBER, ALREADY_INVITED or FAILED.",
+            "enum": [
+              "SENT",
+              "ALREADY_MEMBER",
+              "ALREADY_INVITED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "rowNumber": {
+            "description": "The row's number in the sheet.",
+            "example": 2,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BulkInvitationRowDto": {
+        "description": "One person to invite, as the preview returned them. Each row is checked again when the list is confirmed, by the same rules, so a row with a problem fails on its own and the others still go.",
+        "properties": {
+          "designation": {
+            "description": "Job title, 3 to 50 characters. Optional.",
+            "example": "Site Engineer",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "description": "The address the link goes to. Required.",
+            "example": "ravi.kumar@example.com",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Full name. Required; up to 100 characters.",
+            "example": "Ravi Kumar",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "Phone number: 7 to 15 digits, optionally after a +. Optional.",
+            "example": "+919847012345",
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rowNumber": {
+            "description": "The row's number in the sheet, echoed in the result.",
+            "example": 2,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rowNumber"
+        ],
+        "type": "object"
+      },
       "CancelConstructionPaymentRequest": {
         "description": "Why a payment voucher is being voided. Required: a cancelled voucher that does not say what was wrong with it explains nothing, and on a verified voucher this is the only record of why the verification was set aside.",
         "properties": {
@@ -124674,6 +124954,341 @@
           }
         },
         "summary": "List the roles the caller may give",
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/web/bulk": {
+      "post": {
+        "description": "Takes the rows the preview returned, with one role and one reporting manager for all of them, checks each row again by the preview's rules, and invites the ready ones exactly as a single invitation would: the identity provider sends each person a link, and nobody becomes an employee until they accept. Each row is recorded on its own, so a row that fails does not stop the rest. Repeating the request sends nothing twice: rows already sent come back as ALREADY_INVITED.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
+        "operationId": "BulkInvitationControllerWeb_invite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkInvitationRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkInvitationResultDto"
+                }
+              }
+            },
+            "description": "Each row's outcome, in the order given"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No rows, more than 500, or no reporting manager where one is needed"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not invite, or may not give the role"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The role is not in this organization"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Invite a list of people",
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/web/bulk/preview": {
+      "post": {
+        "description": "Reads an .xlsx or .csv (field file, at most 2 MB and 500 people) with the columns Name, Email, Designation and Phone, and answers row by row whether the person can be invited: a missing name or email, an address that is not one, an address listed twice, a designation or phone in the wrong form, or a person who is already an employee here or already has an open invitation. Writes nothing. A file that cannot be used at all, such as one with no header row or more than 500 people, is answered with fileErrors and no rows.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
+        "operationId": "BulkInvitationControllerWeb_preview",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkInvitationPreviewDto"
+                }
+              }
+            },
+            "description": "The file was read; problems in it are in the body"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No file, or a file larger than 2 MB"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not invite"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Preview a list of people to invite",
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/web/bulk/template": {
+      "get": {
+        "description": "An empty .xlsx with the header row Name, Email, Designation, Phone. Name and Email are required in each row; Designation and Phone may be left blank.\n\nAccess: requires the `team:invite` permission and a `team:invite` grant that covers every employee.",
+        "operationId": "BulkInvitationControllerWeb_template",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The template, as an attachment"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not invite"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Download the bulk invitation template",
         "tags": [
           "Invitations"
         ]
