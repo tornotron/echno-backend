@@ -392,7 +392,8 @@ public class EmployeeService {
     private void partialUpdateAnEmployee(Map<String, Object> updates, Employee employee) {
         EmployeePatchFieldScope.refuseFieldsTheCallerMayNotSet(
                 updates.keySet(),
-                teamAccess.acrossOrganization(EmployeePatchFieldScope.PERSONNEL_ACTION));
+                teamAccess.acrossOrganization(EmployeePatchFieldScope.PERSONNEL_ACTION),
+                teamAccess.acrossOrganization(EmployeePatchFieldScope.ACCOUNT_ADMIN_ACTION));
 
         updates.forEach((key, value) -> {
             switch (key) {

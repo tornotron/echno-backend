@@ -51,11 +51,12 @@ class EmployeePatchFieldScopeContractTest {
             "@PatchMapping\\(\"\\{id}\"\\)\\s*@PreAuthorize\\(\"([^\"]+)\"\\)");
 
     @Test
-    @DisplayName("Every key the employee update accepts is either self-editable or personnel-only")
+    @DisplayName("Every key the employee update accepts is self-editable, personnel-only or the account admin's")
     void everyAcceptedKeyIsClassified() throws IOException {
         Set<String> accepted = acceptedKeys();
         Set<String> classified = new LinkedHashSet<>(EmployeePatchFieldScope.SELF_EDITABLE);
         classified.addAll(EmployeePatchFieldScope.PERSONNEL_ONLY);
+        classified.addAll(EmployeePatchFieldScope.ACCOUNT_ADMIN_ONLY);
 
         assertThat(classified)
                 .as("EmployeePatchFieldScope decides who may set each field the employee PATCH "
@@ -73,17 +74,29 @@ class EmployeePatchFieldScopeContractTest {
                 .as("a field cannot be both the person's own and personnel's; PERSONNEL_ONLY is "
                         + "what the check reads, so an overlap would read as a decision that was "
                         + "never taken")
-                .doesNotContainAnyElementsOf(EmployeePatchFieldScope.PERSONNEL_ONLY);
+                .doesNotContainAnyElementsOf(EmployeePatchFieldScope.PERSONNEL_ONLY)
+                .doesNotContainAnyElementsOf(EmployeePatchFieldScope.ACCOUNT_ADMIN_ONLY);
+        assertThat(EmployeePatchFieldScope.PERSONNEL_ONLY)
+                .doesNotContainAnyElementsOf(EmployeePatchFieldScope.ACCOUNT_ADMIN_ONLY);
     }
 
     @Test
-    @DisplayName("The four fields the self clause exists for stay self-editable")
+    @DisplayName("The three fields the self clause exists for stay self-editable")
     void selfServiceIsNotEmptied() {
         // Written down so that tightening this further is a deliberate act. The self clause was
         // added so a person could maintain their own record from the phone; a scope that left
         // nothing self-editable would answer #735 by removing the feature instead of scoping it.
+        // The email address left it deliberately: the product owner decided on 30 Dec 2026 that only
+        // the organization's administrator changes one.
         assertThat(EmployeePatchFieldScope.SELF_EDITABLE)
-                .containsExactlyInAnyOrder("employeeName", "phoneNumber", "emailAddress", "dateOfBirth");
+                .containsExactlyInAnyOrder("employeeName", "phoneNumber", "dateOfBirth");
+    }
+
+    @Test
+    @DisplayName("The email address is the account admin's alone")
+    void theEmailAddressIsTheAccountAdminsAlone() {
+        assertThat(EmployeePatchFieldScope.ACCOUNT_ADMIN_ONLY).containsExactly("emailAddress");
+        assertThat(EmployeePatchFieldScope.ACCOUNT_ADMIN_ACTION).isEqualTo("manage-user-accounts");
     }
 
     @Test
