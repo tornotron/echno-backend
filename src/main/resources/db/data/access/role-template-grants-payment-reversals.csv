@@ -1,0 +1,9 @@
+id,template_id,permission_key,scope
+f403dfd4-2101-5955-86e0-d1f445d182e1,0f205e55-9cf3-5a43-8fda-c0d6c92e5bef,payment-reversals:read,ALL
+7113cd36-8fdd-5778-b98c-ccec337591ce,0f205e55-9cf3-5a43-8fda-c0d6c92e5bef,payment-reversals:create,ALL
+363ad4ec-6b82-56b0-a0b0-48c66b4b6a57,f5fd45ee-efab-5d36-b1be-3afe82d391a4,payment-reversals:read,ALL
+f6e53b8e-b90c-5f6e-a120-d9e0cc318299,f5fd45ee-efab-5d36-b1be-3afe82d391a4,payment-reversals:create,ALL
+1c4bc056-a3a7-5b28-bcbe-5a2c45d5457a,f5fd45ee-efab-5d36-b1be-3afe82d391a4,payment-reversals:approve,ALL
+5b1159a5-92c4-5fd2-92f1-0a5856a12e42,72096a60-e745-5225-9939-2da6cf2a93f3,payment-reversals:read,ALL
+7cea11ed-0d51-5d64-84f6-0eb7c6e38147,72096a60-e745-5225-9939-2da6cf2a93f3,payment-reversals:approve-multi-bill,ALL
+80bfdeb7-88ab-5465-840c-a7fda73a356b,ed34dfe6-5468-5f6e-b6ed-ef6eefccfce2,payment-reversals:read,ALL

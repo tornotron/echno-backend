@@ -19,6 +19,7 @@ import org.tornotron.echno_backend.finance.ledger.dtos.CustomerDto;
 import org.tornotron.echno_backend.finance.ledger.dtos.JournalEntryDto;
 import org.tornotron.echno_backend.finance.ledger.dtos.JournalEntryLineDto;
 import org.tornotron.echno_backend.finance.payment.dtos.PaymentDto;
+import org.tornotron.echno_backend.finance.paymentreversal.dtos.PaymentReversalDto;
 import org.tornotron.echno_backend.finance.posting.dtos.PostingAccountMappingDto;
 import org.tornotron.echno_backend.finance.settings.dtos.FinanceSettingsDto;
 import org.tornotron.echno_backend.goodsReceivedNote.dto.GoodsReceivedNoteDto;
@@ -548,7 +549,15 @@ final class ReviewedResponseSchemas {
                         Set.of("externalReference", "journalEntryId", "notes"),
                         Set.of("id", "paymentNumber", "customerId", "customerName", "paymentDate",
                                 "amount", "companyBankAccountId", "bankName", "bankAccountNumber",
-                                "allocations")),
+                                "status", "allocations")),
+                new ReviewedSchema(
+                        PaymentReversalDto.class,
+                        Set.of("projectId", "firstApprovedBy", "firstApprovedByName", "firstApprovedAt",
+                                "decidedBy", "decidedByName", "decidedAt", "decisionNote",
+                                "reversalJournalEntryId"),
+                        Set.of("id", "organizationId", "paymentType", "paymentId", "paymentNumber", "amount",
+                                "billCount", "needsSecondApproval", "status", "reason", "requestedBy",
+                                "requestedByName", "requestedAt", "createdAt", "updatedAt")),
                 new ReviewedSchema(
                         PaymentDto.AllocationDto.class,
                         Set.of(),

@@ -213,16 +213,16 @@ class JournalPostingServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void reverse_paymentJournal_isRefusedAndNamesTheCounterEntryAndItsLimit() {
+    void reverse_paymentJournal_isRefusedAndNamesThePaymentReversal() {
         JournalEntry entry = service.postInternal(
                 request(line(cashId, "100", "0"), line(revenueId, "0", "100")), "PAYMENT", null);
 
-        // The documented correction for a payment is a manual counter-entry, and the message has
-        // to say that it does not touch the invoice the payment was applied to.
+        // A payment is corrected by reversing the payment, which also takes it off its invoices;
+        // the message has to send the caller there.
         assertThatExceptionOfType(InvalidJournalException.class)
                 .isThrownBy(() -> service.reverse(entry.getId(), new ReverseJournalRequest("wrong receipt")))
-                .withMessageContaining("manual counter-entry")
-                .withMessageContaining("does not change the paid amount");
+                .withMessageContaining("Request a payment reversal")
+                .withMessageContaining("marked as paid");
 
         assertStillPostedAndUnreversed(entry.getId());
     }

@@ -5,7 +5,9 @@ package org.tornotron.echno_backend.finance.construction;
  * qualifier because {@link ConstructionPaymentStatus} is already taken by the
  * construction invoice's payment-progress field (UNPAID / PARTIALLY_PAID / PAID).
  * In this increment the status is set directly on create and update; no ledger
- * journal entry is posted on any transition.
+ * journal entry is posted on any transition. {@link #REVERSED} is the one exception: only an
+ * approved payment reversal sets it, on a {@link #COMPLETED} voucher, and nothing moves a voucher
+ * out of it.
  */
 public enum ConstructionPaymentVoucherStatus {
     PENDING,
@@ -13,5 +15,6 @@ public enum ConstructionPaymentVoucherStatus {
     COMPLETED,
     FAILED,
     CANCELLED,
-    REFUNDED
+    REFUNDED,
+    REVERSED
 }

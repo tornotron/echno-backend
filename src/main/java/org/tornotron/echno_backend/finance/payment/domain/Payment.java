@@ -74,6 +74,11 @@ public class Payment extends BaseEntity implements TenantScopedEntity {
     @Column(length = 500)
     private String notes;
 
+    /** POSTED when recorded; REVERSED once an approved payment reversal has undone it. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentStatus status = PaymentStatus.POSTED;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organization_id")
     private Organization organization;

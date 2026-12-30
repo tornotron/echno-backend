@@ -40,4 +40,13 @@ public interface ConstructionPaymentRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT cp FROM ConstructionPayment cp WHERE cp.id = :id")
     Optional<ConstructionPayment> lockByIdScoped(@Param("id") UUID id);
+
+    /** A voucher of the named organization, for a payment reversal, which names the organization outright. */
+    @Query("SELECT cp FROM ConstructionPayment cp WHERE cp.id = :id AND cp.organization.id = :orgId")
+    Optional<ConstructionPayment> findByIdAndOrganizationId(@Param("id") UUID id, @Param("orgId") Long orgId);
+
+    /** The same, holding the row until the transaction ends, as {@link #lockByIdScoped} does. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT cp FROM ConstructionPayment cp WHERE cp.id = :id AND cp.organization.id = :orgId")
+    Optional<ConstructionPayment> lockByIdAndOrganizationId(@Param("id") UUID id, @Param("orgId") Long orgId);
 }

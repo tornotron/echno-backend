@@ -212,9 +212,11 @@ public class PaymentService {
         );
 
         try {
-            JournalEntry je = postingService.postInternal(jeReq, "PAYMENT", null);
-            payment.setJournalEntryId(je.getId());
+            // Saved first so the receipt entry can name the payment it records: a payment reversal
+            // counters the entry through JournalPostingService.reverseOwned, which checks that link.
             Payment saved = paymentRepo.save(payment);
+            JournalEntry je = postingService.postInternal(jeReq, "PAYMENT", saved.getId());
+            saved.setJournalEntryId(je.getId());
             log.info("Recorded payment {} (₹{}) from {} (JE: {})",
                     saved.getPaymentNumber(), amount, customer.getCode(), je.getEntryNumber());
             return mapper.toDto(saved);

@@ -186,6 +186,16 @@ public class ConstructionPaymentService {
                     "Construction payment " + payment.getPaymentNumber()
                             + " is cancelled and cannot be updated");
         }
+        if (payment.getStatus() == ConstructionPaymentVoucherStatus.REVERSED) {
+            throw new InvalidRequestException(
+                    "Construction payment " + payment.getPaymentNumber()
+                            + " has been reversed and cannot be updated");
+        }
+        if (req.status() == ConstructionPaymentVoucherStatus.REVERSED) {
+            throw new InvalidRequestException(
+                    "Construction payment " + payment.getPaymentNumber() + " cannot be reversed through an "
+                            + "update. Request a payment reversal, which an approver then executes.");
+        }
         if (payment.getVerifiedAt() != null) {
             throw new InvalidRequestException(
                     "Construction payment " + payment.getPaymentNumber() + " was verified on "
@@ -266,6 +276,11 @@ public class ConstructionPaymentService {
                     "Construction payment " + payment.getPaymentNumber()
                             + " is cancelled and cannot be verified");
         }
+        if (payment.getStatus() == ConstructionPaymentVoucherStatus.REVERSED) {
+            throw new InvalidRequestException(
+                    "Construction payment " + payment.getPaymentNumber()
+                            + " has been reversed and cannot be verified");
+        }
         if (payment.getVerifiedAt() != null) {
             throw new InvalidRequestException(
                     "Construction payment " + payment.getPaymentNumber()
@@ -318,6 +333,11 @@ public class ConstructionPaymentService {
             throw new InvalidRequestException(
                     "Construction payment " + payment.getPaymentNumber()
                             + " is already cancelled, and the reason it was cancelled for is not replaced");
+        }
+        if (payment.getStatus() == ConstructionPaymentVoucherStatus.REVERSED) {
+            throw new InvalidRequestException(
+                    "Construction payment " + payment.getPaymentNumber()
+                            + " has been reversed, which already set it aside, and cannot be cancelled");
         }
 
         payment.setStatus(ConstructionPaymentVoucherStatus.CANCELLED);
