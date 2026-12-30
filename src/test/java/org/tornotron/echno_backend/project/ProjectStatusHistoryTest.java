@@ -110,7 +110,7 @@ class ProjectStatusHistoryTest {
                 attachmentService, projectMapper, employeeMapper, eventPublisher,
                 customerRepository, new PayloadValidator(validator), userContextService,
                 statusTransitionRecorder, statusTransitionRepository, statusTransitionMapper,
-                ProjectAccessStubs.allowEverything(projectAccess));
+                ProjectAccessStubs.allowEverything(projectAccess), new org.tornotron.echno_backend.support.StaffReaderView());
 
         TenantContext.setCurrentOrgId(ORG_ID);
 

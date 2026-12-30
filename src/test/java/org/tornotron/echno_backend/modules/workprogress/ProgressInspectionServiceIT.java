@@ -48,7 +48,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ProgressInspectionService.class, ProgressInspectionActivityRecords.class, WbsElementService.class,
         WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class, ShiftTimingMapperImpl.class, UserContextService.class,
-        TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class})
+        TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class ProgressInspectionServiceIT extends ScheduleIntegrationSupport {
 
     private static final LocalDate SEP_1 = LocalDate.of(2026, 9, 1);

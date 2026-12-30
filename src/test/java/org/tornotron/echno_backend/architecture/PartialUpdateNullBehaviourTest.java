@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -191,6 +192,7 @@ class PartialUpdateNullBehaviourTest {
         }
 
         @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
+        @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
         @InjectMocks private TaskService service;
 
         private Task task;
@@ -300,6 +302,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private StatusTransitionMapper statusTransitionMapper;
         @Mock private ProjectAccess projectAccess;
 
+        @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
         @InjectMocks private ProjectService service;
 
         private Project project;
@@ -369,6 +372,7 @@ class PartialUpdateNullBehaviourTest {
         @Mock private OrganizationOnboardingSeeder onboardingSeeder;
         @Mock private PayloadValidator payloadValidator;
 
+        @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
         @InjectMocks private OrganizationService service;
 
         private void apply(Map<String, Object> updates) {
@@ -400,6 +404,7 @@ class PartialUpdateNullBehaviourTest {
         // The caller is the user being changed, so the load is the self path.
         @Mock private org.tornotron.echno_backend.user.UserContextService userContext;
 
+        @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
         @InjectMocks private UserService service;
 
         private User user;

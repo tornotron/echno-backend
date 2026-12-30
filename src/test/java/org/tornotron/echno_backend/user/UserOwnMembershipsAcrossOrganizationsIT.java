@@ -67,7 +67,7 @@ import static org.mockito.Mockito.when;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({AopAutoConfiguration.class, HibernateFilterConfig.class, TenantFilterBypassAspect.class,
         TenantIsolationListenerRegistrar.class, UnscopedAccessGuard.class, SimpleMeterRegistry.class,
-        UserService.class, EmployeeMapperImpl.class, AttachmentMapperImpl.class, ShiftTimingMapperImpl.class})
+        UserService.class, EmployeeMapperImpl.class, AttachmentMapperImpl.class, ShiftTimingMapperImpl.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class UserOwnMembershipsAcrossOrganizationsIT extends AbstractIntegrationTest {
 
     @Autowired

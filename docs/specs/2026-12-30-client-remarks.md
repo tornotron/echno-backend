@@ -24,19 +24,33 @@ which the client withholds) or contractor bills (`progress-bills:read`).
 The product owner described a client commenting on a task, so access-044 also gives the Client / Owner
 `tasks:read` on its assigned projects. It is a read and nothing more. Bills stay unread by default.
 
-### What a task read shows a client
+### What a client reads of people, files and issues
 
-`TaskDto` is the same body staff get. Three parts of it reach further than the task itself:
+`TaskDto`, `ProjectDto`, `WbsElementDto` and `OrganizationDto` were built for staff. Before this change
+a client reading them got more than the item: every `EmployeeDto` in full (phone, email, address, date
+of birth, blood group, emergency contact, CV link, personal files), every file on a task whatever its
+sharing, a task's issues with their comments (staff discussion), and, through the organization list,
+the whole roster and project tree of the organization.
 
-- `creator` and `assignees` are full `EmployeeDto`s: phone, email, address, date of birth, blood group,
-  emergency contact, CV link and personal attachments. Salary is already hidden. A client reading a
-  project gets the same through `ProjectDto.employees` today, so this widens an exposure that exists.
-- `attachments` lists every file on the task with its link, whether or not it is shared with the
-  client. The client documents list honours `sharedWithClient`; the task body does not.
-- `issues` carries each issue with its `issueComments`, which are staff discussion.
+`ReaderView` (common.service) now decides what each caller reads, from the caller's own grants and
+never from the request. Each part follows the permission that governs that data elsewhere:
 
-These are recorded here and left for a follow-up: a client view of the task (and of the employee) is a
-change of its own.
+| Part | Full for | Anyone else gets |
+| --- | --- | --- |
+| People (`creator`, `assignees`, `employees`, `createdBy`) | `team:read` across the organization, the staff-directory test `TeamAccess` uses | a summary: id, organization id, name, designation, photo |
+| Files (`attachments` on a task or project) | `documents:read` across the organization | only the files shared with the client, on a project they reach (the `ClientDocuments` rule) |
+| Issues (`issues` on a task) | `issues:read` on the task's project | an empty list |
+| An organization in a list | `team:read` across that organization | the membership shape (no roster, no project tree) |
+
+The client-or-owner role holds none of these reads, so it gets the reduced form everywhere; every staff
+role holds all of them through the employee baseline and sees what it saw before. A caller who cannot
+be resolved gets the least. The responses keep their schemas: the reduced parts are left null or empty.
+
+The task, project, WBS, organization and user services map every read through the view.
+`ReaderViewRatchetTest` holds every handler the client role can call whose response type carries an
+employee or an issue to reaching it, or to an exempt entry with the reason. The Echno Bot's task
+provider reads only scalar fields (title, status, progress, dates) through the task service, so its
+answers carry none of these.
 
 ## Items
 

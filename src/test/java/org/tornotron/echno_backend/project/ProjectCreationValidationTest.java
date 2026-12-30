@@ -78,7 +78,7 @@ class ProjectCreationValidationTest {
                 attachmentService, projectMapper, employeeMapper, eventPublisher,
                 customerRepository, new PayloadValidator(validator), userContextService,
                 statusTransitionRecorder, statusTransitionRepository, statusTransitionMapper,
-                ProjectAccessStubs.allowingEverything());
+                ProjectAccessStubs.allowingEverything(), new org.tornotron.echno_backend.support.StaffReaderView());
     }
 
     private ProjectCreationDto validDto() {

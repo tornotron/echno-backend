@@ -92,7 +92,7 @@ class ProjectServiceAccessTest {
         service = new ProjectService(repository, organizationRepository, employeeRepository, attachmentService,
                 projectMapper, employeeMapper, eventPublisher, customerRepository, payloadValidator,
                 userContextService, statusTransitionRecorder, statusTransitionRepository, statusTransitionMapper,
-                new ProjectAccess(access, currentEmployee));
+                new ProjectAccess(access, currentEmployee), new org.tornotron.echno_backend.support.StaffReaderView());
         lenient().when(repository.findByIdAndOrganization_Id(MINE, ORG)).thenReturn(Optional.of(project(MINE)));
         lenient().when(repository.findByIdAndOrganization_Id(ELSEWHERE, ORG)).thenReturn(Optional.of(project(ELSEWHERE)));
         lenient().when(employeeRepository.findByIdAndOrganizationId(EMPLOYEE, ORG)).thenReturn(Optional.of(caller));

@@ -65,7 +65,7 @@ import org.tornotron.echno_backend.user.mapper.UserMapperImpl;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({UserService.class, UserContextService.class, UserMapperImpl.class, AttachmentMapperImpl.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class, UnscopedAccessGuard.class,
-        SimpleMeterRegistry.class})
+        SimpleMeterRegistry.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class UserCrossOrganizationChangeIT extends AbstractIntegrationTest {
 
     @Autowired

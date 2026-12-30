@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * web one ({@code GET /api/v1/user/web}) does. Before, only the web lookup did, so a person invited and
  * signing in on Android was "not found" on every attempt and never became an employee.
  */
-@Import({CurrentUserService.class, UserService.class, UserMapperImpl.class})
+@Import({CurrentUserService.class, UserService.class, UserMapperImpl.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class CurrentUserInvitationIT extends InvitationITSupport {
 
     private final String invited = "invited.mobile." + System.nanoTime() + "@example.test";

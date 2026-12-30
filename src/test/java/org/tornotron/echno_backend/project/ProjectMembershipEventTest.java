@@ -53,7 +53,7 @@ class ProjectMembershipEventTest {
                 mock(CustomerRepository.class), new PayloadValidator(validators.getValidator()),
                 mock(UserContextService.class), mock(StatusTransitionRecorder.class),
                 mock(StatusTransitionRepository.class), mock(StatusTransitionMapper.class),
-                ProjectAccessStubs.allowingEverything());
+                ProjectAccessStubs.allowingEverything(), new org.tornotron.echno_backend.support.StaffReaderView());
         TenantContext.setCurrentOrgId(ORG);
         project = new Project();
         project.setEmployees(new ArrayList<>());

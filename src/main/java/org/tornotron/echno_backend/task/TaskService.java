@@ -45,6 +45,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 import org.tornotron.echno_backend.common.service.AttachmentService;
 import org.tornotron.echno_backend.common.service.CurrentEmployeeService;
+import org.tornotron.echno_backend.common.service.ReaderView;
 import org.tornotron.echno_backend.modules.access.api.AccessFilter;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
@@ -110,6 +111,7 @@ public class TaskService {
     private final ProjectCompletion projectCompletion;
     private final TaskAccess taskAccess;
     private final ClientRemarkGate clientRemarkGate;
+    private final ReaderView readerView;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -136,6 +138,7 @@ public class TaskService {
      * @param projectCompletion  Completes or reopens the project when its tasks change.
      * @param taskAccess         Which tasks the caller may read and change.
      * @param clientRemarkGate   Holds a task against changes while it has an open client remark.
+     * @param readerView         What the caller may see of a task's people, files and issues.
      */
     public TaskService(TaskRepository taskRepository,
                        EmployeeRepository employeeRepository,
@@ -147,7 +150,8 @@ public class TaskService {
                        PayloadValidator payloadValidator,
                        ProjectCompletion projectCompletion,
                        TaskAccess taskAccess,
-                       ClientRemarkGate clientRemarkGate) {
+                       ClientRemarkGate clientRemarkGate,
+                       ReaderView readerView) {
         this.taskRepository = taskRepository;
         this.employeeRepository = employeeRepository;
         this.projectRepository = projectRepository;
@@ -159,6 +163,7 @@ public class TaskService {
         this.projectCompletion = projectCompletion;
         this.taskAccess = taskAccess;
         this.clientRemarkGate = clientRemarkGate;
+        this.readerView = readerView;
     }
 
     /**
@@ -275,7 +280,8 @@ public class TaskService {
         Page<Task> tasks = visible.everything()
                 ? taskRepository.findAll(pageable)
                 : taskRepository.findAll(TaskAccess.admittedBy(visible), pageable);
-        return tasks.map(task -> taskMapper.toDto(task));
+        ReaderView.Reader reader = readerView.reader();
+        return tasks.map(task -> reader.task(taskMapper.toDto(task)));
     }
 
     /**
@@ -305,7 +311,8 @@ public class TaskService {
         Page<Task> tasks = visible.everything()
                 ? taskRepository.search(projectId, pattern, pageable)
                 : taskRepository.findAll(matching(projectId, pattern).and(TaskAccess.admittedBy(visible)), pageable);
-        return tasks.map(task -> taskMapper.toDto(task));
+        ReaderView.Reader reader = readerView.reader();
+        return tasks.map(task -> reader.task(taskMapper.toDto(task)));
     }
 
     /**
@@ -417,8 +424,9 @@ public class TaskService {
     @Transactional(readOnly = true)
     public Page<TaskDto> getTasksOnProjectsForReport(Collection<Long> projectIds, int pageNo, int pageSize) {
         Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        ReaderView.Reader reader = readerView.reader();
         return taskRepository.findAll(onProjects(TenantContext.getCurrentOrgId(), projectIds), pageable)
-                .map(taskMapper::toDto);
+                .map(task -> reader.task(taskMapper.toDto(task)));
     }
 
     /** {@link #countTasksByStage()} over the tasks {@link #getTasksOnProjectsForReport} lists. */
@@ -444,7 +452,7 @@ public class TaskService {
      */
     @Transactional(readOnly = true)
     public TaskDto getATask(Long id) {
-        return taskMapper.toDto(requireTask(id, AccessPermission.READ));
+        return readerView.reader().task(taskMapper.toDto(requireTask(id, AccessPermission.READ)));
     }
 
     @Transactional(readOnly = true)
@@ -456,8 +464,9 @@ public class TaskService {
         List<Task> tasks = visible.everything()
                 ? taskRepository.findAllByProject_IdAndOrganization_Id(projectId, TenantContext.getCurrentOrgId())
                 : taskRepository.findAll(matching(projectId, null).and(TaskAccess.admittedBy(visible)));
+        ReaderView.Reader reader = readerView.reader();
         return tasks.stream()
-                .map(task -> taskMapper.toDto(task))
+                .map(task -> reader.task(taskMapper.toDto(task)))
                 .collect(Collectors.toList());
     }
 

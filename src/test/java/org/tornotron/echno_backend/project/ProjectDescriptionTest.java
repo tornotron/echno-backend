@@ -85,7 +85,7 @@ class ProjectDescriptionTest {
                 attachmentService, projectMapper, employeeMapper, eventPublisher,
                 customerRepository, new PayloadValidator(validator), userContextService,
                 statusTransitionRecorder, statusTransitionRepository, statusTransitionMapper,
-                ProjectAccessStubs.allowingEverything());
+                ProjectAccessStubs.allowingEverything(), new org.tornotron.echno_backend.support.StaffReaderView());
 
         TenantContext.setCurrentOrgId(1L);
         Organization organization = new Organization();

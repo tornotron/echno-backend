@@ -82,7 +82,7 @@ class OrganizationLimitTest {
             mock(IdentityLinks.class), mock(AccessStartingRoles.class), subscriptionService,
             userContextService, employeeService, organizationMapper,
             mock(OrganizationSecurityService.class), mock(OrganizationOnboardingSeeder.class),
-            new PayloadValidator(Validation.buildDefaultValidatorFactory().getValidator()));
+            new PayloadValidator(Validation.buildDefaultValidatorFactory().getValidator()), new org.tornotron.echno_backend.support.StaffReaderView());
 
     @AfterEach
     void clearTenant() {
