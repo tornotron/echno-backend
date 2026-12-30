@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.finance.construction;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
@@ -10,11 +11,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
@@ -55,7 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 // the finance-settings threshold it needs, and so cleanup deletes committed rows without contending
 // with an open write intent.
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        ConstructionInvoiceService.class, ConstructionInvoiceMapperImpl.class,
         org.tornotron.echno_backend.finance.invoice.service.InvoiceService.class,
         org.tornotron.echno_backend.finance.invoice.mapper.InvoiceMapperImpl.class,
         TenantEntityHelper.class, DocumentNumberAllocator.class, JpaAuditingConfig.class,
@@ -106,6 +111,13 @@ class ConstructionInvoiceAutoApprovalIT extends AbstractIntegrationTest {
     @AfterEach
     void cleanup() {
         TenantContext.clear();
+        // Invoice numbers are drawn in the test's own transaction (gap-free numbering), and the
+        // counter and organization rows stay locked until it ends. End it, rolled back, before the
+        // committed seed is deleted, or the delete waits on those locks.
+        if (TestTransaction.isActive()) {
+            TestTransaction.flagForRollback();
+            TestTransaction.end();
+        }
         if (orgId == null) {
             return;
         }

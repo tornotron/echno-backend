@@ -192,8 +192,18 @@ class DocumentNumberAllocatorTest {
     /** Gap-free invoices, when they come, are a change of drawing mode on the invoice families. */
     @Test
     void everyFamilyDrawsAsItsTypeSays() {
-        assertThat(DocumentNumberType.INVOICE.getDrawing()).isEqualTo(DocumentNumberType.Drawing.OWN_TRANSACTION);
+        // The two GST invoice series are gap-free: drawn in the creating transaction.
+        assertThat(DocumentNumberType.INVOICE.getDrawing())
+                .isEqualTo(DocumentNumberType.Drawing.CALLERS_TRANSACTION);
         assertThat(DocumentNumberType.CONSTRUCTION_INVOICE.getDrawing())
+                .isEqualTo(DocumentNumberType.Drawing.CALLERS_TRANSACTION);
+        // Bills, payments and journal entries may leave gaps.
+        assertThat(DocumentNumberType.CONSTRUCTION_PURCHASE_BILL.getDrawing())
+                .isEqualTo(DocumentNumberType.Drawing.OWN_TRANSACTION);
+        assertThat(DocumentNumberType.CONSTRUCTION_EXPENSE_BILL.getDrawing())
+                .isEqualTo(DocumentNumberType.Drawing.OWN_TRANSACTION);
+        assertThat(DocumentNumberType.PAYMENT.getDrawing()).isEqualTo(DocumentNumberType.Drawing.OWN_TRANSACTION);
+        assertThat(DocumentNumberType.JOURNAL_ENTRY.getDrawing())
                 .isEqualTo(DocumentNumberType.Drawing.OWN_TRANSACTION);
         assertThat(DocumentNumberType.PURCHASE_ORDER.getDrawing())
                 .isEqualTo(DocumentNumberType.Drawing.CALLERS_TRANSACTION);

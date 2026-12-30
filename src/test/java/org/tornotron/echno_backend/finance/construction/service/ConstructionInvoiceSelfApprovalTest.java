@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.tornotron.echno_backend.common.retry.InlineRetryTemplate;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
@@ -86,7 +87,8 @@ class ConstructionInvoiceSelfApprovalTest {
         service = new ConstructionInvoiceService(invoiceRepo, numberGen, mapper, tenantEntityHelper,
                 journalRepo, postingService, postingAccountResolver, financeSettingsService,
                 projectRepository, userContextService, costCategoryRepository, customerRepository,
-                invoiceService, new SelfApprovalPolicy(callerAccess), userNameDirectory);
+                invoiceService, new SelfApprovalPolicy(callerAccess), userNameDirectory,
+                InlineRetryTemplate.create());
     }
 
     @AfterEach

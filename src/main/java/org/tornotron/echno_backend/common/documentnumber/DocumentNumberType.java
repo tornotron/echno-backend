@@ -41,9 +41,10 @@ public enum DocumentNumberType {
 
     /**
      * Customer (AR) invoices, a GST tax invoice: {@code SCH/0001/2027}. The series code is empty,
-     * so this is the organization's plain invoice series.
+     * so this is the organization's plain invoice series. Gap-free: drawn in the creating
+     * transaction, so a create that fails gives its number back.
      */
-    INVOICE("INV", "", Drawing.OWN_TRANSACTION),
+    INVOICE("INV", "", Drawing.CALLERS_TRANSACTION),
 
     /** Payments against customer invoices, {@code SCH-PAY-0001/2027}. */
     PAYMENT("PAY", null, Drawing.OWN_TRANSACTION),
@@ -56,9 +57,9 @@ public enum DocumentNumberType {
      * invoice: {@code SCH/C0001/2027}. The {@code C} series code keeps them apart from
      * {@link #INVOICE}, which has a counter of its own: without it both families would print
      * {@code SCH/0001/2027}, and GST needs an invoice number to be unique across every series the
-     * organization issues.
+     * organization issues. Gap-free, like {@link #INVOICE}.
      */
-    CONSTRUCTION_INVOICE("CINV", "C", Drawing.OWN_TRANSACTION),
+    CONSTRUCTION_INVOICE("CINV", "C", Drawing.CALLERS_TRANSACTION),
 
     /**
      * Purchase bills recorded as construction invoices, {@code SCH-PB-0001/2027}. Another party's

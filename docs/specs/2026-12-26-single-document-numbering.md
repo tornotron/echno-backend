@@ -129,7 +129,7 @@ date.
 the period its number carries: out of the year, or out of the month when the number prints one. The
 edit is refused with a message naming the number, and the way out is to cancel and raise a new
 document. This applies to the dated families that can be edited (construction invoices, construction
-payments, receipts, expenses). Numbers in the earlier shape are not checked.
+payments, receipts, expenses, and GRNs, whose received date is judged on the site clock). Numbers in the earlier shape are not checked.
 
 **Running counters.** One counter per organization and document type in `document_counter`, with no
 year in its key, so nothing restarts on 1 January or 1 April and the calendar versus fiscal split is
@@ -170,18 +170,41 @@ own type. Existing documents keep their numbers.
 
 **Rollback.** `liquibase rollback` for 160 hands every running counter back to
 `document_number_sequence` for the label year the previous image is about to use (calendar or
-fiscal, on the site clock), raised to at least what the new scheme issued, with the two bill series
+fiscal, on the site clock) and the year after it, in case the previous image starts once the year has
+turned, raised to at least what the new scheme issued, with the two bill series
 folded into the construction invoice counter. The previous image then resumes above everything
 issued. Run it before deploying the previous image.
 
-**Start-up reconcile.** The seed statements run again on every start (`DocumentCounterReconcile`,
-the first startup task), upward only. This covers numbers the previous image issued after the
+**Start-up reconcile.** The seed's per-table statements run again on every start
+(`DocumentCounterReconcile`), upward only, after Liquibase and before the web server opens its port,
+so no request draws a number before it finishes. Each statement has its own transaction and its own
+error handling, so one failing statement leaves the other counters reconciled. The statement reading
+`document_number_sequence` can be dropped from the reconcile when that table goes. This covers numbers the previous image issued after the
 migration ran: during a rolling update, or after an image-only rollback and a redeploy. It cannot
 close the window in which the previous image is still drawing after the reconcile has run; that
 window ends with the rollout, and in it the two images print different shapes, so no two printed
 numbers are equal.
 
-**Gap-free invoices (not built).** Each type names its `Drawing` mode, and create flows call
-`DocumentNumberAllocator.issue`, so moving `INVOICE` and `CONSTRUCTION_INVOICE` to
-`CALLERS_TRANSACTION` (and wrapping their create flows in `TransactionRetryTemplate`) is the whole
-change. Awaiting the accounting confirmation.
+**Gap-free invoices.** Decided 30 Dec 2026 (Anand; accounting confirmed GST needs the numbers plus a
+count of cancelled ones). The two GST invoice series, `INVOICE` and `CONSTRUCTION_INVOICE` (sales and
+service), draw in the creating transaction (`CALLERS_TRANSACTION`). The counter upsert's write lock is
+held until that transaction commits, and a create that fails rolls the increment back, so the series
+has no holes. A concurrent create can abort with a serialization failure, so each path that draws an
+invoice number runs whole inside `TransactionRetryTemplate`: `InvoiceService.createDraft`,
+`ConstructionInvoiceService.create`, and `submit` and `approve`, which raise the AR invoice for a sales
+or service invoice. A retry starts the business transaction over; one that keeps colliding ends as a
+409 the user can retry, never a 500. The number is drawn after every check that can refuse the
+invoice, just before the row is saved, so the lock is short. On approval the lock also covers the AR
+invoice's journal posting, which is database work only (no outbound call). Different organizations
+never contend.
+
+One ordering to keep in mind: a draw in the caller's transaction that has to store the organization's
+default prefix leaves the organization row locked until commit, and a number drawn later in that same
+transaction in a transaction of its own (a journal entry) reads that row and would wait on its own
+caller. No flow reaches it today, because every organization gets its prefix from the start-up
+backfill or from its first numbered document, which commits in a request of its own. Giving new
+organizations their prefix when they are created would close it for good.
+
+An issued invoice is never deleted: it is cancelled and keeps its number, so the series stays
+continuous and the cancelled ones can be counted. Every other document type (purchase and expense
+bills, payments, journal entries, inspections and so on) is drawn as before and may have gaps.

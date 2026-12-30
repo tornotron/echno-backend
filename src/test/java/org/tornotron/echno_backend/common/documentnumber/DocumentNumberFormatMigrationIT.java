@@ -4,11 +4,14 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -21,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -246,11 +250,44 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
         assertThat(counter(first, "CONSTRUCTION_EXPENSE_BILL")).isEqualTo(9L);
     }
 
+    /**
+     * The start-up reconcile repeats the seed, so every per-table statement of changeset 160 (which is
+     * frozen) must still be among the reconcile's. The one that reads {@code document_number_sequence}
+     * may be dropped from the reconcile when that table goes; nothing else may.
+     */
     @Test
-    void theStartupReconcileRunsTheSameStatements() throws Exception {
-        assertThat(statements(false).stream().map(DocumentNumberFormatMigrationIT::squeeze).toList())
-                .isEqualTo(DocumentCounterSources.statements().stream()
-                        .map(statement -> squeeze(statement.trim().replaceAll(";\\s*$", ""))).toList());
+    void theStartupReconcileRepeatsEverySeedStatementThatReadsTheTables() throws Exception {
+        List<String> reconcile = DocumentCounterSources.statements().stream()
+                .map(statement -> squeeze(statement.trim().replaceAll(";\\s*$", ""))).toList();
+        List<String> perTable = statements(false).stream()
+                .map(DocumentNumberFormatMigrationIT::squeeze)
+                .filter(statement -> !statement.contains("FROM document_number_sequence"))
+                .toList();
+
+        assertThat(perTable).hasSize(DocumentNumberType.values().length);
+        assertThat(reconcile).containsAll(perTable);
+    }
+
+    /** The reconcile itself, against the same rows: it reaches what the seed reaches. */
+    @Test
+    void theStartupReconcileRaisesTheCountersAsTheSeedDoes() throws Exception {
+        expense(first, "NUM-EXP-0071/2027");
+        constructionInvoice(first, "NUM-PB-0012/2027", "PURCHASE");
+        entityManager.flush();
+        // Inline, in the test's transaction, so it sees the rows above; in the application each
+        // statement gets a transaction of its own.
+        TransactionRetryTemplate inline = Mockito.mock(TransactionRetryTemplate.class);
+        Mockito.when(inline.execute(ArgumentMatchers.anyString(), ArgumentMatchers.<Supplier<Object>>any()))
+                .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get());
+        DocumentCounterReconcile reconcile = new DocumentCounterReconcile(jdbcTemplate, inline);
+
+        assertThat(reconcile.run()).isZero();
+
+        assertThat(counter(first, "EXPENSE")).isEqualTo(71L);
+        assertThat(counter(first, "RECEIPT")).isEqualTo(18L);
+        assertThat(counter(second, "RECEIPT")).isEqualTo(19L);
+        assertThat(counter(second, "EXPENSE")).isEqualTo(500L);
+        assertThat(counter(first, "CONSTRUCTION_PURCHASE_BILL")).isEqualTo(12L);
     }
 
     @Test
@@ -265,6 +302,9 @@ class DocumentNumberFormatMigrationIT extends AbstractIntegrationTest {
         assertThat(yearCounterOf(first, "EXPENSE", label)).isGreaterThanOrEqualTo(60L);
         assertThat(yearCounterOf(second, "EXPENSE", label)).isGreaterThanOrEqualTo(500L);
         assertThat(yearCounterOf(second, "RECEIPT", label)).isGreaterThanOrEqualTo(19L);
+        // The year after as well, for a previous image that starts once the year has turned.
+        assertThat(yearCounterOf(first, "EXPENSE", label + 1)).isGreaterThanOrEqualTo(60L);
+        assertThat(yearCounterOf(second, "RECEIPT", label + 1)).isGreaterThanOrEqualTo(19L);
     }
 
     @Test

@@ -108,8 +108,10 @@
             where an older image issued numbers after this ran.
 
             The rollback hands the counters back to document_number_sequence for the label year the
-            previous image is about to use (calendar or fiscal, on the site clock), raised to at least
-            what this scheme issued, so the previous image resumes above every sequence issued here.
+            previous image is about to use (calendar or fiscal, on the site clock) and the one after
+            it, raised to at least what this scheme issued, so the previous image resumes above every
+            sequence issued here even when it starts after the year turns (a rollback on 31 March or
+            31 December, the old image up on 1 April or 1 January).
             Purchase and expense bills fold back into the single construction invoice counter they
             came from. Run it with liquibase rollback before deploying the previous image.
         </comment>
@@ -389,7 +391,7 @@
             <sql>
                 INSERT INTO document_number_sequence
                     (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
-                SELECT organization_id, old_type, label_year, MAX(last_allocated),
+                SELECT organization_id, old_type, label_year + ahead.years, MAX(last_allocated),
                        current_timestamp, current_timestamp
                 FROM (
                     SELECT organization_id, last_allocated,
@@ -403,7 +405,8 @@
                                 ELSE CAST(extract(year FROM timezone('Asia/Kolkata', now())) AS INT8) END AS label_year
                     FROM document_counter
                 ) AS handed_back
-                GROUP BY organization_id, old_type, label_year
+                CROSS JOIN (VALUES (0), (1)) AS ahead (years)
+                GROUP BY organization_id, old_type, label_year + ahead.years
                 ON CONFLICT (organization_id, document_type, sequence_year)
                 DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
                                                         excluded.last_allocated),
