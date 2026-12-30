@@ -13,6 +13,10 @@ import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 
@@ -211,17 +215,60 @@ public class DocumentNumberAllocator {
     }
 
     /**
-     * The organization's numbering scheme. An organization created before prefixes existed and
-     * not yet given one by the startup backfill numbers under the default its name gives.
+     * The organization's numbering scheme. An organization with no prefix yet (one created before
+     * prefixes existed, not yet reached by the startup backfill) is given its default here, in the
+     * transaction that draws the number, so it never issues a number under one prefix and its next
+     * under another.
      */
     NumberingScheme schemeOf(Long organizationId) {
-        return jdbcTemplate.queryForObject(SCHEME_SQL, (rs, row) -> {
-            String prefix = rs.getString("document_number_prefix");
-            if (prefix == null) {
-                prefix = DocumentNumberPrefix.deriveFrom(rs.getString("organization_name"));
-            }
-            return new NumberingScheme(prefix, rs.getBoolean("document_number_include_month"));
-        }, organizationId);
+        OrganizationNumbering row = jdbcTemplate.queryForObject(SCHEME_SQL, (rs, rowNum) -> new OrganizationNumbering(
+                rs.getString("organization_name"),
+                rs.getString("document_number_prefix"),
+                rs.getBoolean("document_number_include_month")), organizationId);
+        String prefix = row.prefix() != null ? row.prefix() : storeDefaultPrefix(organizationId, row.name());
+        return new NumberingScheme(prefix, row.includeMonth());
+    }
+
+    /**
+     * Gives an organization that has no prefix the default {@link #defaultPrefixFor} picks, and
+     * returns the prefix it then has. Only a null is filled, so a prefix set meanwhile, by its admin
+     * or by another allocation, is kept and returned. The startup backfill fills prefixes through
+     * this same method, so both paths pick the same default.
+     */
+    public String storeDefaultPrefix(Long organizationId, String organizationName) {
+        String derived = defaultPrefixFor(organizationName);
+        int updated = jdbcTemplate.update(
+                "UPDATE organization SET document_number_prefix = ? WHERE id = ? AND document_number_prefix IS NULL",
+                derived, organizationId);
+        if (updated == 1) {
+            return derived;
+        }
+        return jdbcTemplate.queryForObject(
+                "SELECT document_number_prefix FROM organization WHERE id = ?", String.class, organizationId);
+    }
+
+    /**
+     * The default prefix for an organization of this name: the first candidate no other organization
+     * already uses, or the first candidate when all are in use. See {@link DocumentNumberPrefix}.
+     */
+    public String defaultPrefixFor(String organizationName) {
+        Set<String> taken = new HashSet<>(jdbcTemplate.queryForList(
+                "SELECT DISTINCT document_number_prefix FROM organization WHERE document_number_prefix IS NOT NULL",
+                String.class));
+        return DocumentNumberPrefix.deriveFrom(organizationName, taken::contains);
+    }
+
+    /**
+     * The site date of a timestamp stored in UTC, the way the application stores every
+     * {@code LocalDateTime}; null stays null, so the number falls back to today.
+     */
+    @Nullable
+    public LocalDate siteDateOf(@Nullable LocalDateTime utc) {
+        return utc == null ? null : utc.atZone(ZoneOffset.UTC).withZoneSameInstant(siteClock.getZone()).toLocalDate();
+    }
+
+    /** The organization row as numbering reads it. */
+    record OrganizationNumbering(String name, @Nullable String prefix, boolean includeMonth) {
     }
 
     private LocalDate dateOrToday(@Nullable LocalDate documentDate) {

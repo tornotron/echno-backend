@@ -194,7 +194,7 @@ class SiteTransferAssetLinesIT extends AbstractIntegrationTest {
                 assetMovementRepository, siteTransferItemRepository);
 
         DocumentNumberAllocator allocator = mock(DocumentNumberAllocator.class);
-        lenient().when(allocator.issue(eq(DocumentNumberType.SITE_TRANSFER), any()))
+        lenient().when(allocator.issue(eq(DocumentNumberType.SITE_TRANSFER), any(), any()))
                 .thenAnswer(inv -> "TRF-IT-" + System.nanoTime() + "-" + numbers.incrementAndGet());
         TransactionRetryTemplate retry = mock(TransactionRetryTemplate.class);
         lenient().when(retry.execute(anyString(), any(Supplier.class)))

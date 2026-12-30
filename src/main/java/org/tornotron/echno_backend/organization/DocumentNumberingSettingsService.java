@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.organization;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberPrefix;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
@@ -29,10 +30,13 @@ public class DocumentNumberingSettingsService {
     private static final long EXAMPLE_INVOICE_SEQUENCE = 123;
 
     private final OrganizationRepository repository;
+    private final DocumentNumberAllocator allocator;
     private final Clock siteClock;
 
-    public DocumentNumberingSettingsService(OrganizationRepository repository, @SiteClock Clock siteClock) {
+    public DocumentNumberingSettingsService(OrganizationRepository repository, DocumentNumberAllocator allocator,
+                                            @SiteClock Clock siteClock) {
         this.repository = repository;
+        this.allocator = allocator;
         this.siteClock = siteClock;
     }
 
@@ -68,10 +72,14 @@ public class DocumentNumberingSettingsService {
                 new ResourceNotFoundException("Organization with ID " + organizationId + " was not found"));
     }
 
-    private static String effectivePrefix(Organization organization) {
+    /**
+     * The stored prefix, or for an organization not yet given one, the default the allocator will
+     * store on its first number: the same derivation, so the screen shows what will be issued.
+     */
+    private String effectivePrefix(Organization organization) {
         return organization.getDocumentNumberPrefix() != null
                 ? organization.getDocumentNumberPrefix()
-                : DocumentNumberPrefix.deriveFrom(organization.getOrganizationName());
+                : allocator.defaultPrefixFor(organization.getOrganizationName());
     }
 
     private DocumentNumberingDto toDto(Organization organization) {

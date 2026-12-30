@@ -36,6 +36,7 @@ import org.tornotron.echno_backend.vendor.Vendor;
 import org.tornotron.echno_backend.vendor.VendorRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -124,7 +126,7 @@ class GoodsReceivedNoteServiceTest {
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(org);
         lenient().when(goodsReceivedNoteRepository.save(any(GoodsReceivedNote.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(documentNumberAllocator.issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG))
+        lenient().when(documentNumberAllocator.issue(eq(DocumentNumberType.GOODS_RECEIVED_NOTE), eq(ORG), any()))
                 .thenReturn("GRN-2026-000042");
     }
 
@@ -181,13 +183,16 @@ class GoodsReceivedNoteServiceTest {
     void create_takesItsNumberFromTheServerNotTheCaller() {
         stubMasterLookups();
         when(materialRepository.findByIdAndOrganization_Id(11L, ORG)).thenReturn(Optional.of(material(11L)));
+        var dto = baseDto();
+        when(documentNumberAllocator.siteDateOf(dto.receivedOn())).thenReturn(LocalDate.of(2027, 1, 1));
 
-        service.createGoodsReceivedNote(baseDto());
+        service.createGoodsReceivedNote(dto);
 
         ArgumentCaptor<GoodsReceivedNote> captor = ArgumentCaptor.forClass(GoodsReceivedNote.class);
         verify(goodsReceivedNoteRepository).save(captor.capture());
         assertThat(captor.getValue().getGrnNumber()).isEqualTo("GRN-2026-000042");
-        verify(documentNumberAllocator).issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG);
+        // Numbered for the day the goods were received, on the site clock, not for today.
+        verify(documentNumberAllocator).issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG, LocalDate.of(2027, 1, 1));
     }
 
     @Test

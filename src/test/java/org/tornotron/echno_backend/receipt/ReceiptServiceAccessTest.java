@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
@@ -144,6 +146,20 @@ class ReceiptServiceAccessTest {
         verify(receiptRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
+    @Test
+    void aReceiptDateEditCannotLeaveTheYearItsNumberCarries() {
+        Receipt numbered = receipt(ON_MY_PROJECT, MY_PROJECT);
+        numbered.setReceiptNumber("ORG-RCP-0003/2027");
+        numbered.setReceiptDate(LocalDate.of(2027, 1, 10));
+        when(receiptRepository.findByIdAndOrganization_Id(ON_MY_PROJECT, ORG)).thenReturn(Optional.of(numbered));
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> service.update(ON_MY_PROJECT, changeDated(MY_PROJECT, LocalDate.of(2028, 1, 1))))
+                .withMessageContaining("ORG-RCP-0003/2027");
+        verify(receiptRepository, never()).saveAndFlush(any());
+        assertThat(numbered.getReceiptDate()).isEqualTo(LocalDate.of(2027, 1, 10));
+    }
+
     private Receipt receipt(Long id, Long projectId) {
         Receipt receipt = new Receipt();
         receipt.setId(id);
@@ -179,12 +195,16 @@ class ReceiptServiceAccessTest {
     }
 
     private static ReceiptUpdateDto change(Long projectId) {
+        return changeDated(projectId, null);
+    }
+
+    private static ReceiptUpdateDto changeDated(Long projectId, LocalDate receiptDate) {
         ReceiptUpdateDto dto = new ReceiptUpdateDto(
                 null,
                 null,
                 new BigDecimal("10.00"),
                 null,
-                null,
+                receiptDate,
                 null,
                 null,
                 null,

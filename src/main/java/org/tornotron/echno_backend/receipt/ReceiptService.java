@@ -10,6 +10,7 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.expense.ExpenseAccess;
 import org.tornotron.echno_backend.modules.access.api.AccessFilter;
@@ -102,6 +103,8 @@ public class ReceiptService {
     @Transactional
     public ReceiptDto update(Long id, ReceiptUpdateDto updateDto) {
         Receipt receipt = requireReceipt(id, AccessPermission.EDIT);
+        DocumentNumberFormat.requireDateWithinNumberPeriod(receipt.getReceiptNumber(), receipt.getReceiptDate(),
+                updateDto.receiptDate(), "receipt", "receipt date");
 
         applyFields(receipt, updateDto.type(), updateDto.status(), updateDto.amount(),
                 updateDto.currency(), updateDto.receiptDate(), updateDto.paymentMethod(),

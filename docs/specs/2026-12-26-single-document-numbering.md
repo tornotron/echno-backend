@@ -120,9 +120,16 @@ Product decisions (Anand, 30 Dec 2026), which answer the open questions above.
 **Shape.** `<org prefix>-<code>-<sequence>/<year>`, or `<org prefix>-<code>-<sequence>/<MM>/<year>`
 when the organization includes the month: `SCH-PO-0042/2027`, `SCH-PO-0042/03/2027`. The sequence
 is padded to four digits and grows past them. The year and month are those of the document date
-(invoice date, payment date, entry date, expense or receipt date, construction invoice issue date);
-families with no date of their own on create (procurement, leave, inspections, NCRs) use today's
-site date.
+(invoice date, payment date, entry date, expense or receipt date, construction invoice issue date,
+site transfer issue date, GRN received date, the last two read on the site clock); families with no
+date of their own on create (purchase orders, indents, leave, inspections, NCRs) use today's site
+date.
+
+**Date edits.** A number is never reissued, so an edit may not move a numbered document's date out of
+the period its number carries: out of the year, or out of the month when the number prints one. The
+edit is refused with a message naming the number, and the way out is to cancel and raise a new
+document. This applies to the dated families that can be edited (construction invoices, construction
+payments, receipts, expenses). Numbers in the earlier shape are not checked.
 
 **Running counters.** One counter per organization and document type in `document_counter`, with no
 year in its key, so nothing restarts on 1 January or 1 April and the calendar versus fiscal split is
@@ -135,22 +142,44 @@ Interiors` gives `SCH`), avoiding a prefix another organization already uses whe
 and skipping a short list of unfortunate triples; collisions across organizations are allowed, since a
 number only has to be unique within its organization. Set by the org admin through
 `GET/PUT /api/v1/organization/web/{id}/document-numbering` (`org-admin:read`/`edit`). Organizations
-from before this change get their default from a startup backfill; until it runs the allocator
-derives the same default. A change applies to the next number only.
+from before this change, or created by a path that sets none, get their default stored by whichever
+comes first: their first document number (in the same transaction) or a startup backfill. Both call
+`DocumentNumberAllocator.storeDefaultPrefix`, which fills only a null, so they cannot disagree. A change
+applies to the next number only.
 
 **GST tax documents.** GST caps an invoice number at 16 characters. Invoices use
 `<prefix>/<series><sequence>/<year>`: `SCH/0123/2027` for AR invoices, `SCH/C0123/2027` for
-construction invoices (their counter is separate, so the `C` keeps the two series from printing the
-same number). The month is never included. Past a sequence of 9999 under a five-character prefix the
+outward construction invoices, sales and service (their counter is separate, so the `C` keeps the
+two series from printing the same number). The month is never included. Past a sequence of 9999 under a five-character prefix the
 year is written with two digits; a number that still cannot fit (a sequence of a million under a
 long prefix) is refused rather than issued. `DocumentNumberFormatTest` holds every GST type to 16
 characters.
 
+**Bills we record.** Purchase and expense construction invoices are other parties' invoices entered in
+our books, not our outward GST series. They take the standard shape under their own series and
+counters: `SCH-PB-0001/2027` (purchase bills) and `SCH-EB-0001/2027` (expense bills). Since a type
+change would move a number between series, a construction invoice in the current shape may change
+type only within its series (sales and service, or neither).
+
 **Migration (changeset 160).** Adds the two organization columns and `document_counter`, then seeds
 each counter from the highest number already issued for that organization and type in any year: the
-per-year counters and the old-shape numbers in each table, read as in 151. Existing documents keep
-their numbers. A rollback to the previous image resumes from `document_number_sequence` and issues
-old-shape numbers, which cannot equal a new-shape one.
+per-year counters, the old-shape numbers in each table, read as in 151, and numbers already in the
+current shapes (present after a rollback and a second deploy). The outward construction invoice
+series starts above every earlier CINV number; the bill series above the earlier CINV numbers of their
+own type. Existing documents keep their numbers.
+
+**Rollback.** `liquibase rollback` for 160 hands every running counter back to
+`document_number_sequence` for the label year the previous image is about to use (calendar or
+fiscal, on the site clock), raised to at least what the new scheme issued, with the two bill series
+folded into the construction invoice counter. The previous image then resumes above everything
+issued. Run it before deploying the previous image.
+
+**Start-up reconcile.** The seed statements run again on every start (`DocumentCounterReconcile`,
+the first startup task), upward only. This covers numbers the previous image issued after the
+migration ran: during a rolling update, or after an image-only rollback and a redeploy. It cannot
+close the window in which the previous image is still drawing after the reconcile has run; that
+window ends with the rollout, and in it the two images print different shapes, so no two printed
+numbers are equal.
 
 **Gap-free invoices (not built).** Each type names its `Drawing` mode, and create flows call
 `DocumentNumberAllocator.issue`, so moving `INVOICE` and `CONSTRUCTION_INVOICE` to

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
 import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
+import org.tornotron.echno_backend.organization.DocumentNumberPrefixBackfill;
 import org.tornotron.echno_backend.organization.Organization;
 import org.tornotron.echno_backend.support.AbstractIntegrationTest;
 
@@ -112,7 +113,11 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
             }
 
             assertThat(numbers).doesNotHaveDuplicates();
-            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("ALL-PO-\\d{4}/\\d{4}"));
+            // Eight first allocations race to store the organization's default prefix; one stores it
+            // and every number is printed under it.
+            String prefix = prefixOf(orgId);
+            assertThat(prefix).isNotNull();
+            assertThat(numbers).allSatisfy(number -> assertThat(number).matches(prefix + "-PO-\\d{4}/\\d{4}"));
             assertThat(numbers.stream().map(DocumentNumberAllocatorConcurrencyIT::sequenceOf).sorted().toList())
                     .containsExactlyElementsOf(IntStream.rangeClosed(1, CALLERS).boxed().toList());
         } finally {
@@ -138,12 +143,13 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
 
         // A second tenant starts at one of its own, and draws nothing from the first tenant's
         // counter, which is the whole point of scoping the counter and the unique index to the
-        // organization. Both default to ORG from their names, so even an identical printed number
-        // is not a collision: each is unique within its own organization.
-        assertThat(firstPo).isEqualTo("ORG-PO-0001/2027");
-        assertThat(firstPoAgain).isEqualTo("ORG-PO-0002/2027");
-        assertThat(secondPo).isEqualTo("ORG-PO-0001/2027");
-        assertThat(firstIndent).isEqualTo("ORG-IND-0001/2027");
+        // organization.
+        String p1 = prefixOf(first);
+        String p2 = prefixOf(second);
+        assertThat(firstPo).isEqualTo(p1 + "-PO-0001/2027");
+        assertThat(firstPoAgain).isEqualTo(p1 + "-PO-0002/2027");
+        assertThat(secondPo).isEqualTo(p2 + "-PO-0001/2027");
+        assertThat(firstIndent).isEqualTo(p1 + "-IND-0001/2027");
     }
 
     /**
@@ -181,7 +187,8 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
             }
 
             assertThat(numbers).doesNotHaveDuplicates();
-            assertThat(numbers).allSatisfy(number -> assertThat(number).matches("ORG-INSP-\\d{4}/\\d{4}"));
+            String prefix = prefixOf(orgId);
+            assertThat(numbers).allSatisfy(number -> assertThat(number).matches(prefix + "-INSP-\\d{4}/\\d{4}"));
             List<Integer> sequences = numbers.stream()
                     .map(DocumentNumberAllocatorConcurrencyIT::sequenceOf)
                     .sorted()
@@ -212,8 +219,10 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         String next = callerTransaction.execute(status ->
                 allocator.allocateInOwnTransaction(DocumentNumberType.RECEIPT, orgId, DATE));
 
-        assertThat(rolledBack).isEqualTo("ORG-RCP-0001/2027");
-        assertThat(next).isEqualTo("ORG-RCP-0002/2027");
+        // The prefix stored with the first number is not rolled back with the caller either.
+        String prefix = prefixOf(orgId);
+        assertThat(rolledBack).isEqualTo(prefix + "-RCP-0001/2027");
+        assertThat(next).isEqualTo(prefix + "-RCP-0002/2027");
     }
 
     /**
@@ -231,8 +240,9 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         String march = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 31));
         String april = drawPurchaseOrder(orgId, LocalDate.of(2027, 4, 1));
 
+        String p = prefixOf(orgId);
         assertThat(List.of(december, january, march, april)).containsExactly(
-                "ORG-PO-0001/2026", "ORG-PO-0002/2027", "ORG-PO-0003/2027", "ORG-PO-0004/2027");
+                p + "-PO-0001/2026", p + "-PO-0002/2027", p + "-PO-0003/2027", p + "-PO-0004/2027");
         Long counterRows = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM document_counter WHERE organization_id = ?", Long.class, orgId);
         assertThat(counterRows).isEqualTo(1L);
@@ -248,15 +258,55 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
         Long orgId = newOrganization("settings-change@example.test");
 
         String before = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 9));
+        String defaultPrefix = prefixOf(orgId);
         jdbcTemplate.update("UPDATE organization SET document_number_prefix = 'SCH', "
                 + "document_number_include_month = true WHERE id = ?", orgId);
         String after = drawPurchaseOrder(orgId, LocalDate.of(2027, 3, 9));
         String invoice = new TransactionTemplate(txManager).execute(status ->
                 allocator.issue(DocumentNumberType.INVOICE, orgId, LocalDate.of(2027, 3, 9)));
 
-        assertThat(before).isEqualTo("ORG-PO-0001/2027");
+        assertThat(before).isEqualTo(defaultPrefix + "-PO-0001/2027");
         assertThat(after).isEqualTo("SCH-PO-0002/03/2027");
         assertThat(invoice).isEqualTo("SCH/0001/2027");
+    }
+
+    /**
+     * An organization with no prefix gets its default stored by whichever comes first, its first
+     * document number or the startup backfill, and both pick the same one: the derivation from the
+     * name that skips prefixes already in use. Two organizations with one name, and a third already
+     * holding the first candidate, show the collision handling is shared.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void theFirstNumberAndTheBackfillStoreTheSameDefaultPrefix() {
+        Long holder = newOrganization("twin-holder@example.test", "Twin Builders");
+        jdbcTemplate.update("UPDATE organization SET document_number_prefix = 'TWI' WHERE id = ?", holder);
+        Long viaNumber = newOrganization("twin-number@example.test", "Twin Builders");
+        Long viaBackfill = newOrganization("twin-backfill@example.test", "Twin Builders");
+        assertThat(prefixOf(viaNumber)).isNull();
+        assertThat(prefixOf(viaBackfill)).isNull();
+
+        String expectedFirst = allocator.defaultPrefixFor("Twin Builders");
+        String number = drawPurchaseOrder(viaNumber, LocalDate.of(2027, 3, 9));
+
+        assertThat(expectedFirst).isNotEqualTo("TWI");
+        assertThat(prefixOf(viaNumber)).isEqualTo(expectedFirst);
+        assertThat(number).startsWith(expectedFirst + "-PO-");
+
+        String expectedSecond = allocator.defaultPrefixFor("Twin Builders");
+        new DocumentNumberPrefixBackfill(jdbcTemplate, retryTemplate, allocator).run();
+
+        assertThat(prefixOf(viaBackfill)).isEqualTo(expectedSecond).isNotIn("TWI", expectedFirst);
+        assertThat(prefixOf(viaNumber)).isEqualTo(expectedFirst);
+        assertThat(drawPurchaseOrder(viaBackfill, LocalDate.of(2027, 3, 9)))
+                .isEqualTo(expectedSecond + "-PO-0001/2027");
+        // A prefix already stored is never replaced by either path.
+        assertThat(allocator.storeDefaultPrefix(holder, "Twin Builders")).isEqualTo("TWI");
+    }
+
+    private String prefixOf(Long orgId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT document_number_prefix FROM organization WHERE id = ?", String.class, orgId);
     }
 
     private String drawPurchaseOrder(Long orgId, LocalDate date) {
@@ -271,9 +321,13 @@ class DocumentNumberAllocatorConcurrencyIT extends AbstractIntegrationTest {
     }
 
     private Long newOrganization(String email) {
+        return newOrganization(email, "Org " + email);
+    }
+
+    private Long newOrganization(String email, String name) {
         return new TransactionTemplate(txManager).execute(status -> {
             Organization org = new Organization();
-            org.setOrganizationName("Org " + email);
+            org.setOrganizationName(name);
             org.setOrganizationAddress("addr");
             org.setOrganizationEmail(email);
             org.setOrganizationPhone("0000000000");

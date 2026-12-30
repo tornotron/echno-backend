@@ -39,6 +39,7 @@ import org.tornotron.echno_backend.storageLocation.StorageLocationRepository;
 import org.tornotron.echno_backend.user.UserContextService;
 import org.tornotron.echno_backend.user.UserRepository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -129,7 +130,7 @@ class SiteTransferServiceTest {
         receiving.setId(RECEIVING_PROJECT);
         Organization org = new Organization();
         org.setId(ORG);
-        lenient().when(documentNumberAllocator.issue(DocumentNumberType.SITE_TRANSFER, ORG))
+        lenient().when(documentNumberAllocator.issue(eq(DocumentNumberType.SITE_TRANSFER), eq(ORG), any()))
                 .thenReturn("TRF-2026-000042");
         lenient().when(employeeRepository.findByIdAndOrganizationId(SENDER, ORG)).thenReturn(Optional.of(sender));
         lenient().when(projectRepository.findByIdAndOrganization_Id(SENDING_PROJECT, ORG)).thenReturn(Optional.of(sending));
@@ -187,13 +188,16 @@ class SiteTransferServiceTest {
     @Test
     void create_takesItsNumberFromTheServerNotTheCaller() {
         stubMasterLookups();
+        SiteTransferCreationDto dto = baseDto();
+        when(documentNumberAllocator.siteDateOf(dto.issueDate())).thenReturn(LocalDate.of(2027, 1, 1));
 
-        service.createSiteTransfer(baseDto());
+        service.createSiteTransfer(dto);
 
         ArgumentCaptor<SiteTransfer> captor = ArgumentCaptor.forClass(SiteTransfer.class);
         verify(siteTransferRepository).save(captor.capture());
         assertThat(captor.getValue().getTransferNumber()).isEqualTo("TRF-2026-000042");
-        verify(documentNumberAllocator).issue(DocumentNumberType.SITE_TRANSFER, ORG);
+        // Numbered for the transfer's issue date on the site clock, not for today.
+        verify(documentNumberAllocator).issue(DocumentNumberType.SITE_TRANSFER, ORG, LocalDate.of(2027, 1, 1));
     }
 
     @Test

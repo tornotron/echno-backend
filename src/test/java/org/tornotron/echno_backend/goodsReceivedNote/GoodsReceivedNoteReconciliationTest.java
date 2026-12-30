@@ -119,7 +119,7 @@ class GoodsReceivedNoteReconciliationTest {
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(organization);
         lenient().when(goodsReceivedNoteRepository.save(any(GoodsReceivedNote.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        lenient().when(documentNumberAllocator.issue(DocumentNumberType.GOODS_RECEIVED_NOTE, ORG))
+        lenient().when(documentNumberAllocator.issue(eq(DocumentNumberType.GOODS_RECEIVED_NOTE), eq(ORG), any()))
                 .thenReturn("GRN-2026-000042");
         lenient().when(materialRepository.findByIdAndOrganization_Id(eq(11L), eq(ORG)))
                 .thenAnswer(invocation -> {

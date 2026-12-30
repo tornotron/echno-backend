@@ -186,6 +186,8 @@ class LeaveRequestNumberingIT extends AbstractIntegrationTest {
         org.setOrganizationAddress("addr");
         org.setOrganizationEmail("leave-numbering-" + tag + "@example.test");
         org.setOrganizationPhone("0000000000");
+        // Every tenant here shares the prefix, which is allowed across organizations.
+        org.setDocumentNumberPrefix("LEA");
         entityManager.persist(org);
 
         User user = new User();

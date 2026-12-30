@@ -280,7 +280,8 @@ public class SiteTransferService {
         // Create site transfer
         SiteTransfer transfer = new SiteTransfer();
         transfer.setTransferNumber(
-                documentNumberAllocator.issue(DocumentNumberType.SITE_TRANSFER, TenantContext.getCurrentOrgId()));
+                documentNumberAllocator.issue(DocumentNumberType.SITE_TRANSFER, TenantContext.getCurrentOrgId(),
+                        documentNumberAllocator.siteDateOf(creationDto.issueDate())));
         transfer.setIssueDate(creationDto.issueDate());
         transfer.setSendingPerson(sendingPerson);
         transfer.setSendingProject(sendingProject);
