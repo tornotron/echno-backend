@@ -82,7 +82,7 @@ class OrganizationProvisioningCommitIT extends AbstractIntegrationTest {
 
         TenantContext.setCurrentOrgId(created);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            assertThat(leavePolicyRepo.findByOrganizationId(created)).as("default leave policies").hasSize(5);
+            assertThat(leavePolicyRepo.findByOrganizationId(created)).as("default leave policies").hasSize(4);
             assertThat(accountRepo.existsByOrganizationId(created)).as("chart of accounts").isTrue();
             assertThat(financeSettingsRepo.findByOrganization_Id(created)).as("finance settings").isPresent();
         });

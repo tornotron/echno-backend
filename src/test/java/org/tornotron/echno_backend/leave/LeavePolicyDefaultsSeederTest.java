@@ -13,9 +13,12 @@ import org.tornotron.echno_backend.leave.enums.AccrualMethod;
 import org.tornotron.echno_backend.leave.enums.LeaveApproverRole;
 import org.tornotron.echno_backend.organization.Organization;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,7 +37,7 @@ class LeavePolicyDefaultsSeederTest {
         TenantContext.setCurrentOrgId(1L);
         organization = new Organization();
         organization.setId(1L);
-        when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(organization);
+        lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(organization);
         seeder = new LeavePolicyDefaultsSeeder(policyRepository, tenantEntityHelper);
     }
 
@@ -44,38 +47,69 @@ class LeavePolicyDefaultsSeederTest {
     }
 
     @Test
-    void aFreshOrganization_getsTheFiveDefaults_withPaternityAsSpecified() {
+    void aFreshOrganization_getsCasualEarnedMaternityAndPaternity_andNoSickLeave() {
         when(policyRepository.existsByOrganizationIdAndLeaveTypeCode(eq(1L), any())).thenReturn(false);
 
-        assertThat(seeder.seedDefaults()).isEqualTo(5);
+        assertThat(seeder.seedDefaults()).isEqualTo(4);
 
         ArgumentCaptor<LeavePolicy> saved = ArgumentCaptor.forClass(LeavePolicy.class);
-        verify(policyRepository, times(5)).save(saved.capture());
+        verify(policyRepository, times(4)).save(saved.capture());
         assertThat(saved.getAllValues()).extracting(LeavePolicy::getLeaveTypeCode)
-                .containsExactly("CL", "SL", "EL", "ML", "PL");
-        assertThat(saved.getAllValues()).allSatisfy(p -> assertThat(p.getOrganization()).isSameAs(organization));
+                .containsExactly("CL", "EL", "ML", "PL");
+        assertThat(saved.getAllValues()).extracting(LeavePolicy::getDisplayOrder).containsExactly(0, 1, 2, 3);
+        // Every default resets on 31 December: the leave year is the calendar year.
+        assertThat(saved.getAllValues()).allSatisfy(p -> {
+            assertThat(p.getOrganization()).isSameAs(organization);
+            assertThat(p.getIsActive()).isTrue();
+            assertThat(p.getLeaveYearStartMonth()).isEqualTo(1);
+            assertThat(LeaveYear.of(p, 2026).start()).isEqualTo(java.time.LocalDate.of(2026, 1, 1));
+            assertThat(LeaveYear.endingYear(p, java.time.LocalDate.of(2026, 12, 31))).isEqualTo(2026);
+            assertThat(LeaveYear.endingYear(p, java.time.LocalDate.of(2027, 1, 1))).isEqualTo(2027);
+        });
 
+        // Casual covers illness too: 12 days a year, nothing carried.
         LeavePolicy casual = saved.getAllValues().getFirst();
-        assertThat(casual.getLeaveYearStartMonth()).isEqualTo(12);
+        assertThat(casual.getLeaveTypeName()).isEqualTo("Casual Leave");
+        assertThat(casual.getDescription()).contains("illness");
+        assertThat(casual.getAnnualQuota()).isEqualTo(12.0);
         assertThat(casual.getCarryForwardLimit()).isZero();
-        LeavePolicy earned = saved.getAllValues().get(2);
+        assertThat(casual.getRequiresAttachment()).isFalse();
+
+        // Earned keeps its accrual and is the one type that carries: no limit means the whole
+        // unused balance moves into the next year.
+        LeavePolicy earned = saved.getAllValues().get(1);
+        assertThat(earned.getAnnualQuota()).isEqualTo(15.0);
+        assertThat(earned.getAccrualMethod()).isEqualTo(AccrualMethod.MONTHLY);
         assertThat(earned.getCarryForwardLimit()).isNull();
         assertThat(earned.getCarryForwardExpiryMonths()).isNull();
+        assertThat(earned.getRequiresAttachment()).isFalse();
 
-        LeavePolicy paternity = saved.getAllValues().get(4);
+        LeavePolicy maternity = saved.getAllValues().get(2);
+        LeavePolicy paternity = saved.getAllValues().get(3);
+        assertThat(maternity.getAnnualQuota()).isEqualTo(182.0);
+        assertThat(maternity.getApplicableGenders()).isEqualTo("FEMALE");
         assertThat(paternity.getLeaveTypeName()).isEqualTo("Paternity Leave");
         assertThat(paternity.getAnnualQuota()).isEqualTo(7.0);
         assertThat(paternity.getApplicableGenders()).isEqualTo("MALE");
-        assertThat(paternity.getRequiresAttachment()).isTrue();
-        assertThat(paternity.getAccrualMethod()).isEqualTo(AccrualMethod.IN_FULL_ON_QUALIFYING);
         assertThat(paternity.getApproverRole()).isEqualTo(LeaveApproverRole.REPORTING_MANAGER);
-        assertThat(saved.getAllValues().get(3).getApplicableGenders()).isEqualTo("FEMALE");
+        // Proof is required for both, for every request whatever its length, and neither carries.
+        assertThat(List.of(maternity, paternity)).allSatisfy(p -> {
+            assertThat(p.getRequiresAttachment()).isTrue();
+            assertThat(p.getAttachmentRequiredAfterDays()).isNull();
+            assertThat(p.getSupportingDocumentNote()).isNotBlank();
+            assertThat(p.getAccrualMethod()).isEqualTo(AccrualMethod.IN_FULL_ON_QUALIFYING);
+            assertThat(p.getCarryForwardLimit()).isZero();
+        });
+    }
 
-        // Entitlements credited in full each year carry nothing over; Sick and Earned keep the
-        // declared default, an unset limit.
-        assertThat(saved.getAllValues().get(3).getCarryForwardLimit()).isZero();
-        assertThat(paternity.getCarryForwardLimit()).isZero();
-        assertThat(saved.getAllValues().get(1).getCarryForwardLimit()).isNull();
+    @Test
+    void onlyEarnedLeaveIsLeftToCarry() {
+        // The carry rule is the limit on each policy, never the code: Earned is the only default
+        // without a zero limit.
+        assertThat(LeavePolicyDefaultsSeeder.defaults())
+                .filteredOn(p -> p.getCarryForwardLimit() == null || p.getCarryForwardLimit() > 0)
+                .extracting(LeavePolicy::getLeaveTypeCode)
+                .containsExactly("EL");
     }
 
     @Test

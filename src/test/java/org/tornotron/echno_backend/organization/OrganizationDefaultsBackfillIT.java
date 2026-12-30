@@ -99,7 +99,7 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
 
         assertThat(result.failed()).isEmpty();
         assertThat(result.filled().get(organization)).containsExactly(Default.values());
-        assertThat(rows("leave_policy", organization)).as("default leave types").isEqualTo(5);
+        assertThat(rows("leave_policy", organization)).as("default leave types").isEqualTo(4);
         assertThat(jdbc.queryForList("SELECT leave_type_code FROM leave_policy WHERE organization_id = ? "
                 + "AND carry_forward_limit = 0 ORDER BY leave_type_code", String.class, organization))
                 .as("leave types that carry nothing over").containsExactly("CL", "ML", "PL");
@@ -133,7 +133,7 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
 
         assertThat(again.filled()).isEmpty();
         assertThat(again.failed()).isEmpty();
-        assertThat(rows("leave_policy", organization)).isEqualTo(5);
+        assertThat(rows("leave_policy", organization)).isEqualTo(4);
     }
 
     @Test
