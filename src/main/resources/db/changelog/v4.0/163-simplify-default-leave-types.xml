@@ -78,8 +78,7 @@
             November cycle (leave_year_start_month 12); every other default already ran January to
             December.
 
-            Moves that Casual Leave to the calendar year, and gives it the description that says it
-            covers illness, only where:
+            Moves that Casual Leave to the calendar year only where:
             1. it is the seeded one, untouched: code CL, cycle starting in December, carry limit 0,
                and every other configurable column still what the seeder wrote; and
             2. nothing is recorded under it yet: no leave request and no balance row.
@@ -93,9 +92,7 @@
 
         <sql>
             UPDATE leave_policy
-            SET leave_year_start_month = 1,
-                description = 'Short-notice leave for personal matters or illness.',
-                updated_at = CURRENT_TIMESTAMP
+            SET leave_year_start_month = 1, updated_at = CURRENT_TIMESTAMP
             WHERE leave_type_code = 'CL'
               AND leave_year_start_month = 12
               AND carry_forward_limit = 0
@@ -133,8 +130,7 @@
             before 16 Dec 2026 has no carry-forward limit, which carries its whole unused balance
             into the next year.
 
-            Gives that Casual Leave a limit of zero, and the description that says it covers
-            illness, where it is the seeded one, untouched: code CL, calendar-year cycle, no limit,
+            Gives that Casual Leave a limit of zero where it is the seeded one, untouched: code CL, calendar-year cycle, no limit,
             and every other configurable column still what the seeder wrote. A limit an
             administrator entered, or any other configured field, leaves the row alone. Usage does
             not matter here, as with changeset 148: the limit is read when the next leave year is
@@ -146,14 +142,60 @@
 
         <sql>
             UPDATE leave_policy
-            SET carry_forward_limit = 0,
-                description = 'Short-notice leave for personal matters or illness.',
-                updated_at = CURRENT_TIMESTAMP
+            SET carry_forward_limit = 0, updated_at = CURRENT_TIMESTAMP
             WHERE leave_type_code = 'CL'
               AND leave_year_start_month = 1
               AND carry_forward_limit IS NULL
               AND leave_type_name = 'Casual Leave'
               AND description IS NOT DISTINCT FROM 'Short-notice leave for personal matters.'
+              AND annual_quota = 12
+              AND accrual_rate_per_month IS NULL
+              AND carry_forward_expiry_months IS NULL
+              AND min_days_per_request IS NOT DISTINCT FROM 0.5
+              AND max_days_per_request IS NULL
+              AND advance_notice_days IS NOT DISTINCT FROM 0
+              AND requires_attachment IS NOT DISTINCT FROM false
+              AND attachment_required_after_days IS NULL
+              AND supporting_document_note IS NULL
+              AND accrual_method = 'MONTHLY'
+              AND weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+              AND approver_role = 'REPORTING_MANAGER'
+              AND applicable_genders IS NOT DISTINCT FROM 'ALL'
+              AND min_service_months IS NOT DISTINCT FROM 0
+              AND allow_half_day IS NOT DISTINCT FROM true
+              AND is_paid IS NOT DISTINCT FROM true
+              AND display_order IS NOT DISTINCT FROM 0
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="163-casual-sick-leave-name" author="abhijith">
+        <comment>
+            Casual Leave covers sickness too, so the seeded type is now called Casual/Sick Leave.
+            The code stays CL; only the display name and the description change.
+
+            Renamed where the name and description are still the seeded ones and every other
+            configurable column is what the seeder wrote, allowing for what the changesets above
+            may have left: either leave cycle (a used December-cycle copy keeps its cycle) and a
+            carry limit of zero. A name, description or any other field an administrator set
+            leaves the row alone. Runs after the two changesets above, which match on the old
+            name.
+
+            Forward-only: a rename written here cannot be told apart from one an administrator
+            makes later.
+        </comment>
+
+        <sql>
+            UPDATE leave_policy
+            SET leave_type_name = 'Casual/Sick Leave',
+                description = 'Short-notice leave for personal matters or illness.',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE leave_type_code = 'CL'
+              AND leave_year_start_month IN (1, 12)
+              AND carry_forward_limit = 0
+              AND description IS NOT DISTINCT FROM 'Short-notice leave for personal matters.'
+              AND leave_type_name = 'Casual Leave'
               AND annual_quota = 12
               AND accrual_rate_per_month IS NULL
               AND carry_forward_expiry_months IS NULL

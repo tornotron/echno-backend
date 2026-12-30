@@ -67,9 +67,9 @@ class LeavePolicyDefaultsSeederTest {
             assertThat(LeaveYear.endingYear(p, java.time.LocalDate.of(2027, 1, 1))).isEqualTo(2027);
         });
 
-        // Casual covers illness too: 12 days a year, nothing carried.
+        // Casual/Sick: one type for both, 12 days a year, nothing carried. The code stays CL.
         LeavePolicy casual = saved.getAllValues().getFirst();
-        assertThat(casual.getLeaveTypeName()).isEqualTo("Casual Leave");
+        assertThat(casual.getLeaveTypeName()).isEqualTo("Casual/Sick Leave");
         assertThat(casual.getDescription()).contains("illness");
         assertThat(casual.getAnnualQuota()).isEqualTo(12.0);
         assertThat(casual.getCarryForwardLimit()).isZero();
@@ -81,6 +81,7 @@ class LeavePolicyDefaultsSeederTest {
         assertThat(earned.getAnnualQuota()).isEqualTo(15.0);
         assertThat(earned.getAccrualMethod()).isEqualTo(AccrualMethod.MONTHLY);
         assertThat(earned.getCarryForwardLimit()).isNull();
+        // Carried Earned Leave does not expire unless the organization sets an expiry.
         assertThat(earned.getCarryForwardExpiryMonths()).isNull();
         assertThat(earned.getRequiresAttachment()).isFalse();
 
