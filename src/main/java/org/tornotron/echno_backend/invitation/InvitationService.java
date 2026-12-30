@@ -170,6 +170,25 @@ public class InvitationService {
     }
 
     /**
+     * Invites one row of an uploaded list, in its own transaction. The caller rules that do not depend
+     * on the row (the role is assignable, the reporting manager is active) were checked once for the
+     * whole list; the address is checked here again, because a row may have been invited or have
+     * joined since the list was read. The unique index on open invitations is what makes a repeated
+     * row fail rather than send a second link.
+     *
+     * @throws DuplicateResourceException if the address is already an employee here or has an open invitation
+     */
+    @Transactional
+    public InvitationDto inviteListed(Long organization, String email, List<InvitationRoleDto> roles,
+                                      EmployeeJoinOrgDto employee, @Nullable Long invitedByUserId) {
+        String address = normalized(email);
+        if (isEmployee(organization, address)) {
+            throw new DuplicateResourceException("This address already belongs to an employee of the organization");
+        }
+        return create(organization, address, roles, employee, invitedByUserId, expiry);
+    }
+
+    /**
      * The roles the caller may give in an invitation: those {@link #invite} accepts, since both ask the
      * same assignment rule.
      */
@@ -328,7 +347,7 @@ public class InvitationService {
                 """, organization, email);
     }
 
-    private boolean isEmployee(Long organization, String email) {
+    boolean isEmployee(Long organization, String email) {
         Integer count = jdbc.queryForObject("""
                 SELECT count(*) FROM employee e JOIN users_table u ON u.id = e.user_id
                 WHERE e.organization_id = ? AND lower(u.email) = ?
@@ -340,7 +359,7 @@ public class InvitationService {
      * The same rule the employee is created under at acceptance: a reporting manager, active here, unless
      * the organization has no active employee yet. Checked now so a link does not fail later for it.
      */
-    private void requireActiveManager(Long organization, @Nullable Long managerId) {
+    void requireActiveManager(Long organization, @Nullable Long managerId) {
         if (managerId == null) {
             Integer active = jdbc.queryForObject(
                     "SELECT count(*) FROM employee WHERE organization_id = ? AND status = 'active'",
