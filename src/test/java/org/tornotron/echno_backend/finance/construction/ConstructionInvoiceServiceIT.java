@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
 import org.tornotron.echno_backend.common.configuration.JpaAuditingConfig;
 import org.tornotron.echno_backend.common.approval.SelfApprovalPolicy;
@@ -45,6 +46,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * End-to-end exercise of the construction invoice CRUD path against a real
@@ -230,6 +232,66 @@ class ConstructionInvoiceServiceIT extends AbstractIntegrationTest {
         assertThat(updated.discountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(updated.totalAmount()).isEqualByComparingTo(bd("354"));
         assertThat(updated.balanceAmount()).isEqualByComparingTo(bd("354"));
+    }
+
+    @Test
+    void outwardInvoicesTakeTheGstSeriesAndBillsTheirOwn() {
+        ConstructionInvoiceDto sales = service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+        ConstructionInvoiceDto service_ = service.create(createRequest(ConstructionInvoiceType.SERVICE, LocalDate.of(2027, 1, 5)));
+        ConstructionInvoiceDto purchase = service.create(createRequest(ConstructionInvoiceType.PURCHASE, LocalDate.of(2027, 1, 5)));
+        ConstructionInvoiceDto expense = service.create(createRequest(ConstructionInvoiceType.EXPENSE, LocalDate.of(2027, 1, 5)));
+
+        assertThat(sales.invoiceNumber()).matches("[A-Z0-9]{2,5}/C0001/2027");
+        assertThat(service_.invoiceNumber()).matches("[A-Z0-9]{2,5}/C0002/2027");
+        assertThat(purchase.invoiceNumber()).matches("[A-Z0-9]{2,5}-PB-0001/2027");
+        assertThat(expense.invoiceNumber()).matches("[A-Z0-9]{2,5}-EB-0001/2027");
+    }
+
+    @Test
+    void aBillCannotBeTurnedIntoAnOutwardInvoice() {
+        ConstructionInvoiceDto purchase = service.create(createRequest(ConstructionInvoiceType.PURCHASE, LocalDate.of(2027, 1, 5)));
+
+        assertThatThrownBy(() -> service.update(purchase.id(),
+                updateRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("PB series");
+        // Sales to service stays in the outward series, so it is allowed.
+        ConstructionInvoiceDto sales = service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+        assertThat(service.update(sales.id(), updateRequest(ConstructionInvoiceType.SERVICE, LocalDate.of(2027, 1, 5)))
+                .invoiceNumber()).isEqualTo(sales.invoiceNumber());
+    }
+
+    @Test
+    void anIssueDateEditStaysInTheYearItsNumberCarries() {
+        ConstructionInvoiceDto created = service.create(createRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 1, 5)));
+
+        assertThatThrownBy(() -> service.update(created.id(),
+                updateRequest(ConstructionInvoiceType.SALES, LocalDate.of(2026, 12, 31))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("within 2027")
+                .hasMessageContaining(created.invoiceNumber());
+
+        ConstructionInvoiceDto moved = service.update(created.id(),
+                updateRequest(ConstructionInvoiceType.SALES, LocalDate.of(2027, 11, 20)));
+        assertThat(moved.issueDate()).isEqualTo(LocalDate.of(2027, 11, 20));
+        assertThat(moved.invoiceNumber()).isEqualTo(created.invoiceNumber());
+    }
+
+    private CreateConstructionInvoiceRequest createRequest(ConstructionInvoiceType type, LocalDate issueDate) {
+        return new CreateConstructionInvoiceRequest(type, projectId, null, null, null,
+                issueDate, issueDate.plusDays(60),
+                "Net 30", "Bank Transfer", "29ABCDE1234F1Z5", "GST", null, null,
+                List.of(new ConstructionInvoiceLineRequest("Cement supply", bd("1"), "nos",
+                        bd("100"), bd("18"), null, null, null, null, null)));
+    }
+
+    private UpdateConstructionInvoiceRequest updateRequest(ConstructionInvoiceType type, LocalDate issueDate) {
+        return new UpdateConstructionInvoiceRequest(type, ConstructionInvoiceStatus.DRAFT,
+                ConstructionPaymentStatus.UNPAID, projectId, null, null, null,
+                issueDate, issueDate.plusDays(60), null,
+                "Net 30", "Bank Transfer", "29ABCDE1234F1Z5", "GST", null, null,
+                List.of(new ConstructionInvoiceLineRequest("Cement supply", bd("1"), "nos",
+                        bd("100"), bd("18"), null, null, null, null, null)));
     }
 
     private void enableOrgFilter(Long orgId) {

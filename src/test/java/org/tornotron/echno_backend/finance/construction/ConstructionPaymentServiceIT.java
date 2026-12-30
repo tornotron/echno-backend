@@ -323,6 +323,47 @@ class ConstructionPaymentServiceIT extends AbstractIntegrationTest {
         assertThat(reread.verifiedBy()).isEqualTo(VERIFIER);
     }
 
+    @Test
+    void aPaymentDateEditStaysInTheMonthItsNumberShows() {
+        when(userContextService.getCurrentUserId()).thenReturn(RAISER);
+        inCommittedTx(() -> entityManager.createNativeQuery(
+                "UPDATE organization SET document_number_include_month = true WHERE id = :id")
+                .setParameter("id", orgAId).executeUpdate());
+        ConstructionPaymentDto created = service.create(minimalCreateRequest());
+        assertThat(created.paymentNumber()).endsWith("/08/2026");
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> service.update(created.id(), anEditDated(LocalDate.of(2026, 9, 1))))
+                .withMessageContaining("within August 2026")
+                .withMessageContaining(created.paymentNumber());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(service.findById(created.id()).paymentDate()).isEqualTo(LocalDate.of(2026, 8, 1));
+
+        ConstructionPaymentDto moved = service.update(created.id(), anEditDated(LocalDate.of(2026, 8, 25)));
+        assertThat(moved.paymentDate()).isEqualTo(LocalDate.of(2026, 8, 25));
+        assertThat(moved.paymentNumber()).isEqualTo(created.paymentNumber());
+    }
+
+    private UpdateConstructionPaymentRequest anEditDated(LocalDate paymentDate) {
+        return new UpdateConstructionPaymentRequest(
+                ConstructionPaymentType.INVOICE,
+                ConstructionPaymentVoucherStatus.COMPLETED,
+                ConstructionPaymentMethod.BANK_TRANSFER,
+                ConstructionPayeeType.VENDOR,
+                projectId,
+                null, null,
+                42L,
+                null, null, null,
+                "Acme Supplies", null,
+                bd("1000"),
+                "INR",
+                paymentDate,
+                null, null, null, null, null,
+                "Running payment", null
+        );
+    }
+
     /** An edit that moves the figure the verification was about. */
     private UpdateConstructionPaymentRequest anEditRaisingTheAmount() {
         return new UpdateConstructionPaymentRequest(

@@ -1,6 +1,15 @@
 package org.tornotron.echno_backend.common.documentnumber;
 
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
+
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.format.TextStyle;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Writes a document number from its parts. Pure, so every shape can be pinned by a unit test.
@@ -31,7 +40,77 @@ public final class DocumentNumberFormat {
     /** Width the sequence is zero-padded to. */
     static final int SEQUENCE_WIDTH = 4;
 
+    /** A number in the standard shape: prefix, code, sequence, optional month, four-digit year. */
+    private static final Pattern STANDARD = Pattern.compile(
+            "^[A-Z0-9]{2,5}-[A-Z]+-[0-9]+(?:/([0-9]{2}))?/([0-9]{4})$");
+
+    /** A number in the compact GST shape: prefix, optional series letter, sequence, year. */
+    private static final Pattern GST = Pattern.compile("^[A-Z0-9]{2,5}/[A-Z]?[0-9]+/([0-9]{2}|[0-9]{4})$");
+
     private DocumentNumberFormat() {
+    }
+
+    /**
+     * The period a number in either current shape is labelled with: its year, and its month when it
+     * prints one. Empty for a number in any other shape, such as the earlier {@code PO-2026-000007}.
+     */
+    public static Optional<NumberPeriod> periodOf(String number) {
+        if (number == null) {
+            return Optional.empty();
+        }
+        Matcher standard = STANDARD.matcher(number);
+        if (standard.matches()) {
+            Integer month = standard.group(1) == null ? null : Integer.parseInt(standard.group(1));
+            return Optional.of(new NumberPeriod(standard.group(2), month));
+        }
+        Matcher gst = GST.matcher(number);
+        if (gst.matches()) {
+            return Optional.of(new NumberPeriod(gst.group(1), null));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Refuses an edit that moves a numbered document's date out of the period its number carries.
+     * The number cannot follow the date, since a number is never reissued, so a document whose
+     * number reads {@code /2026} keeps a 2026 date (and, when the number prints the month, a date in
+     * that month). Nothing is checked when the date is unchanged or cleared, or when the number is in
+     * an earlier shape.
+     *
+     * @param what         what the document is called in the message, for example "expense"
+     * @param dateName     what its date is called, for example "expense date"
+     * @throws InvalidRequestException if the new date falls outside the number's period
+     */
+    public static void requireDateWithinNumberPeriod(String number, LocalDate currentDate, LocalDate newDate,
+                                                     String what, String dateName) {
+        if (newDate == null || Objects.equals(currentDate, newDate)) {
+            return;
+        }
+        periodOf(number).filter(period -> !period.contains(newDate)).ifPresent(period -> {
+            throw new InvalidRequestException("The " + dateName + " can only change within " + period.describe()
+                    + ", the period in " + what + " number " + number + ". The number stays as it is; to date the "
+                    + what + " in another period, cancel it and record a new one.");
+        });
+    }
+
+    /** The year (and month, when the number prints one) a number is labelled with. */
+    public record NumberPeriod(String year, Integer month) {
+
+        /** Whether {@code date} falls in this period. A two-digit year matches its last two digits. */
+        public boolean contains(LocalDate date) {
+            String dateYear = String.valueOf(date.getYear());
+            boolean yearMatches = year.length() == 4
+                    ? dateYear.equals(year)
+                    : dateYear.endsWith(year);
+            return yearMatches && (month == null || date.getMonthValue() == month);
+        }
+
+        String describe() {
+            String fullYear = year.length() == 4 ? year : "20" + year;
+            return month == null
+                    ? fullYear
+                    : Month.of(month).getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + fullYear;
+        }
     }
 
     /**

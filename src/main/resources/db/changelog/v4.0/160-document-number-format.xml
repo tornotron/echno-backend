@@ -90,18 +90,28 @@
     <changeSet id="160-seed-document-counter" author="abhijith">
         <comment>
             Starts every running counter at the highest number already issued for that organization
-            and type in any year, so no sequence is ever handed out twice. Two sources, and the higher
-            wins: the per-year counters in document_number_sequence (which 151 already raised above
-            the old document_sequence and the table contents), and the numbers in each document table
-            in the earlier PREFIX-YYYY-NNNNNN shape, read the same way 151 reads them (through DECIMAL,
-            capped at 18 digits). No document row is touched; existing numbers keep their shape.
+            and type, in any year and in either shape, so no sequence is ever handed out twice. The
+            sources, of which the highest wins: the per-year counters in document_number_sequence
+            (which 151 already raised above the old document_sequence and the table contents); the
+            numbers in each table in the earlier PREFIX-YYYY-NNNNNN shape; and the numbers already in
+            the current shapes (SCH-PO-0042/2027, SCH-PO-0042/03/2027, SCH/0123/2027, SCH/C0123/2027),
+            which exist after a rollback and a second deploy, or after an import. Sequences are read
+            through DECIMAL and capped at 18 digits, as in 151. No document row is touched.
 
-            Re-runnable: ON CONFLICT keeps whichever value is higher, so a rerun, or a counter the
-            running application already advanced, is left alone. Safe on an empty database.
+            Construction invoices split into three series. The outward series (sales and service,
+            SCH/C0001/2027) continues above every earlier CINV number, whatever its type, so no
+            outward number repeats one issued before. Purchase bills (SCH-PB-0001/2027) and expense
+            bills (SCH-EB-0001/2027) continue above the earlier CINV numbers of their own type.
 
-            document_number_sequence is no longer written but is kept for one release, so a rollback
-            to the previous image resumes from it. That image issues numbers in the earlier shape,
-            which cannot equal a number in the new shape.
+            Re-runnable and upward only: ON CONFLICT keeps the higher value. The same statements run
+            again on every application start (DocumentCounterReconcile), which closes the window
+            where an older image issued numbers after this ran.
+
+            The rollback hands the counters back to document_number_sequence for the label year the
+            previous image is about to use (calendar or fiscal, on the site clock), raised to at least
+            what this scheme issued, so the previous image resumes above every sequence issued here.
+            Purchase and expense bills fold back into the single construction invoice counter they
+            came from. Run it with liquibase rollback before deploying the previous image.
         </comment>
 
         <sql>
@@ -119,13 +129,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'EXPENSE',
-                   MAX(CAST(CAST(split_part(expense_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM expenses
-            WHERE organization_id IS NOT NULL
-              AND expense_number ~ '^EXP-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'EXPENSE', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(expense_number, '-', 3) AS DECIMAL) AS seq FROM expenses
+                WHERE organization_id IS NOT NULL AND expense_number ~ '^EXP-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(expense_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM expenses
+                WHERE organization_id IS NOT NULL AND expense_number ~ '^[A-Z0-9]{2,5}-EXP-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -134,13 +145,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'RECEIPT',
-                   MAX(CAST(CAST(split_part(receipt_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM receipts
-            WHERE organization_id IS NOT NULL
-              AND receipt_number ~ '^RCP-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'RECEIPT', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(receipt_number, '-', 3) AS DECIMAL) AS seq FROM receipts
+                WHERE organization_id IS NOT NULL AND receipt_number ~ '^RCP-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(receipt_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM receipts
+                WHERE organization_id IS NOT NULL AND receipt_number ~ '^[A-Z0-9]{2,5}-RCP-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -149,13 +161,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'INVOICE',
-                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM invoices
-            WHERE organization_id IS NOT NULL
-              AND invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'PAYMENT', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS seq FROM payments
+                WHERE organization_id IS NOT NULL AND payment_number ~ '^PAY-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(payment_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM payments
+                WHERE organization_id IS NOT NULL AND payment_number ~ '^[A-Z0-9]{2,5}-PAY-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -164,13 +177,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'PAYMENT',
-                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM payments
-            WHERE organization_id IS NOT NULL
-              AND payment_number ~ '^PAY-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'JOURNAL_ENTRY', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(entry_number, '-', 3) AS DECIMAL) AS seq FROM journal_entries
+                WHERE organization_id IS NOT NULL AND entry_number ~ '^JE-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(entry_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM journal_entries
+                WHERE organization_id IS NOT NULL AND entry_number ~ '^[A-Z0-9]{2,5}-JE-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -179,13 +193,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'JOURNAL_ENTRY',
-                   MAX(CAST(CAST(split_part(entry_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM journal_entries
-            WHERE organization_id IS NOT NULL
-              AND entry_number ~ '^JE-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'CONSTRUCTION_PAYMENT', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS seq FROM construction_payments
+                WHERE organization_id IS NOT NULL AND payment_number ~ '^CPMT-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(payment_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM construction_payments
+                WHERE organization_id IS NOT NULL AND payment_number ~ '^[A-Z0-9]{2,5}-CPMT-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -194,13 +209,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'CONSTRUCTION_INVOICE',
-                   MAX(CAST(CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM construction_invoices
-            WHERE organization_id IS NOT NULL
-              AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'INSPECTION', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(inspection_number, '-', 3) AS DECIMAL) AS seq FROM inspections
+                WHERE organization_id IS NOT NULL AND inspection_number ~ '^INSP-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(inspection_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM inspections
+                WHERE organization_id IS NOT NULL AND inspection_number ~ '^[A-Z0-9]{2,5}-INSP-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -209,13 +225,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'CONSTRUCTION_PAYMENT',
-                   MAX(CAST(CAST(split_part(payment_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM construction_payments
-            WHERE organization_id IS NOT NULL
-              AND payment_number ~ '^CPMT-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'NCR', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(ncr_number, '-', 3) AS DECIMAL) AS seq FROM ncrs
+                WHERE organization_id IS NOT NULL AND ncr_number ~ '^NCR-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(ncr_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM ncrs
+                WHERE organization_id IS NOT NULL AND ncr_number ~ '^[A-Z0-9]{2,5}-NCR-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -224,13 +241,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'INSPECTION',
-                   MAX(CAST(CAST(split_part(inspection_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM inspections
-            WHERE organization_id IS NOT NULL
-              AND inspection_number ~ '^INSP-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'PURCHASE_ORDER', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(po_number, '-', 3) AS DECIMAL) AS seq FROM purchase_order
+                WHERE organization_id IS NOT NULL AND po_number ~ '^PO-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(po_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM purchase_order
+                WHERE organization_id IS NOT NULL AND po_number ~ '^[A-Z0-9]{2,5}-PO-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -239,13 +257,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'NCR',
-                   MAX(CAST(CAST(split_part(ncr_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM ncrs
-            WHERE organization_id IS NOT NULL
-              AND ncr_number ~ '^NCR-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'SITE_TRANSFER', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(transfer_number, '-', 3) AS DECIMAL) AS seq FROM site_transfer
+                WHERE organization_id IS NOT NULL AND transfer_number ~ '^TRF-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(transfer_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM site_transfer
+                WHERE organization_id IS NOT NULL AND transfer_number ~ '^[A-Z0-9]{2,5}-TRF-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -254,13 +273,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'PURCHASE_ORDER',
-                   MAX(CAST(CAST(split_part(po_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM purchase_order
-            WHERE organization_id IS NOT NULL
-              AND po_number ~ '^PO-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'INDENT', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(indent_number, '-', 3) AS DECIMAL) AS seq FROM indent
+                WHERE organization_id IS NOT NULL AND indent_number ~ '^IND-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(indent_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM indent
+                WHERE organization_id IS NOT NULL AND indent_number ~ '^[A-Z0-9]{2,5}-IND-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -269,13 +289,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'SITE_TRANSFER',
-                   MAX(CAST(CAST(split_part(transfer_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM site_transfer
-            WHERE organization_id IS NOT NULL
-              AND transfer_number ~ '^TRF-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'GOODS_RECEIVED_NOTE', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(grn_number, '-', 3) AS DECIMAL) AS seq FROM goods_received_note
+                WHERE organization_id IS NOT NULL AND grn_number ~ '^GRN-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(grn_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM goods_received_note
+                WHERE organization_id IS NOT NULL AND grn_number ~ '^[A-Z0-9]{2,5}-GRN-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -284,13 +305,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'INDENT',
-                   MAX(CAST(CAST(split_part(indent_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM indent
-            WHERE organization_id IS NOT NULL
-              AND indent_number ~ '^IND-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'LEAVE_REQUEST', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(request_number, '-', 3) AS DECIMAL) AS seq FROM leave_request
+                WHERE organization_id IS NOT NULL AND request_number ~ '^LR-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(request_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM leave_request
+                WHERE organization_id IS NOT NULL AND request_number ~ '^[A-Z0-9]{2,5}-LR-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -299,13 +321,14 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'GOODS_RECEIVED_NOTE',
-                   MAX(CAST(CAST(split_part(grn_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM goods_received_note
-            WHERE organization_id IS NOT NULL
-              AND grn_number ~ '^GRN-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'INVOICE', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS seq FROM invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^INV-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(invoice_number, '/', 2) AS DECIMAL) AS seq FROM invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^[A-Z0-9]{2,5}/[0-9]{1,18}/([0-9]{2}|[0-9]{4})$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -314,13 +337,48 @@
         <sql>
             INSERT INTO document_counter
                 (organization_id, document_type, last_allocated, created_at, updated_at)
-            SELECT organization_id,
-                   'LEAVE_REQUEST',
-                   MAX(CAST(CAST(split_part(request_number, '-', 3) AS DECIMAL) AS INT8)),
-                   current_timestamp, current_timestamp
-            FROM leave_request
-            WHERE organization_id IS NOT NULL
-              AND request_number ~ '^LR-[0-9]{4}-[0-9]{1,18}$'
+            SELECT organization_id, 'CONSTRUCTION_INVOICE', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+                UNION ALL
+                SELECT organization_id, CAST(substring(split_part(invoice_number, '/', 2), 2) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^[A-Z0-9]{2,5}/C[0-9]{1,18}/([0-9]{2}|[0-9]{4})$'
+            ) AS issued
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id, 'CONSTRUCTION_PURCHASE_BILL', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+                  AND type = 'PURCHASE'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(invoice_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^[A-Z0-9]{2,5}-PB-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
+            GROUP BY organization_id
+            ON CONFLICT (organization_id, document_type)
+            DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
+                                                    excluded.last_allocated);
+        </sql>
+        <sql>
+            INSERT INTO document_counter
+                (organization_id, document_type, last_allocated, created_at, updated_at)
+            SELECT organization_id, 'CONSTRUCTION_EXPENSE_BILL', CAST(MAX(seq) AS INT8), current_timestamp, current_timestamp
+            FROM (
+                SELECT organization_id, CAST(split_part(invoice_number, '-', 3) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^CINV-[0-9]{4}-[0-9]{1,18}$'
+                  AND type = 'EXPENSE'
+                UNION ALL
+                SELECT organization_id, CAST(split_part(split_part(invoice_number, '/', 1), '-', 3) AS DECIMAL) AS seq FROM construction_invoices
+                WHERE organization_id IS NOT NULL AND invoice_number ~ '^[A-Z0-9]{2,5}-EB-[0-9]{1,18}(/[0-9]{2})?/[0-9]{4}$'
+            ) AS issued
             GROUP BY organization_id
             ON CONFLICT (organization_id, document_type)
             DO UPDATE SET last_allocated = greatest(document_counter.last_allocated,
@@ -328,7 +386,30 @@
         </sql>
 
         <rollback>
-            DELETE FROM document_counter;
+            <sql>
+                INSERT INTO document_number_sequence
+                    (organization_id, document_type, sequence_year, last_allocated, created_at, updated_at)
+                SELECT organization_id, old_type, label_year, MAX(last_allocated),
+                       current_timestamp, current_timestamp
+                FROM (
+                    SELECT organization_id, last_allocated,
+                           CASE WHEN document_type IN ('CONSTRUCTION_PURCHASE_BILL', 'CONSTRUCTION_EXPENSE_BILL')
+                                THEN 'CONSTRUCTION_INVOICE' ELSE document_type END AS old_type,
+                           CASE WHEN document_type IN ('SITE_TRANSFER', 'PURCHASE_ORDER', 'INDENT',
+                                                       'GOODS_RECEIVED_NOTE', 'LEAVE_REQUEST')
+                                THEN CAST(extract(year FROM timezone('Asia/Kolkata', now())) AS INT8)
+                                WHEN extract(month FROM timezone('Asia/Kolkata', now())) >= 4
+                                THEN CAST(extract(year FROM timezone('Asia/Kolkata', now())) AS INT8) + 1
+                                ELSE CAST(extract(year FROM timezone('Asia/Kolkata', now())) AS INT8) END AS label_year
+                    FROM document_counter
+                ) AS handed_back
+                GROUP BY organization_id, old_type, label_year
+                ON CONFLICT (organization_id, document_type, sequence_year)
+                DO UPDATE SET last_allocated = greatest(document_number_sequence.last_allocated,
+                                                        excluded.last_allocated),
+                              updated_at = current_timestamp;
+            </sql>
+            <sql>DELETE FROM document_counter;</sql>
         </rollback>
     </changeSet>
 

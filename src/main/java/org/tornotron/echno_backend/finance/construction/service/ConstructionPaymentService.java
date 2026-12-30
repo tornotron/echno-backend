@@ -13,6 +13,7 @@ import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.finance.paymentreversal.PaymentReversalType;
@@ -213,6 +214,9 @@ public class ConstructionPaymentService {
                             + "through an update. Use the cancel action, which records why the "
                             + "voucher was voided.");
         }
+
+        DocumentNumberFormat.requireDateWithinNumberPeriod(payment.getPaymentNumber(), payment.getPaymentDate(),
+                req.paymentDate(), "payment", "payment date");
 
         payment.setType(req.type());
         payment.setStatus(req.status());

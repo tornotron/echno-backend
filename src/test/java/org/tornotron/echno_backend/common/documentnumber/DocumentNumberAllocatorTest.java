@@ -18,7 +18,9 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,12 +51,15 @@ class DocumentNumberAllocatorTest {
     private PlatformTransactionManager transactionManager;
 
     private NumberingScheme scheme = new NumberingScheme("SCH", false);
+    private String storedPrefix = "SCH";
 
     @BeforeEach
     void organizationScheme() {
         lenient().when(jdbcTemplate.queryForObject(anyString(),
-                        ArgumentMatchers.<RowMapper<NumberingScheme>>any(), any(Object[].class)))
-                .thenAnswer(invocation -> scheme);
+                        ArgumentMatchers.<RowMapper<DocumentNumberAllocator.OrganizationNumbering>>any(),
+                        any(Object[].class)))
+                .thenAnswer(invocation -> new DocumentNumberAllocator.OrganizationNumbering(
+                        "Schreiner Interiors", storedPrefix == null ? null : scheme.prefix(), scheme.includeMonth()));
     }
 
     private DocumentNumberAllocator allocatorAt(Clock clock) {
@@ -220,6 +225,38 @@ class DocumentNumberAllocatorTest {
                 .isInstanceOf(CannotAcquireLockException.class);
         verify(jdbcTemplate, times(DocumentNumberAllocator.OWN_TRANSACTION_ATTEMPTS))
                 .queryForObject(anyString(), eq(Long.class), any(Object[].class));
+    }
+
+    @Test
+    void anOrganizationWithNoPrefixHasItsDefaultStoredByItsFirstNumber() {
+        storedPrefix = null;
+        counterReturns(1L);
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class))).thenReturn(List.of("SCH"));
+        when(jdbcTemplate.update(anyString(), eq("SIN"), eq(42L))).thenReturn(1);
+
+        assertThat(allocator().allocate(DocumentNumberType.PURCHASE_ORDER, 42L, LocalDate.of(2027, 1, 5)))
+                .isEqualTo("SIN-PO-0001/2027");
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate).update(sql.capture(), eq("SIN"), eq(42L));
+        assertThat(sql.getValue()).contains("document_number_prefix IS NULL");
+    }
+
+    @Test
+    void aPrefixStoredMeanwhileIsKeptAndUsed() {
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class))).thenReturn(List.of());
+        when(jdbcTemplate.update(anyString(), eq("SCH"), eq(42L))).thenReturn(0);
+        when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(Object[].class))).thenReturn("ADM");
+
+        assertThat(allocator().storeDefaultPrefix(42L, "Schreiner Interiors")).isEqualTo("ADM");
+    }
+
+    @Test
+    void siteDateOf_readsAUtcTimestampOnTheSiteClock() {
+        DocumentNumberAllocator allocator = allocator();
+
+        assertThat(allocator.siteDateOf(LocalDateTime.of(2027, 12, 31, 19, 0))).isEqualTo(LocalDate.of(2028, 1, 1));
+        assertThat(allocator.siteDateOf(LocalDateTime.of(2027, 12, 31, 18, 0))).isEqualTo(LocalDate.of(2027, 12, 31));
+        assertThat(allocator.siteDateOf(null)).isNull();
     }
 
     @Test

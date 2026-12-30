@@ -52,12 +52,25 @@ public enum DocumentNumberType {
     JOURNAL_ENTRY("JE", null, Drawing.OWN_TRANSACTION),
 
     /**
-     * Construction (RA and milestone) invoices, a GST tax invoice: {@code SCH/C0001/2027}. The
-     * {@code C} series code keeps them apart from {@link #INVOICE}, which has a counter of its own:
-     * without it both families would print {@code SCH/0001/2027}, and GST needs an invoice number to
-     * be unique across every series the organization issues.
+     * Outward construction invoices (sales and service, including RA and milestone bills), a GST tax
+     * invoice: {@code SCH/C0001/2027}. The {@code C} series code keeps them apart from
+     * {@link #INVOICE}, which has a counter of its own: without it both families would print
+     * {@code SCH/0001/2027}, and GST needs an invoice number to be unique across every series the
+     * organization issues.
      */
     CONSTRUCTION_INVOICE("CINV", "C", Drawing.OWN_TRANSACTION),
+
+    /**
+     * Purchase bills recorded as construction invoices, {@code SCH-PB-0001/2027}. Another party's
+     * invoice entered in our books, so not part of our outward GST invoice series.
+     */
+    CONSTRUCTION_PURCHASE_BILL("PB", null, Drawing.OWN_TRANSACTION),
+
+    /**
+     * Expense bills recorded as construction invoices, {@code SCH-EB-0001/2027}. Like purchase
+     * bills, another party's invoice, so not part of our outward GST invoice series.
+     */
+    CONSTRUCTION_EXPENSE_BILL("EB", null, Drawing.OWN_TRANSACTION),
 
     /** Payments against construction invoices, {@code SCH-CPMT-0001/2027}. */
     CONSTRUCTION_PAYMENT("CPMT", null, Drawing.OWN_TRANSACTION),

@@ -14,6 +14,7 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.finance.budget.domain.CostCategory;
 import org.tornotron.echno_backend.finance.budget.repositories.CostCategoryRepository;
@@ -125,7 +126,7 @@ public class ConstructionInvoiceService {
         }
 
         ConstructionInvoice inv = new ConstructionInvoice();
-        inv.setInvoiceNumber(numberGen.issue(DocumentNumberType.CONSTRUCTION_INVOICE, TenantContext.getCurrentOrgId(), req.issueDate()));
+        inv.setInvoiceNumber(numberGen.issue(numberingFamily(req.type()), TenantContext.getCurrentOrgId(), req.issueDate()));
         inv.setType(req.type());
         inv.setStatus(ConstructionInvoiceStatus.DRAFT);
         inv.setPaymentStatus(ConstructionPaymentStatus.UNPAID);
@@ -175,6 +176,18 @@ public class ConstructionInvoiceService {
                             + " cannot be approved through an update; use the approve action");
         }
 
+        // A number in the current shape belongs to one series, so the type may change only within
+        // it. A number from before the series split was drawn from the shared CINV counter and fits
+        // any type.
+        if (numberingFamily(req.type()) != numberingFamily(inv.getType())
+                && DocumentNumberFormat.periodOf(inv.getInvoiceNumber()).isPresent()) {
+            throw new InvalidRequestException("Construction invoice " + inv.getInvoiceNumber() + " cannot change from "
+                    + inv.getType() + " to " + req.type() + ": its number belongs to the "
+                    + numberingFamily(inv.getType()).getCode() + " series. Cancel it and raise a new one.");
+        }
+        DocumentNumberFormat.requireDateWithinNumberPeriod(inv.getInvoiceNumber(), inv.getIssueDate(),
+                req.issueDate(), "invoice", "issue date");
+
         inv.setType(req.type());
         inv.setStatus(req.status());
         inv.setPaymentStatus(req.paymentStatus());
@@ -198,6 +211,22 @@ public class ConstructionInvoiceService {
         ConstructionInvoice saved = invoiceRepo.saveAndFlush(inv);
         log.info("Updated construction invoice {}", saved.getInvoiceNumber());
         return toDto(saved);
+    }
+
+    /**
+     * The number series a construction invoice of this type draws from. Sales and service invoices
+     * are ours, outward GST tax invoices in the compact series; purchase and expense bills are other
+     * parties' invoices recorded in our books, each in a series of its own.
+     */
+    static DocumentNumberType numberingFamily(ConstructionInvoiceType type) {
+        if (type == null) {
+            return DocumentNumberType.CONSTRUCTION_INVOICE;
+        }
+        return switch (type) {
+            case PURCHASE -> DocumentNumberType.CONSTRUCTION_PURCHASE_BILL;
+            case EXPENSE -> DocumentNumberType.CONSTRUCTION_EXPENSE_BILL;
+            case SALES, SERVICE -> DocumentNumberType.CONSTRUCTION_INVOICE;
+        };
     }
 
     /**

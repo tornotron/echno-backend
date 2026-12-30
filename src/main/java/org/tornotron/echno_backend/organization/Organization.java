@@ -4,7 +4,6 @@ package org.tornotron.echno_backend.organization;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.tornotron.echno_backend.common.documentnumber.DocumentNumberPrefix;
 import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.project.Project;
@@ -86,9 +85,11 @@ public class Organization {
     /**
      * The prefix that opens every document number the organization issues from now on, for
      * example {@code SCH} in {@code SCH-PO-0042/2027}: 2 to 5 uppercase letters or digits. Given a
-     * default from the name when the organization is created, and changed only by its org admin
-     * through the document-numbering endpoint. Null only on an organization created before
-     * prefixes existed and not yet reached by {@link DocumentNumberPrefixBackfill}.
+     * default from the name when the organization is provisioned, and changed only by its org admin
+     * through the document-numbering endpoint. Null on an organization created before prefixes
+     * existed, or by a path that does not choose one, until its first document number or
+     * {@link DocumentNumberPrefixBackfill} stores the default; both go through
+     * {@code DocumentNumberAllocator.storeDefaultPrefix}, so they store the same one.
      */
     @Column(name = "document_number_prefix", length = 5)
     private String documentNumberPrefix;
@@ -103,18 +104,6 @@ public class Organization {
     /** The list of attachments associated with this organization. */
     @OneToMany(mappedBy = "organization")
     private List<Attachment> attachments;
-
-    /**
-     * Gives a new organization the default document number prefix its name suggests, when the
-     * creating code has not chosen one. {@link OrganizationProvisioning} chooses one that avoids
-     * prefixes already in use; this catches every other path that persists an organization.
-     */
-    @PrePersist
-    void defaultDocumentNumberPrefix() {
-        if (documentNumberPrefix == null) {
-            documentNumberPrefix = DocumentNumberPrefix.deriveFrom(organizationName);
-        }
-    }
 
     public void addAttachment(Attachment attachment) {
         attachments.add(attachment);

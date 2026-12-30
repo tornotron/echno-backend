@@ -1,5 +1,7 @@
 package org.tornotron.echno_backend.organization;
 
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -27,8 +29,11 @@ class DocumentNumberingSettingsServiceTest {
     @Mock
     private OrganizationRepository repository;
 
+    @Mock
+    private DocumentNumberAllocator allocator;
+
     private DocumentNumberingSettingsService service() {
-        return new DocumentNumberingSettingsService(repository, MARCH_2027);
+        return new DocumentNumberingSettingsService(repository, allocator, MARCH_2027);
     }
 
     private static Organization organization(String name, String prefix, boolean month) {
@@ -55,8 +60,10 @@ class DocumentNumberingSettingsServiceTest {
     @Test
     void get_onAnOrganizationNotYetGivenAPrefix_showsTheDefaultFromItsName() {
         when(repository.findById(7L)).thenReturn(Optional.of(organization("Schreiner Interiors", null, false)));
+        // The allocator's derivation, which avoids prefixes in use, is the one shown.
+        when(allocator.defaultPrefixFor("Schreiner Interiors")).thenReturn("SIN");
 
-        assertThat(service().get(7L).prefix()).isEqualTo("SCH");
+        assertThat(service().get(7L).prefix()).isEqualTo("SIN");
     }
 
     @Test

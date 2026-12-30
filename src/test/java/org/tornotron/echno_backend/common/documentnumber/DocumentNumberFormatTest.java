@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -37,6 +39,9 @@ class DocumentNumberFormatTest {
                 Arguments.of(DocumentNumberType.CONSTRUCTION_PAYMENT, "SCH-CPMT-0042/2027", "SCH-CPMT-0042/03/2027"),
                 Arguments.of(DocumentNumberType.EXPENSE, "SCH-EXP-0042/2027", "SCH-EXP-0042/03/2027"),
                 Arguments.of(DocumentNumberType.RECEIPT, "SCH-RCP-0042/2027", "SCH-RCP-0042/03/2027"),
+                // Bills we record from others: standard shape, not our GST series.
+                Arguments.of(DocumentNumberType.CONSTRUCTION_PURCHASE_BILL, "SCH-PB-0042/2027", "SCH-PB-0042/03/2027"),
+                Arguments.of(DocumentNumberType.CONSTRUCTION_EXPENSE_BILL, "SCH-EB-0042/2027", "SCH-EB-0042/03/2027"),
                 // GST tax documents: compact, and never with the month.
                 Arguments.of(DocumentNumberType.INVOICE, "SCH/0042/2027", "SCH/0042/2027"),
                 Arguments.of(DocumentNumberType.CONSTRUCTION_INVOICE, "SCH/C0042/2027", "SCH/C0042/2027"));
@@ -136,5 +141,67 @@ class DocumentNumberFormatTest {
     void theTwoInvoiceSeriesNeverPrintTheSameNumber() {
         assertThat(DocumentNumberFormat.format(DocumentNumberType.INVOICE, YEAR_ONLY, 5, MARCH_2027))
                 .isNotEqualTo(DocumentNumberFormat.format(DocumentNumberType.CONSTRUCTION_INVOICE, YEAR_ONLY, 5, MARCH_2027));
+    }
+
+    @Test
+    void onlyOutwardInvoicesAreGstTaxDocuments() {
+        assertThat(Arrays.stream(DocumentNumberType.values()).filter(DocumentNumberType::isGstTaxDocument))
+                .containsExactlyInAnyOrder(DocumentNumberType.INVOICE, DocumentNumberType.CONSTRUCTION_INVOICE);
+    }
+
+    @Test
+    void periodOf_readsTheYearAndTheMonthWhenPrinted() {
+        assertThat(DocumentNumberFormat.periodOf("SCH-PO-0042/2027"))
+                .contains(new DocumentNumberFormat.NumberPeriod("2027", null));
+        assertThat(DocumentNumberFormat.periodOf("SCH-PO-0042/03/2027"))
+                .contains(new DocumentNumberFormat.NumberPeriod("2027", 3));
+        assertThat(DocumentNumberFormat.periodOf("SCH/C0123/2027"))
+                .contains(new DocumentNumberFormat.NumberPeriod("2027", null));
+        assertThat(DocumentNumberFormat.periodOf("ABCDE/C10000/27"))
+                .contains(new DocumentNumberFormat.NumberPeriod("27", null));
+        assertThat(DocumentNumberFormat.periodOf("PO-2026-000007")).isEmpty();
+        assertThat(DocumentNumberFormat.periodOf(null)).isEmpty();
+    }
+
+    @Test
+    void aDateEditMayNotLeaveTheYearTheNumberCarries() {
+        assertThatThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod("SCH-EXP-0007/2027",
+                LocalDate.of(2027, 1, 10), LocalDate.of(2026, 12, 31), "expense", "expense date"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("within 2027")
+                .hasMessageContaining("SCH-EXP-0007/2027");
+        assertThatNoException().isThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod(
+                "SCH-EXP-0007/2027", LocalDate.of(2027, 1, 10), LocalDate.of(2027, 12, 31), "expense", "expense date"));
+    }
+
+    @Test
+    void aDateEditMayNotLeaveTheMonthWhenTheNumberShowsIt() {
+        assertThatThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod("SCH-RCP-0007/03/2027",
+                LocalDate.of(2027, 3, 10), LocalDate.of(2027, 4, 1), "receipt", "receipt date"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("within March 2027");
+        assertThatNoException().isThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod(
+                "SCH-RCP-0007/03/2027", LocalDate.of(2027, 3, 10), LocalDate.of(2027, 3, 31), "receipt", "receipt date"));
+    }
+
+    @Test
+    void aTwoDigitYearMatchesItsCentury() {
+        assertThatNoException().isThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod(
+                "ABCDE/C10000/27", LocalDate.of(2027, 3, 10), LocalDate.of(2027, 8, 1), "invoice", "issue date"));
+        assertThatThrownBy(() -> DocumentNumberFormat.requireDateWithinNumberPeriod("ABCDE/C10000/27",
+                LocalDate.of(2027, 3, 10), LocalDate.of(2028, 1, 1), "invoice", "issue date"))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void anUnchangedOrClearedDateOrAnEarlierShapeIsNotChecked() {
+        assertThatNoException().isThrownBy(() -> {
+            DocumentNumberFormat.requireDateWithinNumberPeriod("SCH-EXP-0007/2027",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 1), "expense", "expense date");
+            DocumentNumberFormat.requireDateWithinNumberPeriod("SCH-EXP-0007/2027",
+                    LocalDate.of(2027, 1, 1), null, "expense", "expense date");
+            DocumentNumberFormat.requireDateWithinNumberPeriod("EXP-2026-000007",
+                    LocalDate.of(2026, 1, 1), LocalDate.of(2030, 1, 1), "expense", "expense date");
+        });
     }
 }

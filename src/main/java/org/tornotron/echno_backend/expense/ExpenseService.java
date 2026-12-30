@@ -10,6 +10,7 @@ import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberAllocator;
+import org.tornotron.echno_backend.common.documentnumber.DocumentNumberFormat;
 import org.tornotron.echno_backend.common.documentnumber.DocumentNumberType;
 import org.tornotron.echno_backend.expense.dto.ExpenseCreationDto;
 import org.tornotron.echno_backend.expense.dto.ExpenseDto;
@@ -96,6 +97,8 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto update(Long id, ExpenseUpdateDto updateDto) {
         Expense expense = requireExpense(id, AccessPermission.EDIT);
+        DocumentNumberFormat.requireDateWithinNumberPeriod(expense.getExpenseNumber(), expense.getExpenseDate(),
+                updateDto.expenseDate(), "expense", "expense date");
 
         applyFields(expense, updateDto.type(), updateDto.category(), updateDto.status(),
                 updateDto.description(), updateDto.amount(), updateDto.currency(),

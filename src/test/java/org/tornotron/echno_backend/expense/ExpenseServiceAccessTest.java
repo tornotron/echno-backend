@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
+import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
@@ -142,6 +144,24 @@ class ExpenseServiceAccessTest {
         verify(expenseRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
+    @Test
+    void anExpenseDateEditCannotLeaveTheYearItsNumberCarries() {
+        Expense numbered = expense(ON_MY_PROJECT, MY_PROJECT);
+        numbered.setExpenseNumber("ORG-EXP-0007/2027");
+        numbered.setExpenseDate(LocalDate.of(2027, 1, 10));
+        when(expenseRepository.findByIdAndOrganization_Id(ON_MY_PROJECT, ORG)).thenReturn(Optional.of(numbered));
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+                .isThrownBy(() -> service.update(ON_MY_PROJECT, changeDated(MY_PROJECT, LocalDate.of(2026, 12, 31))))
+                .withMessageContaining("ORG-EXP-0007/2027");
+        verify(expenseRepository, never()).saveAndFlush(any());
+        assertThat(numbered.getExpenseDate()).isEqualTo(LocalDate.of(2027, 1, 10));
+
+        service.update(ON_MY_PROJECT, changeDated(MY_PROJECT, LocalDate.of(2027, 6, 30)));
+        assertThat(numbered.getExpenseNumber()).isEqualTo("ORG-EXP-0007/2027");
+        assertThat(numbered.getExpenseDate()).isEqualTo(LocalDate.of(2027, 6, 30));
+    }
+
     private Expense expense(Long id, Long projectId) {
         Expense expense = new Expense();
         expense.setId(id);
@@ -172,6 +192,10 @@ class ExpenseServiceAccessTest {
     }
 
     private static ExpenseUpdateDto change(Long projectId) {
+        return changeDated(projectId, null);
+    }
+
+    private static ExpenseUpdateDto changeDated(Long projectId, LocalDate expenseDate) {
         ExpenseUpdateDto dto = new ExpenseUpdateDto(
                 null,
                 null,
@@ -179,7 +203,7 @@ class ExpenseServiceAccessTest {
                 "Cement",
                 new BigDecimal("10.00"),
                 null,
-                null,
+                expenseDate,
                 null,
                 null,
                 projectId,
