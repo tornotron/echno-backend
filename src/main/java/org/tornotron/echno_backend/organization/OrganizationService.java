@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.organization;
 
+import org.tornotron.echno_backend.common.service.ReaderView;
 import jakarta.validation.ConstraintViolationException;
 import org.tornotron.echno_backend.common.payload.PayloadValidator;
 import org.springframework.data.domain.Page;
@@ -80,6 +81,7 @@ public class OrganizationService {
     private final OrganizationOnboardingSeeder onboardingSeeder;
     private final PayloadValidator payloadValidator;
     private final OrganizationProvisioning provisioning;
+    private final ReaderView readerView;
 
     /**
      * Constructs an {@code OrganizationService} with the necessary dependencies.
@@ -92,8 +94,9 @@ public class OrganizationService {
      * @param subscriptionService The service for handling subscription billing.
      * @param onboardingSeeder Seeds the per-organization finance defaults for a new organization.
      * @param payloadValidator Runs the create payload's own constraints.
+     * @param readerView       Whether the caller receives an organization's roster and project tree.
      */
-    public OrganizationService(OrganizationRepository repository, AttachmentService attachmentService, FileStorageService fileStorageService, IdentityProvider identityProvider, IdentityLinks identityLinks, AccessStartingRoles startingRoles, SubscriptionService subscriptionService, UserContextService userContextService, EmployeeService employeeService, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, org.tornotron.echno_backend.common.service.OrganizationSecurityService orgSecurity, OrganizationOnboardingSeeder onboardingSeeder, PayloadValidator payloadValidator) {
+    public OrganizationService(OrganizationRepository repository, AttachmentService attachmentService, FileStorageService fileStorageService, IdentityProvider identityProvider, IdentityLinks identityLinks, AccessStartingRoles startingRoles, SubscriptionService subscriptionService, UserContextService userContextService, EmployeeService employeeService, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, org.tornotron.echno_backend.common.service.OrganizationSecurityService orgSecurity, OrganizationOnboardingSeeder onboardingSeeder, PayloadValidator payloadValidator, ReaderView readerView) {
         this.repository = repository;
         this.attachmentService = attachmentService;
         this.fileStorageService = fileStorageService;
@@ -108,6 +111,7 @@ public class OrganizationService {
         this.onboardingSeeder = onboardingSeeder;
         this.payloadValidator = payloadValidator;
         this.provisioning = new OrganizationProvisioning(repository, startingRoles, onboardingSeeder);
+        this.readerView = readerView;
     }
 
     /**
@@ -286,8 +290,9 @@ public class OrganizationService {
             // between first login and the user being provisioned. They belong to nothing yet.
             return List.of();
         }
+        Long callerId = user.getId();
         return repository.findAllByUserEmail(user.getEmail()).stream()
-                .map(org -> organizationMapper.toDto(org))
+                .map(org -> asReadBy(org, callerId))
                 .collect(Collectors.toList());
     }
 
@@ -353,9 +358,10 @@ public class OrganizationService {
      */
     @Transactional(readOnly = true)
     public List<OrganizationDto> getAllOrganizationsByCreatorId(Integer creatorId) {
+        Long callerId = userContextService.getCurrentUserId();
         return repository.findOrganizationsByCreatorId(creatorId)
                 .stream()
-                .map(org -> organizationMapper.toDto(org))
+                .map(org -> asReadBy(org, callerId))
                 .collect(Collectors.toList());
     }
 
@@ -367,8 +373,9 @@ public class OrganizationService {
      */
     @Transactional(readOnly = true)
     public OrganizationDto getAnOrganization(Long id) {
+        Long callerId = userContextService.getCurrentUserId();
         OrganizationDto organizationDto = repository.findById(id)
-                .map(org -> organizationMapper.toDto(org))
+                .map(org -> asReadBy(org, callerId))
                 .orElse(null);
         if(organizationDto == null) {
             throw new ResourceNotFoundException("Organization with ID " + id + " was not found");
@@ -575,5 +582,17 @@ public class OrganizationService {
         // Removing the row is also what gives its place in the creator's organization limit
         // back: the limit counts the organizations that exist, so there is no usage to refund.
         repository.deleteById(id);
+    }
+
+    /**
+     * An organization as the caller may read it. Its roster and project tree, which carry every
+     * employee's record and every project's team, tasks and files, go only to a caller who reads that
+     * organization's staff directory. Anyone else, such as a client or owner, gets the organization
+     * without them, the shape another organization in a membership list already has.
+     */
+    private OrganizationDto asReadBy(Organization organization, Long callerId) {
+        return readerView.readsDirectoryOf(organization, callerId)
+                ? organizationMapper.toDto(organization)
+                : organizationMapper.toMembershipDto(organization);
     }
 }

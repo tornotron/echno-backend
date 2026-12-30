@@ -89,7 +89,7 @@ class TaskServiceAccessTest {
         lenient().when(currentEmployee.currentEmployee()).thenReturn(Optional.of(caller));
         tasks = new TaskService(taskRepository, employeeRepository, projectRepository, categoryRepository,
                 attachmentService, currentEmployee, taskMapper, payloadValidator, projectCompletion,
-                new TaskAccess(access, currentEmployee), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class));
+                new TaskAccess(access, currentEmployee), org.mockito.Mockito.mock(org.tornotron.echno_backend.clientremark.service.ClientRemarkGate.class), new org.tornotron.echno_backend.support.StaffReaderView());
         lenient().when(taskRepository.findByIdAndOrganization_Id(ON_MY_PROJECT, ORG))
                 .thenReturn(Optional.of(task(ON_MY_PROJECT, MY_PROJECT)));
         lenient().when(taskRepository.findByIdAndOrganization_Id(ELSEWHERE, ORG))

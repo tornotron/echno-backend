@@ -21,6 +21,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapper;
 import org.tornotron.echno_backend.common.exception.DuplicateResourceException;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.exception.ResourceNotFoundException;
+import org.tornotron.echno_backend.common.service.ReaderView;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.EmployeeRepository;
@@ -55,6 +56,7 @@ public class WbsElementService {
     private final SubContractRepository subContractRepository;
     private final ObjectProvider<WbsActivityRecords> activityRecords;
     private final Clock clock;
+    private final ReaderView readerView;
 
     public WbsElementService(WbsElementRepository wbsElementRepository,
                              ProjectRepository projectRepository,
@@ -63,7 +65,8 @@ public class WbsElementService {
                              WbsDependencyRepository dependencyRepository,
                              SubContractRepository subContractRepository,
                              ObjectProvider<WbsActivityRecords> activityRecords,
-                             @WbsScheduleClock Clock clock) {
+                             @WbsScheduleClock Clock clock,
+                             ReaderView readerView) {
         this.wbsElementRepository = wbsElementRepository;
         this.projectRepository = projectRepository;
         this.employeeRepository = employeeRepository;
@@ -72,6 +75,7 @@ public class WbsElementService {
         this.subContractRepository = subContractRepository;
         this.activityRecords = activityRecords;
         this.clock = clock;
+        this.readerView = readerView;
     }
 
     /**
@@ -200,8 +204,9 @@ public class WbsElementService {
         List<WbsElement> rootElements = wbsElementRepository
                 .findByProjectIdAndParentIsNullAndOrganization_IdOrderBySortOrderAscIdAsc(projectId, orgId);
 
+        ReaderView.Reader reader = readerView.reader();
         return rootElements.stream()
-                .map(element -> withDelay(wbsElementMapper.toTreeDto(element)))
+                .map(element -> reader.wbs(withDelay(wbsElementMapper.toTreeDto(element))))
                 .collect(Collectors.toList());
     }
 
@@ -242,7 +247,7 @@ public class WbsElementService {
         WbsElement element = wbsElementRepository.findByIdAndOrganization_Id(elementId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("WBS element with ID " + elementId + " was not found in this organization"));
 
-        return withDelay(wbsElementMapper.toTreeDto(element));
+        return readerView.reader().wbs(withDelay(wbsElementMapper.toTreeDto(element)));
     }
 
     /**
@@ -258,7 +263,7 @@ public class WbsElementService {
     @Transactional(readOnly = true)
     public WbsElementDto getWbsElementById(Long projectId, Long elementId) {
         Long orgId = TenantContext.getCurrentOrgId();
-        return withDelay(wbsElementMapper.toTreeDto(requireInProject(elementId, projectId, orgId)));
+        return readerView.reader().wbs(withDelay(wbsElementMapper.toTreeDto(requireInProject(elementId, projectId, orgId))));
     }
 
     /**
@@ -551,9 +556,10 @@ public class WbsElementService {
         }
 
         LocalDate today = LocalDate.now(clock);
+        ReaderView.Reader reader = readerView.reader();
         List<WbsElementDto> activities = new ArrayList<>(elements.size());
         for (WbsElement element : elements) {
-            activities.add(wbsElementMapper.toDto(element).toBuilder()
+            activities.add(reader.wbs(wbsElementMapper.toDto(element)).toBuilder()
                     .delayDays(WbsDelay.delayDays(element.getEndDate(), element.getActualEndDate(),
                             element.getForecastEndDate(), today))
                     .responsibleEmployeeName(employeeNames.get(element.getResponsibleEmployeeId()))

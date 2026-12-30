@@ -1,5 +1,6 @@
 package org.tornotron.echno_backend.user;
 
+import org.tornotron.echno_backend.common.service.ReaderView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -60,6 +61,7 @@ public class UserService {
     private final UserMapper userMapper;
     private final org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper;
     private final UserContextService userContext;
+    private final ReaderView readerView;
 
     /**
      * What a person signs in with. Nobody changes these through a profile update: the sign-in email
@@ -76,7 +78,7 @@ public class UserService {
      * @param identityLinks    Records which account a new user is.
      * @param attachmentService The service for attachment operations.
      */
-    public UserService(UserRepository userRepository, IdentityProvider identityProvider, IdentityLinks identityLinks, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext) {
+    public UserService(UserRepository userRepository, IdentityProvider identityProvider, IdentityLinks identityLinks, AttachmentService attachmentService,FileStorageService fileStorageService, EmployeeMapper employeeMapper, UserMapper userMapper, org.tornotron.echno_backend.organization.mapper.OrganizationMapper organizationMapper, UserContextService userContext, ReaderView readerView) {
         this.userRepository = userRepository;
         this.identityProvider = identityProvider;
         this.identityLinks = identityLinks;
@@ -86,6 +88,7 @@ public class UserService {
         this.userMapper = userMapper;
         this.organizationMapper = organizationMapper;
         this.userContext = userContext;
+        this.readerView = readerView;
     }
 
     /**
@@ -153,11 +156,10 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public List<OrganizationDto> getOrganizationsForCurrentUser(Long userId) {
+        Long callerId = userContext.getCurrentUserId();
         return userRepository.findOrganizationsByUserId(userId)
                 .stream()
-                .map(org ->
-                    organizationMapper.toDto(org)
-                )
+                .map(org -> asReadBy(org, callerId))
                 .collect(Collectors.toList());
 
     }
@@ -200,8 +202,9 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public Page<OrganizationDto> getOrganizationsForCurrentUser(Long userId, Pageable pageable) {
+        Long callerId = userContext.getCurrentUserId();
         return userRepository.findOrganizationsByUserId(userId, pageable)
-                .map(organizationMapper::toDto);
+                .map(org -> asReadBy(org, callerId));
     }
 
     /**
@@ -225,6 +228,16 @@ public class UserService {
 
     private OrganizationDto toOwnMembershipDto(Organization org, Long currentOrgId) {
         return org.getId().equals(currentOrgId)
+                ? asReadBy(org, userContext.getCurrentUserId())
+                : organizationMapper.toMembershipDto(org);
+    }
+
+    /**
+     * An organization as the caller may read it: with its roster and project tree only for a caller
+     * who reads its staff directory, and without them for anyone else, such as a client or owner.
+     */
+    private OrganizationDto asReadBy(Organization org, Long callerId) {
+        return readerView.readsDirectoryOf(org, callerId)
                 ? organizationMapper.toDto(org)
                 : organizationMapper.toMembershipDto(org);
     }

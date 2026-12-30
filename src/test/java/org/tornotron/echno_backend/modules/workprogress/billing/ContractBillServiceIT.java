@@ -100,7 +100,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
         PayableService.class, PayableMapperImpl.class, SubContractService.class, SubContractMapperImpl.class,
         WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class, ShiftTimingMapperImpl.class,
         TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,
-        PayableAccessStubs.AllowingEverything.class})
+        PayableAccessStubs.AllowingEverything.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class ContractBillServiceIT extends ScheduleIntegrationSupport {
 
     private static final LocalDate AUG_1 = LocalDate.of(2026, 8, 1);

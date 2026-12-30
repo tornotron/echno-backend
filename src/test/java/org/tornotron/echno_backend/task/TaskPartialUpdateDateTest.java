@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -56,6 +57,7 @@ class TaskPartialUpdateDateTest {
     }
 
     @Mock private org.tornotron.echno_backend.clientremark.service.ClientRemarkGate clientRemarkGate;
+    @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
     @InjectMocks private TaskService service;
 
     private Task updateWith(Map<String, Object> updates) {

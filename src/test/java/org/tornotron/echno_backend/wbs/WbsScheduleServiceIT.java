@@ -32,7 +32,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class, ShiftTimingMapperImpl.class,
-        ScheduleIntegrationSupport.FixedClocks.class})
+        ScheduleIntegrationSupport.FixedClocks.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class WbsScheduleServiceIT extends ScheduleIntegrationSupport {
 
     private static final LocalDate SEP_1 = LocalDate.of(2026, 9, 1);

@@ -69,7 +69,7 @@ class OrganizationPatchWithoutAttachmentsTest {
                 organizationMapper,
                 orgSecurity,
                 onboardingSeeder,
-                payloadValidator);
+                payloadValidator, new org.tornotron.echno_backend.support.StaffReaderView());
     }
 
     private Organization organization() {

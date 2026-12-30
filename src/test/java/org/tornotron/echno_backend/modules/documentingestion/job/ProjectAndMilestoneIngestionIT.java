@@ -147,7 +147,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
         TenantScopedJobRunner.class, TransactionalWorkRunner.class, TransactionRetryTemplate.class,
         SimpleMeterRegistry.class, UserContextService.class, TenantEntityHelper.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class, TenantIsolationListenerRegistrar.class,
-        UnscopedAccessGuard.class})
+        UnscopedAccessGuard.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class ProjectAndMilestoneIngestionIT extends AbstractIntegrationTest {
 
     static final long ORG = 913_013_101L;

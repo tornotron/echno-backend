@@ -96,7 +96,7 @@ import org.tornotron.echno_backend.wbs.mapper.WbsElementMapperImpl;
         SubContractMapperImpl.class, WbsElementService.class, WbsElementMapperImpl.class, EmployeeMapperImpl.class, MatrixRoleHolders.class,
         ShiftTimingMapperImpl.class, TenantEntityHelper.class, ScheduleIntegrationSupport.FixedClocks.class,
         PayableAccessStubs.AllowingEverything.class, TransactionRetryTemplate.class, TransactionalWorkRunner.class,
-        BillPaymentServiceIT.Metrics.class})
+        BillPaymentServiceIT.Metrics.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class BillPaymentServiceIT extends ScheduleIntegrationSupport {
 
     @TestConfiguration

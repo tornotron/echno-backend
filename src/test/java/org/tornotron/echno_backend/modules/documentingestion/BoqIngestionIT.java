@@ -114,7 +114,7 @@ import org.tornotron.echno_backend.user.UserContextService;
         TransactionalWorkRunner.class, TransactionRetryTemplate.class, SimpleMeterRegistry.class,
         UserContextService.class, TenantEntityHelper.class,
         AopAutoConfiguration.class, HibernateFilterConfig.class, TenantIsolationListenerRegistrar.class,
-        UnscopedAccessGuard.class})
+        UnscopedAccessGuard.class, org.tornotron.echno_backend.support.StaffReaderView.class})
 class BoqIngestionIT extends AbstractIntegrationTest {
 
     static final String[] HEADER = {"Item", "Description", "Unit", "Qty", "Rate", "Amount"};

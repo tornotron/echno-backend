@@ -1,13 +1,11 @@
 package org.tornotron.echno_backend.project;
 
-import org.tornotron.echno_backend.task.dto.TaskDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 import org.tornotron.echno_backend.common.time.SiteClock;
 import java.time.Clock;
 import java.time.LocalDate;
-import org.tornotron.echno_backend.common.service.ClientDocuments;
-import org.tornotron.echno_backend.modules.access.api.ProjectReach;
+import org.tornotron.echno_backend.common.service.ReaderView;
 import org.tornotron.echno_backend.modules.access.api.RecordFacts;
 import org.tornotron.echno_backend.modules.access.api.ChecksAccess;
 import jakarta.persistence.EntityManager;
@@ -128,6 +126,7 @@ public class ProjectService {
     private final StatusTransitionRepository statusTransitionRepository;
     private final StatusTransitionMapper statusTransitionMapper;
     private final ProjectAccess projectAccess;
+    private final ReaderView readerView;
 
     /** "Today", for the project figures, is a site date (#1109). */
     private Clock siteClock = SiteClockConfiguration.defaultClock();
@@ -153,6 +152,7 @@ public class ProjectService {
      * @param statusTransitionMapper Maps trail entries to their DTO.
      * @param projectAccess          Says which projects the caller may read and change, and who may
      *                               mark one completed by hand.
+     * @param readerView             What the caller may see of a project's team, files and tasks.
      */
     public ProjectService(ProjectRepository repository,
                           OrganizationRepository organizationRepository,
@@ -166,7 +166,8 @@ public class ProjectService {
                           StatusTransitionRecorder statusTransitionRecorder,
                           StatusTransitionRepository statusTransitionRepository,
                           StatusTransitionMapper statusTransitionMapper,
-                          ProjectAccess projectAccess) {
+                          ProjectAccess projectAccess,
+                          ReaderView readerView) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;
         this.employeeRepository = employeeRepository;
@@ -181,6 +182,7 @@ public class ProjectService {
         this.statusTransitionRepository = statusTransitionRepository;
         this.statusTransitionMapper = statusTransitionMapper;
         this.projectAccess = projectAccess;
+        this.readerView = readerView;
     }
 
     /**
@@ -275,8 +277,8 @@ public class ProjectService {
         Page<Project> projects = visible.everything()
                 ? repository.findAll(pageable)
                 : repository.findAll(ProjectAccess.admittedBy(visible), pageable);
-        ProjectReach documents = projectAccess.documentsReached();
-        return projects.map(project -> withVisibleDocuments(projectMapper.toDto(project), documents));
+        ReaderView.Reader reader = readerView.reader();
+        return projects.map(project -> reader.project(projectMapper.toDto(project)));
     }
 
     /**
@@ -297,9 +299,9 @@ public class ProjectService {
         int page = Math.max(pageNo, 0);
         int size = Math.clamp(pageSize, 1, UnpagedResultCap.MAX_ROWS);
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        ProjectReach documents = projectAccess.documentsReached();
+        ReaderView.Reader reader = readerView.reader();
         return searchVisible(searchPattern(search), pageable)
-                .map(project -> withVisibleDocuments(projectMapper.toDto(project), documents));
+                .map(project -> reader.project(projectMapper.toDto(project)));
     }
 
     /**
@@ -453,28 +455,9 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public ProjectDto getAProject(Long id) {
-        return withVisibleDocuments(projectMapper.toDto(requireProject(id, AccessPermission.READ)),
-                projectAccess.documentsReached());
+        return readerView.reader().project(projectMapper.toDto(requireProject(id, AccessPermission.READ)));
     }
 
-    /**
-     * Narrows the files a project's details carry, its own and its tasks', to those the caller may
-     * read: all of them for staff, only the shared ones for a client or owner on the project (#1144).
-     */
-    private static ProjectDto withVisibleDocuments(ProjectDto dto, ProjectReach documents) {
-        if (documents.everything()) {
-            return dto;
-        }
-        List<TaskDto> tasks = dto.tasks() == null ? null : dto.tasks().stream()
-                .map(task -> task.toBuilder()
-                        .attachments(ClientDocuments.visible(task.attachments(), dto.id(), documents))
-                        .build())
-                .toList();
-        return dto.toBuilder()
-                .attachments(ClientDocuments.visible(dto.attachments(), dto.id(), documents))
-                .tasks(tasks)
-                .build();
-    }
 
     /**
      * Refuses unless the caller may act this way on the project: one they may not read reads as
@@ -978,8 +961,9 @@ public class ProjectService {
         repository.save(project);
         eventPublisher.publishEvent(new ProjectMembershipChanged(TenantContext.getCurrentOrgId(), employeeId));
 
+        ReaderView.Reader reader = readerView.reader();
         return project.getEmployees().stream()
-                .map(e -> employeeMapper.toDto(e))
+                .map(e -> reader.person(employeeMapper.toDto(e)))
                 .collect(Collectors.toList());
     }
 
@@ -1020,22 +1004,23 @@ public class ProjectService {
         List<Project> projects = visible.everything()
                 ? repository.findByEmployees_IdAndOrganization_Id(employeeId, TenantContext.getCurrentOrgId())
                 : repository.findAll(withMember(employeeId).and(ProjectAccess.admittedBy(visible)));
-        ProjectReach documents = projectAccess.documentsReached();
+        ReaderView.Reader reader = readerView.reader();
         return projects
                 .stream()
                 .sorted(Comparator.comparing(Project::getId))
-                .map(project -> withVisibleDocuments(projectMapper.toDto(project), documents))
+                .map(project -> reader.project(projectMapper.toDto(project)))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<EmployeeDto> getEmployeesByProjectId(Long projectId) {
         Project project = requireProject(projectId, AccessPermission.READ);
+        ReaderView.Reader reader = readerView.reader();
 
         return project.getEmployees().stream()
                 .sorted(Comparator.comparing(Employee::getEmployeeName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
                         .thenComparing(Employee::getId))
-                .map(e -> employeeMapper.toDto(e))
+                .map(e -> reader.person(employeeMapper.toDto(e)))
                 .collect(Collectors.toList());
     }
 
@@ -1055,8 +1040,9 @@ public class ProjectService {
         requireProject(projectId, AccessPermission.READ);
         Pageable pageable = PageRequest.of(pageNo, pageSize,
                 Sort.by(Sort.Direction.ASC, "employeeName").and(Sort.by(Sort.Direction.ASC, "id")));
+        ReaderView.Reader reader = readerView.reader();
         return employeeRepository.findByProjects_IdAndOrganization_Id(projectId, organizationId, pageable)
-                .map(e -> employeeMapper.toDto(e));
+                .map(e -> reader.person(employeeMapper.toDto(e)));
     }
 
     /** The projects whose team includes this employee, as a query condition. */

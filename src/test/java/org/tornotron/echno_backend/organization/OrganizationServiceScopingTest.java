@@ -3,6 +3,7 @@ package org.tornotron.echno_backend.organization;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.tornotron.echno_backend.common.identity.IdentityProvider;
@@ -50,6 +51,7 @@ class OrganizationServiceScopingTest {
 
     @Mock private PayloadValidator payloadValidator;
 
+    @Spy private org.tornotron.echno_backend.common.service.ReaderView readerView = new org.tornotron.echno_backend.support.StaffReaderView();
     @InjectMocks private OrganizationService service;
 
     @Test
