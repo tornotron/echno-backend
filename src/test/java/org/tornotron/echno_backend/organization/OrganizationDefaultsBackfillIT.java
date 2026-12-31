@@ -84,7 +84,7 @@ class OrganizationDefaultsBackfillIT extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM startup_task_state WHERE name = ?", OrganizationDefaultsBackfill.NAME);
         for (Long organization : created) {
             for (String table : List.of("work_subcategory", "category", "cost_category", "accounts",
-                    "finance_settings", "leave_policy", "attendance_settings", "shift_timing")) {
+                    "finance_settings", "earned_leave_settings", "leave_policy", "attendance_settings", "shift_timing")) {
                 jdbc.update("DELETE FROM " + table + " WHERE organization_id = ?", organization);
             }
             jdbc.update("DELETE FROM organization WHERE id = ?", organization);

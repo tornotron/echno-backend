@@ -146,6 +146,8 @@ class EarnedLeaveAccrualAndEncashmentIT extends AbstractIntegrationTest {
 
         int first = accrualService.accrueEmployee(a.employee().getId(), a.policy().getId(), TODAY);
         int second = accrualService.accrueEmployee(a.employee().getId(), a.policy().getId(), TODAY);
+        // The organization pass first posts the HR employee's months, then finds nothing left.
+        accrualService.accrueOrganization(TODAY);
         int third = accrualService.accrueOrganization(TODAY);
 
         assertThat(first).isEqualTo(2);
