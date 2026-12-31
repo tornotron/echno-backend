@@ -41,6 +41,7 @@ class LabourAccessEquivalenceIT extends RoleAssignmentITSupport {
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("LabourControllerWeb#createLabour", ADMIN_OR_HR),
             entry("LabourControllerWeb#getAllLabours", ADMIN_OR_HR),
+            entry("LabourControllerWeb#getLabourStats", ADMIN_OR_HR),
             entry("LabourControllerWeb#getALabour", ADMIN_OR_HR),
             entry("LabourControllerWeb#partialUpdateALabour", ADMIN_OR_HR),
             entry("LabourControllerWeb#deleteALabour", ADMIN_OR_HR));

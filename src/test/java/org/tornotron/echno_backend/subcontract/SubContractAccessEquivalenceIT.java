@@ -43,6 +43,7 @@ class SubContractAccessEquivalenceIT extends RoleAssignmentITSupport {
     /** Each handler's guard before the move, by controller and handler. */
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("SubContractControllerWeb#readAllSubContracts", MEMBERS),
+            entry("SubContractControllerWeb#getSubContractStats", MEMBERS),
             entry("SubContractControllerWeb#readAllSubContractsPaginated", MEMBERS),
             entry("SubContractControllerWeb#readASubContract", MEMBERS),
             entry("SubContractControllerWeb#createSubContract", ADMIN_OR_PM),
