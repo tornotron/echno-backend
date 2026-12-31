@@ -28,8 +28,11 @@ Read with `GET /api/v1/earned-leave/web/settings` (anyone who reads leave), save
 days worked; a policy credited in full on qualifying cannot.
 
 New organizations get the row from `LeavePolicyDefaultsSeeder`. Existing organizations get it from
-changeset 165: accrual is turned on only where the EL policy is still the seeded one, untouched, so
-an organization that configured its Earned Leave keeps its own accrual. Encashment is on everywhere
+changeset 165: accrual is turned on only where the EL policy is still the seeded one, untouched
+(every configurable column checked as changeset 163 checks the other seeded types), so an
+organization that configured its Earned Leave keeps its own accrual. For those organizations
+days-worked accrual starts on the first day of the month after the deploy, in India time: the
+month the deploy lands in keeps its monthly accrual, so no month is credited under both rules. Encashment is on everywhere
 with the default threshold, and has no effect where no Earned Leave policy is linked.
 
 ## Days worked
@@ -42,8 +45,11 @@ than one project for the same date; the best row of the date counts):
   qualifier.
 - 0.5 for HALF_DAY.
 - 0 for ABSENT, LEAVE, WEEKLY_OFF, HOLIDAY and PENDING_REGULARIZATION.
-- A row an approver REJECTED counts 0. PENDING and APPROVED rows count, because most rows are never
-  explicitly approved.
+- A row an approver REJECTED counts 0, and so does a PENDING row held for a punch outside the
+  site's geofence (`requiresGeofenceApproval`) until it is approved. Other PENDING rows and APPROVED
+  rows count, because most rows are never explicitly approved.
+- A row rejected after its month was posted is not clawed back. HR corrects it with a balance
+  adjustment.
 
 ## Accrual
 
@@ -52,9 +58,13 @@ than one project for the same date; the best row of the date counts):
   worked have reached that earlier months did not credit. Days short of a block carry into the next
   month of the same leave year and are dropped at year end. A credit is never negative, so lowering
   the rate mid-year takes nothing back.
-- The policy's annual quota still caps a year's accrual (15 for the default Earned Leave, which
-  days worked at 0.5 per 20 cannot reach).
-- When accrual is turned on, the policy is stamped with the current month
+- The policy's annual quota caps a year's accrual (15 for the default Earned Leave, which days
+  worked at 0.5 per 20 cannot reach). A month credits at most the quota less the ACCRUAL already on
+  that leave year's ledger, so the ledger never holds more than the balance shows.
+- If an ACCRUAL row from the monthly rule already sits on the month being posted (for example from
+  an instance still on the old code during a deploy), the posting nets it out: the month ends up
+  holding the days-worked credit only.
+- When accrual is turned on in the settings, the policy is stamped with the current month
   (`leave_policy.days_worked_accrual_from`). From that month the policy's own monthly accrual stops:
   `LeaveAccrualService` counts the months the job posted and neither posts nor estimates them.
   Months before the stamp keep their monthly accrual. Turning accrual off clears the stamp and the
@@ -85,13 +95,18 @@ see every other balance.
 - `POST /encashments` records a request for N days. Refused when encashment is off, no Earned Leave
   is linked, N is not in half-day steps or is above the per-request cap, the available balance is
   below the threshold, N is more than the drawable balance (available less days held by pending
-  leave requests), or the employee already has a pending request. A partial unique index enforces
-  one pending request per employee.
+  leave requests), or the employee already has a pending request (409). A partial unique index
+  enforces one pending request per employee; a concurrent second request that loses to it gets the
+  same 409 and message.
 - `POST /encashments/{id}/approve` and `/reject` need `leave:adjust-balances`, the grant the system
   admin and HR admin hold for balance adjustments, since approval changes a balance. Nobody decides
   their own request. Approval takes the days off the current balance as one ENCASHMENT ledger row,
-  under the balance lock, and refuses if the balance can no longer cover them. A balance rebuild
-  counts ENCASHMENT rows as days used.
+  under the balance lock. It is refused with 409 if the balance has fallen below the threshold since
+  the request (HR rejects it, and the employee can ask again later), and refused if the balance can
+  no longer cover the days. A balance rebuild, and the year-end carry with reconciliation on, count
+  ENCASHMENT rows as days used, so encashed days never carry into the next year.
+- **An approval is not reversed in Echno.** If one was approved in error, HR corrects the balance
+  with a manual adjustment.
 - `POST /encashments/{id}/cancel` withdraws a pending request, for the employee or anyone who may
   change their leave.
 - Lists: an employee's own requests, and the organization's queue filtered by status.
@@ -118,6 +133,9 @@ scoped), `leave_policy.days_worked_accrual_from`, and the backfill described abo
 - `EarnedLeaveAccrualAndEncashmentIT` (CockroachDB): a rerun posts nothing; the job stays inside
   its organization and another organization's employee is not reachable; encashment below the
   threshold is refused; approval debits the balance through the ledger and survives a rebuild; a
-  second pending request is refused; nobody decides their own request or cancels another's.
+  second pending request is refused; approval below the threshold is refused; a monthly accrual
+  already on the month is netted out; a year's accrual stops at the quota; encashed days do not
+  carry into the next year with carry reconciliation on; nobody decides their own request or
+  cancels another's.
 - `EarnedLeaveEndpointGuardTest`: every endpoint's guard, including the refusal of the
   balance-adjusting actions to anyone without `leave:adjust-balances`.

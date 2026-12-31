@@ -47,13 +47,16 @@ import java.util.stream.Collectors;
  *   <li>0.5 for a date whose best row is HALF_DAY;</li>
  *   <li>0 otherwise: ABSENT, LEAVE, WEEKLY_OFF, HOLIDAY and PENDING_REGULARIZATION.</li>
  * </ul>
- * A row an approver REJECTED does not count; a PENDING or APPROVED row does.
+ * A row an approver REJECTED does not count, and neither does a PENDING row held for a punch outside
+ * the geofence; any other PENDING or APPROVED row does. A row rejected after its month was posted
+ * is not clawed back.
  *
  * <h2>Credit</h2>
  * Days worked accumulate over the leave year. A month credits the whole blocks the year's days
  * worked have reached that earlier months did not credit, so days short of a block carry into the
  * next month of the same leave year and are dropped when the year ends. The policy's annual quota,
- * if it has one, still caps a year's accrual.
+ * if it has one, caps what a year's ledger accrues. A monthly accrual already posted for the month
+ * is netted out, so the month holds the days-worked credit only.
  *
  * <h2>Idempotence</h2>
  * Each employee, policy and month gets one {@link EarnedLeaveAccrual} entry, written even when the
@@ -239,20 +242,36 @@ public class EarnedLeaveAccrualService {
         double credit = credit(workedBefore + worked, creditedBefore,
                 settings.getAccrualDays(), settings.getAccrualPerDaysWorked());
 
+        // A monthly accrual may already sit on the month: posted by an instance still running the
+        // old rule during a deploy, or before the policy was stamped. Net it out so the month ends
+        // up holding the days-worked credit and nothing else.
+        double alreadyThisMonth = LeaveDays.round(transactionRepository.findByBalanceAndTypeAndMonthYear(
+                        balance.getId(), TransactionType.ACCRUAL, month.getMonthValue(), month.getYear())
+                .stream().mapToDouble(LeaveTransaction::getDays).sum());
+        // The annual quota caps the year, so the ledger never holds more accrual than the balance shows.
+        Double quota = balance.getLeavePolicy().getAnnualQuota();
+        if (quota != null) {
+            double otherMonths = LeaveDays.round(nz(transactionRepository.sumDaysByBalanceAndType(
+                    balance.getId(), TransactionType.ACCRUAL)) - alreadyThisMonth);
+            credit = Math.max(0.0, Math.min(credit, LeaveDays.round(quota - otherMonths)));
+        }
+        double posting = LeaveDays.round(credit - alreadyThisMonth);
+
         double before = balance.getAvailableBalance();
         LeaveTransaction transaction = new LeaveTransaction();
         transaction.setEmployee(employee);
         transaction.setOrganization(employee.getOrganization());
         transaction.setLeaveBalance(balance);
         transaction.setTransactionType(TransactionType.ACCRUAL);
-        transaction.setDays(credit);
+        transaction.setDays(posting);
         transaction.setBalanceBefore(before);
-        transaction.setBalanceAfter(LeaveDays.round(before + credit));
+        transaction.setBalanceAfter(LeaveDays.round(before + posting));
         transaction.setTransactionDate(month.atDay(1));
         transaction.setReferenceMonth(month.getMonthValue());
         transaction.setReferenceYear(month.getYear());
         transaction.setDescription("Earned by days worked in " + month + ": " + worked + " days worked at "
-                + settings.getAccrualDays() + " per " + settings.getAccrualPerDaysWorked());
+                + settings.getAccrualDays() + " per " + settings.getAccrualPerDaysWorked()
+                + (alreadyThisMonth == 0.0 ? "" : ", replacing " + alreadyThisMonth + " days of monthly accrual"));
         transaction = transactionRepository.save(transaction);
 
         EarnedLeaveAccrual entry = new EarnedLeaveAccrual();
@@ -291,9 +310,21 @@ public class EarnedLeaveAccrualService {
             return 0.0;
         }
         Map<LocalDate, Double> byDate = records.stream()
-                .filter(row -> row.getApprovalStatus() != ApprovalStatus.REJECTED)
+                .filter(EarnedLeaveAccrualService::counts)
                 .collect(Collectors.toMap(Attendance::getAttendanceDate, EarnedLeaveAccrualService::dayValue, Math::max));
         return LeaveDays.round(byDate.values().stream().mapToDouble(Double::doubleValue).sum());
+    }
+
+    /**
+     * Whether a row counts at all: not one an approver rejected, and not one still waiting on a
+     * decision about a punch outside the site's geofence.
+     */
+    private static boolean counts(Attendance row) {
+        if (row.getApprovalStatus() == ApprovalStatus.REJECTED) {
+            return false;
+        }
+        return !(row.getApprovalStatus() == ApprovalStatus.PENDING
+                && Boolean.TRUE.equals(row.getRequiresGeofenceApproval()));
     }
 
     private static double dayValue(Attendance row) {
