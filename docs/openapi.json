@@ -14483,6 +14483,35 @@
         },
         "type": "object"
       },
+      "IndentStatsDto": {
+        "description": "Counts of indents.",
+        "properties": {
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "open": {
+            "description": "Pending, ordered or delayed: still waiting for the material to reach the site.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "overdue": {
+            "description": "Open, with an expected date before today in the sites' zone.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every indent the caller can see that matches the filters, cancelled ones included.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "IndentSummaryDto": {
         "description": "An indent as it appears in a list: its own fields, who raised it and how many lines it has, without the lines themselves. The full view carries every requested item, and every item carries a whole material with its stock figures, so a page of indents reads the material catalogue to render a list of indent numbers.",
         "properties": {
@@ -17932,6 +17961,43 @@
             "description": "Employment status.",
             "example": "ACTIVE",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LabourStatsDto": {
+        "description": "Counts of labour records.",
+        "properties": {
+          "active": {
+            "description": "Status ACTIVE.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "byEmploymentType": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per employment type, keyed by the type name. Every type is present, zero when none match.",
+            "type": "object"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "onLeave": {
+            "description": "Status ON_LEAVE.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every labour record in the organization that matches the filters.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -31433,6 +31499,39 @@
         ],
         "type": "object"
       },
+      "PurchaseOrderStatsDto": {
+        "description": "Counts and value of purchase orders.",
+        "properties": {
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "open": {
+            "description": "Approved, sent to the vendor or partially received: placed and still waiting for goods.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "orderedValue": {
+            "description": "Sum of the order totals, cancelled and reversed orders excluded.",
+            "type": "number"
+          },
+          "overdueDeliveries": {
+            "description": "Open, with an expected delivery date before today in the sites' zone.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every purchase order the caller can see that matches the filters, cancelled and reversed ones included.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PurchaseOrderUpdateDto": {
         "description": "Payload to update a purchase order's status, project, delivery date or remarks.",
         "properties": {
@@ -36884,6 +36983,50 @@
         },
         "type": "object"
       },
+      "SubContractStatsDto": {
+        "description": "Counts and value of subcontracts.",
+        "properties": {
+          "active": {
+            "description": "Status active.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status wire value. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "byType": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per contract type, keyed by the type wire value. Every type is present, zero when none match.",
+            "type": "object"
+          },
+          "committedValue": {
+            "description": "Sum of the contract values of the subcontracts in force or done: active, on hold, completed or expired. Drafts and terminated contracts are excluded.",
+            "type": "number"
+          },
+          "total": {
+            "description": "Every subcontract in the organization that matches the filters.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalDue": {
+            "description": "Sum of the amounts still due, over every matching subcontract.",
+            "type": "number"
+          },
+          "totalPaid": {
+            "description": "Sum of the amounts paid, over every matching subcontract.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "SubscriptionCancelDto": {
         "description": "Payload to cancel a subscription.",
         "properties": {
@@ -39875,6 +40018,52 @@
           "paymentTerms": {
             "description": "Credit period code, for example NET30.",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VendorStatsDto": {
+        "description": "Counts of vendors, with what has been ordered from them and what is owed.",
+        "properties": {
+          "active": {
+            "description": "Status ACTIVE.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per status, keyed by the status name. Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "byType": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per vendor type, keyed by the type name. Every type is present, zero when none match.",
+            "type": "object"
+          },
+          "outstanding": {
+            "description": "Sum of recorded minus paid over the outstanding payables the caller can see. Null when the caller may read no payables.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "purchaseValue": {
+            "description": "Sum of the purchase order totals the caller can see, cancelled and reversed orders excluded. Null when the caller may read no purchase orders.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Every vendor in the organization.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -111116,6 +111305,130 @@
         ]
       }
     },
+    "/api/v1/indents/web/stats": {
+      "get": {
+        "description": "Counts of the indents the caller can see, over the same access rules as the listing: total, by status, open and overdue. projectId narrows to one project; mine=true counts only the indents the caller raised.\n\nAccess: requires the `indents:read` permission.",
+        "operationId": "IndentControllerWeb_getIndentStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Count only the indents the caller raised.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndentStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read indents"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get indent counts",
+        "tags": [
+          "Indents (Web)"
+        ]
+      }
+    },
     "/api/v1/indents/web/summary": {
       "get": {
         "description": "Returns a single page of indents without their item lines, each carrying how many lines it has and who raised it. Use this for lists; use the full listing or the detail endpoint when the lines are needed.\n\nAccess: requires the `indents:read` permission.",
@@ -134584,6 +134897,120 @@
         ]
       }
     },
+    "/api/v1/labour/stats": {
+      "get": {
+        "description": "Counts of the labour records of the organization, the same records the listing returns: total, by status, by employment type, active and on leave. projectId counts only the workers whose current project it is.\n\nAccess: requires the `labour:read` permission.",
+        "operationId": "LabourController_getLabourStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabourStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read labour"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get labour counts",
+        "tags": [
+          "Labour (Mobile)"
+        ]
+      }
+    },
     "/api/v1/labour/web": {
       "get": {
         "description": "Returns a single page of labour records. The pageNo and pageSize parameters control paging; only the page content is returned, without paging metadata.\n\nAccess: requires the `labour:read` permission.",
@@ -134849,6 +135276,120 @@
           }
         },
         "summary": "Create a labour record",
+        "tags": [
+          "Labour"
+        ]
+      }
+    },
+    "/api/v1/labour/web/stats": {
+      "get": {
+        "description": "Counts of the labour records of the organization, the same records the listing returns: total, by status, by employment type, active and on leave. projectId counts only the workers whose current project it is.\n\nAccess: requires the `labour:read` permission.",
+        "operationId": "LabourControllerWeb_getLabourStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabourStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read labour"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get labour counts",
         "tags": [
           "Labour"
         ]
@@ -180181,6 +180722,140 @@
         ]
       }
     },
+    "/api/v1/purchase-orders/web/stats": {
+      "get": {
+        "description": "Counts and ordered value of the purchase orders the caller can see, over the same access rules as the listing: total, by status, open, overdue deliveries and ordered value. projectId and vendorId narrow the count; mine=true counts only the orders the caller raised.\n\nAccess: requires the `purchase-orders:read` permission.",
+        "operationId": "PurchaseOrderControllerWeb_getPurchaseOrderStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only records for this vendor (its id).",
+            "in": "query",
+            "name": "vendorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Count only the orders the caller raised.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read purchase orders"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get purchase order figures",
+        "tags": [
+          "Purchase Orders (Web)"
+        ]
+      }
+    },
     "/api/v1/purchase-orders/web/status/{status}": {
       "get": {
         "description": "Returns every purchase order currently in the given lifecycle status, such as SENT_TO_VENDOR or FULLY_RECEIVED.\n\nAccess: requires the `purchase-orders:read` permission.",
@@ -191375,6 +192050,120 @@
         ]
       }
     },
+    "/api/v1/sub-contracts/stats": {
+      "get": {
+        "description": "Counts and money figures of the subcontracts of the organization, the same records the listing returns: total, by status, by type, active, committed value, paid and due. projectId counts only one project's subcontracts.\n\nAccess: requires the `construction:read` permission.",
+        "operationId": "SubContractController_getSubContractStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubContractStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read construction"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get subcontract figures",
+        "tags": [
+          "Subcontracts (Mobile)"
+        ]
+      }
+    },
     "/api/v1/sub-contracts/web": {
       "get": {
         "description": "Returns at most 500 rows. X-Total-Count carries the true total and X-Result-Capped is set when rows were left out; use the paginated variant for a complete result.\n\nAccess: requires the `construction:read` permission.",
@@ -191769,6 +192558,120 @@
           }
         },
         "summary": "List subcontracts, paginated and filterable",
+        "tags": [
+          "Subcontracts"
+        ]
+      }
+    },
+    "/api/v1/sub-contracts/web/stats": {
+      "get": {
+        "description": "Counts and money figures of the subcontracts of the organization, the same records the listing returns: total, by status, by type, active, committed value, paid and due. projectId counts only one project's subcontracts.\n\nAccess: requires the `construction:read` permission.",
+        "operationId": "SubContractControllerWeb_getSubContractStats",
+        "parameters": [
+          {
+            "description": "Only records for this project (its id).",
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubContractStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read construction"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get subcontract figures",
         "tags": [
           "Subcontracts"
         ]
@@ -200398,6 +201301,108 @@
           }
         },
         "summary": "Search vendors by name",
+        "tags": [
+          "Vendors (Web)"
+        ]
+      }
+    },
+    "/api/v1/vendors/web/stats": {
+      "get": {
+        "description": "Counts of the vendors of the organization, the same vendors the listing returns, by status and type, with the value ordered on the purchase orders and the amount owed on the payables the caller can see. A money figure is null when the caller may read none of its records.\n\nAccess: requires the `vendors:read` permission.",
+        "operationId": "VendorControllerWeb_getVendorStats",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read vendors"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get vendor figures",
         "tags": [
           "Vendors (Web)"
         ]

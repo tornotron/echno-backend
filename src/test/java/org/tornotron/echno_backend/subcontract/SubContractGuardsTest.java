@@ -23,6 +23,7 @@ class SubContractGuardsTest {
     /** Keyed by controller and handler, as {@link #key} names them. */
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             Map.entry("SubContractControllerWeb#readAllSubContracts", "read"),
+            Map.entry("SubContractControllerWeb#getSubContractStats", "read"),
             Map.entry("SubContractControllerWeb#readAllSubContractsPaginated", "read"),
             Map.entry("SubContractControllerWeb#readASubContract", "read"),
             Map.entry("SubContractControllerWeb#createSubContract", "create"),
