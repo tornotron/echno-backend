@@ -196,7 +196,10 @@ public class LeaveAccrualService {
         // adjustments and approved deductions, then advance only when a row is written.
         Double posted = transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.ACCRUAL);
         double existing = posted == null ? 0.0 : posted;
-        double used = LeaveDays.round(LeaveDays.round(usedDays) + adjustmentDebits);
+        // Approved encashments are ENCASHMENT rows with a negative day count; they are days used.
+        Double encashed = transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.ENCASHMENT);
+        double encashedDays = encashed == null ? 0.0 : -encashed;
+        double used = LeaveDays.round(LeaveDays.round(usedDays) + adjustmentDebits + encashedDays);
         PostedBalance history = new PostedBalance(balance.getOpeningBalance(), existing,
                 adjustmentCredits, used, policy.getAnnualQuota());
         BigDecimal totalAccrued = BigDecimal.ZERO;
@@ -207,8 +210,16 @@ public class LeaveAccrualService {
                         balance, employee, policy, year, startMonth, currentMonth, existing, history));
             }
         } else {
+            LocalDate daysWorkedFrom = policy.getDaysWorkedAccrualFrom() == null ? null
+                    : policy.getDaysWorkedAccrualFrom().withDayOfMonth(1);
             for (int month = startMonth; month <= currentMonth; month++) {
                 LocalDate date = cycle.month(month);
+                if (daysWorkedFrom != null && !date.withDayOfMonth(1).isBefore(daysWorkedFrom)) {
+                    // Accrued by days worked: EarnedLeaveAccrualService posts the month once it
+                    // closes. Count what it posted; never post, estimate or repair it here.
+                    totalAccrued = totalAccrued.add(postedAccrual(balance.getId(), date.getYear(), date.getMonthValue()));
+                    continue;
+                }
                 totalAccrued = totalAccrued.add(monthlyAccrual(balance, employee, policy,
                         date.getYear(), date.getMonthValue(), now, history));
             }
@@ -426,6 +437,12 @@ public class LeaveAccrualService {
         }
 
         return workingDays;
+    }
+
+    private BigDecimal postedAccrual(Long balanceId, int year, int month) {
+        return transactionRepository.findByBalanceAndTypeAndMonthYear(balanceId, TransactionType.ACCRUAL, month, year)
+                .stream().map(row -> BigDecimal.valueOf(row.getDays()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private boolean hasAccrualTransaction(Long balanceId, Integer month, Integer year) {

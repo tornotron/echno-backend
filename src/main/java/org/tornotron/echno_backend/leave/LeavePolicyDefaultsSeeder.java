@@ -8,7 +8,12 @@ import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.leave.enums.AccrualMethod;
 import org.tornotron.echno_backend.organization.Organization;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.tornotron.echno_backend.common.time.SiteClock;
+import org.tornotron.echno_backend.common.time.SiteClockConfiguration;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -52,6 +57,13 @@ public class LeavePolicyDefaultsSeeder {
 
     private final LeavePolicyRepository policyRepository;
     private final TenantEntityHelper tenantEntityHelper;
+    private final EarnedLeaveSettingsRepository earnedLeaveSettingsRepository;
+    private Clock siteClock = SiteClockConfiguration.defaultClock();
+
+    @Autowired(required = false)
+    void setSiteClock(@SiteClock Clock siteClock) {
+        this.siteClock = siteClock;
+    }
 
     /**
      * Seeds every default leave type the current organization does not already hold.
@@ -74,7 +86,30 @@ public class LeavePolicyDefaultsSeeder {
         if (created > 0) {
             log.info("Seeded {} default leave policies for organization {}", created, organizationId);
         }
+        seedEarnedLeaveSettings(organization);
         return created;
+    }
+
+    /**
+     * Gives the organization the default Earned Leave rules unless it has its own: its Earned Leave
+     * (the one active policy coded EL) accrues 0.5 day per 20 days worked from the current month,
+     * and encashment opens at a balance of 36 days.
+     */
+    private void seedEarnedLeaveSettings(Organization organization) {
+        if (earnedLeaveSettingsRepository.findByOrganizationId(organization.getId()).isPresent()) {
+            return;
+        }
+        List<LeavePolicy> earned = policyRepository.findByOrganizationIdAndIsActiveTrue(organization.getId()).stream()
+                .filter(policy -> EarnedLeaveSettingsService.EARNED_LEAVE_CODE.equals(policy.getLeaveTypeCode()))
+                .toList();
+        LeavePolicy policy = earned.size() == 1 ? earned.get(0) : null;
+        EarnedLeaveSettings settings = EarnedLeaveSettingsService.defaults(policy);
+        settings.setOrganization(organization);
+        if (Boolean.TRUE.equals(settings.getAccrualEnabled()) && policy.getDaysWorkedAccrualFrom() == null) {
+            policy.setDaysWorkedAccrualFrom(LocalDate.now(siteClock).withDayOfMonth(1));
+            policyRepository.save(policy);
+        }
+        earnedLeaveSettingsRepository.save(settings);
     }
 
     /** The four default policies, fresh instances each call so a save cannot alias a template. */

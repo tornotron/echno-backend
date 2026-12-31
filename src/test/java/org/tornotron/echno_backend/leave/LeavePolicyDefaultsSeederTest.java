@@ -38,7 +38,8 @@ class LeavePolicyDefaultsSeederTest {
         organization = new Organization();
         organization.setId(1L);
         lenient().when(tenantEntityHelper.resolveCurrentOrganization()).thenReturn(organization);
-        seeder = new LeavePolicyDefaultsSeeder(policyRepository, tenantEntityHelper);
+        seeder = new LeavePolicyDefaultsSeeder(policyRepository, tenantEntityHelper,
+                org.mockito.Mockito.mock(EarnedLeaveSettingsRepository.class));
     }
 
     @AfterEach
