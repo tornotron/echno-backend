@@ -19,6 +19,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -27,10 +28,11 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The three Casual Leave changesets of 163 against a real CockroachDB, read out of the changelog
+ * The four Casual Leave changesets of 163 against a real CockroachDB, read out of the changelog
  * file: an untouched December-cycle Casual Leave with nothing recorded moves to the calendar year,
  * an untouched calendar-year one with no carry limit stops carrying, untouched copies are renamed
- * Casual/Sick Leave, and a configured one keeps what it has.
+ * Casual/Sick Leave, the current leave year's carry is taken out of an untouched one's balance, and
+ * a configured one keeps what it has.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -99,6 +101,7 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
     private static final String CALENDAR_YEAR = "163-casual-leave-calendar-year";
     private static final String NO_CARRY = "163-casual-leave-no-carry";
     private static final String RENAME = "163-casual-sick-leave-name";
+    private static final String DROP_CARRY = "163-casual-leave-drop-current-carry";
     private static final String OLD = "Short-notice leave for personal matters.";
     private static final String NEW = "Short-notice leave for personal matters or illness.";
 
@@ -186,11 +189,45 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         entityManager.clear();
     }
 
-    /** The three in changelog order. */
+    /** The four in changelog order. */
     private void runAll() throws Exception {
         run(CALENDAR_YEAR);
         run(NO_CARRY);
         run(RENAME);
+        run(DROP_CARRY);
+    }
+
+    /** The leave year the changeset treats as current for a calendar-year policy. */
+    private static int currentYear() {
+        return LocalDate.now(ZoneId.of("Asia/Kolkata")).getYear();
+    }
+
+    private LeaveBalance carrying(LeavePolicy policy, int year, double carried) {
+        LeaveBalance balance = new LeaveBalance();
+        balance.setOrganization(organization);
+        balance.setEmployee(employee);
+        balance.setLeavePolicy(policy);
+        balance.setYear(year);
+        balance.setOpeningBalance(carried);
+        balance.setCarryForwardFromPrevious(carried);
+        balance.setAccrued(3.0);
+        balance.setUsed(1.0);
+        balance.setPending(0.0);
+        balance.setCreatedAt(LocalDateTime.now());
+        entityManager.persist(balance);
+        return balance;
+    }
+
+    private LeaveBalance reload(LeaveBalance balance) {
+        return entityManager.find(LeaveBalance.class, balance.getId());
+    }
+
+    private List<Double> carryLedger(LeaveBalance balance) {
+        return entityManager.createQuery("SELECT t.days FROM LeaveTransaction t WHERE t.leaveBalance.id = :b "
+                        + "AND t.transactionType = :type", Double.class)
+                .setParameter("b", balance.getId())
+                .setParameter("type", org.tornotron.echno_backend.leave.enums.TransactionType.CARRY_FORWARD)
+                .getResultList();
     }
 
     private void nextOrganization() {
@@ -242,6 +279,40 @@ class CasualLeaveDefaultsMigrationIT extends AbstractIntegrationTest {
         assertThat(startMonth(used)).isEqualTo(1);
         assertThat(column(used, "leave_type_name")).isEqualTo("Casual/Sick Leave");
         assertThat(column(used, "description")).isEqualTo(NEW);
+    }
+
+    @Test
+    void theCurrentYearsCarryIsTakenOutOfAnUntouchedCasualLeaveBalance() throws Exception {
+        LeavePolicy casual = calendarCasual(p -> { });
+        LeaveBalance current = carrying(casual, currentYear(), 5.0);
+        LeaveBalance lastYear = carrying(casual, currentYear() - 1, 2.0);
+        double availableBefore = current.getAvailableBalance();
+
+        runAll();
+
+        LeaveBalance after = reload(current);
+        assertThat(after.getCarryForwardFromPrevious()).isZero();
+        assertThat(after.getOpeningBalance()).isZero();
+        assertThat(after.getAvailableBalance()).isEqualTo(availableBefore - 5.0);
+        assertThat(carryLedger(current)).containsExactly(-5.0);
+        // A closed year is history; only the current one is corrected.
+        assertThat(reload(lastYear).getCarryForwardFromPrevious()).isEqualTo(2.0);
+
+        runAll();
+
+        assertThat(reload(current).getAvailableBalance()).isEqualTo(availableBefore - 5.0);
+        assertThat(carryLedger(current)).containsExactly(-5.0);
+    }
+
+    @Test
+    void aConfiguredCasualLeaveKeepsItsCarry() throws Exception {
+        LeavePolicy ownQuota = calendarCasual(p -> p.setAnnualQuota(24.0));
+        LeaveBalance balance = carrying(ownQuota, currentYear(), 5.0);
+
+        runAll();
+
+        assertThat(reload(balance).getCarryForwardFromPrevious()).isEqualTo(5.0);
+        assertThat(carryLedger(balance)).isEmpty();
     }
 
     @Test
