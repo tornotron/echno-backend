@@ -159,7 +159,8 @@ public class EarnedLeaveControllerWeb {
 
     @GetMapping("/encashments/{id}")
     @PreAuthorize("@access.can('leave', 'read')")
-    @Operation(summary = "Get an encashment request")
+    @Operation(summary = "Get an encashment request",
+            description = "Returns one request, to the employee and to anyone who may read their leave.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Request returned"),
             @ApiResponse(responseCode = "403", description = "Caller may not read this employee's leave"),
