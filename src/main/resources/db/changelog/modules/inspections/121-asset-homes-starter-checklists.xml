@@ -6,26 +6,28 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <!--
-      Asset Homes QA/QC checklists as the shipped starters. The fifteen activity sheets of the
-      Asset Homes "QC Checklists" workbook (revision 17 Dec 2024, document references
-      AH/F/2201/01_R1 to 18_R1) replace the generic first drafts of 057-03 and 106-01 for the
-      nine trades they cover and add a starter for the six trades the catalogue gains here
-      (earthwork, setting-out, piling, backfilling, anti-termite, material-inspection). The trades
-      go in by INSERT rather than as rows in trade-catalogue.csv, for the reason 120 gives:
-      103-02 loads that CSV without runOnChange or validCheckSum, so an edit to it fails
-      validation on every database 103-02 has run on.
+      In-process QC checklists as the shipped starters: fifteen activity sheets, one per trade,
+      each split into its inspection stages. They replace the generic first drafts of
+      057-03 and 106-01 for the nine trades those covered and add a starter for the six trades
+      the catalogue gains here (earthwork, setting-out, piling, backfilling, anti-termite,
+      material-inspection). The trades go in by INSERT rather than as rows in trade-catalogue.csv,
+      for the reason 120 gives: 103-02 loads that CSV without runOnChange or validCheckSum, so an
+      edit to it fails validation on every database 103-02 has run on.
+
+      Starters are global reference data that every organization sees, so the seed text names no
+      customer and carries no customer document reference (StarterSeedNeutralityTest holds that).
+      source_ref is a neutral sheet code that lives only in the staging table.
 
       A starter is unique per trade code (uk_starter_checklist_template_trade), so a covered
       trade keeps its template row and id: the name, description and items are replaced. An
-      organization that already adopted the old draft is untouched, because adoption is a copy.
+      organization that already adopted a starter is untouched, because adoption is a copy.
 
       Data-driven like 119: both CSVs load into staging tables and the changeset is runOnChange,
-      so an edit to a CSV re-runs it. Ids are uuid5 under the namespace
-      uuid5(NAMESPACE_URL, "https://echno.xyz/seed/starter-checklists/asset-homes"): a template
-      is uuid5(ns, "<doc ref>") unless the trade already shipped a starter, in which case the
-      CSV carries that starter's id; an item is uuid5(ns, "<doc ref>#<serial>"). A rerun
-      therefore rewrites the same rows rather than accumulating copies. 121-01 puts the six
-      trade codes in the catalogue first (fk_starter_checklist_template_trade).
+      so an edit to a CSV re-runs it. Ids are fixed uuid5 values (#837): a template keeps the id
+      of the starter it replaced where the trade already shipped one, and every other template
+      and item id is a stable uuid5 under the seed's namespace. A rerun therefore rewrites the
+      same rows rather than accumulating copies. 121-01 puts the six trade codes in the
+      catalogue first (fk_starter_checklist_template_trade).
     -->
 
     <changeSet id="121-01-trade-catalogue-asset-homes-trades" author="abhijith">
@@ -72,14 +74,14 @@
                 line_order INT NOT NULL
             )
         </sql>
-        <loadData tableName="starter_checklist_stage" file="db/seed/inspections/starter-checklists-asset-homes.csv" separator=",">
+        <loadData tableName="starter_checklist_stage" file="db/seed/inspections/starter-checklists.csv" separator=",">
             <column name="id" type="UUID"/>
             <column name="trade_code" type="STRING"/>
             <column name="name" type="STRING"/>
             <column name="description" type="STRING"/>
             <column name="source_ref" type="STRING"/>
         </loadData>
-        <loadData tableName="starter_checklist_item_stage" file="db/seed/inspections/starter-checklist-items-asset-homes.csv" separator=",">
+        <loadData tableName="starter_checklist_item_stage" file="db/seed/inspections/starter-checklist-items.csv" separator=",">
             <column name="id" type="UUID"/>
             <column name="template_id" type="UUID"/>
             <column name="category" type="STRING"/>

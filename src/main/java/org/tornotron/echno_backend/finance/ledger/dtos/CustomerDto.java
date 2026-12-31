@@ -26,7 +26,7 @@ public record CustomerDto(
         String pan,
 
         @Schema(description = "Contact email address. Null where none was recorded.",
-                example = "accounts@assethomes.example", nullable = true)
+                example = "accounts@example.com", nullable = true)
         String email,
 
         @Schema(description = "Contact phone number. Null where none was recorded.",
