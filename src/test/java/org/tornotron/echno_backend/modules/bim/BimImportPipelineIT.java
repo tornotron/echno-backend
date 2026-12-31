@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.exception.InvalidRequestException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.modules.bim.domain.BimElement;
 import org.tornotron.echno_backend.modules.bim.domain.BimImportJob;
@@ -68,7 +71,8 @@ import org.tornotron.echno_backend.user.UserContextService;
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BimImportPipeline.class, BimImportIngestor.class, BimModelService.class, BimElementService.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        BimImportPipeline.class, BimImportIngestor.class, BimModelService.class, BimElementService.class,
         BimMapperImpl.class, SpatialNodeService.class, UserContextService.class, TenantEntityHelper.class,
         BimImportPipelineIT.Artifacts.class})
 class BimImportPipelineIT extends AbstractIntegrationTest {
