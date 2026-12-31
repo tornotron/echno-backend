@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
+import org.tornotron.echno_backend.common.retry.TransactionRetryTemplate;
+import org.tornotron.echno_backend.common.retry.TransactionalWorkRunner;
 import org.tornotron.echno_backend.common.multitenancy.TenantEntityHelper;
 import org.tornotron.echno_backend.modules.bim.domain.BimElement;
 import org.tornotron.echno_backend.modules.bim.domain.BimImportJob;
@@ -70,7 +73,8 @@ import org.tornotron.echno_backend.user.UserContextService;
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BimImportPipeline.class, BimImportIngestor.class, BimModelService.class, BimElementService.class,
+@Import({TransactionRetryTemplate.class, TransactionalWorkRunner.class, SimpleMeterRegistry.class,
+        BimImportPipeline.class, BimImportIngestor.class, BimModelService.class, BimElementService.class,
         BimHierarchyService.class, BimHierarchyProposalListener.class,
         BimMapperImpl.class, SpatialNodeService.class, UserContextService.class, TenantEntityHelper.class,
         BimHierarchyProposalIT.Artifacts.class})
@@ -160,7 +164,7 @@ class BimHierarchyProposalIT extends AbstractIntegrationTest {
                 line("SLAB-9", "IfcSlab", "Slab 9", "STOREY-2", null),
                 line("CHAIR-1", "IfcFurnishingElement", "Chair", "STOREY-1", "SPACE-1")), 2);
 
-        pipeline.ingest(doneJob(v1));
+        ingest(v1);
 
         BimHierarchyProposalDto proposal = hierarchy.get(modelId, v1);
         assertThat(proposal.confirmedAt()).isNull();
@@ -192,7 +196,7 @@ class BimHierarchyProposalIT extends AbstractIntegrationTest {
                 line("COL-1", "IfcColumn", "Column 1", "STOREY-1", null),
                 line("SLAB-9", "IfcSlab", "Slab 9", "STOREY-2", null),
                 line("CHAIR-1", "IfcFurnishingElement", "Chair", "STOREY-1", "SPACE-1")), 2);
-        pipeline.ingest(doneJob(v1));
+        ingest(v1);
 
         BimHierarchyProposalDto confirmed = hierarchy.confirm(modelId, v1, null);
 
@@ -232,7 +236,7 @@ class BimHierarchyProposalIT extends AbstractIntegrationTest {
         spatial.archive(projectId, archived);
         UUID v1 = version(1);
         artifacts(v1, List.of(line("WALL-1", "IfcWallStandardCase", "Wall 1", "STOREY-1", "SPACE-1")), 1);
-        pipeline.ingest(doneJob(v1));
+        ingest(v1);
 
         BimHierarchyProposalDto confirmed = hierarchy.confirm(modelId, v1, new ConfirmBimHierarchyRequest(false, null));
 
@@ -252,7 +256,7 @@ class BimHierarchyProposalIT extends AbstractIntegrationTest {
         artifacts(v1, List.of(
                 line("WALL-1", "IfcWallStandardCase", "Wall 1", "STOREY-1", "SPACE-1"),
                 line("COL-1", "IfcColumn", "Column 1", "STOREY-1", "SPACE-1")), 1);
-        pipeline.ingest(doneJob(v1));
+        ingest(v1);
 
         BimHierarchyProposalDto structureOnly = hierarchy.confirm(modelId, v1, new ConfirmBimHierarchyRequest(false, null));
         assertThat(structureOnly.confirmation().elementsLinked()).isZero();
@@ -277,6 +281,12 @@ class BimHierarchyProposalIT extends AbstractIntegrationTest {
         v.setSourceKey("bim/" + modelId + "/pending/source.ifc");
         v.setSourceFilename("tower-p-v" + number + ".ifc");
         return versions.saveAndFlush(v).getId();
+    }
+
+    /** The pipeline records a failure on the version instead of throwing, so surface it here. */
+    private void ingest(UUID versionId) {
+        pipeline.ingest(doneJob(versionId));
+        assertThat(versions.findById(versionId).orElseThrow().getError()).as("import error").isNull();
     }
 
     private UUID doneJob(UUID versionId) {
