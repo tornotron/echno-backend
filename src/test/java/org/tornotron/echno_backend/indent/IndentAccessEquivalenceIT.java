@@ -44,6 +44,7 @@ class IndentAccessEquivalenceIT extends RoleAssignmentITSupport {
     private static final Map<String, Set<String>> OLD_GUARDS = Map.ofEntries(
             entry("IndentControllerWeb.getAllIndents GET /all", STORES_TIER),
             entry("IndentControllerWeb.getAllIndentSummaries GET /summary", STORES_TIER),
+            entry("IndentControllerWeb.getIndentStats GET /stats", STORES_TIER),
             entry("IndentControllerWeb.getAllIndents GET", STORES_TIER),
             entry("IndentControllerWeb.getAnIndent GET /{id}", STORES_TIER),
             entry("IndentControllerWeb.getItems GET /{indentId}/items", STORES_TIER),

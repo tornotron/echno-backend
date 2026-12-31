@@ -66,6 +66,7 @@ class VendorAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("VendorControllerWeb#createVendor", ADMIN),
             entry("VendorControllerWeb#getVendorById", ADMIN_OR_KEEPER),
             entry("VendorControllerWeb#getAllVendors", ADMIN_OR_KEEPER),
+            entry("VendorControllerWeb#getVendorStats", ADMIN_OR_KEEPER),
             entry("VendorControllerWeb#getAllVendorsPaginated", ADMIN_OR_KEEPER),
             entry("VendorControllerWeb#searchVendors", ADMIN_OR_KEEPER),
             entry("VendorControllerWeb#updateVendor", ADMIN),

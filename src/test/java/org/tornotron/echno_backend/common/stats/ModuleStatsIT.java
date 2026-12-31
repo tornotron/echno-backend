@@ -89,6 +89,7 @@ class ModuleStatsIT extends AbstractIntegrationTest {
     private Employee theirEmployee;
     private Vendor supplier;
     private Vendor other;
+    private Vendor theirVendor;
     private int numbered;
 
     @BeforeEach
@@ -107,7 +108,7 @@ class ModuleStatsIT extends AbstractIntegrationTest {
         other = fixtures.vendor(mine, "Other " + run);
         other.setStatus(VendorStatus.INACTIVE);
         other.setType(VendorType.SERVICES);
-        fixtures.vendor(theirs, "Their supplier " + run);
+        theirVendor = fixtures.vendor(theirs, "Their supplier " + run);
         Employee caller = new Employee();
         caller.setId(me.getId());
         when(this.caller.currentEmployee()).thenReturn(Optional.of(caller));
@@ -159,7 +160,7 @@ class ModuleStatsIT extends AbstractIntegrationTest {
         order(mine, first, colleague, supplier, PurchaseOrderStatus.APPROVED, "200.00", LocalDate.of(2026, 11, 10));
         order(mine, second, colleague, other, PurchaseOrderStatus.SENT_TO_VENDOR, "300.00", LocalDate.of(2026, 11, 30));
         order(mine, second, colleague, supplier, PurchaseOrderStatus.CANCELLED, "1000.00", LocalDate.of(2026, 11, 1));
-        order(theirs, theirProject, theirEmployee, null, PurchaseOrderStatus.APPROVED, "5000.00", null);
+        order(theirs, theirProject, theirEmployee, theirVendor, PurchaseOrderStatus.APPROVED, "5000.00", null);
         em.flush();
         PurchaseOrderStatsService service = new PurchaseOrderStatsService(em, purchaseOrderAccess, caller, TODAY);
 
@@ -242,10 +243,10 @@ class ModuleStatsIT extends AbstractIntegrationTest {
     void vendorFiguresCountTheOrganizationsVendorsAndOnlyTheMoneyTheCallerCanSee() {
         order(mine, first, me, supplier, PurchaseOrderStatus.APPROVED, "250.00", null);
         order(mine, second, me, other, PurchaseOrderStatus.APPROVED, "50.00", null);
-        order(theirs, theirProject, theirEmployee, null, PurchaseOrderStatus.APPROVED, "5000.00", null);
+        order(theirs, theirProject, theirEmployee, theirVendor, PurchaseOrderStatus.APPROVED, "5000.00", null);
         payable(mine, first, supplier, "100.00", "40.00");
         payable(mine, second, other, "100.00", "100.00");
-        payable(theirs, theirProject, null, "100.00", "0.00");
+        payable(theirs, theirProject, theirVendor, "100.00", "0.00");
         em.flush();
         VendorStatsService service = new VendorStatsService(em,
                 new PurchaseOrderStatsService(em, purchaseOrderAccess, caller, TODAY),

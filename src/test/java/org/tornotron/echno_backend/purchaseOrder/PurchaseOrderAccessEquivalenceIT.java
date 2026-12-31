@@ -75,6 +75,7 @@ class PurchaseOrderAccessEquivalenceIT extends RoleAssignmentITSupport {
             entry("PurchaseOrderControllerWeb.getPurchaseOrderById", STORES_TIER),
             entry("PurchaseOrderControllerWeb.readStatusHistory", STORES_TIER),
             entry("PurchaseOrderControllerWeb.getAllPurchaseOrders", STORES_TIER),
+            entry("PurchaseOrderControllerWeb.getPurchaseOrderStats", STORES_TIER),
             entry("PurchaseOrderControllerWeb.getAllPurchaseOrdersPaginated", STORES_TIER),
             entry("PurchaseOrderControllerWeb.getPurchaseOrdersByVendor", STORES_TIER),
             entry("PurchaseOrderControllerWeb.getPurchaseOrdersByIndent", STORES_TIER),
