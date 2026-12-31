@@ -17,7 +17,7 @@ import org.tornotron.echno_backend.leave.LeavePolicyDefaultsSeeder;
 /**
  * Seeds the per-organization defaults a freshly created organization needs to be usable: the
  * chart of accounts, the budget cost categories, the finance-settings row, the default leave
- * types (Casual, Sick, Earned, Maternity, Paternity), the work categories, and the attendance
+ * types (Casual/Sick, Earned, Maternity, Paternity), the work categories, and the attendance
  * settings with their default shift.
  *
  * <p>Every step is idempotent (each underlying seeder skips an org that already has the data) and
