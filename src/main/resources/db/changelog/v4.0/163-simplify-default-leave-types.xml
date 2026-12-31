@@ -218,4 +218,111 @@
         <rollback/>
     </changeSet>
 
+    <changeSet id="163-casual-leave-drop-current-carry" author="abhijith">
+        <comment>
+            The limit of zero above is read only when a leave year is opened, so a Casual/Sick
+            Leave balance for the current leave year opened before this deploy keeps whatever it
+            carried from the last one. Whether an employee has such a carry would depend on
+            whether their balance happened to be read before or after the deploy.
+
+            Takes that carry back out of the current leave year's balance, for the seeded,
+            untouched type only (the state the three changesets above leave it in): a
+            CARRY_FORWARD ledger row of minus the carried days, then carry, opening balance and
+            carry expiry on the balance itself. The available balance is opening plus accrued less
+            used, so it drops by the carried days. Every statement matches only balances that still
+            carry something, so a rerun changes nothing.
+
+            Forward-only: the removed carry cannot be told apart from leave since taken.
+        </comment>
+
+        <sql>
+            INSERT INTO leave_transaction (employee_id, organization_id, leave_balance_id, transaction_type, days,
+                                           balance_before, balance_after, transaction_date, reference_year,
+                                           description, created_at)
+            SELECT b.employee_id,
+                   b.organization_id,
+                   b.id,
+                   'CARRY_FORWARD',
+                   -b.carry_forward_from_previous,
+                   COALESCE(b.opening_balance, 0) + COALESCE(b.accrued, 0) - COALESCE(b.used, 0),
+                   COALESCE(b.opening_balance, 0) + COALESCE(b.accrued, 0) - COALESCE(b.used, 0)
+                       - b.carry_forward_from_previous,
+                   CURRENT_DATE,
+                   b.year,
+                   'Casual/Sick Leave no longer carries forward: carry from ' || (b.year - 1)::STRING || ' removed',
+                   CURRENT_TIMESTAMP
+            FROM leave_balance b
+            JOIN leave_policy p ON p.id = b.leave_policy_id
+            WHERE p.leave_type_code = 'CL'
+                  AND p.leave_year_start_month IN (1, 12)
+                  AND p.carry_forward_limit = 0
+                  AND p.leave_type_name = 'Casual/Sick Leave'
+                  AND p.description IS NOT DISTINCT FROM 'Short-notice leave for personal matters or illness.'
+                  AND p.annual_quota = 12
+                  AND p.accrual_rate_per_month IS NULL
+                  AND p.carry_forward_expiry_months IS NULL
+                  AND p.min_days_per_request IS NOT DISTINCT FROM 0.5
+                  AND p.max_days_per_request IS NULL
+                  AND p.advance_notice_days IS NOT DISTINCT FROM 0
+                  AND p.requires_attachment IS NOT DISTINCT FROM false
+                  AND p.attachment_required_after_days IS NULL
+                  AND p.supporting_document_note IS NULL
+                  AND p.accrual_method = 'MONTHLY'
+                  AND p.weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+                  AND p.approver_role = 'REPORTING_MANAGER'
+                  AND p.applicable_genders IS NOT DISTINCT FROM 'ALL'
+                  AND p.min_service_months IS NOT DISTINCT FROM 0
+                  AND p.allow_half_day IS NOT DISTINCT FROM true
+                  AND p.is_paid IS NOT DISTINCT FROM true
+                  AND p.display_order IS NOT DISTINCT FROM 0
+                  AND b.carry_forward_from_previous > 0
+                  AND b.year = EXTRACT(YEAR FROM now() AT TIME ZONE 'Asia/Kolkata')::INT
+                      + CASE WHEN p.leave_year_start_month > 1
+                                  AND EXTRACT(MONTH FROM now() AT TIME ZONE 'Asia/Kolkata')::INT
+                                      >= p.leave_year_start_month
+                             THEN 1 ELSE 0 END
+        </sql>
+        <sql>
+            UPDATE leave_balance
+            SET opening_balance = GREATEST(0, COALESCE(opening_balance, 0) - carry_forward_from_previous),
+                carry_forward_from_previous = 0,
+                carry_forward_expiry_date = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id IN (
+                SELECT b.id
+                FROM leave_balance b
+                JOIN leave_policy p ON p.id = b.leave_policy_id
+                WHERE p.leave_type_code = 'CL'
+                      AND p.leave_year_start_month IN (1, 12)
+                      AND p.carry_forward_limit = 0
+                      AND p.leave_type_name = 'Casual/Sick Leave'
+                      AND p.description IS NOT DISTINCT FROM 'Short-notice leave for personal matters or illness.'
+                      AND p.annual_quota = 12
+                      AND p.accrual_rate_per_month IS NULL
+                      AND p.carry_forward_expiry_months IS NULL
+                      AND p.min_days_per_request IS NOT DISTINCT FROM 0.5
+                      AND p.max_days_per_request IS NULL
+                      AND p.advance_notice_days IS NOT DISTINCT FROM 0
+                      AND p.requires_attachment IS NOT DISTINCT FROM false
+                      AND p.attachment_required_after_days IS NULL
+                      AND p.supporting_document_note IS NULL
+                      AND p.accrual_method = 'MONTHLY'
+                      AND p.weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+                      AND p.approver_role = 'REPORTING_MANAGER'
+                      AND p.applicable_genders IS NOT DISTINCT FROM 'ALL'
+                      AND p.min_service_months IS NOT DISTINCT FROM 0
+                      AND p.allow_half_day IS NOT DISTINCT FROM true
+                      AND p.is_paid IS NOT DISTINCT FROM true
+                      AND p.display_order IS NOT DISTINCT FROM 0
+                      AND b.carry_forward_from_previous > 0
+                      AND b.year = EXTRACT(YEAR FROM now() AT TIME ZONE 'Asia/Kolkata')::INT
+                          + CASE WHEN p.leave_year_start_month > 1
+                                      AND EXTRACT(MONTH FROM now() AT TIME ZONE 'Asia/Kolkata')::INT
+                                          >= p.leave_year_start_month
+                                 THEN 1 ELSE 0 END)
+        </sql>
+
+        <rollback/>
+    </changeSet>
+
 </databaseChangeLog>
