@@ -67,7 +67,7 @@ class DefaultLeaveYearEndCarryTest {
         organization = new Organization();
         organization.setId(ORG);
         when(leaveAccrualService.calculationTime()).thenReturn(NOW);
-        when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto());
+        when(leaveBalanceMapper.toDto(any(LeaveBalance.class))).thenReturn(new LeaveBalanceDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     @AfterEach
