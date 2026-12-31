@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 )
 public class LabourController extends LabourControllerWeb {
 
-    public LabourController(LabourService labourService) {
-        super(labourService);
+    public LabourController(LabourService labourService, LabourStatsService labourStatsService) {
+        super(labourService, labourStatsService);
     }
 }

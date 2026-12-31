@@ -2,6 +2,7 @@ package org.tornotron.echno_backend.purchaseOrder;
 
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
@@ -18,6 +19,7 @@ import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderCreationDto;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderDto;
+import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderStatsDto;
 import org.tornotron.echno_backend.purchaseOrder.dto.PurchaseOrderUpdateDto;
 import org.tornotron.echno_backend.purchaseOrder.enums.PurchaseOrderStatus;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
@@ -37,9 +39,30 @@ import java.util.List;
 public class PurchaseOrderControllerWeb {
 
     private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderStatsService purchaseOrderStatsService;
 
-    public PurchaseOrderControllerWeb(PurchaseOrderService purchaseOrderService) {
+    public PurchaseOrderControllerWeb(PurchaseOrderService purchaseOrderService, PurchaseOrderStatsService purchaseOrderStatsService) {
         this.purchaseOrderService = purchaseOrderService;
+        this.purchaseOrderStatsService = purchaseOrderStatsService;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('purchase-orders', 'read')")
+    @Operation(
+            summary = "Get purchase order figures",
+            description = "Counts and ordered value of the purchase orders the caller can see, over the same access rules as "
+                    + "the listing: total, by status, open, overdue deliveries and ordered value. projectId and "
+                    + "vendorId narrow the count; mine=true counts only the orders the caller raised."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read purchase orders")
+    })
+    public ResponseEntity<PurchaseOrderStatsDto> getPurchaseOrderStats(@RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Long vendorId,
+            @Parameter(description = "Count only the orders the caller raised.")
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(purchaseOrderStatsService.stats(projectId, vendorId, mine));
     }
 
     @PostMapping

@@ -174,7 +174,7 @@ class CappedWebListingTest {
     void indentsReadTheFirstCappedPage() {
         when(indentService.getAllIndents(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        new IndentControllerWeb(indentService).getAllIndents();
+        new IndentControllerWeb(indentService, null).getAllIndents();
 
         verify(indentService).getAllIndents(0, UnpagedResultCap.MAX_ROWS);
     }
@@ -215,7 +215,7 @@ class CappedWebListingTest {
     void purchaseOrdersReadTheFirstCappedPage() {
         when(purchaseOrderService.getAllPurchaseOrders(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        new PurchaseOrderControllerWeb(purchaseOrderService).getAllPurchaseOrders();
+        new PurchaseOrderControllerWeb(purchaseOrderService, null).getAllPurchaseOrders();
 
         verify(purchaseOrderService).getAllPurchaseOrders(0, UnpagedResultCap.MAX_ROWS);
     }
@@ -261,7 +261,7 @@ class CappedWebListingTest {
         when(subContractService.getPaginated(anyInt(), anyInt(), any(), any(), any()))
                 .thenReturn(Page.empty());
 
-        new SubContractControllerWeb(subContractService).readAllSubContracts();
+        new SubContractControllerWeb(subContractService, null).readAllSubContracts();
 
         verify(subContractService).getPaginated(
                 eq(0), eq(UnpagedResultCap.MAX_ROWS), isNull(), isNull(), isNull());
@@ -271,7 +271,7 @@ class CappedWebListingTest {
     void vendorsReadTheFirstCappedPage() {
         when(vendorService.getAllVendors(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        new VendorControllerWeb(vendorService, null).getAllVendors(new PageQueryLookup());
+        new VendorControllerWeb(vendorService, null, null).getAllVendors(new PageQueryLookup());
 
         verify(vendorService).getAllVendors(0, UnpagedResultCap.MAX_ROWS);
     }

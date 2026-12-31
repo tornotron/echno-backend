@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 )
 public class SubContractController extends SubContractControllerWeb {
 
-    public SubContractController(SubContractService subContractService) {
-        super(subContractService);
+    public SubContractController(SubContractService subContractService, SubContractStatsService subContractStatsService) {
+        super(subContractService, subContractStatsService);
     }
 }

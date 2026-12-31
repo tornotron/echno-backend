@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.indent;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import org.tornotron.echno_backend.indentItem.dto.IndentItemDto;
 import org.tornotron.echno_backend.indentItem.dto.IndentItemUpdateDto;
 import org.tornotron.echno_backend.indent.dto.IndentCreationDto;
 import org.tornotron.echno_backend.indent.dto.IndentDto;
+import org.tornotron.echno_backend.indent.dto.IndentStatsDto;
 import org.tornotron.echno_backend.indent.dto.IndentSummaryDto;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
@@ -35,9 +37,29 @@ import java.util.List;
 public class IndentControllerWeb {
 
     private final IndentService indentService;
+    private final IndentStatsService indentStatsService;
 
-    public IndentControllerWeb(IndentService indentService) {
+    public IndentControllerWeb(IndentService indentService, IndentStatsService indentStatsService) {
         this.indentService = indentService;
+        this.indentStatsService = indentStatsService;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('indents', 'read')")
+    @Operation(
+            summary = "Get indent counts",
+            description = "Counts of the indents the caller can see, over the same access rules as the listing: total, by "
+                    + "status, open and overdue. projectId narrows to one project; mine=true counts only the "
+                    + "indents the caller raised."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read indents")
+    })
+    public ResponseEntity<IndentStatsDto> getIndentStats(@RequestParam(required = false) Long projectId,
+            @Parameter(description = "Count only the indents the caller raised.")
+            @RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(indentStatsService.stats(projectId, mine));
     }
 
     // ==================== Indent Endpoints ====================
