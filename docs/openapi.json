@@ -89593,7 +89593,7 @@
     },
     "/api/v1/earned-leave/web/encashments/{id}": {
       "get": {
-        "description": "Access: requires the `leave:read` permission.",
+        "description": "Returns one request, to the employee and to anyone who may read their leave.\n\nAccess: requires the `leave:read` permission.",
         "operationId": "EarnedLeaveControllerWeb_getEncashment",
         "parameters": [
           {
