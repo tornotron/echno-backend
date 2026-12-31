@@ -7,5 +7,7 @@ public enum TransactionType {
     DEDUCTION,
     REVERSAL,
     ADJUSTMENT,
-    EXPIRY
+    EXPIRY,
+    /** Days paid out on an approved Earned Leave encashment, as a negative figure. */
+    ENCASHMENT
 }

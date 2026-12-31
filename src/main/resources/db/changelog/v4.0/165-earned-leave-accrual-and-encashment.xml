@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+      Earned Leave accrual by days worked, and encashment (design note
+      docs/specs/2026-12-31-earned-leave-accrual-and-encashment.md). One settings row per
+      organization, a ledger of monthly accrual entries, and the encashment requests. Numbered 165:
+      163 is the default leave types change and 164 and 166 are taken.
+    -->
+
+    <changeSet id="165-01-earned-leave-settings" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="earned_leave_settings"/></not>
+        </preConditions>
+        <createTable tableName="earned_leave_settings">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" primaryKeyName="pk_earned_leave_settings" nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_earned_leave_settings_organization"
+                             foreignKeyName="fk_earned_leave_settings_organization" references="organization(id)"/>
+            </column>
+            <!-- The policy that is the organization's Earned Leave. Null when it has none. -->
+            <column name="leave_policy_id" type="BIGINT">
+                <constraints foreignKeyName="fk_earned_leave_settings_policy" references="leave_policy(id)"/>
+            </column>
+            <column name="accrual_enabled" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="accrual_days" type="DOUBLE PRECISION" defaultValueNumeric="0.5"><constraints nullable="false"/></column>
+            <column name="accrual_per_days_worked" type="INTEGER" defaultValueNumeric="20"><constraints nullable="false"/></column>
+            <column name="encashment_enabled" type="BOOLEAN" defaultValueBoolean="true"><constraints nullable="false"/></column>
+            <column name="encashment_threshold" type="DOUBLE PRECISION" defaultValueNumeric="36"><constraints nullable="false"/></column>
+            <column name="encashment_max_days_per_request" type="DOUBLE PRECISION"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <!--
+      The first month a policy accrues by days worked. From that month on the monthly accrual of the
+      policy itself stops and the accrual job posts the credit instead. Null: the policy accrues by
+      its own method.
+    -->
+    <changeSet id="165-02-leave-policy-days-worked-accrual-from" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="leave_policy" columnName="days_worked_accrual_from"/></not>
+        </preConditions>
+        <addColumn tableName="leave_policy">
+            <column name="days_worked_accrual_from" type="DATE"/>
+        </addColumn>
+    </changeSet>
+
+    <!--
+      One entry per employee, policy and calendar month the job has accrued, including the months
+      that credited nothing. The unique key is what makes a rerun credit nothing twice.
+    -->
+    <changeSet id="165-03-earned-leave-accrual" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="earned_leave_accrual"/></not>
+        </preConditions>
+        <createTable tableName="earned_leave_accrual">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" primaryKeyName="pk_earned_leave_accrual" nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_earned_leave_accrual_organization" references="organization(id)"/>
+            </column>
+            <column name="employee_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_earned_leave_accrual_employee" references="employee(id)"/>
+            </column>
+            <column name="leave_policy_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_earned_leave_accrual_policy" references="leave_policy(id)"/>
+            </column>
+            <column name="leave_balance_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_earned_leave_accrual_balance" references="leave_balance(id)"/>
+            </column>
+            <column name="leave_transaction_id" type="BIGINT">
+                <constraints foreignKeyName="fk_earned_leave_accrual_transaction" references="leave_transaction(id)"/>
+            </column>
+            <column name="period_year" type="INTEGER"><constraints nullable="false"/></column>
+            <column name="period_month" type="INTEGER"><constraints nullable="false"/></column>
+            <column name="days_worked" type="DOUBLE PRECISION"><constraints nullable="false"/></column>
+            <column name="accrual_days" type="DOUBLE PRECISION"><constraints nullable="false"/></column>
+            <column name="accrual_per_days_worked" type="INTEGER"><constraints nullable="false"/></column>
+            <column name="days_credited" type="DOUBLE PRECISION"><constraints nullable="false"/></column>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="earned_leave_accrual" constraintName="uk_earned_leave_accrual_period"
+                             columnNames="employee_id, leave_policy_id, period_year, period_month"/>
+        <createIndex tableName="earned_leave_accrual" indexName="idx_earned_leave_accrual_balance">
+            <column name="leave_balance_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="165-04-leave-encashment" author="abhijith">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="leave_encashment"/></not>
+        </preConditions>
+        <createTable tableName="leave_encashment">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" primaryKeyName="pk_leave_encashment" nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_leave_encashment_organization" references="organization(id)"/>
+            </column>
+            <column name="employee_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_leave_encashment_employee" references="employee(id)"/>
+            </column>
+            <column name="leave_policy_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_leave_encashment_policy" references="leave_policy(id)"/>
+            </column>
+            <column name="leave_transaction_id" type="BIGINT">
+                <constraints foreignKeyName="fk_leave_encashment_transaction" references="leave_transaction(id)"/>
+            </column>
+            <column name="days" type="DOUBLE PRECISION"><constraints nullable="false"/></column>
+            <column name="balance_at_request" type="DOUBLE PRECISION"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="requested_by_id" type="BIGINT"/>
+            <column name="requested_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="decided_by_id" type="BIGINT"/>
+            <column name="decided_at" type="TIMESTAMP"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="leave_encashment" indexName="idx_leave_encashment_org_status">
+            <column name="organization_id"/>
+            <column name="status"/>
+            <column name="requested_at"/>
+        </createIndex>
+        <createIndex tableName="leave_encashment" indexName="idx_leave_encashment_employee">
+            <column name="employee_id"/>
+            <column name="requested_at"/>
+        </createIndex>
+        <!-- One open request per employee: two pending requests could each pass the balance check
+             and together take more than the balance holds. -->
+        <sql>
+            CREATE UNIQUE INDEX uk_leave_encashment_one_pending ON leave_encashment (employee_id)
+            WHERE status = 'PENDING'
+        </sql>
+    </changeSet>
+
+    <!--
+      A settings row for every organization that has none, so existing organizations get the
+      defaults new ones are created with, as far as their own leave types allow:
+
+      - The Earned Leave is the organization's one active policy coded EL. With none, or more than
+        one, no policy is linked and an administrator picks it on the settings screen.
+      - Accrual by days worked is turned on only where that policy is the seeded one, untouched
+        (every configurable column still what LeavePolicyDefaultsSeeder wrote) and accrues monthly.
+        An Earned Leave an administrator configured keeps accruing by its own rule, and the
+        administrator can turn days-worked accrual on for it.
+      - Accrual starts with the current month: months already closed keep what they accrued.
+      - Encashment is on with a threshold of 36 days and no per-request cap.
+
+      Forward-only: after it runs these rows cannot be told apart from settings an administrator saved.
+    -->
+    <changeSet id="165-05-backfill-earned-leave-settings" author="abhijith">
+        <sql>
+            INSERT INTO earned_leave_settings (id, organization_id, leave_policy_id, accrual_enabled, accrual_days,
+                                               accrual_per_days_worked, encashment_enabled, encashment_threshold,
+                                               encashment_max_days_per_request, created_at, updated_at)
+            SELECT gen_random_uuid(),
+                   o.id,
+                   el.id,
+                   el.id IS NOT NULL
+                       AND el.accrual_method = 'MONTHLY'
+                       AND el.leave_type_name = 'Earned Leave'
+                       AND el.description IS NOT DISTINCT FROM 'Planned leave earned with service.'
+                       AND el.annual_quota = 15
+                       AND el.accrual_rate_per_month IS NULL
+                       AND el.carry_forward_limit IS NULL
+                       AND el.carry_forward_expiry_months IS NULL
+                       AND el.leave_year_start_month = 1,
+                   0.5, 20, true, 36, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            FROM organization o
+            LEFT JOIN (
+                SELECT p.organization_id, min(p.id) AS id
+                FROM leave_policy p
+                WHERE p.leave_type_code = 'EL' AND p.is_active = true
+                GROUP BY p.organization_id
+                HAVING count(*) = 1
+            ) one_el ON one_el.organization_id = o.id
+            LEFT JOIN leave_policy el ON el.id = one_el.id
+            WHERE NOT EXISTS (SELECT 1 FROM earned_leave_settings s WHERE s.organization_id = o.id)
+        </sql>
+        <sql>
+            UPDATE leave_policy
+            SET days_worked_accrual_from = CAST(date_trunc('month', CURRENT_DATE) AS DATE),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE days_worked_accrual_from IS NULL
+              AND id IN (SELECT s.leave_policy_id FROM earned_leave_settings s
+                         WHERE s.accrual_enabled = true AND s.leave_policy_id IS NOT NULL)
+        </sql>
+        <rollback/>
+    </changeSet>
+
+</databaseChangeLog>

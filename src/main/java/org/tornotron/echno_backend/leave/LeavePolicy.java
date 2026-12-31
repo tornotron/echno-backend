@@ -12,6 +12,7 @@ import org.tornotron.echno_backend.leave.enums.LeaveApproverRole;
 import org.tornotron.echno_backend.leave.enums.WeekendHolidayTreatment;
 import org.tornotron.echno_backend.organization.Organization;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,6 +94,16 @@ public class LeavePolicy implements TenantScopedEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "accrual_method", nullable = false, length = 30)
     private AccrualMethod accrualMethod = AccrualMethod.MONTHLY;
+
+    /**
+     * The first month this policy accrues by days worked, the organization's Earned Leave accrual
+     * ({@link EarnedLeaveSettings}). From that month on the policy's own monthly accrual stops and
+     * {@link EarnedLeaveAccrualService} posts each closed month's credit. Null: the policy accrues
+     * by {@link #accrualMethod}. Kept here so a balance recalculation knows which months are not
+     * its own to post.
+     */
+    @Column(name = "days_worked_accrual_from")
+    private LocalDate daysWorkedAccrualFrom;
 
     /**
      * How weekends and declared holidays inside a request are charged. CHARGE_ALL_DAYS is the

@@ -563,4 +563,6 @@
     <include file="db/changelog/v4.0/158-remove-cancelled-leave-calendar.xml"/>
     <!-- v4.0 - Simplified default leave types: retire unused Sick Leave; untouched Casual Leave on the calendar year with no carry-forward -->
     <include file="db/changelog/v4.0/163-simplify-default-leave-types.xml"/>
+    <!-- v4.0 - Earned Leave accrual by days worked and encashment: settings, accrual ledger, encashment requests -->
+    <include file="db/changelog/v4.0/165-earned-leave-accrual-and-encashment.xml"/>
 </databaseChangeLog>

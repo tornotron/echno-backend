@@ -347,6 +347,53 @@ public class LeaveBalanceService {
     }
 
     /**
+     * Takes approved encashment days off the employee's current balance under the policy and
+     * records them on the ledger as one ENCASHMENT row. Locks the balance like
+     * {@link #adjustBalance}, and refuses when the days are more than the employee can still draw
+     * on, that is the available balance less the days held by pending leave requests.
+     *
+     * <p>Runs in the caller's transaction, so the approval that calls it and the debit commit or
+     * roll back together.
+     *
+     * @return The ENCASHMENT ledger row.
+     * @throws InvalidRequestException if the balance cannot cover the days.
+     */
+    @Transactional
+    public LeaveTransaction encash(Employee employee, LeavePolicy policy, double days, String description, Long actorId) {
+        LocalDateTime startedAt = leaveAccrualService.calculationTime();
+        int year = LeaveYear.endingYear(policy, startedAt.toLocalDate());
+        List<LeaveBalance> successors = lockSuccessors(employee.getId(), policy.getId(), year);
+        LeaveBalance balance = openBalance(employee, policy, year, startedAt);
+        leaveAccrualService.recalculate(balance, startedAt);
+        if (!successors.isEmpty()) {
+            leaveCarryService.checkSuccessors(successors, year, days, null, startedAt, leaveAccrualService);
+        }
+
+        double bookable = balance.getBookableBalance();
+        if (days > bookable) {
+            throw new InvalidRequestException("Cannot encash " + LeaveEncashmentService.days(days)
+                    + " days: the employee can draw on " + LeaveEncashmentService.days(bookable) + " days of "
+                    + policy.getLeaveTypeName() + " now");
+        }
+        double balanceBefore = balance.getAvailableBalance();
+        balance.setUsed(LeaveDays.round(balance.getUsed() + days));
+        balance = balanceRepository.save(balance);
+
+        LeaveTransaction transaction = new LeaveTransaction();
+        transaction.setEmployee(employee);
+        transaction.setOrganization(employee.getOrganization());
+        transaction.setLeaveBalance(balance);
+        transaction.setTransactionType(TransactionType.ENCASHMENT);
+        transaction.setDays(-days);
+        transaction.setBalanceBefore(balanceBefore);
+        transaction.setBalanceAfter(LeaveDays.round(balanceBefore - days));
+        transaction.setTransactionDate(startedAt.toLocalDate());
+        transaction.setDescription(description);
+        transaction.setCreatedById(actorId);
+        return transactionRepository.save(transaction);
+    }
+
+    /**
      * Lists an employee's leave ledger entries, newest first.
      *
      * @param employeeId The employee's ID.
