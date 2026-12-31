@@ -11946,6 +11946,219 @@
         },
         "type": "object"
       },
+      "EarnedLeaveAccrualDto": {
+        "description": "One month of Earned Leave accrued by days worked.",
+        "properties": {
+          "accrualDays": {
+            "description": "Rate in force when the month was posted: days credited per block.",
+            "example": 0.5,
+            "format": "double",
+            "type": "number"
+          },
+          "accrualPerDaysWorked": {
+            "description": "Rate in force when the month was posted: days worked per block.",
+            "example": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When the month was posted.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "daysCredited": {
+            "description": "Days the month credited to the balance. Days worked short of a block count towards the next month in the same leave year.",
+            "example": 0.5,
+            "format": "double",
+            "type": "number"
+          },
+          "daysWorked": {
+            "description": "Days worked that month: a full day for a present day, half for a half day.",
+            "example": 21.5,
+            "format": "double",
+            "type": "number"
+          },
+          "employeeId": {
+            "description": "Id of the employee.",
+            "example": 18,
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Id of the accrual entry.",
+            "example": "0b6f1c9e-4d0a-4c1e-9f3a-2f6d8a1b7c55",
+            "format": "uuid",
+            "type": "string"
+          },
+          "leavePolicyId": {
+            "description": "Id of the Earned Leave policy.",
+            "example": 3,
+            "format": "int64",
+            "type": "integer"
+          },
+          "periodMonth": {
+            "description": "Calendar month accrued, 1 to 12.",
+            "example": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "periodYear": {
+            "description": "Calendar year of the month accrued.",
+            "example": 2027,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EarnedLeaveAccrualRunDto": {
+        "description": "What a manual run of the Earned Leave accrual posted.",
+        "properties": {
+          "monthsPosted": {
+            "description": "Employee-months posted by this run. Zero when every closed month was already posted.",
+            "example": 12,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EarnedLeaveSettingsDto": {
+        "description": "An organization's Earned Leave rules: the policy that is its Earned Leave, accrual by days worked, and encashment. An organization that never saved its own reads the defaults.",
+        "properties": {
+          "accrualDays": {
+            "description": "Days credited for each block of accrualPerDaysWorked days worked.",
+            "example": 0.5,
+            "format": "double",
+            "type": "number"
+          },
+          "accrualEnabled": {
+            "description": "Whether the Earned Leave accrues by days worked. While on, the policy's own monthly accrual stops and each closed month is credited by the accrual job.",
+            "example": true,
+            "type": "boolean"
+          },
+          "accrualFrom": {
+            "description": "First month accrued by days worked. Months before it accrued by the policy's own rule.",
+            "example": "2027-01-01",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accrualPerDaysWorked": {
+            "description": "Days worked that earn accrualDays.",
+            "example": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "encashmentEnabled": {
+            "description": "Whether employees can ask to encash Earned Leave.",
+            "example": true,
+            "type": "boolean"
+          },
+          "encashmentMaxDaysPerRequest": {
+            "description": "Most days one encashment request may ask for. Null: up to the balance the employee can draw on.",
+            "example": 10,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "encashmentThreshold": {
+            "description": "Earned Leave balance an employee must hold before asking for encashment.",
+            "example": 36,
+            "format": "double",
+            "type": "number"
+          },
+          "leavePolicyId": {
+            "description": "Id of the leave policy that is the organization's Earned Leave. Null until one is chosen.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "leavePolicyName": {
+            "description": "Name of that leave policy.",
+            "example": "Earned Leave",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EarnedLeaveSettingsUpdateDto": {
+        "description": "The organization's Earned Leave rules, saved whole.",
+        "properties": {
+          "accrualDays": {
+            "description": "Days credited for each block of accrualPerDaysWorked days worked.",
+            "example": 0.5,
+            "format": "double",
+            "maximum": 31,
+            "minimum": 0.25,
+            "type": "number"
+          },
+          "accrualEnabled": {
+            "description": "Whether the Earned Leave accrues by days worked.",
+            "example": true,
+            "type": "boolean"
+          },
+          "accrualPerDaysWorked": {
+            "description": "Days worked that earn accrualDays.",
+            "example": 20,
+            "format": "int32",
+            "maximum": 366,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "encashmentEnabled": {
+            "description": "Whether employees can ask to encash Earned Leave.",
+            "example": true,
+            "type": "boolean"
+          },
+          "encashmentMaxDaysPerRequest": {
+            "description": "Most days one encashment request may ask for, in half-day steps. Null for no cap.",
+            "example": 10,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0.5,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "encashmentThreshold": {
+            "description": "Earned Leave balance an employee must hold before asking for encashment.",
+            "example": 36,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "leavePolicyId": {
+            "description": "Id of the leave policy that is the organization's Earned Leave. Required while accrual or encashment is on.",
+            "example": 3,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accrualDays",
+          "accrualEnabled",
+          "accrualPerDaysWorked",
+          "encashmentEnabled",
+          "encashmentThreshold"
+        ],
+        "type": "object"
+      },
       "EditMessageDto": {
         "description": "Payload to edit the body of an existing message.",
         "properties": {
@@ -18324,6 +18537,171 @@
         },
         "type": "object"
       },
+      "LeaveEncashmentCreationDto": {
+        "description": "Ask to encash Earned Leave days. Allowed once the Earned Leave balance has reached the organization's threshold.",
+        "properties": {
+          "days": {
+            "description": "Days to encash, in half-day steps.",
+            "example": 10,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0.5,
+            "type": "number"
+          },
+          "employeeId": {
+            "description": "Id of the employee whose days are encashed.",
+            "example": 18,
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "description": "A note for the approver.",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "employeeId"
+        ],
+        "type": "object"
+      },
+      "LeaveEncashmentDecisionDto": {
+        "description": "A note with an approval, rejection or cancellation of an encashment request.",
+        "properties": {
+          "note": {
+            "description": "The note.",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "LeaveEncashmentDto": {
+        "description": "A request to be paid for Earned Leave days. Approval takes the days off the balance; the payment itself happens outside Echno.",
+        "properties": {
+          "balanceAtRequest": {
+            "description": "Earned Leave balance available when the request was made.",
+            "example": 38.5,
+            "format": "double",
+            "type": "number"
+          },
+          "days": {
+            "description": "Days asked for.",
+            "example": 10,
+            "format": "double",
+            "type": "number"
+          },
+          "decidedAt": {
+            "description": "When it was approved, rejected or cancelled.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedById": {
+            "description": "Id of the employee who approved, rejected or cancelled it.",
+            "example": 2,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "decisionNote": {
+            "description": "The decider's note.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "employeeId": {
+            "description": "Id of the employee whose days are encashed.",
+            "example": 18,
+            "format": "int64",
+            "type": "integer"
+          },
+          "employeeName": {
+            "description": "Name of that employee.",
+            "example": "Asha Menon",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Id of the request.",
+            "example": "0b6f1c9e-4d0a-4c1e-9f3a-2f6d8a1b7c55",
+            "format": "uuid",
+            "type": "string"
+          },
+          "leavePolicyId": {
+            "description": "Id of the Earned Leave policy.",
+            "example": 3,
+            "format": "int64",
+            "type": "integer"
+          },
+          "leavePolicyName": {
+            "description": "Name of that policy.",
+            "example": "Earned Leave",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leaveTransactionId": {
+            "description": "Id of the ENCASHMENT ledger row an approval wrote.",
+            "example": 512,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "The employee's note.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "description": "When the request was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedById": {
+            "description": "Id of the employee who made the request.",
+            "example": 18,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Where the request stands.",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ],
+            "example": "PENDING",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "LeavePolicyCreationDto": {
         "description": "Payload to create a leave policy for an organization, with its quota, accrual and eligibility rules.",
         "properties": {
@@ -19465,7 +19843,8 @@
               "DEDUCTION",
               "REVERSAL",
               "ADJUSTMENT",
-              "EXPIRY"
+              "EXPIRY",
+              "ENCASHMENT"
             ],
             "example": "DEDUCTION",
             "type": "string"
@@ -24583,6 +24962,55 @@
         },
         "type": "object"
       },
+      "PageEarnedLeaveAccrualDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/EarnedLeaveAccrualDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageElementTypeCatalogueDto": {
         "description": "One page of a list.",
         "properties": {
@@ -25423,6 +25851,55 @@
             "description": "The rows on this page.",
             "items": {
               "$ref": "#/components/schemas/LeaveCalendarDto"
+            },
+            "type": "array"
+          },
+          "first": {
+            "deprecated": true,
+            "description": "Deprecated: true when page is 0. Compare page with 0 instead.",
+            "type": "boolean"
+          },
+          "last": {
+            "deprecated": true,
+            "description": "Deprecated: true when no page follows this one. Compare page + 1 with totalPages instead.",
+            "type": "boolean"
+          },
+          "number": {
+            "deprecated": true,
+            "description": "Deprecated: the same value as page. Read page instead.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Zero-based index of this page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Page size that was applied.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "description": "Rows across every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Pages at this page size.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageLeaveEncashmentDto": {
+        "description": "One page of a list.",
+        "properties": {
+          "content": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/LeaveEncashmentDto"
             },
             "type": "array"
           },
@@ -88389,6 +88866,1423 @@
         "summary": "Reject a reversal request, recording why",
         "tags": [
           "Document Reversals"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/accruals": {
+      "get": {
+        "description": "Returns the months accrued by days worked, newest first, each with the days worked, the rate and the days credited.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
+        "operationId": "EarnedLeaveControllerWeb_listAccruals",
+        "parameters": [
+          {
+            "description": "Id of the employee.",
+            "in": "query",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageEarnedLeaveAccrualDto"
+                }
+              }
+            },
+            "description": "Page of accrual months returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read this employee's leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No employee with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List an employee's Earned Leave accrual months",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/accruals/run": {
+      "post": {
+        "description": "Posts every closed month not yet accrued for the organization's employees, as the daily job does. Months already posted are left alone, so running it again credits nothing.\n\nAccess: requires the `leave:adjust-balances` permission.",
+        "operationId": "EarnedLeaveControllerWeb_runAccrual",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarnedLeaveAccrualRunDto"
+                }
+              }
+            },
+            "description": "Accrual posted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not adjust leave balances"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Post the Earned Leave accrual now",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments": {
+      "get": {
+        "description": "Newest first.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers this employee.",
+        "operationId": "EarnedLeaveControllerWeb_listEmployeeEncashments",
+        "parameters": [
+          {
+            "description": "Id of the employee.",
+            "in": "query",
+            "name": "employeeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Page of requests returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read this employee's leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List an employee's encashment requests",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      },
+      "post": {
+        "description": "Records a request to be paid for Earned Leave days. Allowed once the balance has reached the organization's threshold, within the per-request cap and the days the employee can draw on, with no other request pending.\n\nAccess: requires the `leave:create` permission and a `leave:create` grant that covers this employee.",
+        "operationId": "EarnedLeaveControllerWeb_requestEncashment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveEncashmentCreationDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Request recorded"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Encashment is off, the balance is below the threshold, or the days are not allowed"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not raise leave for this employee"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No employee with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Ask to encash Earned Leave",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments/queue": {
+      "get": {
+        "description": "Every employee's requests, newest first, optionally of one status. The approvers' queue.\n\nAccess: requires the `leave:read` permission and a `leave:read` grant that covers every employee.",
+        "operationId": "EarnedLeaveControllerWeb_listEncashmentQueue",
+        "parameters": [
+          {
+            "description": "Only requests in this status. Omit for all.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "Only requests in this status. Omit for all.",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Zero-based page index.",
+            "in": "query",
+            "name": "pageNo",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Zero-based page index. Same as pageNo, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Rows per page. Same as pageSize, and takes precedence over it when both are sent.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Page of requests returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read every employee's leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "List the organization's encashment requests",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments/{id}": {
+      "get": {
+        "description": "Access: requires the `leave:read` permission.",
+        "operationId": "EarnedLeaveControllerWeb_getEncashment",
+        "parameters": [
+          {
+            "description": "Id of the encashment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Request returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read this employee's leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No encashment request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get an encashment request",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments/{id}/approve": {
+      "post": {
+        "description": "Takes the days off the employee's Earned Leave balance as one ENCASHMENT ledger row. Nothing is posted to payroll or the journal. Nobody approves their own request.\n\nAccess: requires the `leave:adjust-balances` permission.",
+        "operationId": "EarnedLeaveControllerWeb_approveEncashment",
+        "parameters": [
+          {
+            "description": "Id of the encashment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveEncashmentDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Request approved"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not pending or the balance cannot cover it"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not adjust leave balances, or it is their own request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No encashment request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Approve an encashment request",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments/{id}/cancel": {
+      "post": {
+        "description": "Withdraws a pending request, by the employee or by someone who may change their leave.\n\nAccess: requires the `leave:edit` permission.",
+        "operationId": "EarnedLeaveControllerWeb_cancelEncashment",
+        "parameters": [
+          {
+            "description": "Id of the encashment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveEncashmentDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Request cancelled"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not pending"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not change this employee's leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No encashment request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Cancel an encashment request",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/encashments/{id}/reject": {
+      "post": {
+        "description": "The balance is not touched.\n\nAccess: requires the `leave:adjust-balances` permission.",
+        "operationId": "EarnedLeaveControllerWeb_rejectEncashment",
+        "parameters": [
+          {
+            "description": "Id of the encashment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveEncashmentDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveEncashmentDto"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request is not pending"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not adjust leave balances, or it is their own request"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No encashment request with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Reject an encashment request",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      }
+    },
+    "/api/v1/earned-leave/web/settings": {
+      "get": {
+        "description": "Returns the organization's Earned Leave policy, accrual rate and encashment rules.\n\nAccess: requires the `leave:read` permission.",
+        "operationId": "EarnedLeaveControllerWeb_getSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarnedLeaveSettingsDto"
+                }
+              }
+            },
+            "description": "Settings returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read leave"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get the Earned Leave rules",
+        "tags": [
+          "Earned Leave (Web)"
+        ]
+      },
+      "put": {
+        "description": "Saves the organization's Earned Leave rules whole. Turning accrual by days worked on starts it with the current month; turning it off returns the policy to its own accrual from the current month.\n\nAccess: requires the `leave-policies:maintain` permission.",
+        "operationId": "EarnedLeaveControllerWeb_updateSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EarnedLeaveSettingsUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarnedLeaveSettingsDto"
+                }
+              }
+            },
+            "description": "Settings saved"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The settings failed validation"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not maintain leave policies"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No leave policy with the given id"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Save the Earned Leave rules",
+        "tags": [
+          "Earned Leave (Web)"
         ]
       }
     },
@@ -205123,6 +207017,10 @@
     {
       "description": "Requests to reverse a site transfer, purchase order or goods received note, and the decisions taken on them. A document is never deleted: whoever raised it asks for it to be reversed, an administrator or project manager approves or rejects the request with a reason, and on approval the document's stock movements are undone by correcting ledger entries so every affected store returns to the balance it held before. The original stays on the record marked reversed and linked to the request. A document consumed downstream (a receipt against an order, an arrival against a transfer, a payable against a receipt, stock issued since) cannot be reversed while the downstream document stands; the request is refused with a message naming it. Reads and raising a request are open to every member of the tenant, with the service refusing anyone but the document's creator; approving and rejecting stay with system-admin and project-manager, the roles that approve stock adjustments.",
       "name": "Document Reversals (Web)"
+    },
+    {
+      "description": "The organization's Earned Leave rules, the monthly accrual by days worked, and encashment requests. Settings are read by anyone who reads leave and kept by whoever maintains leave policies. An employee asks to encash their own Earned Leave; whoever may adjust leave balances (the system admin and HR admin) approves or rejects, and approval takes the days off the balance. The payment itself happens outside Echno.",
+      "name": "Earned Leave (Web)"
     },
     {
       "description": "The construction element types an organization inspects: the seeded catalogue copied into the tenant on first use, plus any the organization defines. A spatial node of level ELEMENT carries one of these codes, and a checklist template's applicability names the ones it suits. Managing the list is the same authority as defining checklists. Types are deactivated, never deleted.",
