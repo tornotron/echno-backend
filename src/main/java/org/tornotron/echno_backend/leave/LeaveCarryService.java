@@ -370,7 +370,7 @@ public class LeaveCarryService {
     /**
      * The previous year's bookable balance, rebuilt read-only: its own carry less what of it
      * expired, plus its stored accrual (which includes adjustment credits), less its approved
-     * leave, pending holds and adjustment debits. Nothing on that row is written.
+     * leave, pending holds, adjustment debits and approved encashments. Nothing on that row is written.
      */
     private double previousAvailable(LeaveBalance previous, LocalDate asOf, double delta, LocalDate start) {
         int year = previous.getYear();
@@ -382,9 +382,13 @@ public class LeaveCarryService {
         double approved = LeaveDays.round(nz(requestRepository.sumApprovedDaysByEmployeePolicyYear(
                 employeeId, policyId, year)));
         double adjustmentDebits = LeaveDays.round(nz(transactionRepository.sumAdjustmentDebits(previous.getId())));
+        // Approved encashments are negative ENCASHMENT rows: days paid out are days used, not carried.
+        double encashed = LeaveDays.round(-nz(transactionRepository.sumDaysByBalanceAndType(
+                previous.getId(), TransactionType.ENCASHMENT)));
 
         double pending = nz(requestRepository.sumPendingDaysByEmployeePolicyYear(employeeId, policyId, year));
-        return LeaveDays.round(carry - expired + nz(previous.getAccrued()) - approved - pending - adjustmentDebits);
+        return LeaveDays.round(carry - expired + nz(previous.getAccrued()) - approved - pending - adjustmentDebits
+                - encashed);
     }
 
     /** First day the carried credit is unavailable, or null when nothing is carried or it never expires. */

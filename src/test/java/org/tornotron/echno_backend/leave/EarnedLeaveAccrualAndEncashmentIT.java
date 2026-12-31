@@ -212,7 +212,8 @@ class EarnedLeaveAccrualAndEncashmentIT extends AbstractIntegrationTest {
         // A second request while one is pending would let the two together overdraw.
         assertThatThrownBy(() -> encashmentService.request(
                 new LeaveEncashmentCreationDto(a.employee().getId(), 1.0, null)))
-                .isInstanceOf(InvalidRequestException.class);
+                .isInstanceOf(LeaveEncashmentConflictException.class)
+                .hasMessageContaining("already has an encashment request waiting");
 
         when(currentEmployee.requireCurrentEmployee(anyString())).thenReturn(hr);
         LeaveEncashmentDto approved = encashmentService.approve(requested.id(), "Paid with March salary");
@@ -230,6 +231,122 @@ class EarnedLeaveAccrualAndEncashmentIT extends AbstractIntegrationTest {
         assertThat(rebuilt.available()).isEqualTo(30.0);
         assertThatThrownBy(() -> encashmentService.approve(requested.id(), null))
                 .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void approvalIsRefusedOnceTheBalanceHasFallenBelowTheThreshold() {
+        grant(a, 40.0);
+        LeaveEncashmentDto requested = encashmentService.request(
+                new LeaveEncashmentCreationDto(a.employee().getId(), 3.0, null));
+        // HR corrects an over-credit after the request was raised: 40 becomes 35.
+        grant(a, -5.0);
+
+        when(currentEmployee.requireCurrentEmployee(anyString())).thenReturn(hr);
+        assertThatThrownBy(() -> encashmentService.approve(requested.id(), null))
+                .isInstanceOf(LeaveEncashmentConflictException.class)
+                .hasMessageContaining("below the encashment threshold of 36 days");
+
+        assertThat(encashmentRepository.findById(requested.id()).orElseThrow().getStatus())
+                .isEqualTo(EncashmentStatus.PENDING);
+        assertThat(transactionRepository.findByEmployeeIdOrderByCreatedAtDesc(a.employee().getId()))
+                .extracting(LeaveTransaction::getTransactionType)
+                .doesNotContain(TransactionType.ENCASHMENT);
+    }
+
+    @Test
+    void aMonthlyAccrualAlreadyOnTheMonthIsNettedOutSoTheMonthHoldsTheDaysWorkedCreditOnly() {
+        // January: 21 days worked, one block of 20, so the days-worked credit is 0.5.
+        weekdays(a, LocalDate.of(YEAR, 1, 1), LocalDate.of(YEAR, 1, 31), AttendanceStatus.PRESENT);
+        em.flush();
+        balanceService.getOrCalculateBalance(a.employee().getId(), a.policy().getId(), YEAR);
+        LeaveBalance balance = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
+                a.employee().getId(), a.policy().getId(), YEAR).orElseThrow();
+        // The old monthly rule already credited January (15 / 12 = 1.25 days).
+        LeaveTransaction monthly = new LeaveTransaction();
+        monthly.setEmployee(a.employee());
+        monthly.setOrganization(a.organization());
+        monthly.setLeaveBalance(balance);
+        monthly.setTransactionType(TransactionType.ACCRUAL);
+        monthly.setDays(1.25);
+        monthly.setBalanceBefore(0.0);
+        monthly.setBalanceAfter(1.25);
+        monthly.setTransactionDate(LocalDate.of(YEAR, 1, 1));
+        monthly.setReferenceMonth(1);
+        monthly.setReferenceYear(YEAR);
+        monthly.setDescription("Monthly accrual for 2027-01");
+        transactionRepository.saveAndFlush(monthly);
+
+        accrualService.accrueEmployee(a.employee().getId(), a.policy().getId(), LocalDate.of(YEAR, 2, 10));
+
+        assertThat(transactionRepository.findByBalanceAndTypeAndMonthYear(
+                        balance.getId(), TransactionType.ACCRUAL, 1, YEAR))
+                .extracting(LeaveTransaction::getDays).containsExactlyInAnyOrder(1.25, -0.75);
+        assertThat(transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.ACCRUAL))
+                .isEqualTo(0.5);
+        assertThat(balanceService.getOrCalculateBalance(a.employee().getId(), a.policy().getId(), YEAR).accrued())
+                .isEqualTo(0.5);
+    }
+
+    @Test
+    void aYearsAccrualStopsAtTheAnnualQuota() {
+        EarnedLeaveSettings settings = settingsRepository.findByOrganizationId(a.organization().getId()).orElseThrow();
+        settings.setAccrualDays(10.0);
+        settings.setAccrualPerDaysWorked(10);
+        // January: 21 days worked, two blocks of 10, so 20 days earned against a quota of 15.
+        weekdays(a, LocalDate.of(YEAR, 1, 1), LocalDate.of(YEAR, 1, 31), AttendanceStatus.PRESENT);
+        // February: 11 more, a third block, still nothing past the quota.
+        weekdays(a, LocalDate.of(YEAR, 2, 1), LocalDate.of(YEAR, 2, 15), AttendanceStatus.PRESENT);
+        em.flush();
+
+        accrualService.accrueEmployee(a.employee().getId(), a.policy().getId(), TODAY);
+
+        LeaveBalance balance = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
+                a.employee().getId(), a.policy().getId(), YEAR).orElseThrow();
+        assertThat(transactionRepository.sumDaysByBalanceAndType(balance.getId(), TransactionType.ACCRUAL))
+                .isEqualTo(15.0);
+        List<EarnedLeaveAccrual> entries = accrualRepository.findByEmployee(a.employee().getId(),
+                org.springframework.data.domain.PageRequest.of(0, 10)).getContent();
+        assertThat(entries).extracting(EarnedLeaveAccrual::getDaysCredited).containsExactly(0.0, 15.0);
+    }
+
+    @Test
+    void encashedDaysDoNotCarryIntoTheNextYearWhenCarryIsReconciled() {
+        // December 2026: 40 days granted on top of the year's accrual, then 30 encashed and approved.
+        LeaveBalanceService lastYear = balanceService(LocalDate.of(YEAR - 1, 12, 15), LeaveCarryService.disabled());
+        LeaveEncashmentService encash = new LeaveEncashmentService(encashmentRepository, employeeRepository,
+                new EarnedLeaveSettingsService(settingsRepository, policyRepository, tenantEntityHelper),
+                lastYear, currentEmployee, leaveAccess, earnedLeaveMapper);
+        lastYear.adjustBalance(new LeaveBalanceAdjustmentDto(a.employee().getId(), a.policy().getId(),
+                40.0, "Opening Earned Leave", hr.getId()));
+        double beforeEncashment = lastYear.getOrCalculateBalance(
+                a.employee().getId(), a.policy().getId(), YEAR - 1).available();
+        LeaveEncashmentDto requested = encash.request(
+                new LeaveEncashmentCreationDto(a.employee().getId(), 30.0, null));
+        when(currentEmployee.requireCurrentEmployee(anyString())).thenReturn(hr);
+        encash.approve(requested.id(), null);
+        double leftOver = lastYear.getOrCalculateBalance(a.employee().getId(), a.policy().getId(), YEAR - 1)
+                .available();
+        assertThat(leftOver).isEqualTo(LeaveDays.round(beforeEncashment - 30.0));
+
+        // The year rolls with carry reconciliation on: the carry is rebuilt from last year's ledger.
+        LeaveCarryService reconciling = new LeaveCarryService(balanceRepository, transactionRepository,
+                requestRepository, true, LocalDate.of(YEAR, 1, 1), clockOn(TODAY));
+        balanceService(TODAY, reconciling).getOrCalculateBalance(a.employee().getId(), a.policy().getId(), YEAR);
+
+        LeaveBalance opened = balanceRepository.findByEmployeeIdAndLeavePolicyIdAndYear(
+                a.employee().getId(), a.policy().getId(), YEAR).orElseThrow();
+        assertThat(opened.getCarryForwardFromPrevious()).isEqualTo(leftOver);
+    }
+
+    private static Clock clockOn(LocalDate date) {
+        return Clock.fixed(date.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    }
+
+    private LeaveBalanceService balanceService(LocalDate today, LeaveCarryService carry) {
+        LeaveAccrualService accrual = new LeaveAccrualService(balanceRepository, transactionRepository,
+                requestRepository, attendanceRepository, clockOn(today));
+        return new LeaveBalanceService(balanceRepository, policyRepository, transactionRepository,
+                employeeRepository, mock(LeaveTransactionMapper.class), balanceMapper, accrual, carry, retryTemplate);
     }
 
     @Test

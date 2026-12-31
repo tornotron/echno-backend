@@ -150,11 +150,14 @@
 
       - The Earned Leave is the organization's one active policy coded EL. With none, or more than
         one, no policy is linked and an administrator picks it on the settings screen.
-      - Accrual by days worked is turned on only where that policy is the seeded one, untouched
-        (every configurable column still what LeavePolicyDefaultsSeeder wrote) and accrues monthly.
+      - Accrual by days worked is turned on only where that policy is the seeded one, untouched:
+        every configurable column still what LeavePolicyDefaultsSeeder wrote, checked column by
+        column as changeset 163 checks Sick and Casual Leave, with display order 2 as the old seed
+        wrote it (new organizations get their row from the seeder).
         An Earned Leave an administrator configured keeps accruing by its own rule, and the
         administrator can turn days-worked accrual on for it.
-      - Accrual starts with the current month: months already closed keep what they accrued.
+      - Accrual starts on the first day of the next month in India time, so the month this runs in
+        keeps the monthly accrual it already has and is never credited under both rules.
       - Encashment is on with a threshold of 36 days and no per-request cap.
 
       Forward-only: after it runs these rows cannot be told apart from settings an administrator saved.
@@ -167,15 +170,28 @@
             SELECT gen_random_uuid(),
                    o.id,
                    el.id,
-                   el.id IS NOT NULL
-                       AND el.accrual_method = 'MONTHLY'
+                   COALESCE(el.id IS NOT NULL
                        AND el.leave_type_name = 'Earned Leave'
                        AND el.description IS NOT DISTINCT FROM 'Planned leave earned with service.'
                        AND el.annual_quota = 15
+                       AND el.leave_year_start_month = 1
                        AND el.accrual_rate_per_month IS NULL
                        AND el.carry_forward_limit IS NULL
                        AND el.carry_forward_expiry_months IS NULL
-                       AND el.leave_year_start_month = 1,
+                       AND el.min_days_per_request IS NOT DISTINCT FROM 0.5
+                       AND el.max_days_per_request IS NULL
+                       AND el.advance_notice_days IS NOT DISTINCT FROM 0
+                       AND el.requires_attachment IS NOT DISTINCT FROM false
+                       AND el.attachment_required_after_days IS NULL
+                       AND el.supporting_document_note IS NULL
+                       AND el.accrual_method = 'MONTHLY'
+                       AND el.weekend_holiday_treatment = 'CHARGE_ALL_DAYS'
+                       AND el.approver_role = 'REPORTING_MANAGER'
+                       AND el.applicable_genders IS NOT DISTINCT FROM 'ALL'
+                       AND el.min_service_months IS NOT DISTINCT FROM 0
+                       AND el.allow_half_day IS NOT DISTINCT FROM true
+                       AND el.is_paid IS NOT DISTINCT FROM true
+                       AND el.display_order IS NOT DISTINCT FROM 2, false),
                    0.5, 20, true, 36, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             FROM organization o
             LEFT JOIN (
@@ -190,7 +206,8 @@
         </sql>
         <sql>
             UPDATE leave_policy
-            SET days_worked_accrual_from = CAST(date_trunc('month', CURRENT_DATE) AS DATE),
+            SET days_worked_accrual_from = CAST(date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata')
+                                                + INTERVAL '1 month' AS DATE),
                 updated_at = CURRENT_TIMESTAMP
             WHERE days_worked_accrual_from IS NULL
               AND id IN (SELECT s.leave_policy_id FROM earned_leave_settings s

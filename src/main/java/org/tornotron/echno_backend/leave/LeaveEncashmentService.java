@@ -1,6 +1,7 @@
 package org.tornotron.echno_backend.leave;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,15 @@ import java.util.UUID;
  * balances) approves or rejects. Approval takes the days off the balance through the leave ledger.
  *
  * <p>Echno records the request and the decision only. The payment is made outside Echno: nothing
- * here posts to payroll or to the journal.
+ * here posts to payroll or to the journal. An approval is not reversed here: HR corrects one with a
+ * manual balance adjustment.
  */
 @Service
 public class LeaveEncashmentService {
+
+    private static final String PENDING_EXISTS =
+            "This employee already has an encashment request waiting for a decision. Wait for it to be "
+                    + "decided, or cancel it, before asking again.";
 
     private final LeaveEncashmentRepository encashmentRepository;
     private final EmployeeRepository employeeRepository;
@@ -91,8 +97,7 @@ public class LeaveEncashmentService {
             throw new InvalidRequestException("One request can encash at most " + days(cap) + " days");
         }
         if (encashmentRepository.existsByEmployeeIdAndStatus(employee.getId(), EncashmentStatus.PENDING)) {
-            throw new InvalidRequestException(
-                    "This employee already has an encashment request waiting for a decision");
+            throw new LeaveEncashmentConflictException(PENDING_EXISTS);
         }
 
         LeaveBalanceDto balance = balanceService.getOrCalculateBalance(employee.getId(), policy.getId(), null);
@@ -118,7 +123,12 @@ public class LeaveEncashmentService {
         encashment.setNote(dto.note());
         encashment.setRequestedById(currentEmployee.currentEmployee().map(Employee::getId).orElse(null));
         encashment.setRequestedAt(LocalDateTime.now(siteClock));
-        return mapper.toEncashmentDto(encashmentRepository.saveAndFlush(encashment));
+        try {
+            return mapper.toEncashmentDto(encashmentRepository.saveAndFlush(encashment));
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent request won the one-pending-per-employee index between the check and the insert.
+            throw new LeaveEncashmentConflictException(PENDING_EXISTS);
+        }
     }
 
     /**
@@ -132,6 +142,17 @@ public class LeaveEncashmentService {
     public LeaveEncashmentDto approve(UUID id, String note) {
         LeaveEncashment encashment = lockPending(id);
         Employee approver = decider(encashment, "approve this encashment request");
+        // The balance can have moved since the request (leave approved, an adjustment). Below the
+        // threshold the request no longer qualifies; HR rejects it or the employee asks again later.
+        LeaveBalanceDto balance = balanceService.getOrCalculateBalance(encashment.getEmployee().getId(),
+                encashment.getLeavePolicy().getId(), null);
+        double available = balance.available() == null ? 0.0 : balance.available();
+        double threshold = settingsService.effectiveSettings().getEncashmentThreshold();
+        if (available < threshold) {
+            throw new LeaveEncashmentConflictException("The " + encashment.getLeavePolicy().getLeaveTypeName()
+                    + " balance is " + days(available) + " days, below the encashment threshold of "
+                    + days(threshold) + " days, so this request can no longer be approved. Reject it instead.");
+        }
         LeaveTransaction debit = balanceService.encash(encashment.getEmployee(), encashment.getLeavePolicy(),
                 encashment.getDays(), "Encashed " + days(encashment.getDays()) + " days (encashment request "
                         + encashment.getId() + ")", approver.getId());

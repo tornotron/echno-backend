@@ -43,6 +43,17 @@ class EarnedLeaveAccrualRuleTest {
     }
 
     @Test
+    void aPunchStillAwaitingGeofenceApprovalCountsNothingUntilApproved() {
+        Attendance outside = row(MONDAY, AttendanceStatus.PRESENT, ApprovalStatus.PENDING);
+        outside.setRequiresGeofenceApproval(true);
+        Attendance approved = row(MONDAY.plusDays(1), AttendanceStatus.PRESENT, ApprovalStatus.APPROVED);
+        approved.setRequiresGeofenceApproval(true);
+        Attendance inside = row(MONDAY.plusDays(2), AttendanceStatus.PRESENT, ApprovalStatus.PENDING);
+
+        assertThat(EarnedLeaveAccrualService.daysWorked(List.of(outside, approved, inside))).isEqualTo(2.0);
+    }
+
+    @Test
     void daysShortOfABlockCarryIntoTheNextMonth() {
         // 0.5 per 20: 19 days credit nothing, 19 more reach 38 and credit one block.
         assertThat(EarnedLeaveAccrualService.credit(19, 0, 0.5, 20)).isZero();
