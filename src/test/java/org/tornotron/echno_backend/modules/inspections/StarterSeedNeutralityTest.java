@@ -3,8 +3,6 @@ package org.tornotron.echno_backend.modules.inspections;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,12 +25,14 @@ class StarterSeedNeutralityTest {
             "asset\\s*homes|schreiner|\\bAH/F/\\d", Pattern.CASE_INSENSITIVE);
 
     @Test
-    void noShippedSeedOrChangelog_namesACustomer() throws IOException, URISyntaxException {
+    void noShippedSeedOrChangelog_namesACustomer() throws IOException {
+        // Read from the source tree: on the test classpath a db/ folder under src/test/resources
+        // would shadow the shipped one for getResource, and the scan would then miss it.
         List<String> hits = new ArrayList<>();
-        for (String root : List.of("db/seed", "db/changelog")) {
-            URL url = getClass().getClassLoader().getResource(root);
-            assertThat(url).as("classpath %s", root).isNotNull();
-            try (Stream<Path> files = Files.walk(Path.of(url.toURI()))) {
+        for (String root : List.of("src/main/resources/db/seed", "src/main/resources/db/changelog")) {
+            Path dir = Path.of(root);
+            assertThat(dir).as("shipped %s", root).isDirectory();
+            try (Stream<Path> files = Files.walk(dir)) {
                 files.filter(Files::isRegularFile).forEach(file -> scan(file, hits));
             }
         }
