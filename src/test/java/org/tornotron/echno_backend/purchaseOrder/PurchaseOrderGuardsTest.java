@@ -30,6 +30,7 @@ class PurchaseOrderGuardsTest {
             entry("PurchaseOrderControllerWeb.getPurchaseOrderById", "read"),
             entry("PurchaseOrderControllerWeb.readStatusHistory", "read"),
             entry("PurchaseOrderControllerWeb.getAllPurchaseOrders", "read"),
+            entry("PurchaseOrderControllerWeb.getPurchaseOrderStats", "read"),
             entry("PurchaseOrderControllerWeb.getAllPurchaseOrdersPaginated", "read"),
             entry("PurchaseOrderControllerWeb.getPurchaseOrdersByVendor", "read"),
             entry("PurchaseOrderControllerWeb.getPurchaseOrdersByIndent", "read"),

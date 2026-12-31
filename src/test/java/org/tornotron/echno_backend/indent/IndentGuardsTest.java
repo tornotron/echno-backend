@@ -34,6 +34,7 @@ class IndentGuardsTest {
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             entry("IndentControllerWeb.getAllIndents GET /all", "read"),
             entry("IndentControllerWeb.getAllIndentSummaries GET /summary", "read"),
+            entry("IndentControllerWeb.getIndentStats GET /stats", "read"),
             entry("IndentControllerWeb.getAllIndents GET", "read"),
             entry("IndentControllerWeb.getAnIndent GET /{id}", "read"),
             entry("IndentControllerWeb.getItems GET /{indentId}/items", "read"),

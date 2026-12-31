@@ -49,6 +49,7 @@ class VendorGuardsTest {
             Map.entry("VendorControllerWeb#createVendor", "create"),
             Map.entry("VendorControllerWeb#getVendorById", "read"),
             Map.entry("VendorControllerWeb#getAllVendors", "read"),
+            Map.entry("VendorControllerWeb#getVendorStats", "read"),
             Map.entry("VendorControllerWeb#getAllVendorsPaginated", "read"),
             Map.entry("VendorControllerWeb#searchVendors", "read"),
             Map.entry("VendorControllerWeb#updateVendor", "edit"),

@@ -24,6 +24,7 @@ class LabourGuardsTest {
     static final Map<String, String> ACTION_BY_HANDLER = Map.ofEntries(
             Map.entry("LabourControllerWeb#createLabour", "create"),
             Map.entry("LabourControllerWeb#getAllLabours", "read"),
+            Map.entry("LabourControllerWeb#getLabourStats", "read"),
             Map.entry("LabourControllerWeb#getALabour", "read"),
             Map.entry("LabourControllerWeb#partialUpdateALabour", "edit"),
             Map.entry("LabourControllerWeb#deleteALabour", "delete"));
