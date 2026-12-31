@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.common.pagination.PageResponse;
 import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.subcontract.dto.SubContractCreationDto;
 import org.tornotron.echno_backend.subcontract.dto.SubContractDto;
+import org.tornotron.echno_backend.subcontract.dto.SubContractStatsDto;
 import org.tornotron.echno_backend.common.pagination.UnpagedResultCap;
 
 import java.util.List;
@@ -32,9 +33,27 @@ import java.util.List;
 public class SubContractControllerWeb {
 
     private final SubContractService subContractService;
+    private final SubContractStatsService subContractStatsService;
 
-    public SubContractControllerWeb(SubContractService subContractService) {
+    public SubContractControllerWeb(SubContractService subContractService, SubContractStatsService subContractStatsService) {
         this.subContractService = subContractService;
+        this.subContractStatsService = subContractStatsService;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('construction', 'read')")
+    @Operation(
+            summary = "Get subcontract figures",
+            description = "Counts and money figures of the subcontracts of the organization, the same records the listing "
+                    + "returns: total, by status, by type, active, committed value, paid and due. projectId "
+                    + "counts only one project's subcontracts."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read construction")
+    })
+    public ResponseEntity<SubContractStatsDto> getSubContractStats(@RequestParam(required = false) Long projectId) {
+        return ResponseEntity.ok(subContractStatsService.stats(projectId));
     }
 
     @GetMapping

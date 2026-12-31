@@ -15,6 +15,7 @@ import org.tornotron.echno_backend.common.response.ApiResponse;
 import org.tornotron.echno_backend.labour.dto.LabourCreationDto;
 import org.tornotron.echno_backend.labour.dto.LabourDto;
 import org.tornotron.echno_backend.labour.dto.LabourSimpleDto;
+import org.tornotron.echno_backend.labour.dto.LabourStatsDto;
 import org.tornotron.echno_backend.labour.dto.LabourUpdateDto;
 
 import java.util.List;
@@ -33,9 +34,27 @@ import java.util.List;
 public class LabourControllerWeb {
 
     private final LabourService labourService;
+    private final LabourStatsService labourStatsService;
 
-    public LabourControllerWeb(LabourService labourService) {
+    public LabourControllerWeb(LabourService labourService, LabourStatsService labourStatsService) {
         this.labourService = labourService;
+        this.labourStatsService = labourStatsService;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('labour', 'read')")
+    @Operation(
+            summary = "Get labour counts",
+            description = "Counts of the labour records of the organization, the same records the listing returns: total, "
+                    + "by status, by employment type, active and on leave. projectId counts only the workers "
+                    + "whose current project it is."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read labour")
+    })
+    public ResponseEntity<LabourStatsDto> getLabourStats(@RequestParam(required = false) Long projectId) {
+        return ResponseEntity.ok(labourStatsService.stats(projectId));
     }
 
     @PostMapping

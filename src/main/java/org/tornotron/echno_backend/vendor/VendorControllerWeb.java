@@ -35,11 +35,30 @@ import org.tornotron.echno_backend.vendor.dto.*;
 public class VendorControllerWeb {
 
     private final VendorService vendorService;
+    private final VendorStatsService vendorStatsService;
     private final VendorSummaryService vendorSummaryService;
 
-    public VendorControllerWeb(VendorService vendorService, VendorSummaryService vendorSummaryService) {
+    public VendorControllerWeb(VendorService vendorService, VendorSummaryService vendorSummaryService,
+                               VendorStatsService vendorStatsService) {
         this.vendorService = vendorService;
         this.vendorSummaryService = vendorSummaryService;
+        this.vendorStatsService = vendorStatsService;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('vendors', 'read')")
+    @Operation(
+            summary = "Get vendor figures",
+            description = "Counts of the vendors of the organization, the same vendors the listing returns, by status and "
+                    + "type, with the value ordered on the purchase orders and the amount owed on the payables "
+                    + "the caller can see. A money figure is null when the caller may read none of its records."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read vendors")
+    })
+    public ResponseEntity<VendorStatsDto> getVendorStats() {
+        return ResponseEntity.ok(vendorStatsService.stats());
     }
 
     // ==================== Vendor Endpoints ====================
