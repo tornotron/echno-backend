@@ -24,7 +24,7 @@ public record CreateCustomerRequest(
             @Size(max = 10)
         String pan,
 
-            @Schema(description = "Contact email address.", example = "accounts@assethomes.example")
+            @Schema(description = "Contact email address.", example = "accounts@example.com")
             @Email @Size(max = 200)
         String email,
 

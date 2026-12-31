@@ -15,17 +15,17 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The Asset Homes starter seed of changeset 121 (#837), read back through the schema the
- * changelog built: fifteen templates with the source reference in their description, 256
+ * The in-process QC starter seed of changeset 121 (#837), read back through the schema the
+ * changelog built: fifteen templates with a neutral description, 256
  * items in total, the item counts and stage headings each sheet has, and one sampled item
  * per sheet at its position. The trades the seed added are in the catalogue, so the
  * foreign key on trade_code held, and a covered trade kept the id 057-03 or 106-01 gave it.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class AssetHomesStarterSeedIT extends AbstractIntegrationTest {
+class StarterChecklistSeedIT extends AbstractIntegrationTest {
 
-    private static final List<String> ASSET_HOMES_TRADES = List.of(
+    private static final List<String> SEEDED_TRADES = List.of(
             "earthwork", "setting-out", "piling", "backfilling", "anti-termite", "shuttering-formwork",
             "reinforcement", "rcc", "masonry", "plastering", "waterproofing", "painting", "flooring",
             "doors-windows", "material-inspection");
@@ -34,17 +34,17 @@ class AssetHomesStarterSeedIT extends AbstractIntegrationTest {
     private EntityManager entityManager;
 
     @Test
-    void everySheet_isAStarterWithItsSourceReference() {
-        for (String trade : ASSET_HOMES_TRADES) {
+    void everySheet_isAStarterWithANeutralDescription() {
+        for (String trade : SEEDED_TRADES) {
             String description = (String) entityManager.createNativeQuery(
                             "SELECT description FROM starter_checklist_templates WHERE trade_code = :trade AND active")
                     .setParameter("trade", trade).getSingleResult();
-            assertThat(description).as("starter for %s", trade).contains("Asset Homes").contains("AH/F/2201/");
+            assertThat(description).as("starter for %s", trade).startsWith("In-process quality inspection checklist for ").contains("Stages: ");
         }
         assertThat(count("SELECT count(*) FROM starter_checklist_templates")).isEqualTo(27);
         assertThat(count("SELECT count(*) FROM starter_checklist_template_items i "
                 + "JOIN starter_checklist_templates t ON t.id = i.template_id "
-                + "WHERE t.description LIKE 'Asset Homes%'")).isEqualTo(256);
+                + "WHERE t.description LIKE 'In-process quality inspection checklist%'")).isEqualTo(256);
     }
 
     @Test

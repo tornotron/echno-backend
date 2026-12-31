@@ -9660,7 +9660,7 @@
           },
           "email": {
             "description": "Contact email address.",
-            "example": "accounts@assethomes.example",
+            "example": "accounts@example.com",
             "format": "email",
             "maxLength": 200,
             "minLength": 0,
@@ -10463,7 +10463,7 @@
           },
           "email": {
             "description": "Contact email address. Null where none was recorded.",
-            "example": "accounts@assethomes.example",
+            "example": "accounts@example.com",
             "type": [
               "string",
               "null"
@@ -38552,7 +38552,7 @@
           },
           "email": {
             "description": "Contact email address.",
-            "example": "accounts@assethomes.example",
+            "example": "accounts@example.com",
             "format": "email",
             "maxLength": 200,
             "minLength": 0,
