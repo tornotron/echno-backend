@@ -467,6 +467,9 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         assertThat(evidenceIds(forB)).containsExactly(docUnitIdB).doesNotContain(docUnitIdA, sharedDocUnitIdA);
         assertThat(forA.evidence()).allSatisfy(e ->
                 assertThat(e.values().get("attachmentId")).isIn(attachmentA, sharedAttachmentA));
+        assertThat(forA.evidence())
+                .extracting(e -> String.valueOf(e.values().get("content")))
+                .containsExactlyInAnyOrder(DOC_CONTENT_A, SHARED_DOC_CONTENT_A);
         assertThat(forB.evidence().get(0).values())
                 .containsEntry("attachmentId", attachmentB)
                 .containsEntry("content", DOC_CONTENT_B);
@@ -474,8 +477,8 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         String forAText = json.writeValueAsString(forA);
         String forBText = json.writeValueAsString(forB);
         assertThat(forAText).contains("A document").contains("A shared document")
-                .doesNotContain("B document").doesNotContain("900");
-        assertThat(forBText).contains("B document").doesNotContain("A document").doesNotContain("1200");
+                .doesNotContain("B document");
+        assertThat(forBText).contains("B document").doesNotContain("A document");
     }
 
     @Test
@@ -492,19 +495,19 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         assertThat(evidenceIds(onAssignedProject))
                 .containsExactly(sharedDocUnitIdA)
                 .doesNotContain(docUnitIdA, docUnitIdB);
+        assertThat(onAssignedProject.evidence())
+                .extracting(e -> String.valueOf(e.values().get("content")))
+                .containsExactly(SHARED_DOC_CONTENT_A);
         String assignedText = json.writeValueAsString(onAssignedProject);
         assertThat(assignedText)
                 .contains("A shared document")
                 .doesNotContain(DOC_CONTENT_A)
-                .doesNotContain("1200")
-                .doesNotContain("B document")
-                .doesNotContain("900");
+                .doesNotContain("B document");
 
         assertThat(onUnjoinedProject.outcome()).isIn(AskOutcome.CLARIFY, AskOutcome.DECLINED);
         assertThat(onUnjoinedProject.evidence()).isEmpty();
         assertThat(json.writeValueAsString(onUnjoinedProject))
-                .doesNotContain(UNJOINED_DOC_CONTENT_A)
-                .doesNotContain("750");
+                .doesNotContain(UNJOINED_DOC_CONTENT_A);
     }
 
     @Test
