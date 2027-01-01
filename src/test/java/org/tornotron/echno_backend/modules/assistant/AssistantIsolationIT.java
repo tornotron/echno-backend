@@ -82,7 +82,10 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
     private static final String TASK_QUESTION = "Which tasks are overdue at Riverside Tower?";
     private static final String DOC_QUESTION = "What do the documents say about the raft at Riverside Tower?";
     private static final String EMPTY_DOC_QUESTION = "What do the documents say about the roof at Empty Annex?";
+    private static final String UNJOINED_DOC_QUESTION = "What do the documents say about the beam at Restricted Annex?";
     private static final String DOC_CONTENT_A = "A document: raft foundation pour spec 1200 mm.";
+    private static final String SHARED_DOC_CONTENT_A = "A shared document: raft concrete grade 30 mm.";
+    private static final String UNJOINED_DOC_CONTENT_A = "A restricted annex document: beam depth 750 mm.";
     private static final String DOC_CONTENT_B = "B document: raft foundation pour spec 900 mm.";
     private static final int A_RECORDS = 12;
     private static final int B_RECORDS = 31;
@@ -117,14 +120,18 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
     private Long projectA;
     private Long projectB;
     private Long emptyProjectA;
+    private Long unjoinedProjectA;
     private Long secretProjectB;
     private Long attachmentA;
+    private Long sharedAttachmentA;
     private Long attachmentB;
     private String docUnitIdA;
+    private String sharedDocUnitIdA;
     private String docUnitIdB;
     private String managerA;
     private String managerB;
     private String plainMemberA;
+    private String clientA;
     private final Set<String> taskIdsA = new HashSet<>();
     private final Set<String> taskIdsB = new HashSet<>();
 
@@ -140,9 +147,11 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             Organization b = persistOrganization("Assistant Isolation Org B");
             orgA = a.getId();
             orgB = b.getId();
-            projectA = persistProject(a, SHARED_NAME).getId();
+            Project pA = persistProject(a, SHARED_NAME);
+            projectA = pA.getId();
             projectB = persistProject(b, SHARED_NAME).getId();
             emptyProjectA = persistProject(a, "Empty Annex").getId();
+            unjoinedProjectA = persistProject(a, "Restricted Annex").getId();
             secretProjectB = persistProject(b, "Org B Secret Tower").getId();
 
             Employee creatorA = persistEmployee(a, "Manager A");
@@ -150,12 +159,20 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             managerA = creatorA.getUser().getEmail();
             managerB = creatorB.getUser().getEmail();
             plainMemberA = persistEmployee(a, "Mason A").getUser().getEmail();
+            Employee clientEmployeeA = persistEmployee(a, "Client A");
+            clientA = clientEmployeeA.getUser().getEmail();
+            pA.getEmployees().add(clientEmployeeA);
             entityManager.flush();
 
             try {
                 TenantContext.setCurrentOrgId(orgA);
                 startingRoles.ensureStartingRoles(orgA);
                 roleAssignments.assignOrgRoleAsSystem(creatorA.getId(), OrgRole.PROJECT_MANAGER);
+                Object clientRoleRaw = entityManager.createNativeQuery(
+                                "SELECT id FROM access_role WHERE organization_id = :orgId AND slug = 'client-owner'")
+                        .setParameter("orgId", orgA)
+                        .getSingleResult();
+                roleAssignments.assignAsSystem(clientEmployeeA.getId(), UUID.fromString(clientRoleRaw.toString()), null);
 
                 TenantContext.setCurrentOrgId(orgB);
                 startingRoles.ensureStartingRoles(orgB);
@@ -179,11 +196,19 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             taskIdsB.add("task:" + persistTask(b, projectB, creatorB, "B task: backfill", TaskStatus.onHold, 20.0).getId());
 
             float[] docVector = FakeLlmClient.deterministicVector(DOC_QUESTION, AssistantDocumentUnit.EMBEDDING_DIMENSION);
+            float[] unjoinedVector = FakeLlmClient.deterministicVector(
+                    UNJOINED_DOC_QUESTION, AssistantDocumentUnit.EMBEDDING_DIMENSION);
             Attachment docFileA = persistAttachment(a, projectA, "org-a-spec.txt", false);
+            Attachment sharedDocFileA = persistAttachment(a, projectA, "org-a-shared-spec.txt", true);
+            Attachment unjoinedDocFileA = persistAttachment(a, unjoinedProjectA, "org-a-restricted-spec.txt", true);
             Attachment docFileB = persistAttachment(b, projectB, "org-b-spec.txt", false);
             attachmentA = docFileA.getId();
+            sharedAttachmentA = sharedDocFileA.getId();
             attachmentB = docFileB.getId();
             docUnitIdA = "doc:" + persistDocumentUnit(a, projectA, attachmentA, DOC_CONTENT_A, docVector).getId();
+            sharedDocUnitIdA = "doc:" + persistDocumentUnit(
+                    a, projectA, sharedAttachmentA, SHARED_DOC_CONTENT_A, docVector).getId();
+            persistDocumentUnit(a, unjoinedProjectA, unjoinedDocFileA.getId(), UNJOINED_DOC_CONTENT_A, unjoinedVector);
             docUnitIdB = "doc:" + persistDocumentUnit(b, projectB, attachmentB, DOC_CONTENT_B, docVector).getId();
         });
     }
@@ -203,6 +228,7 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             deleteForOrgs("DELETE FROM attachment WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM task WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM attendance WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM project_employees WHERE project_id IN (SELECT id FROM project WHERE organization_id IN (:a,:b))");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
             entityManager.createNativeQuery("DELETE FROM users_table WHERE email LIKE :tag")
                     .setParameter("tag", "assistant-it-" + runTag + "-%").executeUpdate();
@@ -435,19 +461,50 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         assertThat(forA.outcome()).isEqualTo(AskOutcome.ANSWERED);
         assertThat(forB.outcome()).isEqualTo(AskOutcome.ANSWERED);
 
-        assertThat(evidenceIds(forA)).containsExactly(docUnitIdA).doesNotContain(docUnitIdB);
-        assertThat(evidenceIds(forB)).containsExactly(docUnitIdB).doesNotContain(docUnitIdA);
-        assertThat(forA.evidence().get(0).values())
-                .containsEntry("attachmentId", attachmentA)
-                .containsEntry("content", DOC_CONTENT_A);
+        assertThat(evidenceIds(forA))
+                .containsExactlyInAnyOrder(docUnitIdA, sharedDocUnitIdA)
+                .doesNotContain(docUnitIdB);
+        assertThat(evidenceIds(forB)).containsExactly(docUnitIdB).doesNotContain(docUnitIdA, sharedDocUnitIdA);
+        assertThat(forA.evidence()).allSatisfy(e ->
+                assertThat(e.values().get("attachmentId")).isIn(attachmentA, sharedAttachmentA));
         assertThat(forB.evidence().get(0).values())
                 .containsEntry("attachmentId", attachmentB)
                 .containsEntry("content", DOC_CONTENT_B);
 
         String forAText = json.writeValueAsString(forA);
         String forBText = json.writeValueAsString(forB);
-        assertThat(forAText).contains("A document").doesNotContain("B document").doesNotContain("900");
+        assertThat(forAText).contains("A document").contains("A shared document")
+                .doesNotContain("B document").doesNotContain("900");
         assertThat(forBText).contains("B document").doesNotContain("A document").doesNotContain("1200");
+    }
+
+    @Test
+    void aClientSeesOnlySharedDocumentsOnTheirProjectAndNothingOnAnotherProject() throws Exception {
+        fake.whenInterpreting(DOC_QUESTION,
+                "{\"subjects\":[\"DOCUMENT\"],\"projectRef\":\"Riverside Tower\",\"ambiguous\":[]}");
+        fake.whenInterpreting(UNJOINED_DOC_QUESTION,
+                "{\"subjects\":[\"DOCUMENT\"],\"projectRef\":\"Restricted Annex\",\"ambiguous\":[]}");
+
+        AskResponse onAssignedProject = askAs(orgA, clientA, false, DOC_QUESTION);
+        AskResponse onUnjoinedProject = askAs(orgA, clientA, false, UNJOINED_DOC_QUESTION);
+
+        assertThat(onAssignedProject.outcome()).isEqualTo(AskOutcome.ANSWERED);
+        assertThat(evidenceIds(onAssignedProject))
+                .containsExactly(sharedDocUnitIdA)
+                .doesNotContain(docUnitIdA, docUnitIdB);
+        String assignedText = json.writeValueAsString(onAssignedProject);
+        assertThat(assignedText)
+                .contains("A shared document")
+                .doesNotContain(DOC_CONTENT_A)
+                .doesNotContain("1200")
+                .doesNotContain("B document")
+                .doesNotContain("900");
+
+        assertThat(onUnjoinedProject.outcome()).isIn(AskOutcome.CLARIFY, AskOutcome.DECLINED);
+        assertThat(onUnjoinedProject.evidence()).isEmpty();
+        assertThat(json.writeValueAsString(onUnjoinedProject))
+                .doesNotContain(UNJOINED_DOC_CONTENT_A)
+                .doesNotContain("750");
     }
 
     @Test
