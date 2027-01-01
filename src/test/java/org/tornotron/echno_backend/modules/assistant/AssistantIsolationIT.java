@@ -21,8 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.tornotron.echno_backend.attendance.Attendance;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
+import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.enums.OrgRole;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
 import org.tornotron.echno_backend.common.service.OrgRoleAuthority;
@@ -40,15 +39,8 @@ import org.tornotron.echno_backend.employee.Employee;
 import org.tornotron.echno_backend.employee.enums.EmployeeStatus;
 import org.tornotron.echno_backend.modules.access.api.AccessRoleAssignments;
 import org.tornotron.echno_backend.modules.access.api.AccessStartingRoles;
-import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
-import org.tornotron.echno_backend.modules.assistant.api.CostProfile;
-import org.tornotron.echno_backend.modules.assistant.api.FieldSpec;
-import org.tornotron.echno_backend.modules.assistant.api.ProviderDescriptor;
-import org.tornotron.echno_backend.modules.assistant.api.ProviderResult;
-import org.tornotron.echno_backend.modules.assistant.api.Question;
-import org.tornotron.echno_backend.modules.assistant.api.Scope;
-import org.tornotron.echno_backend.modules.assistant.api.Subject;
 import org.tornotron.echno_backend.modules.assistant.domain.AskOutcome;
+import org.tornotron.echno_backend.modules.assistant.domain.AssistantDocumentUnit;
 import org.tornotron.echno_backend.modules.assistant.dto.AskRequest;
 import org.tornotron.echno_backend.modules.assistant.dto.AskResponse;
 import org.tornotron.echno_backend.modules.assistant.dto.EvidenceDto;
@@ -71,12 +63,10 @@ import org.tornotron.echno_backend.support.TestIdentities;
  * hold: nothing of the other organization reaches the response or the audit row, a follow-up cannot
  * lean on the other organization's question, and one organization's log is invisible to the other.
  *
- * <p>The document provider is a stub here that always returns nothing: documents arrive with
- * ingestion, and until then the planner is shown a provider for them and it finds none.
- *
- * <p>The numbers are chosen to be told apart: organization A has twelve attendance records and
- * three tasks, organization B thirty-one and four, with titles that name their owner, so a response
- * that mixed them up would say so in its own words.
+ * <p>The numbers and excerpts are chosen to be told apart: organization A has twelve attendance
+ * records, three tasks, and a 1200 mm raft specification chunk; organization B has thirty-one
+ * attendance records, four tasks, and a 900 mm raft specification chunk, with titles and excerpts
+ * that name their owner, so a response that mixed them up would say so in its own words.
  */
 @ActiveProfiles("local")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
@@ -90,30 +80,12 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
     private static final String SHARED_NAME = "Riverside Tower";
     private static final String ATTENDANCE_QUESTION = "How many workers were on site at Riverside Tower this week?";
     private static final String TASK_QUESTION = "Which tasks are overdue at Riverside Tower?";
+    private static final String DOC_QUESTION = "What do the documents say about the raft at Riverside Tower?";
+    private static final String EMPTY_DOC_QUESTION = "What do the documents say about the roof at Empty Annex?";
+    private static final String DOC_CONTENT_A = "A document: raft foundation pour spec 1200 mm.";
+    private static final String DOC_CONTENT_B = "B document: raft foundation pour spec 900 mm.";
     private static final int A_RECORDS = 12;
     private static final int B_RECORDS = 31;
-
-    /** Stands in for the document provider, which arrives with ingestion: always finds nothing. */
-    @TestConfiguration
-    static class DocumentStub {
-        @Bean
-        AssistantProvider documentStub() {
-            ProviderDescriptor descriptor = new ProviderDescriptor("document", "Passages of uploaded documents.",
-                    List.of(new FieldSpec("passage", "text", "A passage of an uploaded document.")),
-                    Set.of(Subject.DOCUMENT), false, false, new CostProfile(1, 0));
-            return new AssistantProvider() {
-                @Override
-                public ProviderDescriptor describe() {
-                    return descriptor;
-                }
-
-                @Override
-                public ProviderResult retrieve(Question question, Scope scope) {
-                    return new ProviderResult.Empty("documents of project " + scope.projectId());
-                }
-            };
-        }
-    }
 
     @Autowired
     private AssistantService service;
@@ -144,7 +116,12 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
     private Long orgB;
     private Long projectA;
     private Long projectB;
+    private Long emptyProjectA;
     private Long secretProjectB;
+    private Long attachmentA;
+    private Long attachmentB;
+    private String docUnitIdA;
+    private String docUnitIdB;
     private String managerA;
     private String managerB;
     private String plainMemberA;
@@ -165,6 +142,7 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             orgB = b.getId();
             projectA = persistProject(a, SHARED_NAME).getId();
             projectB = persistProject(b, SHARED_NAME).getId();
+            emptyProjectA = persistProject(a, "Empty Annex").getId();
             secretProjectB = persistProject(b, "Org B Secret Tower").getId();
 
             Employee creatorA = persistEmployee(a, "Manager A");
@@ -199,6 +177,14 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
             taskIdsB.add("task:" + persistTask(b, projectB, creatorB, "B task: shuttering", TaskStatus.onGoing, 10.0).getId());
             taskIdsB.add("task:" + persistTask(b, projectB, creatorB, "B task: rebar", TaskStatus.upcoming, 0.0).getId());
             taskIdsB.add("task:" + persistTask(b, projectB, creatorB, "B task: backfill", TaskStatus.onHold, 20.0).getId());
+
+            float[] docVector = FakeLlmClient.deterministicVector(DOC_QUESTION, AssistantDocumentUnit.EMBEDDING_DIMENSION);
+            Attachment docFileA = persistAttachment(a, projectA, "org-a-spec.txt", false);
+            Attachment docFileB = persistAttachment(b, projectB, "org-b-spec.txt", false);
+            attachmentA = docFileA.getId();
+            attachmentB = docFileB.getId();
+            docUnitIdA = "doc:" + persistDocumentUnit(a, projectA, attachmentA, DOC_CONTENT_A, docVector).getId();
+            docUnitIdB = "doc:" + persistDocumentUnit(b, projectB, attachmentB, DOC_CONTENT_B, docVector).getId();
         });
     }
 
@@ -213,6 +199,8 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         inCommittedTx(() -> {
             deleteForOrgs("DELETE FROM access_change_log WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM assistant_query_log WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM assistant_document_unit WHERE organization_id IN (:a,:b)");
+            deleteForOrgs("DELETE FROM attachment WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM task WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM attendance WHERE organization_id IN (:a,:b)");
             deleteForOrgs("DELETE FROM employee WHERE organization_id IN (:a,:b)");
@@ -434,17 +422,44 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         assertThat(response.outcome()).isIn(AskOutcome.CLARIFY, AskOutcome.DECLINED);
     }
 
-    // ---- the document provider, stubbed
+    // ---- the real document provider
 
     @Test
-    void aDocumentQuestionMeetsTheStubAndIsDeclinedNamingWhatWasLookedFor() {
-        fake.whenInterpreting("What do the documents say about the raft at Riverside Tower?",
+    void theSameDocumentQuestionAnswersEachOrganizationFromItsOwnDocumentsOnly() throws Exception {
+        fake.whenInterpreting(DOC_QUESTION,
                 "{\"subjects\":[\"DOCUMENT\"],\"projectRef\":\"Riverside Tower\",\"ambiguous\":[]}");
 
-        AskResponse forA = askAs(orgA, managerA, true, "What do the documents say about the raft at Riverside Tower?");
+        AskResponse forA = askAs(orgA, managerA, true, DOC_QUESTION);
+        AskResponse forB = askAs(orgB, managerB, true, DOC_QUESTION);
+
+        assertThat(forA.outcome()).isEqualTo(AskOutcome.ANSWERED);
+        assertThat(forB.outcome()).isEqualTo(AskOutcome.ANSWERED);
+
+        assertThat(evidenceIds(forA)).containsExactly(docUnitIdA).doesNotContain(docUnitIdB);
+        assertThat(evidenceIds(forB)).containsExactly(docUnitIdB).doesNotContain(docUnitIdA);
+        assertThat(forA.evidence().get(0).values())
+                .containsEntry("attachmentId", attachmentA)
+                .containsEntry("content", DOC_CONTENT_A);
+        assertThat(forB.evidence().get(0).values())
+                .containsEntry("attachmentId", attachmentB)
+                .containsEntry("content", DOC_CONTENT_B);
+
+        String forAText = json.writeValueAsString(forA);
+        String forBText = json.writeValueAsString(forB);
+        assertThat(forAText).contains("A document").doesNotContain("B document").doesNotContain("900");
+        assertThat(forBText).contains("B document").doesNotContain("A document").doesNotContain("1200");
+    }
+
+    @Test
+    void aDocumentQuestionWithNoMatchingChunksIsDeclinedNamingWhatWasLookedFor() {
+        fake.whenInterpreting(EMPTY_DOC_QUESTION,
+                "{\"subjects\":[\"DOCUMENT\"],\"projectRef\":\"Empty Annex\",\"ambiguous\":[]}");
+
+        AskResponse forA = askAs(orgA, managerA, true, EMPTY_DOC_QUESTION);
 
         assertThat(forA.outcome()).isEqualTo(AskOutcome.DECLINED);
-        assertThat(forA.lookedFor()).singleElement().asString().isEqualTo("document: documents of project " + projectA);
+        assertThat(forA.lookedFor()).singleElement().asString()
+                .isEqualTo("document: documents matching '" + EMPTY_DOC_QUESTION + "' in project " + emptyProjectA);
         assertThat(forA.evidence()).isEmpty();
     }
 
@@ -574,6 +589,45 @@ class AssistantIsolationIT extends AbstractIntegrationTest {
         entityManager.persist(task);
         entityManager.flush();
         return task;
+    }
+
+    private Attachment persistAttachment(Organization org, Long projectId, String fileName, boolean sharedWithClient) {
+        Project project = entityManager.getReference(Project.class, projectId);
+        String storageKey = "assistant-it/" + UUID.randomUUID();
+        Attachment attachment = new Attachment();
+        attachment.setEntityType("PROJECT");
+        attachment.setEntityId(projectId);
+        attachment.setProject(project);
+        attachment.setStorageKey(storageKey);
+        attachment.setUrl("https://cdn.echno.internal/" + storageKey);
+        attachment.setOriginalFilename(fileName);
+        attachment.setContentType("text/plain");
+        attachment.setFileSize(256L);
+        attachment.setSharedWithClient(sharedWithClient);
+        attachment.setCreatedAt(LocalDateTime.now(SITE_ZONE));
+        attachment.setOrganization(org);
+        entityManager.persist(attachment);
+        entityManager.flush();
+        return attachment;
+    }
+
+    private AssistantDocumentUnit persistDocumentUnit(Organization org, Long projectId, Long attachmentId,
+                                                        String content, float[] embedding) {
+        AssistantDocumentUnit unit = new AssistantDocumentUnit();
+        unit.setOrganization(org);
+        unit.setProjectId(projectId);
+        unit.setAttachmentId(attachmentId);
+        unit.setChunkIndex(0);
+        unit.setPageNo(1);
+        unit.setCharStart(0);
+        unit.setCharEnd(content.length());
+        unit.setContent(content);
+        unit.setContentHash("hash-" + UUID.randomUUID());
+        unit.setEmbedding(embedding);
+        unit.setEmbeddingModel("fake");
+        entityManager.persist(unit);
+        entityManager.flush();
+        return unit;
     }
 
     private void deleteForOrgs(String sql) {
