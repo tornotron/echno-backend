@@ -19,8 +19,11 @@ import org.tornotron.echno_backend.modules.assistant.api.Subject;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class MaterialProviderTest {
@@ -40,7 +43,7 @@ class MaterialProviderTest {
         assertThat(descriptor.carriesPersonalData()).isFalse();
         assertThat(descriptor.fields()).extracting("name")
                 .containsExactly("materialId", "materialName", "sku", "unit",
-                        "currentStock", "reorderLevel");
+                        "currentStock", "reorderLevel", "catalogueCoverage");
     }
 
     @Test
@@ -68,15 +71,18 @@ class MaterialProviderTest {
         List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
         assertThat(units).hasSize(2);
 
-        EvidenceUnit cementUnit = units.get(0);
+        EvidenceUnit cementUnit = units.stream()
+                .filter(u -> "1".equals(u.source().id()))
+                .findFirst().orElseThrow();
         assertThat(cementUnit.providerId()).isEqualTo("material");
         assertThat(cementUnit.source().type()).isEqualTo("material");
-        assertThat(cementUnit.source().id()).isEqualTo("1");
         assertThat(cementUnit.values()).containsEntry("materialName", "OPC 53 Cement")
                 .containsEntry("currentStock", 25.0)
                 .containsEntry("reorderLevel", 50.0);
 
-        EvidenceUnit steelUnit = units.get(1);
+        EvidenceUnit steelUnit = units.stream()
+                .filter(u -> "2".equals(u.source().id()))
+                .findFirst().orElseThrow();
         assertThat(steelUnit.values()).containsEntry("materialName", "12mm TMT Steel Rebars")
                 .containsEntry("currentStock", 15.0)
                 .containsEntry("reorderLevel", 10.0);
@@ -109,5 +115,80 @@ class MaterialProviderTest {
         ProviderResult fallback = provider.retrieve(new Question("Any materials?"), scope);
         assertThat(fallback).isInstanceOf(ProviderResult.Unavailable.class);
         assertThat(((ProviderResult.Unavailable) fallback).reason()).doesNotContain("internal-db-secret");
+    }
+
+    @Test
+    @DisplayName("Searches by question terms and ranks exact matches before truncation")
+    void searchesByQuestionTermsAndRanksMatches() {
+        Long projectId = 101L;
+        MaterialDto cement = new MaterialDto(
+                205L, "CEM-OPC53", "OPC 53 Cement", "BAGS", null, null, null, null,
+                null, null, null, null, null, null, 50.0, null, null);
+        MaterialDto additive = new MaterialDto(
+                10L, "ADD-001", "Cement Plasticizer", "LITERS", null, null, null, null,
+                null, null, null, null, null, null, 5.0, null, null);
+
+        when(materialService.searchMaterialsByName(eq("cement"), eq(0), anyInt()))
+                .thenReturn(new PageImpl<>(List.of(additive, cement)));
+        when(inventoryService.getCurrentStock(eq(205L), eq(projectId))).thenReturn(120.0);
+        when(inventoryService.getCurrentStock(eq(10L), eq(projectId))).thenReturn(null);
+
+        ProviderResult result = provider.retrieve(
+                new Question("How much OPC 53 Cement is left?"),
+                new Scope(projectId, LocalDate.now(), LocalDate.now(), null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
+        assertThat(units).hasSize(2);
+        assertThat(units.get(0).values()).containsEntry("materialId", 205L).containsEntry("currentStock", 120.0);
+        assertThat(units.get(1).values()).containsEntry("materialId", 10L).containsEntry("currentStock", 0.0);
+        assertThat(units.get(0).relevance()).isGreaterThan(units.get(1).relevance());
+        verify(materialService, never()).getAllMaterials(anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("Marks catalogueCoverage partial when broad query exceeds unit limit")
+    void marksCatalogueCoveragePartialWhenExceedingLimit() {
+        Long projectId = 101L;
+        List<MaterialDto> many = new java.util.ArrayList<>();
+        for (long i = 1; i <= 25; i++) {
+            many.add(new MaterialDto(i, "SKU-" + i, "Item " + i, "UNITS", null, null, null, null,
+                    null, null, null, null, null, null, 1.0, null, null));
+        }
+        when(materialService.getAllMaterials(0, 100)).thenReturn(new PageImpl<>(many));
+        when(inventoryService.getCurrentStock(anyLong(), eq(projectId)))
+                .thenReturn(10.0);
+
+        ProviderResult result = provider.retrieve(
+                new Question("Show all material stock"),
+                new Scope(projectId, LocalDate.now(), LocalDate.now(), null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
+        assertThat(units).hasSize(MaterialProvider.MAX_UNITS);
+        assertThat(units).allSatisfy(u ->
+                assertThat(u.values().get("catalogueCoverage").toString()).startsWith("partial:"));
+    }
+
+    @Test
+    @DisplayName("Returns sanitized Unavailable when getCurrentStock fails instead of reporting zero stock")
+    void returnsUnavailableWhenStockLookupFails() {
+        Long projectId = 101L;
+        MaterialDto cement = new MaterialDto(
+                1L, "CEM-001", "OPC 53 Cement", "BAGS", null, null, null, null,
+                null, null, null, null, null, null, 50.0, null, null);
+        when(materialService.getAllMaterials(anyInt(), anyInt()))
+                .thenReturn(new PageImpl<>(List.of(cement)));
+        when(inventoryService.getCurrentStock(1L, projectId))
+                .thenThrow(new RuntimeException("inventory-db-secret"));
+
+        ProviderResult result = provider.retrieve(
+                new Question("Show all stock"),
+                new Scope(projectId, LocalDate.now(), LocalDate.now(), null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(((ProviderResult.Unavailable) result).reason())
+                .doesNotContain("inventory-db-secret")
+                .contains("stock could not be read");
     }
 }
