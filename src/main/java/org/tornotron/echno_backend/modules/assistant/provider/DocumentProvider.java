@@ -26,6 +26,7 @@ import org.tornotron.echno_backend.modules.assistant.api.Scope;
 import org.tornotron.echno_backend.modules.assistant.api.SourceRef;
 import org.tornotron.echno_backend.modules.assistant.api.Subject;
 import org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient;
+import org.tornotron.echno_backend.modules.assistant.llm.EmbeddingResponse;
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository;
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository.NearestChunk;
 
@@ -101,9 +102,9 @@ public class DocumentProvider implements AssistantProvider {
             return new ProviderResult.Empty("documents accessible in project " + scope.projectId());
         }
 
-        float[] queryVector;
+        EmbeddingResponse embedded;
         try {
-            queryVector = llmClient.embed(question.text());
+            embedded = llmClient.embedWithUsage(List.of(question.text()));
         } catch (AccessDeniedException e) {
             throw e;
         } catch (Exception e) {
@@ -111,8 +112,11 @@ public class DocumentProvider implements AssistantProvider {
             return new ProviderResult.Unavailable("Document embedding model is currently unavailable.");
         }
 
+        int embeddingTokens = embedded == null ? 0 : Math.max(0, embedded.totalTokens());
+        float[] queryVector = (embedded == null || embedded.vectors() == null || embedded.vectors().isEmpty())
+                ? null : embedded.vectors().get(0);
         if (queryVector == null || queryVector.length == 0) {
-            return new ProviderResult.Unavailable("Empty query vector returned by embedding model.");
+            return new ProviderResult.Unavailable("Empty query vector returned by embedding model.", embeddingTokens);
         }
 
         int k = properties.getRetrieval().getDocumentK();
@@ -127,11 +131,13 @@ public class DocumentProvider implements AssistantProvider {
             throw e;
         } catch (Exception e) {
             log.error("Failed to query nearest document chunks: {}", e.getMessage(), e);
-            return new ProviderResult.Unavailable("Document database search failed.");
+            return new ProviderResult.Unavailable("Document database search failed.", embeddingTokens);
         }
 
         if (nearest == null || nearest.isEmpty()) {
-            return new ProviderResult.Empty("documents matching '" + question.text() + "' in project " + scope.projectId());
+            return new ProviderResult.Empty(
+                    "documents matching '" + question.text() + "' in project " + scope.projectId(),
+                    embeddingTokens);
         }
 
         List<EvidenceUnit> units = new ArrayList<>();
@@ -168,9 +174,11 @@ public class DocumentProvider implements AssistantProvider {
         }
 
         if (units.isEmpty()) {
-            return new ProviderResult.Empty("documents matching '" + question.text() + "' in project " + scope.projectId());
+            return new ProviderResult.Empty(
+                    "documents matching '" + question.text() + "' in project " + scope.projectId(),
+                    embeddingTokens);
         }
 
-        return new ProviderResult.Evidence(units);
+        return new ProviderResult.Evidence(units, embeddingTokens);
     }
 }
