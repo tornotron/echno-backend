@@ -707,6 +707,42 @@ class AssistantServiceTest {
         assertThat(response.outcome()).isEqualTo(AskOutcome.ANSWERED);
     }
 
+    @Test
+    void embeddingTokensFromProvidersFlowIntoCostAuditLogAndDailyTokenCap() {
+        props.getCost().setEmbeddingTokenMicros(3L);
+        props.getLimits().setOrgDailyTokenCap(100L);
+        when(queryLog.tokensUsedToday()).thenReturn(50L);
+        attendance.returns(() -> new ProviderResult.Empty("no matching rows", 60));
+
+        AskResponse empty = service.ask(new AskRequest(ASK, null));
+        assertThat(empty.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(empty.cost().embeddingTokens()).isEqualTo(60);
+        assertThat(empty.cost().estimatedCostMicros()).isEqualTo(180L);
+        QueryLogService.Entry emptyEntry = entry();
+        assertThat(emptyEntry.embeddingTokens()).isEqualTo(60);
+        assertThat(emptyEntry.estimatedCostMicros()).isEqualTo(180L);
+
+        // Also verify embedding tokens push an in-flight run over the daily cap before the answer call.
+        org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient countingLlm =
+                mock(org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient.class);
+        when(countingLlm.isConfigured()).thenReturn(true);
+        when(countingLlm.chat(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(java.time.Duration.class)))
+                .thenReturn(new org.tornotron.echno_backend.modules.assistant.llm.LlmResponse(
+                        "{\"subjects\":[\"ATTENDANCE\"],\"projectRef\":\"Tower B\",\"ambiguous\":[]}",
+                        10, 5, "fake", "1"));
+        attendance.returns(() -> new ProviderResult.Evidence(List.of(new EvidenceUnit(
+                "att:1", "attendance", "attendance-day-summary", Map.of("onSiteCount", 5),
+                SourceRef.entity("attendance", "1"), 1.0)), 40));
+
+        AskResponse capped = build(countingLlm, attendance).ask(new AskRequest(ASK, null));
+        assertThat(capped.outcome()).isEqualTo(AskOutcome.DECLINED);
+        assertThat(capped.message()).contains("daily assistant token limit");
+        assertThat(capped.cost().embeddingTokens()).isEqualTo(40);
+        verify(countingLlm, times(1)).chat(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(java.time.Duration.class));
+    }
+
     // ---- helpers
 
     private AssistantService build(StubProvider... providers) {

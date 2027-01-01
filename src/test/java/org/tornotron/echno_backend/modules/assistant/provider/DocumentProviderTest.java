@@ -21,6 +21,7 @@ import org.tornotron.echno_backend.modules.assistant.api.Question;
 import org.tornotron.echno_backend.modules.assistant.api.Scope;
 import org.tornotron.echno_backend.modules.assistant.api.Subject;
 import org.tornotron.echno_backend.modules.assistant.llm.AssistantLlmClient;
+import org.tornotron.echno_backend.modules.assistant.llm.EmbeddingResponse;
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository;
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository.NearestChunk;
 
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -100,7 +101,8 @@ class DocumentProviderTest {
 
         UUID closeId = UUID.randomUUID();
         UUID farId = UUID.randomUUID();
-        when(llmClient.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
+        when(llmClient.embedWithUsage(anyList()))
+                .thenReturn(new EmbeddingResponse(List.of(new float[]{0.1f, 0.2f}), 14));
         when(unitRepository.nearest(any(), eq(1L), eq(List.of(42L)), anyInt()))
                 .thenReturn(List.of(
                         new TestNearestChunk(closeId, 10L, 2, 10, 80, "Slab thickness is 150mm.", 0.20),
@@ -112,6 +114,7 @@ class DocumentProviderTest {
                 new Scope(42L, LocalDate.now(), LocalDate.now(), null));
 
         assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        assertThat(result.embeddingTokens()).isEqualTo(14);
         List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
         assertThat(units).hasSize(1);
         assertThat(units.get(0).id()).isEqualTo("doc:" + closeId);
@@ -127,7 +130,8 @@ class DocumentProviderTest {
                 .thenReturn(new ProjectReach(false, Set.of(42L)));
         properties.getRetrieval().setDocumentK(8);
 
-        when(llmClient.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
+        when(llmClient.embedWithUsage(anyList()))
+                .thenReturn(new EmbeddingResponse(List.of(new float[]{0.1f, 0.2f}), 9));
         when(unitRepository.nearestShared(any(), eq(1L), eq(List.of(42L)), eq(8)))
                 .thenReturn(List.of(
                         new TestNearestChunk(UUID.randomUUID(), 10L, 1, 0, 40, "Shared spec.", 0.15)
@@ -138,6 +142,7 @@ class DocumentProviderTest {
                 new Scope(42L, LocalDate.now(), LocalDate.now(), null));
 
         assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        assertThat(result.embeddingTokens()).isEqualTo(9);
         List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
         assertThat(units).hasSize(1);
         assertThat(units.get(0).values()).containsEntry("attachmentId", 10L);
@@ -146,12 +151,13 @@ class DocumentProviderTest {
     }
 
     @Test
-    @DisplayName("Returns sanitized Unavailable on search failure and rethrows AccessDeniedException")
+    @DisplayName("Returns sanitized Unavailable on search failure, preserves embedding tokens, and rethrows AccessDeniedException")
     void sanitizesSearchFailureAndRethrowsAccessDenied() {
         TenantContext.setCurrentOrgId(1L);
         when(callerAccess.projectsReached(DocumentsAccess.AREA, AccessPermission.READ))
                 .thenReturn(new ProjectReach(false, Set.of(42L)));
-        when(llmClient.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
+        when(llmClient.embedWithUsage(anyList()))
+                .thenReturn(new EmbeddingResponse(List.of(new float[]{0.1f, 0.2f}), 17));
         when(unitRepository.nearestShared(any(), eq(1L), eq(List.of(42L)), anyInt()))
                 .thenThrow(new AccessDeniedException("denied"))
                 .thenThrow(new RuntimeException("secret-sql-detail"));
@@ -162,7 +168,27 @@ class DocumentProviderTest {
 
         ProviderResult fallback = provider.retrieve(new Question("What does the spec say?"), scope);
         assertThat(fallback).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(fallback.embeddingTokens()).isEqualTo(17);
         assertThat(((ProviderResult.Unavailable) fallback).reason()).doesNotContain("secret-sql-detail");
+    }
+
+    @Test
+    @DisplayName("Preserves embedding tokens when search returns no qualifying chunks")
+    void preservesEmbeddingTokensOnEmptySearchResult() {
+        TenantContext.setCurrentOrgId(1L);
+        when(callerAccess.projectsReached(DocumentsAccess.AREA, AccessPermission.READ))
+                .thenReturn(ProjectReach.all());
+        when(llmClient.embedWithUsage(anyList()))
+                .thenReturn(new EmbeddingResponse(List.of(new float[]{0.1f, 0.2f}), 12));
+        when(unitRepository.nearest(any(), eq(1L), eq(List.of(42L)), anyInt()))
+                .thenReturn(List.of());
+
+        ProviderResult result = provider.retrieve(
+                new Question("What does the spec say?"),
+                new Scope(42L, LocalDate.now(), LocalDate.now(), null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Empty.class);
+        assertThat(result.embeddingTokens()).isEqualTo(12);
     }
 
     @Test
@@ -177,7 +203,8 @@ class DocumentProviderTest {
                 new Scope(42L, LocalDate.now(), LocalDate.now(), null));
 
         assertThat(result).isInstanceOf(ProviderResult.Empty.class);
-        verify(llmClient, never()).embed(anyString());
+        assertThat(result.embeddingTokens()).isZero();
+        verify(llmClient, never()).embedWithUsage(anyList());
         verify(unitRepository, never()).nearest(any(), any(), any(), anyInt());
         verify(unitRepository, never()).nearestShared(any(), any(), any(), anyInt());
     }
