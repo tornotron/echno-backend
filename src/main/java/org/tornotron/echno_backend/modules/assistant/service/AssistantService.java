@@ -269,7 +269,7 @@ public class AssistantService {
         List<ParallelRetriever.ProviderOutcome> outcomes = retriever.retrieve(plan.selected(),
                 new Question(run.question), new Scope(run.projectId, run.from, run.to, null), orgId, run.remainingMillis());
         for (ParallelRetriever.ProviderOutcome outcome : outcomes) {
-            run.spendEmbeddings(outcome.result().embeddingTokens());
+            run.spendEmbeddings(outcome.embeddingTokens());
         }
         Assembled assembled = assembler.assemble(outcomes);
         List<EvidenceAssembler.ProviderNote> visibleNotes = assembled.notes().stream()
