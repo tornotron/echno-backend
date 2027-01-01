@@ -245,6 +245,48 @@ class ParallelRetrieverTest {
         assertThat(result).isInstanceOf(ProviderResult.Unavailable.class);
     }
 
+    @Test
+    void completedEmbeddingTokensArePreservedWhenRetrievalTimesOut() {
+        AssistantProvider stalled = provider("document", () -> {
+            org.tornotron.echno_backend.modules.assistant.api.EmbeddingUsageTracker.record(17);
+            sleep(5_000);
+            return evidence("document");
+        });
+
+        ProviderOutcome outcome = retriever.retrieve(List.of(stalled), new Question("q"), scope(), 7L).get(0);
+
+        assertThat(outcome.result()).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(outcome.embeddingTokens()).isEqualTo(17);
+        assertThat(outcome.result().embeddingTokens()).isEqualTo(17);
+    }
+
+    @Test
+    void completedEmbeddingTokensAreCountedOnceWhenResultAlsoCarriesThem() {
+        AssistantProvider doc = provider("document", () -> {
+            org.tornotron.echno_backend.modules.assistant.api.EmbeddingUsageTracker.record(17);
+            return new ProviderResult.Evidence(List.of(
+                    new EvidenceUnit("doc:1", "document", "document-chunk",
+                            Map.of("content", "spec"), SourceRef.entity("document", "1"), 1.0)), 17);
+        });
+
+        ProviderOutcome outcome = retriever.retrieve(List.of(doc), new Question("q"), scope(), 7L).get(0);
+
+        assertThat(outcome.result()).isInstanceOf(ProviderResult.Evidence.class);
+        assertThat(outcome.embeddingTokens()).isEqualTo(17);
+    }
+
+    @Test
+    void embeddingTokensStayZeroWhenProviderFailsBeforeRecording() {
+        AssistantProvider broken = provider("document", () -> {
+            throw new IllegalStateException("embedding endpoint down");
+        });
+
+        ProviderOutcome outcome = retriever.retrieve(List.of(broken), new Question("q"), scope(), 7L).get(0);
+
+        assertThat(outcome.result()).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(outcome.embeddingTokens()).isZero();
+    }
+
     private static Scope scope() {
         return new Scope(42L, null, null, null);
     }

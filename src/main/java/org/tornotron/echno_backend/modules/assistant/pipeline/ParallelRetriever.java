@@ -21,6 +21,7 @@ import org.tornotron.echno_backend.common.multitenancy.TenantScopedJobRunner;
 import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
+import org.tornotron.echno_backend.modules.assistant.api.EmbeddingUsageTracker;
 import org.tornotron.echno_backend.modules.assistant.api.ProviderResult;
 import org.tornotron.echno_backend.modules.assistant.api.Question;
 import org.tornotron.echno_backend.modules.assistant.api.Scope;
@@ -45,11 +46,19 @@ import org.tornotron.echno_backend.modules.assistant.api.Scope;
 @AssistantModuleEnabled
 public class ParallelRetriever {
 
-    /** What one provider returned, under its own id, and whether the caller was refused access. */
-    public record ProviderOutcome(String providerId, ProviderResult result, boolean accessDenied) {
+    /** What one provider returned, under its own id, access outcome, and embedding tokens spent. */
+    public record ProviderOutcome(String providerId, ProviderResult result, boolean accessDenied, int embeddingTokens) {
 
         public ProviderOutcome(String providerId, ProviderResult result) {
-            this(providerId, result, false);
+            this(providerId, result, false, result == null ? 0 : result.embeddingTokens());
+        }
+
+        public ProviderOutcome(String providerId, ProviderResult result, boolean accessDenied) {
+            this(providerId, result, accessDenied, result == null ? 0 : result.embeddingTokens());
+        }
+
+        public ProviderOutcome {
+            embeddingTokens = Math.max(0, embeddingTokens);
         }
     }
 
@@ -112,18 +121,23 @@ public class ParallelRetriever {
         SecurityContext callerContext = SecurityContextHolder.getContext();
         long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMillis);
         List<Future<ProviderResult>> futures = new ArrayList<>(providers.size());
+        List<AtomicInteger> recordedTokens = new ArrayList<>(providers.size());
         List<ProviderOutcome> immediate = new ArrayList<>(providers.size());
 
         for (AssistantProvider provider : providers) {
             String id = provider.describe().id();
+            AtomicInteger spent = new AtomicInteger();
             try {
                 futures.add(pool.submit(DelegatingSecurityContextCallable.create(
-                        () -> tenantRunner.callForTenantInTransaction(orgId, () -> provider.retrieve(question, scope)),
+                        () -> EmbeddingUsageTracker.callWith(spent::addAndGet,
+                                () -> tenantRunner.callForTenantInTransaction(orgId, () -> provider.retrieve(question, scope))),
                         callerContext)));
+                recordedTokens.add(spent);
                 immediate.add(null);
             } catch (RejectedExecutionException e) {
                 log.warn("Assistant retrieval queue full; rejecting provider {}", id);
                 futures.add(null);
+                recordedTokens.add(spent);
                 immediate.add(new ProviderOutcome(id,
                         new ProviderResult.Unavailable("The " + id + " source is busy right now.")));
             }
@@ -137,28 +151,42 @@ public class ParallelRetriever {
             }
             String id = providers.get(i).describe().id();
             long remainingMillis = Math.max(0L, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
-            outcomes.add(await(futures.get(i), id, remainingMillis));
+            outcomes.add(await(futures.get(i), id, remainingMillis, recordedTokens.get(i)));
         }
         return outcomes;
     }
 
-    private static ProviderOutcome await(Future<ProviderResult> future, String id, long timeoutMillis) {
+    private static ProviderOutcome await(Future<ProviderResult> future, String id, long timeoutMillis,
+                                         AtomicInteger recordedTokens) {
         try {
-            return new ProviderOutcome(id, future.get(timeoutMillis, TimeUnit.MILLISECONDS));
+            ProviderResult result = future.get(timeoutMillis, TimeUnit.MILLISECONDS);
+            int tokens = Math.max(recordedTokens.get(), result.embeddingTokens());
+            return new ProviderOutcome(id, result, false, tokens);
         } catch (TimeoutException e) {
             future.cancel(true);
+            int tokens = Math.max(0, recordedTokens.get());
             log.warn("Assistant provider {} did not answer within {} ms", id, timeoutMillis);
-            return new ProviderOutcome(id, new ProviderResult.Unavailable("The " + id + " source took too long to answer."));
+            return new ProviderOutcome(id,
+                    new ProviderResult.Unavailable("The " + id + " source took too long to answer.", tokens),
+                    false, tokens);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             future.cancel(true);
-            return new ProviderOutcome(id, new ProviderResult.Unavailable("The " + id + " source was interrupted."));
+            int tokens = Math.max(0, recordedTokens.get());
+            return new ProviderOutcome(id,
+                    new ProviderResult.Unavailable("The " + id + " source was interrupted.", tokens),
+                    false, tokens);
         } catch (ExecutionException e) {
+            int tokens = Math.max(0, recordedTokens.get());
             if (e.getCause() instanceof AccessDeniedException) {
-                return new ProviderOutcome(id, new ProviderResult.Empty("accessible " + id + " records"), true);
+                return new ProviderOutcome(id,
+                        new ProviderResult.Empty("accessible " + id + " records", tokens),
+                        true, tokens);
             }
             log.warn("Assistant provider {} failed: {}", id, e.getCause() == null ? e.getMessage() : e.getCause().toString(), e);
-            return new ProviderOutcome(id, new ProviderResult.Unavailable("The " + id + " source could not be read."));
+            return new ProviderOutcome(id,
+                    new ProviderResult.Unavailable("The " + id + " source could not be read.", tokens),
+                    false, tokens);
         }
     }
 }

@@ -17,6 +17,7 @@ import org.tornotron.echno_backend.modules.assistant.AssistantModuleEnabled;
 import org.tornotron.echno_backend.modules.assistant.AssistantProperties;
 import org.tornotron.echno_backend.modules.assistant.api.AssistantProvider;
 import org.tornotron.echno_backend.modules.assistant.api.CostProfile;
+import org.tornotron.echno_backend.modules.assistant.api.EmbeddingUsageTracker;
 import org.tornotron.echno_backend.modules.assistant.api.EvidenceUnit;
 import org.tornotron.echno_backend.modules.assistant.api.FieldSpec;
 import org.tornotron.echno_backend.modules.assistant.api.ProviderDescriptor;
@@ -113,6 +114,7 @@ public class DocumentProvider implements AssistantProvider {
         }
 
         int embeddingTokens = embedded == null ? 0 : Math.max(0, embedded.totalTokens());
+        EmbeddingUsageTracker.record(embeddingTokens);
         float[] queryVector = (embedded == null || embedded.vectors() == null || embedded.vectors().isEmpty())
                 ? null : embedded.vectors().get(0);
         if (queryVector == null || queryVector.length == 0) {
