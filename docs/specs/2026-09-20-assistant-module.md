@@ -193,6 +193,10 @@ Rules that make entitlement hold by construction:
 - Providers call services, never repositories, and never native SQL against core tables. The
   document provider's similarity query is the one native query in the module and it carries
   `organization_id = :orgId` and `project_id IN (:projectIds)` inside the statement (section 6).
+  Its restricted-caller variant (`nearestSharedNative`) additionally checks `attachment` via an
+  `EXISTS` subquery on `organization_id = :orgId` and `shared_with_client = true` so visibility
+  is applied before `LIMIT :k`; this is a deliberate exception to keep restricted callers from
+  having shared chunks crowded out by unshared ones.
 - A provider returns `Empty` and `Unavailable` as distinct values. The assembler and the decline
   path depend on telling "no attendance recorded" from "attendance could not be read".
 - Values keep the source system's field names and units (`FieldSpec`); derived numbers such as a
@@ -213,7 +217,7 @@ First providers and the services they call:
 |---|---|---|
 | attendance | `AttendanceService.getAttendanceByProject(projectId, date, status)`, once per day in the period | per-day headcount, per-trade counts; named rows only when the question names a person and the caller holds the attendance read guard |
 | task | `TaskService.getTasksByProjectId`, `ProjectService` progress totals | task with status, progress, due date, overdue flag |
-| material | `MaterialService`, `InventoryService.getCurrentStock(materialId, projectId)` | material with current stock, unit, last GRN date |
+| material | `MaterialService`, `InventoryService.getCurrentStock(materialId, projectId)` | material with current stock, unit, reorder level (last GRN date deferred, #1252) |
 | document | `AssistantDocumentUnitRepository.nearest(...)` | chunk text, attachment id, page, offsets, distance |
 
 ## 6. Data model and migrations
