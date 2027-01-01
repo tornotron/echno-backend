@@ -56,7 +56,7 @@ class ProviderGuardParityTest {
             new Mirror(List.of(TaskControllerWeb.class), "readAllTasksForProject", "/project-id/{projectId}"),
             MaterialProvider.class,
             new Mirror(List.of(MaterialController.class, MaterialControllerWeb.class),
-                    "getAllMaterialsPaginated", "/all"),
+                    "getMaterialWithStock", "/{id}/stock"),
             DocumentProvider.class,
             new Mirror(List.of(AttachmentControllerWeb.class),
                     "readAttachments", "/entity-id/{entityId}/entity-type/{entityType}"));
