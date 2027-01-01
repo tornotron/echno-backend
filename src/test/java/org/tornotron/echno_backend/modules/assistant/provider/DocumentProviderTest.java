@@ -2,15 +2,13 @@ package org.tornotron.echno_backend.modules.assistant.provider;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.tornotron.echno_backend.common.entity.Attachment;
+import org.springframework.security.access.AccessDeniedException;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
-import org.tornotron.echno_backend.common.repository.AttachmentRepository;
 import org.tornotron.echno_backend.common.service.DocumentsAccess;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
@@ -27,6 +25,7 @@ import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumen
 import org.tornotron.echno_backend.modules.assistant.repository.AssistantDocumentUnitRepository.NearestChunk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -42,9 +41,8 @@ class DocumentProviderTest {
     private final AssistantLlmClient llmClient = mock(AssistantLlmClient.class);
     private final AssistantProperties properties = new AssistantProperties();
     private final CallerAccess callerAccess = mock(CallerAccess.class);
-    private final AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
     private final DocumentProvider provider = new DocumentProvider(
-            unitRepository, llmClient, properties, callerAccess, attachmentRepository);
+            unitRepository, llmClient, properties, callerAccess);
 
     @AfterEach
     void tearDown() {
@@ -118,30 +116,21 @@ class DocumentProviderTest {
         assertThat(units).hasSize(1);
         assertThat(units.get(0).id()).isEqualTo("doc:" + closeId);
         assertThat(units.get(0).values()).containsEntry("content", "Slab thickness is 150mm.");
-        verify(attachmentRepository, never()).findByIdAndOrganization_Id(any(), any());
+        verify(unitRepository, never()).nearestShared(any(), any(), any(), anyInt());
     }
 
     @Test
-    @DisplayName("Client or owner without org-wide reach receives only sharedWithClient chunks")
-    void filtersOutUnsharedDocumentsForRestrictedCaller() {
+    @DisplayName("Restricted caller queries nearestShared so visibility applies before LIMIT k")
+    void queriesSharedChunksBeforeLimitForRestrictedCaller() {
         TenantContext.setCurrentOrgId(1L);
         when(callerAccess.projectsReached(DocumentsAccess.AREA, AccessPermission.READ))
                 .thenReturn(new ProjectReach(false, Set.of(42L)));
+        properties.getRetrieval().setDocumentK(8);
 
-        Attachment shared = new Attachment();
-        shared.setId(10L);
-        shared.setSharedWithClient(true);
-        Attachment unshared = new Attachment();
-        unshared.setId(11L);
-        unshared.setSharedWithClient(false);
-
-        when(attachmentRepository.findByIdAndOrganization_Id(10L, 1L)).thenReturn(Optional.of(shared));
-        when(attachmentRepository.findByIdAndOrganization_Id(11L, 1L)).thenReturn(Optional.of(unshared));
         when(llmClient.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
-        when(unitRepository.nearest(any(), eq(1L), eq(List.of(42L)), anyInt()))
+        when(unitRepository.nearestShared(any(), eq(1L), eq(List.of(42L)), eq(8)))
                 .thenReturn(List.of(
-                        new TestNearestChunk(UUID.randomUUID(), 10L, 1, 0, 40, "Shared spec.", 0.15),
-                        new TestNearestChunk(UUID.randomUUID(), 11L, 1, 0, 40, "Internal cost.", 0.10)
+                        new TestNearestChunk(UUID.randomUUID(), 10L, 1, 0, 40, "Shared spec.", 0.15)
                 ));
 
         ProviderResult result = provider.retrieve(
@@ -152,6 +141,28 @@ class DocumentProviderTest {
         List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
         assertThat(units).hasSize(1);
         assertThat(units.get(0).values()).containsEntry("attachmentId", 10L);
+        verify(unitRepository, never()).nearest(any(), any(), any(), anyInt());
+        verify(unitRepository).nearestShared(any(), eq(1L), eq(List.of(42L)), eq(8));
+    }
+
+    @Test
+    @DisplayName("Returns sanitized Unavailable on search failure and rethrows AccessDeniedException")
+    void sanitizesSearchFailureAndRethrowsAccessDenied() {
+        TenantContext.setCurrentOrgId(1L);
+        when(callerAccess.projectsReached(DocumentsAccess.AREA, AccessPermission.READ))
+                .thenReturn(new ProjectReach(false, Set.of(42L)));
+        when(llmClient.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
+        when(unitRepository.nearestShared(any(), eq(1L), eq(List.of(42L)), anyInt()))
+                .thenThrow(new AccessDeniedException("denied"))
+                .thenThrow(new RuntimeException("secret-sql-detail"));
+
+        Scope scope = new Scope(42L, LocalDate.now(), LocalDate.now(), null);
+        assertThatThrownBy(() -> provider.retrieve(new Question("What does the spec say?"), scope))
+                .isInstanceOf(AccessDeniedException.class);
+
+        ProviderResult fallback = provider.retrieve(new Question("What does the spec say?"), scope);
+        assertThat(fallback).isInstanceOf(ProviderResult.Unavailable.class);
+        assertThat(((ProviderResult.Unavailable) fallback).reason()).doesNotContain("secret-sql-detail");
     }
 
     @Test
@@ -168,5 +179,6 @@ class DocumentProviderTest {
         assertThat(result).isInstanceOf(ProviderResult.Empty.class);
         verify(llmClient, never()).embed(anyString());
         verify(unitRepository, never()).nearest(any(), any(), any(), anyInt());
+        verify(unitRepository, never()).nearestShared(any(), any(), any(), anyInt());
     }
 }

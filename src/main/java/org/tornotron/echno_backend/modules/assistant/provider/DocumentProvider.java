@@ -1,7 +1,6 @@
 package org.tornotron.echno_backend.modules.assistant.provider;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -9,9 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
-import org.tornotron.echno_backend.common.entity.Attachment;
 import org.tornotron.echno_backend.common.multitenancy.TenantContext;
-import org.tornotron.echno_backend.common.repository.AttachmentRepository;
 import org.tornotron.echno_backend.common.service.DocumentsAccess;
 import org.tornotron.echno_backend.modules.access.api.AccessPermission;
 import org.tornotron.echno_backend.modules.access.api.CallerAccess;
@@ -53,18 +50,15 @@ public class DocumentProvider implements AssistantProvider {
     private final AssistantLlmClient llmClient;
     private final AssistantProperties properties;
     private final CallerAccess callerAccess;
-    private final AttachmentRepository attachmentRepository;
 
     public DocumentProvider(AssistantDocumentUnitRepository unitRepository,
                             AssistantLlmClient llmClient,
                             AssistantProperties properties,
-                            CallerAccess callerAccess,
-                            AttachmentRepository attachmentRepository) {
+                            CallerAccess callerAccess) {
         this.unitRepository = unitRepository;
         this.llmClient = llmClient;
         this.properties = properties;
         this.callerAccess = callerAccess;
-        this.attachmentRepository = attachmentRepository;
     }
 
     @Override
@@ -126,7 +120,9 @@ public class DocumentProvider implements AssistantProvider {
 
         List<NearestChunk> nearest;
         try {
-            nearest = unitRepository.nearest(queryVector, orgId, List.of(scope.projectId()), k);
+            nearest = reach.everything()
+                    ? unitRepository.nearest(queryVector, orgId, List.of(scope.projectId()), k)
+                    : unitRepository.nearestShared(queryVector, orgId, List.of(scope.projectId()), k);
         } catch (AccessDeniedException e) {
             throw e;
         } catch (Exception e) {
@@ -138,14 +134,9 @@ public class DocumentProvider implements AssistantProvider {
             return new ProviderResult.Empty("documents matching '" + question.text() + "' in project " + scope.projectId());
         }
 
-        Set<Long> sharedAttachmentIds = reach.everything() ? null : loadSharedAttachmentIds(orgId, nearest);
-
         List<EvidenceUnit> units = new ArrayList<>();
         for (NearestChunk chunk : nearest) {
             if (chunk.getDistance() == null || chunk.getDistance() > maxDistance) {
-                continue;
-            }
-            if (sharedAttachmentIds != null && !sharedAttachmentIds.contains(chunk.getAttachmentId())) {
                 continue;
             }
 
@@ -181,20 +172,5 @@ public class DocumentProvider implements AssistantProvider {
         }
 
         return new ProviderResult.Evidence(units);
-    }
-
-    private Set<Long> loadSharedAttachmentIds(Long orgId, List<NearestChunk> chunks) {
-        Set<Long> checked = new HashSet<>();
-        Set<Long> shared = new HashSet<>();
-        for (NearestChunk chunk : chunks) {
-            Long attachmentId = chunk.getAttachmentId();
-            if (attachmentId == null || !checked.add(attachmentId)) {
-                continue;
-            }
-            attachmentRepository.findByIdAndOrganization_Id(attachmentId, orgId)
-                    .filter(Attachment::isSharedWithClient)
-                    .ifPresent(a -> shared.add(attachmentId));
-        }
-        return shared;
     }
 }

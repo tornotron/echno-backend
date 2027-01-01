@@ -298,6 +298,31 @@ class AssistantDocumentUnitIT extends AbstractIntegrationTest {
         assertThat(countChunksOfAttachment(attachmentA2Id)).isEqualTo(2);
     }
 
+    @Test
+    void nearestSharedFiltersBeforeLimitSoEightUnsharedChunksDoNotHideASharedChunk() {
+        inCommittedTx(() -> {
+            Organization orgA = entityManager.getReference(Organization.class, orgAId);
+            Project sharedProject = persistProject(orgA, "Assistant Shared Tower");
+            Long sharedProjectId = sharedProject.getId();
+
+            Attachment unshared = persistAttachment(orgA);
+            Attachment shared = persistAttachment(orgA);
+            shared.setSharedWithClient(true);
+            entityManager.flush();
+
+            // Eight closer unshared chunks (exact match at vec(0, 1.0f)).
+            for (int i = 0; i < 8; i++) {
+                persistChunk(orgA, sharedProjectId, unshared.getId(), i, "unshared-" + i, vec(0, 1.0f));
+            }
+            // Ninth slightly farther shared chunk.
+            persistChunk(orgA, sharedProjectId, shared.getId(), 0, "shared-spec", vec(0, 0.95f));
+
+            List<NearestChunk> rows = repository.nearestShared(vec(0, 1.0f), orgAId, List.of(sharedProjectId), 8);
+            assertThat(rows).extracting(NearestChunk::getContent).containsExactly("shared-spec");
+            assertThat(rows.get(0).getAttachmentId()).isEqualTo(shared.getId());
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     // Each count in a transaction of its own: the test's outer transaction has a fixed read
