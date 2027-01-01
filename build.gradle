@@ -80,15 +80,15 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-slf4j:1.4.0'
-    implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.0') {
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-slf4j:1.5.8'
+    implementation('io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.5.8') {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     // Used directly by assistant DocumentExtractor for PDF text extraction.
     implementation('org.apache.pdfbox:pdfbox:3.0.8') {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
-    implementation 'org.mapstruct:mapstruct:1.6.3'
+    implementation 'org.mapstruct:mapstruct:1.7.0'
     // Stays on 2.8.6: later 2.8.x releases change the schemas in the committed docs/openapi.json.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
     implementation 'com.github.librepdf:openpdf:3.0.8'
@@ -97,9 +97,9 @@ dependencies {
     // The bulk invitation upload reads an .xlsx's zip directly, to cap what it unpacks before the
     // reader sees it. Pinned to the version fastexcel-reader resolves.
     implementation 'org.apache.commons:commons-compress:1.28.0'
-    implementation 'software.amazon.awssdk:s3:2.61.7'
+    implementation 'software.amazon.awssdk:s3:2.61.8'
     // Echno's own sign-in email when echno.mail.provider=ses. Same SDK release as the S3 client.
-    implementation 'software.amazon.awssdk:sesv2:2.61.7'
+    implementation 'software.amazon.awssdk:sesv2:2.61.8'
     implementation 'org.liquibase:liquibase-core:5.0.5'
     implementation 'org.keycloak:keycloak-admin-client:26.0.13'
     implementation 'com.giffing.bucket4j.spring.boot.starter:bucket4j-spring-boot-starter:0.14.0'
@@ -111,7 +111,7 @@ dependencies {
     // never contacts Redis. The Lettuce-based Bucket4j proxy manager brings its own bucket4j
     // core, which Gradle selects over the older one the giffing starter asks for.
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.23.0'
+    implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.24.0'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // The VECTOR column of the assistant's document chunks (modules/assistant). Not managed by
     // the Boot BOM, and it must match hibernate-core exactly, so the version is Boot's own.
@@ -134,7 +134,7 @@ dependencies {
     compileOnly 'org.projectlombok:lombok'
     runtimeOnly 'org.postgresql:postgresql'
     annotationProcessor 'org.projectlombok:lombok'
-    annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.7.0'
     annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
