@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,8 +37,8 @@ import org.tornotron.echno_backend.modules.assistant.api.Subject;
  * specific materials and ranks candidates before capping to avoid discarding relevant entries
  * behind an arbitrary catalogue prefix. Queries project stock through
  * {@link InventoryService#getCurrentStock(Long, Long)} under the same guard as
- * {@code MaterialController#getAllMaterialsPaginated} and
- * {@code MaterialControllerWeb#getAllMaterialsPaginated}.
+ * {@code MaterialController#getMaterialWithStock} and
+ * {@code MaterialControllerWeb#getMaterialWithStock}.
  */
 @Slf4j
 @Component
@@ -57,7 +58,9 @@ public class MaterialProvider implements AssistantProvider {
             "our", "your", "this", "that", "from", "into", "about", "there", "left",
             "site", "project", "current", "stock", "stocks", "level", "levels",
             "quantity", "quantities", "available", "material", "materials", "inventory",
-            "reorder", "below", "over", "show", "list", "give", "tell", "check",
+            "reorder", "below", "under", "above", "low", "short", "shortage", "running",
+            "empty", "out", "need", "needs", "needed", "missing", "minimum", "min", "max",
+            "status", "remaining", "show", "list", "give", "tell", "check",
             "find", "get", "any", "all", "total", "please", "now", "today"
     );
 
@@ -226,22 +229,42 @@ public class MaterialProvider implements AssistantProvider {
     private static double score(MaterialDto mat, List<String> terms, String normalizedQuestion) {
         String name = safeLower(mat.materialName());
         String sku = safeLower(mat.sku());
-        if (!sku.isEmpty() && sku.length() >= 3 && normalizedQuestion.contains(sku)) {
+        if (!sku.isEmpty() && sku.length() >= 3 && containsWholePhrase(normalizedQuestion, sku)) {
             return 1.0;
         }
-        if (!name.isEmpty() && normalizedQuestion.contains(name)) {
+        if (!name.isEmpty() && containsWholePhrase(normalizedQuestion, name)) {
             return 1.0;
         }
         if (terms.isEmpty()) {
             return 0.1;
         }
+        Set<String> nameTokens = tokensOf(name);
+        Set<String> skuTokens = tokensOf(sku);
         int matched = 0;
         for (String term : terms) {
-            if (name.contains(term) || sku.contains(term)) {
+            if (nameTokens.contains(term) || skuTokens.contains(term)) {
                 matched++;
             }
         }
         return matched == 0 ? 0.1 : 0.5 + 0.45 * ((double) matched / terms.size());
+    }
+
+    private static boolean containsWholePhrase(String text, String phrase) {
+        Pattern pattern = Pattern.compile("(?<![a-z0-9])" + Pattern.quote(phrase) + "(?![a-z0-9])");
+        return pattern.matcher(text).find();
+    }
+
+    private static Set<String> tokensOf(String value) {
+        if (value.isBlank()) {
+            return Set.of();
+        }
+        Set<String> tokens = new LinkedHashSet<>();
+        for (String token : value.split("[^a-z0-9]+")) {
+            if (!token.isEmpty()) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
     }
 
     private static String safeLower(String value) {

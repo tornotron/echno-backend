@@ -191,4 +191,64 @@ class MaterialProviderTest {
                 .doesNotContain("inventory-db-secret")
                 .contains("stock could not be read");
     }
+
+    @Test
+    @DisplayName("Treats low-on-stock questions as broad catalogue reads and marks partial coverage")
+    void treatsLowStockQuestionAsBroadReadWithPartialCoverage() {
+        Long projectId = 101L;
+        List<MaterialDto> many = new java.util.ArrayList<>();
+        many.add(new MaterialDto(1L, "PNT-001", "Low-VOC Paint", "LITERS", null, null, null, null,
+                null, null, null, null, null, null, 5.0, null, null));
+        for (long i = 2; i <= 25; i++) {
+            many.add(new MaterialDto(i, "SKU-" + i, "Item " + i, "UNITS", null, null, null, null,
+                    null, null, null, null, null, null, 1.0, null, null));
+        }
+        when(materialService.getAllMaterials(0, 100)).thenReturn(new PageImpl<>(many));
+        when(inventoryService.getCurrentStock(anyLong(), eq(projectId))).thenReturn(1.0);
+
+        ProviderResult result = provider.retrieve(
+                new Question("Which materials are low on stock?"),
+                new Scope(projectId, LocalDate.now(), LocalDate.now(), null));
+
+        verify(materialService, never()).searchMaterialsByName(eq("low"), anyInt(), anyInt());
+        verify(materialService).getAllMaterials(0, 100);
+        assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
+        assertThat(units).hasSize(MaterialProvider.MAX_UNITS);
+        assertThat(units).allSatisfy(u ->
+                assertThat(u.values().get("catalogueCoverage").toString()).startsWith("partial:"));
+    }
+
+    @Test
+    @DisplayName("Matches whole words only so short material names do not match inside longer words")
+    void matchesWholeWordsOnlyAndScoresExactSku() {
+        Long projectId = 101L;
+        MaterialDto sand = new MaterialDto(
+                1L, "SND-001", "Sand", "TONNES", null, null, null, null,
+                null, null, null, null, null, null, 10.0, null, null);
+        MaterialDto tie = new MaterialDto(
+                2L, "TIE-001", "Tie", "UNITS", null, null, null, null,
+                null, null, null, null, null, null, 50.0, null, null);
+        MaterialDto brick = new MaterialDto(
+                3L, "BRK-999", "Red Bricks", "UNITS", null, null, null, null,
+                null, null, null, null, null, null, 500.0, null, null);
+
+        when(materialService.getAllMaterials(anyInt(), anyInt()))
+                .thenReturn(new PageImpl<>(List.of(sand, tie, brick)));
+        when(inventoryService.getCurrentStock(anyLong(), eq(projectId))).thenReturn(100.0);
+
+        ProviderResult result = provider.retrieve(
+                new Question("How many thousand tied BRK-999 bricks?"),
+                new Scope(projectId, LocalDate.now(), LocalDate.now(), null));
+
+        assertThat(result).isInstanceOf(ProviderResult.Evidence.class);
+        List<EvidenceUnit> units = ((ProviderResult.Evidence) result).units();
+        EvidenceUnit sandUnit = units.stream().filter(u -> "1".equals(u.source().id())).findFirst().orElseThrow();
+        EvidenceUnit tieUnit = units.stream().filter(u -> "2".equals(u.source().id())).findFirst().orElseThrow();
+        EvidenceUnit brickUnit = units.stream().filter(u -> "3".equals(u.source().id())).findFirst().orElseThrow();
+
+        assertThat(sandUnit.relevance()).isEqualTo(0.1);
+        assertThat(tieUnit.relevance()).isEqualTo(0.1);
+        assertThat(brickUnit.relevance()).isEqualTo(1.0);
+    }
 }
