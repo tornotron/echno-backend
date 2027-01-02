@@ -31,6 +31,20 @@ import java.util.Optional;
 public interface AttendanceRepository extends JpaRepository<Attendance, Long>,
         JpaSpecificationExecutor<Attendance> {
 
+    /**
+     * The filters of the project-day listing, shared by the listing and its figures (#1273) so the
+     * two always count the same rows. The organization is applied by the tenant filter on the
+     * session, for both alike.
+     */
+    String PROJECT_DAY_FILTERS = """
+        WHERE a.projectId = :projectId
+          AND a.attendanceDate = :date
+          AND (:status IS NULL OR a.status = :status)
+          AND (:approvalStatus IS NULL OR a.approvalStatus = :approvalStatus)
+          AND (:requiresApproval IS NULL OR a.requiresGeofenceApproval = :requiresApproval)
+          AND (:search IS NULL OR LOWER(a.employeeName) LIKE :search)
+        """;
+
     Optional<Attendance> findByEmployeeIdAndAttendanceDateAndProjectId(
             Long employeeId, LocalDate attendanceDate, Long projectId);
 
@@ -60,15 +74,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>,
      * anybody has to look at. The flag is what marks a day held for a punch outside the geofence,
      * which is the small set. Asked together they are the site's outstanding work for that day.
      */
-    @Query("""
-        SELECT a FROM Attendance a
-        WHERE a.projectId = :projectId
-          AND a.attendanceDate = :date
-          AND (:status IS NULL OR a.status = :status)
-          AND (:approvalStatus IS NULL OR a.approvalStatus = :approvalStatus)
-          AND (:requiresApproval IS NULL OR a.requiresGeofenceApproval = :requiresApproval)
-          AND (:search IS NULL OR LOWER(a.employeeName) LIKE :search)
-        """)
+    @Query("SELECT a FROM Attendance a " + PROJECT_DAY_FILTERS)
     Page<Attendance> findWithFilters(
             @Param("projectId") Long projectId,
             @Param("date") LocalDate date,
@@ -77,6 +83,22 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>,
             @Param("requiresApproval") Boolean requiresApproval,
             @Param("search") String search,
             Pageable pageable);
+
+    /**
+     * The figures behind {@link #findWithFilters}: one row per status and approval status found,
+     * holding that pair, the number of records and the sum of their work minutes, over every
+     * matching record and not one page of them.
+     */
+    @Query("SELECT a.status, a.approvalStatus, COUNT(a), SUM(COALESCE(a.totalWorkMinutes, 0)) "
+            + "FROM Attendance a " + PROJECT_DAY_FILTERS
+            + " GROUP BY a.status, a.approvalStatus")
+    List<Object[]> countWithFilters(
+            @Param("projectId") Long projectId,
+            @Param("date") LocalDate date,
+            @Param("status") AttendanceStatus status,
+            @Param("approvalStatus") ApprovalStatus approvalStatus,
+            @Param("requiresApproval") Boolean requiresApproval,
+            @Param("search") String search);
 
     List<Attendance> findByEmployeeIdAndAttendanceDateBetweenAndStatus(
             Long employeeId, LocalDate from, LocalDate to, AttendanceStatus status);

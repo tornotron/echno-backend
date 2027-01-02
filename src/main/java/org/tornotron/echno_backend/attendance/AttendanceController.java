@@ -171,6 +171,34 @@ public class AttendanceController {
                         Sort.by("employeeName").and(Sort.by("id"))))));
     }
 
+    @GetMapping("/stats")
+    @PreAuthorize("@access.can('team', 'read') and @teamAccess.acrossOrganization('read')")
+    @Operation(
+            summary = "Get a project's attendance figures for a date",
+            description = "Figures for the same records the project listing returns, counted on the server over "
+                    + "every match rather than one page: total, a count per status, present (present or "
+                    + "overtime), pending approval, the average work hours and the attendance rate. Takes the "
+                    + "listing's filters so the figures match the rows under them. Status is not a filter "
+                    + "here, since the figures break down by it. Guarded as the listing is."
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Figures returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller may not read attendance records across the organization")
+    })
+    public ResponseEntity<AttendanceStatsDto> getStats(
+            @Parameter(description = "The project whose attendance is counted.")
+            @RequestParam Long projectId,
+            @Parameter(description = "The attendance date (yyyy-MM-dd).")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) ApprovalStatus approvalStatus,
+            @Parameter(description = "true counts only the days held for a geofence decision, false only those not held.")
+            @RequestParam(required = false) Boolean requiresApproval,
+            @Parameter(description = "Case-insensitive match on the employee name.")
+            @RequestParam(required = false) String search) {
+        return ResponseEntity.ok(attendanceService.getAttendanceStatsByProject(
+                projectId, date, approvalStatus, requiresApproval, search));
+    }
+
     // Tenant membership is all the annotation can check, because who may decide this record is a
     // column on the record itself: a geofence exception names the employee's reporting manager,
     // who is usually not one of the organization-wide record-management roles. Reading an approver

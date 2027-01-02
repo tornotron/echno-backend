@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.tornotron.echno_backend.attendance.dto.*;
+import org.tornotron.echno_backend.common.stats.SpecificationAggregates;
 import org.tornotron.echno_backend.attendance.enums.ApprovalStatus;
 import org.tornotron.echno_backend.attendance.enums.AttendanceStatus;
 import org.tornotron.echno_backend.attendance.enums.ClockEventType;
@@ -43,6 +44,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -663,6 +665,66 @@ public class AttendanceService {
                 .findWithFilters(projectId, date, status, approvalStatus, requiresApproval,
                         searchPattern, pageable)
                 .map(attendance -> attendanceMapper.toResponseDto(attendance));
+    }
+
+    /**
+     * Figures for the same records {@link #getAttendancePageByProject} pages through, counted in
+     * the database over every match and not one page (#1273). The status is not a filter here,
+     * since the figures break down by it.
+     *
+     * @param projectId The project's ID.
+     * @param date The attendance date.
+     * @param approvalStatus The approval status to filter by, or {@code null} for any.
+     * @param requiresApproval Whether to count only the days held for a geofence decision
+     *     ({@code true}), only those not held ({@code false}), or both ({@code null}).
+     * @param search An employee-name fragment, or {@code null}/blank for all.
+     * @return The figures.
+     */
+    @Transactional(readOnly = true)
+    public AttendanceStatsDto getAttendanceStatsByProject(Long projectId,
+                                                          LocalDate date,
+                                                          ApprovalStatus approvalStatus,
+                                                          Boolean requiresApproval,
+                                                          String search) {
+        String searchPattern = (search == null || search.isBlank())
+                ? null
+                : "%" + search.toLowerCase(Locale.ROOT) + "%";
+        return figuresFrom(attendanceRepository.countWithFilters(projectId, date, null, approvalStatus,
+                requiresApproval, searchPattern));
+    }
+
+    /**
+     * Folds the rows of {@link AttendanceRepository#countWithFilters} into the figures.
+     *
+     * @param rows One row per status and approval status: the pair, the count and the work minutes.
+     * @return The figures over all the rows.
+     */
+    static AttendanceStatsDto figuresFrom(List<Object[]> rows) {
+        Map<AttendanceStatus, Long> byStatus = SpecificationAggregates.tally(AttendanceStatus.class);
+        long total = 0;
+        long pendingApproval = 0;
+        long workMinutes = 0;
+        for (Object[] row : rows) {
+            long count = SpecificationAggregates.asLong(row[2]);
+            SpecificationAggregates.add(byStatus, (AttendanceStatus) row[0], count);
+            if (row[1] == ApprovalStatus.PENDING) {
+                pendingApproval += count;
+            }
+            workMinutes += SpecificationAggregates.asLong(row[3]);
+            total += count;
+        }
+        long present = byStatus.getOrDefault(AttendanceStatus.PRESENT, 0L)
+                + byStatus.getOrDefault(AttendanceStatus.OVERTIME, 0L);
+        long late = byStatus.getOrDefault(AttendanceStatus.LATE, 0L);
+        long halfDay = byStatus.getOrDefault(AttendanceStatus.HALF_DAY, 0L);
+        // Counted in half days so the half-day weight stays a whole number.
+        Double attendanceRate = SpecificationAggregates.percent(2 * (present + late) + halfDay, 2 * total);
+        return new AttendanceStatsDto(total,
+                SpecificationAggregates.breakdown(AttendanceStatus.class, byStatus, Enum::name),
+                present,
+                pendingApproval,
+                SpecificationAggregates.mean(workMinutes / 60.0, total),
+                attendanceRate);
     }
 
     /**

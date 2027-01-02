@@ -2623,6 +2623,51 @@
         },
         "type": "object"
       },
+      "AttendanceStatsDto": {
+        "description": "Figures for a project's attendance on a day, over the listing's filters.",
+        "properties": {
+          "attendanceRate": {
+            "description": "(present + LATE + half of HALF_DAY) / total as a percentage to one decimal place; null when no record matches.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "averageWorkHours": {
+            "description": "Mean of the recorded work time over every matching record, in hours to one decimal place. A record with no work time counts as zero. Null when no record matches.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "byStatus": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "Count per attendance status, keyed by the status name (PRESENT, ABSENT, ...). Every status is present, zero when none match.",
+            "type": "object"
+          },
+          "pendingApproval": {
+            "description": "Records whose approval status is PENDING.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "present": {
+            "description": "Status PRESENT or OVERTIME.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every attendance record matching the filters, whatever its status.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AttendanceSummaryDto": {
         "description": "Aggregated attendance figures for one employee over a calendar month.",
         "properties": {
@@ -53799,6 +53844,162 @@
         ]
       }
     },
+    "/api/v1/attendance/stats": {
+      "get": {
+        "description": "Figures for the same records the project listing returns, counted on the server over every match rather than one page: total, a count per status, present (present or overtime), pending approval, the average work hours and the attendance rate. Takes the listing's filters so the figures match the rows under them. Status is not a filter here, since the figures break down by it. Guarded as the listing is.\n\nAccess: requires the `team:read` permission and a `team:read` grant that covers every employee.",
+        "operationId": "AttendanceController_getStats",
+        "parameters": [
+          {
+            "description": "The project whose attendance is counted.",
+            "in": "query",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The attendance date (yyyy-MM-dd).",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Approval status to filter by.",
+            "in": "query",
+            "name": "approvalStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "true counts only the days held for a geofence decision, false only those not held.",
+            "in": "query",
+            "name": "requiresApproval",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the employee name.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read attendance records across the organization"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get a project's attendance figures for a date",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
     "/api/v1/attendance/summary/{employeeId}": {
       "get": {
         "description": "Returns aggregated counts (present, absent, half days, leave, overtime and so on) and computed totals for one employee over a calendar month.\n\nAccess: requires the `team:read` permission and a `team:read` grant that covers this employee.",
@@ -54868,6 +55069,162 @@
           }
         },
         "summary": "List a project's attendance for a date",
+        "tags": [
+          "Attendance (Web)"
+        ]
+      }
+    },
+    "/api/v1/attendance/web/stats": {
+      "get": {
+        "description": "Figures for the same records the project listing returns, counted on the server over every match rather than one page: total, a count per status, present (present or overtime), pending approval, the average work hours and the attendance rate. Takes the listing's filters so the figures match the rows under them. Status is not a filter here, since the figures break down by it. Guarded as the listing is.\n\nAccess: requires the `team:read` permission and a `team:read` grant that covers every employee.",
+        "operationId": "AttendanceControllerWeb_getStats",
+        "parameters": [
+          {
+            "description": "The project whose attendance is counted.",
+            "in": "query",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The attendance date (yyyy-MM-dd).",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Approval status to filter by.",
+            "in": "query",
+            "name": "approvalStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "true counts only the days held for a geofence decision, false only those not held.",
+            "in": "query",
+            "name": "requiresApproval",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Case-insensitive match on the employee name.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceStatsDto"
+                }
+              }
+            },
+            "description": "Figures returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller may not read attendance records across the organization"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get a project's attendance figures for a date",
         "tags": [
           "Attendance (Web)"
         ]
