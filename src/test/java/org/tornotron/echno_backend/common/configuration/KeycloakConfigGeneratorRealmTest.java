@@ -75,6 +75,15 @@ class KeycloakConfigGeneratorRealmTest {
     }
 
     @Test
+    void generatedRealmUsesTheEchnoThemes() throws IOException {
+        RealmRepresentation realm = generateRealm();
+
+        assertThat(realm.getLoginTheme()).isEqualTo("echno");
+        assertThat(realm.getAccountTheme()).isEqualTo("echno");
+        assertThat(realm.getEmailTheme()).isEqualTo("echno");
+    }
+
+    @Test
     void generatedRealmLeavesNoPlaceholderUnsubstituted() throws IOException {
         generateRealm();
 

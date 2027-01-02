@@ -672,6 +672,21 @@ public class KeycloakInitializer {
                 applied.add("ssoSessionMaxLifespan=" + configRealm.getSsoSessionMaxLifespan());
             }
 
+            // The Echno look for Keycloak's pages and emails. The server has to carry the theme; one
+            // that does not logs an error and uses its built-in look, so this never blocks sign-in.
+            if (configRealm.getLoginTheme() != null) {
+                liveRealm.setLoginTheme(configRealm.getLoginTheme());
+                applied.add("loginTheme=" + configRealm.getLoginTheme());
+            }
+            if (configRealm.getAccountTheme() != null) {
+                liveRealm.setAccountTheme(configRealm.getAccountTheme());
+                applied.add("accountTheme=" + configRealm.getAccountTheme());
+            }
+            if (configRealm.getEmailTheme() != null) {
+                liveRealm.setEmailTheme(configRealm.getEmailTheme());
+                applied.add("emailTheme=" + configRealm.getEmailTheme());
+            }
+
             if (applied.isEmpty()) {
                 log.info("No realm-level security settings present in config; nothing to sync.");
                 return;
