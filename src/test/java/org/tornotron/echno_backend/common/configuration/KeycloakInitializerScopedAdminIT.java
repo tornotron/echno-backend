@@ -15,6 +15,7 @@ import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
 import org.keycloak.representations.idm.ClientRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.mockito.ArgumentCaptor;
@@ -443,5 +444,27 @@ class KeycloakInitializerScopedAdminIT {
                 .isEqualTo(foreignId);
         assertThat(afterCollision.get(0).getEmail()).isEqualTo("a.real.person@example.com");
         Mockito.verifyNoInteractions(devFixtureProvisioner);
+    }
+
+    /** A realm made before the themes were configured takes them on the next start. */
+    @Test
+    @Order(5)
+    void existingRealmWithoutThemes_takesTheConfiguredOnes() {
+        if (!realmExists()) {
+            newInitializer().init(false);
+        }
+        RealmRepresentation plain = new RealmRepresentation();
+        plain.setLoginTheme("");
+        plain.setAccountTheme("");
+        plain.setEmailTheme("");
+        master.realm(TEST_REALM).update(plain);
+        assertThat(master.realm(TEST_REALM).toRepresentation().getEmailTheme()).isNullOrEmpty();
+
+        newInitializer().init(false);
+
+        RealmRepresentation realm = master.realm(TEST_REALM).toRepresentation();
+        assertThat(realm.getLoginTheme()).isEqualTo("echno");
+        assertThat(realm.getAccountTheme()).isEqualTo("echno");
+        assertThat(realm.getEmailTheme()).isEqualTo("echno");
     }
 }
